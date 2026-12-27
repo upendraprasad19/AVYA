@@ -241,13 +241,11 @@ class _FinishDurationDialog extends StatefulWidget {
 }
 
 class _FinishDurationDialogState extends State<_FinishDurationDialog> {
-  // Pre-fill with the duration so far — user can edit before confirming.
-  late final int _start =
-      widget.logMode ? finishSeconds(widget.data) : widget.data.elapsedSeconds;
-  late final TextEditingController minCtrl =
-      TextEditingController(text: '${_start ~/ 60}');
+  // Pre-fill with current elapsed seconds — user can edit before confirming.
+  late final TextEditingController minCtrl = TextEditingController(
+      text: (widget.data.elapsedSeconds ~/ 60).toString());
   late final TextEditingController secCtrl = TextEditingController(
-      text: (_start % 60).toString().padLeft(2, '0'));
+      text: (widget.data.elapsedSeconds % 60).toString().padLeft(2, '0'));
 
   @override
   void dispose() {

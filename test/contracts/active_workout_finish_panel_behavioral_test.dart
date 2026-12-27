@@ -129,7 +129,10 @@ void main() {
         setInputValues: _values(3),
         elapsedSeconds: 4000,
         everythingLoggedOnce: true,
-        logSeconds: const {'Bench': 1000, 'Row': 3120},
+        logSeconds: {
+          for (final i in _all) logSecondsKey('Bench', i): 1000,
+          for (final i in _all) logSecondsKey('Row', i): 3120,
+        },
       );
     });
 
@@ -179,6 +182,20 @@ void main() {
     expect(finishReady(s()), isFalse);
     n().removeLastSet(0);
     expect(finishReady(s()), isTrue);
+  });
+
+  test('an extra set logged, undone and taken away: its LOG does not count',
+      () {
+    start();
+    logBoth();
+    n().addSet(0);
+    n().logSets(0, {3});
+    expect(finishSeconds(s()), 4000);
+    n().unlogSets(0, {3}, exerciseName: 'Bench');
+    n().removeLastSet(0);
+    at(5000);
+    expect(finishReady(s()), isTrue);
+    expect(finishSeconds(s()), 3120);
   });
 
   test('every logged set a warm-up: nothing to save, not ready, no latch', () {
@@ -241,7 +258,7 @@ void main() {
     start();
     logBoth();
     n().logSets(1, _all);
-    expect(s().logSeconds['Row'], 3120);
+    expect(s().logSeconds[logSecondsKey('Row', 0)], 3120);
   });
 
   test('ticked set by set (flag OFF), or seeded: the timer, never 0', () {

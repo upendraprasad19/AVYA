@@ -52,8 +52,8 @@
 
 **Interfaces — Produces:**
 - `bool finishReady(ActiveWorkoutData data)`
-- `ActiveWorkoutData.everythingLoggedOnce` (`bool`, default false), `.logSeconds` (`Map<String, int>`, exercise NAME → `elapsedSeconds` at its last LOG, default empty), both optional in `copyWith` and carried by it. Keyed by name, so a move needs no remap
-- `int finishSeconds(ActiveWorkoutData data)` in `log_exercise_logic.dart`: while `finishReady`, the largest `logSeconds` of the exercises present that have a checked set (`hasCheckedRow`). Not ready, or no such time recorded (flag OFF, a seeded state) → `elapsedSeconds`
+- `ActiveWorkoutData.everythingLoggedOnce` (`bool`, default false), `.logSeconds` (`Map<String, int>`, `logSecondsKey` name#set → `elapsedSeconds` at its last LOG, default empty; per set since the code review), both optional in `copyWith` and carried by it. Keyed by name, so a move needs no remap
+- `int finishSeconds(ActiveWorkoutData data)` in `log_exercise_logic.dart`: while `finishReady`, the largest `logSeconds` of the checked sets of the exercises present. Not ready, or no such time recorded (flag OFF, a seeded state) → `elapsedSeconds`
 
 - [ ] **Step 1: Failing tests** on the real notifier in a `ProviderContainer` seeded with two 3-set exercises (values recorded for every set):
 
@@ -98,7 +98,7 @@ set state(ActiveWorkoutData next) {
 **Interfaces — Produces** (library-private):
 - `class _FinishDurationBoxes extends StatelessWidget` with `minCtrl`, `secCtrl`, `VoidCallback onChanged`: the DURATION label, the two boxes, `MIN : SEC`, the error line, keys unchanged
 - `bool _submitFinish(WidgetRef ref, {required int duration, required VoidCallback close, VoidCallback? onComplete, void Function(Future<void> save)? onSaving})`: false (after `close`) when there is nothing to save or a save already runs (`!live.isSaved && notifier.isCompleting`)
-- `_showFinishDialog(..., void Function(Future<void>)? onSaving)`; the boxes start from `logMode ? finishSeconds(data) : data.elapsedSeconds`
+- `_showFinishDialog(..., void Function(Future<void>)? onSaving)`; the boxes start from the timer, as today
 
 - [ ] **Step 1:** Move the code; the dialog calls both. `_submitFinish` passes the `completeWorkout()` future to `onSaving`; an error of the save still reaches the zone as today.
 - [ ] **Step 2:** `flutter test` on both files → all PASS, no edit to the dialog test. Commit.

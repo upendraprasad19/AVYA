@@ -5,6 +5,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/finish-panel-a494cc74b-review.md
 ---
 
 # Plan-review record: finish panel
@@ -19,3 +21,12 @@ Spec `docs/superpowers/specs/2026-12-27-workout-finish-panel-design.md` (founder
 **Round 2** (P1 1, P2 4, all folded): `finishSeconds` without a recorded time is the timer, never 0; screen tests wait in real time; the
 panel's COMPLETE also requires `finishReady`; no unfocus with the flag OFF; NOT YET and the fixed FINISH cancel the timer. No design
 finding, so no third round.
+
+**Breaks (rule 21):** 15 deliberate breaks, each caught by a test. 14 on GitHub (runs 52077137860, 52082629314, 52083062001, 52088960261);
+`superset-shows` timed out there and was run on the laptop: "waits for superset pairing to end" red. Two first survived or timed out and
+got a test: an undone LOG of a kept chat exercise, and COMPLETE after an un-log. After the code review: the panel's key removed, "an
+exercise removed while the panel is open" red.
+
+**B-pass:** 4 findings, all P3, all fixed.
+
+Not checked on a phone.

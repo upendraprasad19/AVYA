@@ -34,6 +34,7 @@ class _FixedFinishButton extends StatelessWidget {
 /// duration boxes, which start from [finishSeconds] each time it opens.
 class _FinishPanel extends StatefulWidget {
   const _FinishPanel({
+    super.key,
     required this.data,
     required this.maxHeight,
     required this.onComplete,

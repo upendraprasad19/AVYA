@@ -6252,7 +6252,7 @@ concepts:
       so partial-failure recovery is row-level instead of template-level.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3276-3289
+        line_range: 3273-3286
         method: TemplatesNotifier.saveTemplate (one template; a coach split's
           days land via WorkoutRepository.createTemplate, entry below)
       - file: lib/features/train/screens/template_builder_screen.dart
@@ -6309,7 +6309,7 @@ concepts:
         semantic: pass-through
         fields_read: [exercise_name, prescribed_sets, prescribed_reps, logging_type, held rows]
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3252-3274
+        line_range: 3249-3271
         method: TemplatesNotifier.build
         semantic: pass-through
         fields_read: [type, name, exercises, assigned_days, exercise_count, last_used_at, created_at, updated_at]
@@ -6601,7 +6601,7 @@ concepts:
         line_range: 100-204
         method: _save (invalidates the PR list through a container captured before the first await)
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2842-2894
+        line_range: 2839-2891
         method: _persistCompletion (the PR-list invalidation in a finally, after the writes and the other invalidations)
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
         line_range: 230-237
@@ -18446,16 +18446,16 @@ concepts:
         line_range: 2198-2209
         method: toggleSet
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2216-2235
+        line_range: 2216-2237
         method: logSets
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2252-2274
+        line_range: 2249-2271
         method: unlogSets
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2340-2345
+        line_range: 2337-2342
         method: recordSetValues
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2352-2357
+        line_range: 2349-2354
         method: recordCardEdit
       - file: lib/features/train/services/log_exercise_logic.dart
         line_range: 754-848
@@ -18501,7 +18501,7 @@ concepts:
         line_range: 598-609
         method: isFaded
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 1005-1104
+        line_range: 1013-1112
         method: workingSetCounts + workingProgress + finishGuard
 
   # Finish panel (founder-approved 2026-12-27).
@@ -18513,14 +18513,14 @@ concepts:
       Session-only, LOG mode. `ActiveWorkoutData.everythingLoggedOnce` latches when
       `finishReady` (every exercise done AND something to save) goes false -> true,
       whatever caused it; its ONE writer is the notifier's `state` setter.
-      `logSeconds` (exercise NAME -> elapsedSeconds at its last LOG) is written by
+      `logSeconds` (`logSecondsKey` name#set -> elapsedSeconds at its last LOG) is written by
       `logSets` only. No Hive key, no cloud column; both MUST be carried by copyWith
       (the 1x/sec timer).
 
       READERS: `finishSeconds` (the duration the panel starts from: the latest LOG of
-      an exercise still here and still logged, else the timer) and the screen: the
+      a set still here and still logged, else the timer) and the screen: the
       finish dock (`finish_dock.dart`) shows the panel or the fixed FINISH, and the
-      end-of-list FINISH hides while the latch is set. The panel and the FINISH dialog
+      end-of-list FINISH hides while the latch is set. The dialog starts from the timer. The panel and the FINISH dialog
       complete through ONE function, `_submitFinish`.
       WARNING: the dock reads the keyboard from the View, not the MediaQuery: the tab
       shell's Scaffold removes viewInsets from it.
@@ -18530,11 +18530,11 @@ concepts:
         line_range: 2005-2010
         method: ActiveWorkoutNotifier.state (setter)
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2221-2248
+        line_range: 2221-2245
         method: logSets
     readers:
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 985-1002
+        line_range: 985-1010
         method: finishReady + finishSeconds
       - file: lib/features/train/screens/active_workout/screen.dart
         line_range: 1-9999
@@ -18583,16 +18583,16 @@ concepts:
       on the wrong exercise.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2644-2658
+        line_range: 2641-2655
         method: applyExerciseMove
       - file: lib/features/train/services/exercise_move_logic.dart
         line_range: 51-98
         method: moveExerciseInSession
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2777-2808
+        line_range: 2774-2805
         method: _persistSupersetGroups
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2412-2521
+        line_range: 2409-2518
         method: swapExercise
     readers:
       - file: lib/features/train/services/exercise_move_logic.dart
@@ -25461,7 +25461,7 @@ concepts:
         semantic: per-row
         fields_read: [key prefix exlog_]
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2908-3113
+        line_range: 2905-3110
         method: ActiveWorkoutNotifier FINISH banner (row snapshots before the saves and after the owner check, prFlagDetailsOfYielding, finishPrLines)
         semantic: max
         fields_read: [via prFlagDetailsOf - exercise_name, logging_type, sets, weight_kg, reps_completed, distance_km, date]
@@ -25514,11 +25514,11 @@ concepts:
         method: _chatLoggedSnapshot (startWorkout)
         semantic: per-row
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2288-2343
+        line_range: 2285-2340
         method: reopenChatLogged / keepChatLogged
         semantic: per-row
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2417-2579
+        line_range: 2414-2576
         method: swapExercise / addExercise / _introducedChatEntry
         semantic: per-row
       - file: lib/features/train/services/chat_logged_exercises.dart
@@ -25549,7 +25549,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/services/log_exercise_logic.dart
-        line_range: 1012-1100
+        line_range: 1020-1108
         method: workingSetCounts / finishGuard
         semantic: count
         fields_read: [coachCount]

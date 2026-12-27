@@ -1664,9 +1664,9 @@ class ActiveWorkoutData {
   /// `state` setter. Session-only; carried by copyWith.
   final bool everythingLoggedOnce;
 
-  /// Finish panel: exercise NAME -> [elapsedSeconds] at its last LOG (written
-  /// by `logSets`, read by [finishSeconds]). Keyed by name, so a move needs no
-  /// remap. Session-only; carried by copyWith.
+  /// Finish panel: [logSecondsKey] of a set -> [elapsedSeconds] at its last LOG
+  /// (written by `logSets`, read by [finishSeconds]). Session-only; carried by
+  /// copyWith.
   final Map<String, int> logSeconds;
 
   const ActiveWorkoutData({
@@ -2227,22 +2227,19 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     if (state.isChatLoggedDone(exerciseIndex)) return;
     final numSets = int.tryParse(state.exercises[exerciseIndex].sets) ?? 3;
     final newChecked = Map<String, bool>.from(state.checkedSets);
+    final newSeconds = Map<String, int>.from(state.logSeconds);
+    final name = state.exercises[exerciseIndex].name;
     var added = false;
     for (final setIndex in setIndexes) {
       if (setIndex < 0 || setIndex >= numSets) continue;
       final key = '$exerciseIndex-$setIndex';
       if (newChecked.containsKey(key)) continue;
       newChecked[key] = true;
+      newSeconds[logSecondsKey(name, setIndex)] = state.elapsedSeconds;
       added = true;
     }
     if (!added) return;
-    state = state.copyWith(
-      checkedSets: newChecked,
-      logSeconds: {
-        ...state.logSeconds,
-        state.exercises[exerciseIndex].name: state.elapsedSeconds,
-      },
-    );
+    state = state.copyWith(checkedSets: newChecked, logSeconds: newSeconds);
   }
 
   /// UNDO of one LOG: unchecks the sets in [setIndexes] of [exerciseIndex] in

@@ -22,6 +22,7 @@ import 'package:icanbefitter/features/train/screens/active_workout/exercise_head
 import 'package:icanbefitter/features/train/screens/active_workout/exercise_media_viewer.dart';
 import 'package:icanbefitter/features/train/screens/active_workout/screen.dart';
 import 'package:icanbefitter/features/train/services/chat_logged_exercises.dart';
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart';
 
 import 'card_harness.dart';
 
@@ -119,7 +120,10 @@ ActiveWorkoutData allLogged(ActiveWorkoutData b, {bool latched = true}) =>
       },
       elapsedSeconds: 4000,
       everythingLoggedOnce: latched,
-      logSeconds: {for (final e in b.exercises) e.name: 3120},
+      logSeconds: {
+        for (final e in b.exercises)
+          for (var s = 0; s < 3; s++) logSecondsKey(e.name, s): 3120,
+      },
     );
 
 class _CountingNotifier extends SeededNotifier {
@@ -415,6 +419,17 @@ void main() {
       expect(inPanel('9 sets · 4320 KG'), findsOneWidget);
       await unmountScreen(tester);
     });
+  });
+
+  testWidgets('an exercise removed while the panel is open: sets, kg and time '
+      'follow what is left', (tester) async {
+    final h = await openPanel(tester);
+    await tester.runAsync(() async => h.notifier.removeExercise(1));
+    await tester.pump();
+    expect(inPanel('3 sets · 1440 KG'), findsOneWidget);
+    expect(boxText(tester, 0), '16');
+    expect(boxText(tester, 1), '40');
+    await unmountScreen(tester);
   });
 
   testWidgets('UNDO within the first second: no panel, the fixed FINISH stays',

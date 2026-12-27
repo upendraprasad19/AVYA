@@ -223,6 +223,10 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
 
   /// No FINISH while a save runs; after a failed one it comes back.
   void _trackFinishSave(Future<void> save) {
+    if (!mounted) {
+      unawaited(save);
+      return;
+    }
     setState(() => _finishSaving = true);
     unawaited(save.whenComplete(() {
       if (mounted) setState(() => _finishSaving = false);
@@ -272,6 +276,10 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                   excluding: _keyboardForSetBox,
                   child: _finishPanelOpen
                       ? _FinishPanel(
+                          // Another list, another last LOG: a removed or
+                          // swapped exercise starts the boxes again.
+                          key: ValueKey(
+                              data.exercises.map((e) => e.name).join('|')),
                           data: data,
                           maxHeight: math.min(
                               MediaQuery.sizeOf(context).height * 0.5,

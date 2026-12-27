@@ -985,17 +985,25 @@ bool allExercisesLogged(ActiveWorkoutData data) {
 bool finishReady(ActiveWorkoutData data) =>
     allExercisesLogged(data) && data.hasSaveableSet;
 
-/// The duration FINISH starts from: while everything is logged, the time of
-/// the latest LOG among the exercises that are here and still logged (an
-/// undone LOG or a removed exercise does not count). Otherwise, or with no
-/// such time recorded, the timer.
+/// The key of [ActiveWorkoutData.logSeconds]: by exercise NAME, so a move
+/// needs no remap.
+String logSecondsKey(String exerciseName, int setIndex) =>
+    '$exerciseName#$setIndex';
+
+/// The duration the finish panel starts from: while everything is logged, the
+/// time of the latest LOG among the sets that are here and still logged (an
+/// undone or removed set, or a removed exercise, does not count). Otherwise,
+/// or with no such time recorded, the timer.
 int finishSeconds(ActiveWorkoutData data) {
   if (!finishReady(data)) return data.elapsedSeconds;
   int? last;
   for (var i = 0; i < data.exercises.length; i++) {
-    final at = data.logSeconds[data.exercises[i].name];
-    if (at == null || !hasCheckedRow(data, i)) continue;
-    if (last == null || at > last) last = at;
+    final numSets = int.tryParse(data.exercises[i].sets) ?? 3;
+    for (var s = 0; s < numSets; s++) {
+      if (!data.isSetChecked(i, s)) continue;
+      final at = data.logSeconds[logSecondsKey(data.exercises[i].name, s)];
+      if (at != null && (last == null || at > last)) last = at;
+    }
   }
   return last ?? data.elapsedSeconds;
 }
