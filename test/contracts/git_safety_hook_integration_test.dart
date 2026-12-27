@@ -229,6 +229,18 @@ void main() {
       expect(result.exitCode, 2);
     }, timeout: const Timeout(Duration(minutes: 3)));
 
+    // Code review of PR 708: an approved hatch in the same command used to end the hook before this check.
+    test('a raw gh pr merge is denied, also beside an approved --no-verify push (exit 2)', () async {
+      for (final c in [
+        'gh pr merge 5 --merge',
+        'FOUNDER_APPROVED_NO_VERIFY=1 git push --no-verify origin x; gh pr merge 5',
+      ]) {
+        final result = await runHook(payload(c));
+        expect(result.exitCode, 2, reason: c);
+        expect(result.stderr, contains('safe_pr_merge.sh'), reason: c);
+      }
+    }, timeout: const Timeout(Duration(minutes: 3)));
+
     // THE LEAK IS THE POINT OF THESE TWO (diagnose d81f3c).
     //
     // Both hatches are set by a HUMAN, in the shell, at exactly the moment they

@@ -32,7 +32,8 @@ lens_set: [L1, L2, L8, L21, L22, L23, L29, L34]
 agents_dispatched: 8
 findings_total: <count>
 findings_by_severity: { P0: N, P1: N, P2: N, false_alarm: N }
-verdict: pending  # → accepted | spawn_followup_batch | block_ship
+verdict: pending  # → accepted | spawn_followup_batch | block_ship (bare once accepted)
+reviewed_commit: <full sha the verdict covers>  # catastrophic tier: required for the merge, no comment on the line
 ---
 
 # Hermes Pass — <batch-name>

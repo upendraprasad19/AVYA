@@ -13,6 +13,10 @@
 // a PR that edits .github/ (CI configuration) unless --allow-workflow-change is passed
 // after reading that diff -- the green checks ran the PR's OWN workflow.
 //
+// Also refused (docs/plans/strict-tier-ci-first.md): a STRICT (blast-radius catastrophic) pull request whose accepted code
+// review and Hermes report do not cover the exact code, or whose live-backend run is not green. The base branch and the PR
+// head are fetched and judged by scripts/review_binding_lib.dart; whatever cannot be fetched or read is a refusal.
+//
 // Exit: 0 merged (state read back as MERGED, or --dry-run would merge) · 1 refused / could
 // not verify · 2 usage error, or `gh pr merge` exited 0 but the PR is not MERGED.
 //
@@ -20,12 +24,14 @@
 // on Windows: Process.run resolves gh.exe, not an extensionless script). The
 // shell wrapper never forwards it: scripts/safe_pr_merge.sh passes ONLY the PR
 // number, so the one sanctioned entry point cannot be pointed at a fake.
+// `--repo-dir` is test-only in the same way: the repository git runs in.
 // NOTE: dart_bin ("dart scripts/x.dart", not "dart run") -- `dart run` prepends
 // a "Running build hooks..." preamble to stdout.
 
 import 'dart:convert';
 import 'dart:io';
 
+import 'review_binding_lib.dart';
 import 'safe_pr_merge_lib.dart';
 
 class _Gh {
@@ -58,11 +64,28 @@ Map<String, dynamic>? _jsonObject(String? raw) {
   }
 }
 
+/// Fetches the base branch and the PR head, then judges the landing. The head is addressed by the sha the check-runs were
+/// read for, so a head that moved cannot be judged in its place.
+BindingResult _binding(Map<String, dynamic> pr, {required String number, required String sha, String? repoDir}) {
+  final base = pr['baseRefName'];
+  final branch = pr['headRefName'];
+  if (base is! String || branch is! String || !RegExp(r'^[\w./-]+$').hasMatch(base) || base.startsWith('-')) {
+    return const BindingResult(BindingWord.unreadable, reasons: ['the base or head branch of the PR is unknown']);
+  }
+  final git = reviewBindingGit(workingDirectory: repoDir);
+  final f = git(['fetch', '--quiet', 'origin', '+refs/heads/$base:refs/remotes/origin/$base', 'refs/pull/$number/head']);
+  if (f == null || f.exitCode != 0) {
+    return const BindingResult(BindingWord.unreadable, reasons: ['git fetch of the base branch and the PR head failed']);
+  }
+  return checkReviewBinding(git, base: 'refs/remotes/origin/$base', head: sha, branch: branch);
+}
+
 int _run(List<String> args) {
   String? pr;
   var dryRun = false;
   var allowWorkflowChange = false;
   var ghCmd = 'gh';
+  String? repoDir;
   for (var i = 0; i < args.length; i++) {
     final a = args[i];
     if (a == '--dry-run') {
@@ -71,6 +94,8 @@ int _run(List<String> args) {
       allowWorkflowChange = true;
     } else if (a == '--gh' && i + 1 < args.length) {
       ghCmd = args[++i];
+    } else if (a == '--repo-dir' && i + 1 < args.length) {
+      repoDir = args[++i];
     } else if (pr == null && RegExp(r'^[0-9]+$').hasMatch(a)) {
       pr = a;
     } else {
@@ -93,7 +118,7 @@ int _run(List<String> args) {
     return 1;
   }
 
-  const prFields = 'state,isDraft,headRefOid,mergeable,mergeStateStatus,baseRefName';
+  const prFields = 'state,isDraft,headRefOid,mergeable,mergeStateStatus,baseRefName,headRefName';
   final prObj = _jsonObject(gh.run(['pr', 'view', pr, '--json', prFields]).out);
   final sha = prObj?['headRefOid'];
   if (prObj == null || sha is! String || !RegExp(r'^[0-9a-f]{40}$').hasMatch(sha)) {
@@ -131,9 +156,14 @@ int _run(List<String> args) {
     stderr.writeln('safe_pr_merge: gh api (files) failed: ${filesOut.err.trim()}');
   }
 
+  final binding = _binding(prObj, number: pr, sha: sha, repoDir: repoDir);
+  stdout.writeln('safe_pr_merge: review binding: ${binding.word.word}${binding.tier == null ? '' : ' (${binding.tier})'}');
+  final extra = extraRequiredJobs(strict: binding.tier == strictTier, changedPaths: binding.paths);
+
   final decision = combine(
-      combine(evaluatePr(prAfter, checkedSha: sha), evaluateCheckRuns(runs)),
-      evaluateChangedFiles(files, allowWorkflowChange: allowWorkflowChange));
+      combine(combine(evaluatePr(prAfter, checkedSha: sha), evaluateCheckRuns(runs, extraRequired: extra)),
+          evaluateChangedFiles(files, allowWorkflowChange: allowWorkflowChange)),
+      evaluateBinding(binding));
   for (final w in decision.warnings) {
     stdout.writeln('safe_pr_merge: WARNING -- $w');
   }
@@ -142,7 +172,7 @@ int _run(List<String> args) {
     for (final r in decision.reasons) {
       stderr.writeln('  - $r');
     }
-    stderr.writeln('Wait for CI to finish green (gh pr checks $pr --watch), then re-run.');
+    stderr.writeln('Fix what is listed (for CI: gh pr checks $pr --watch), then re-run.');
     return 1;
   }
 

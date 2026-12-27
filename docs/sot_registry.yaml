@@ -17085,9 +17085,9 @@ concepts:
         semantic: pass-through
         fields_read: [paths, default_tier]
         notes: informational classifier; printed by the hooks and used by pre-push to decide the local full suite.
-      - file: scripts/check_plan_review_record_exists.dart
-        line_range: 127-144
-        method: _parseRules
+      - file: scripts/blast_radius_tier_lib.dart
+        line_range: 24-41
+        method: parseBlastRegistry
         semantic: pass-through
         fields_read: [paths, default_tier]
         notes: >
@@ -17096,6 +17096,8 @@ concepts:
           per run, at the pushed range's base AND at HEAD, and takes the max tier: a
           commit can no longer lower its own tier by relaxing a rule in the same change,
           nor escape one by landing content no rule covers yet.
+          Moved here from check_plan_review_record_exists.dart on 2026-12-27; scripts/review_binding_lib.dart (do the
+          accepted reviews of a catastrophic change cover the exact code?) reads the tier through the same function.
       - file: scripts/check_code_review_pass_exists.dart
         line_range: 39-56
         method: parseRules
@@ -19579,7 +19581,7 @@ concepts:
           defensive for FUTURE callers and is deliberately NOT claimed as
           mutation-proven.
       - file: scripts/safe_push.sh
-        line_range: 230-230
+        line_range: 293-293
         method: STARTED write
         semantic: git-dir-write
         notes: |
@@ -19629,7 +19631,7 @@ concepts:
       key — NOT reused directly for chat to avoid corrupting that key).
     writers:
       - file: supabase/functions/_shared/tool-loop.ts
-        line_range: 352
+        line_range: 355
         method: runToolLoop
         notes: the raw Gemini text this concept cleans on the client side.
     readers:
@@ -24314,6 +24316,11 @@ concepts:
         method: detectWriteClaim / logWriteClaimDetection / replayCtxOf
         semantic: log-only
         notes: Labels a reply; never changes it; never logs reply text or the user id.
+      - file: supabase/functions/_shared/plan_change_claim.ts
+        line_range: 1-9999
+        method: APP_LOG_TAGS / isAppTag / hasLogTag
+        semantic: which-tag-is-a-card (5e81c4)
+        notes: The six actions of PendingLogActionsNotifier (ai_coach_provider.dart); its test reads both. Any other tag brings no card.
     regression_test: test/contracts/coach_write_claim_wiring_test.dart
 
   - concept: coach_meal_ask_forced_tool
@@ -24332,7 +24339,7 @@ concepts:
       remaining budget of 50 to 3000 kcal read from the snapshot. runToolLoop
       passes it to Gemini on round 0 only and only for a tool the request
       offers (functionCallingConfig mode ANY with the one name); every other
-      request is AUTO. A forced attempt answered with a plain HTTP 400 is
+      request is AUTO, but for a plan tool the model named and did not call (5e81c4). A forced attempt answered with a plain HTTP 400 is
       re-sent once unforced; only an unforced success turns forcing off for the
       isolate. Kill switch DISABLE_SUGGEST_MEAL_FORCE (exactly "true"), removal
       OI-698. The server's own rule (the app has no suggestion list): registry
@@ -24350,7 +24357,7 @@ concepts:
         notes: Decided once per request, before the loop; suggest_meal_forced says what was asked.
       - file: supabase/functions/_shared/tool-loop.ts
         line_range: 1-9999
-        method: runToolLoop (forceFirstTool; round 0 only; the visible-list check)
+        method: runToolLoop (forceFirstTool on round 0, a plan call the model wrote out on the next, 5e81c4; the visible-list check)
         semantic: pass-through
         notes: Logs forced_first_tool=applied|not_applied (what was sent).
       - file: supabase/functions/_shared/gemini.ts

@@ -105,7 +105,7 @@ import {
 } from "../_shared/write_claim_prompt.ts";
 import { captainsLogAddendumFor, openSuggestionAddendumFor, withoutSilencedKeys } from "../_shared/captains_log_prompt.ts";
 import { withCrisisLine } from "../_shared/crisis_line.ts";
-import { answersWithoutTools, emergencyAddendumFor, withEmergencyLine } from "../_shared/emergency_line.ts";
+import { answersWithoutTools, emergencyAddendumFor, emergencyJustBefore, withEmergencyLine } from "../_shared/emergency_line.ts";
 import { forgetRule } from "../_shared/forget_rule.ts";
 import { healthAddendumFor, healthFirstOff, healthSaidBefore, tellsOfHealth, withDoctorLine, withHealthSaid, withHeldBack, withoutCardPointer } from "../_shared/health_first.ts";
 import { planClaimCheckOff } from "../_shared/plan_change_claim.ts";
@@ -1552,6 +1552,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         forceFirstTool: firstTool,
         // An emergency has no tool and no time for a second try.
         planClaimCheck: !withoutTools && !planClaimCheckOff(),
+        mayForceWrittenCall: !emergencyJustBefore(cappedHistory),
         withoutTools,
         // Scale 2c: the loop ends in time for the refund and the phone's 75 s.
         // Secret DISABLE_CHAT_TURN_LIMIT=true: no limit, as before.

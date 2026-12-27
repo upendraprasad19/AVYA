@@ -328,6 +328,20 @@ if [ -z "${_REC_CONTENT:-}" ] \
 fi
 # ---------------------------------------------------------------------------
 
+# STRICT CHANGES (docs/plans/strict-tier-ci-first.md) -- BLOCKING, unlike the two prechecks above. A catastrophic branch
+# merges only when its accepted code review and Hermes report cover its exact code; what cannot be judged is refused. The
+# branch is judged as git would merge it; extra arguments (-s, -X) can make another merge, and safe_push.sh judges the
+# merge commit itself before it leaves this machine. A strict branch that conflicts with main is synced in its own worktree first.
+_BIND_DART="dart"
+if [ -r "$REPO_ROOT/scripts/_dart_bin.sh" ] && sh -n "$REPO_ROOT/scripts/_dart_bin.sh" 2>/dev/null; then
+  . "$REPO_ROOT/scripts/_dart_bin.sh" || true
+  _BIND_DART="$(resolve_dart_bin 2>/dev/null || echo dart)"
+fi
+if ! "$_BIND_DART" "$REPO_ROOT/scripts/review_binding.dart" --base HEAD --head "$BRANCH" --branch "${BRANCH#origin/}" >&2; then
+  echo "[safe_merge] REFUSED: '$BRANCH' is a strict change without accepted reviews of its exact code, or that could not be judged (see above)." >&2
+  exit 1
+fi
+
 echo "[safe_merge] main is caught up with origin/main ($LOCAL_MAIN_SHA). Merging '$BRANCH'..."
 
 LOG="$(mktemp 2>/dev/null || echo "/tmp/safe_merge_$$.log")"
