@@ -222,6 +222,7 @@ void main() {
       final before = remoteTip('main');
       _run('git', ['checkout', '-q', '-b', 'feat'], repo.primary);
       commit(strictPath, 'unreviewed\n');
+      commit('main', 'a file of this name makes `feat:main` a name git can read\n');
       expect(push(['origin', 'feat']).exitCode, 0);
       for (final args in [
         ['origin', 'feat', 'HEAD:main'], ['origin', 'feat', '+feat:main'], ['origin', 'feat', 'feat:refs/heads/main'],
@@ -238,6 +239,8 @@ void main() {
     test('from main itself: a second refspec or an option in place of the remote never reaches main', () {
       final before = remoteTip('main');
       _run('git', ['branch', 'feat'], repo.primary);
+      // As in every ordinary clone: `origin` then also names a commit, so `--mirror origin` gets past "no such branch".
+      _run('git', ['remote', 'set-head', 'origin', 'main'], repo.primary);
       commit(strictPath, 'unreviewed\n');
       for (final args in [
         ['origin', 'feat', 'HEAD'], ['origin', 'feat', '@'], ['origin', 'feat', 'refs/heads/m*'], ['origin', 'feat', 'heads/main'],
@@ -267,13 +270,13 @@ void main() {
         final r = push(['origin', 'main']);
         expect(r.exitCode, 1, reason: '$how: ${r.stdout}${r.stderr}');
         expect(r.stderr.toString(), contains('another address'), reason: how);
-        expect(Process.runSync('git', ['rev-parse', 'main'], workingDirectory: other).stdout.toString().trim(), before, reason: how);
+        expect((_run('git', ['rev-parse', 'main'], other).stdout as String).trim(), before, reason: how);
       }
 
       _run('git', ['config', 'remote.origin.pushurl', other], repo.primary);
       refused('pushurl');
       _run('git', ['config', '--unset', 'remote.origin.pushurl'], repo.primary);
-      final url = Process.runSync('git', ['config', 'remote.origin.url'], workingDirectory: repo.primary).stdout.toString().trim();
+      final url = (_run('git', ['config', 'remote.origin.url'], repo.primary).stdout as String).trim();
       _run('git', ['config', 'url.$other.pushInsteadOf', url], repo.primary);
       refused('pushInsteadOf');
     });
@@ -313,6 +316,8 @@ void main() {
       expect(r.exitCode, 1);
       expect('${r.stderr}', contains("could not read 'main'"));
       expect(File('${repo.primary}/.git/.safe_push_result').readAsStringSync(), rec);
+      _run('git', ['checkout', '-q', '-b', 'develop'], repo.primary);
+      expect('${push(['origin', 'develop']).stderr}', contains("could not read 'develop'"));
     });
   });
 

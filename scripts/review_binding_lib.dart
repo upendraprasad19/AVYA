@@ -227,7 +227,6 @@ BindingResult checkReviewBinding(GitRun gitRun, {required String base, required 
     } else if (!recordBranchFieldMatches(record, branch)) {
       reasons.add('$recordPath does not name the branch "$branch"');
     } else {
-      final cited = <String>{};
       for (final (field, ref, dir, label) in const [
         ('bpass', 'bpass_review', 'docs/reviews/', 'code review'),
         ('hermes', 'hermes_report', 'docs/audit/', 'Hermes report'),
@@ -236,7 +235,8 @@ BindingResult checkReviewBinding(GitRun gitRun, {required String base, required 
         final path = _field(record, ref);
         if (accepted != 'accepted') {
           reasons.add('the $label is not accepted in $recordPath (`$field: accepted` is missing)');
-        } else if (path == null || !path.startsWith(dir) || path.contains('..') || !cited.add(path)) {
+        } else if (path == null || !path.startsWith(dir) || path.contains('..')) {
+          // Two folders, so one file can never be both reviews.
           reasons.add('$recordPath: `$ref:` must name its own file under $dir');
         } else {
           reasons.addAll(_judgeReview(git, path: path, label: label, m: m, h: h, landed: l, registries: registries));
