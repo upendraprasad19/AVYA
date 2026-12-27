@@ -13,6 +13,7 @@ paths:
   - "badge_service.dart"
   - "stat_snapshot_service.dart"
   - "swap_service.dart"
+  - "unfinished_workout_store.dart"
   - "subscription_service.dart"
   - "workout_schedule_read_service.dart"
   - "workout_schedule_write_service.dart"

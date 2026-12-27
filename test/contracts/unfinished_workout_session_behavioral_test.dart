@@ -327,9 +327,19 @@ void main() {
       n().ensureRunning();
       expect(n().isPaused, isFalse);
       expect(s().elapsedSeconds, 600);
+      at(fri, '19:41');
+      await Future<void>.delayed(const Duration(milliseconds: 1200));
+      expect(s().elapsedSeconds, 660, reason: 'one minute more, not 100');
       await n().completeWorkout();
       expect(dayStatus(fri), 'completed');
       expect(sets(fri, 'Test Bench'), hasLength(3));
+      // Counted from START, so a second COMPLETE finds the same rows whenever
+      // it is tapped.
+      expect(sets(fri, 'Test Bench').map((x) => x['logged_at_ms']), [
+        for (var i = 0; i < 3; i++)
+          ist(fri, '18:00').millisecondsSinceEpoch +
+              i * (WorkoutWriteService.kDedupWindowMs + 1000),
+      ]);
       expect(sets(fri, 'Test Row').map((x) => x['weight_kg']), [40, 40, 40]);
       expect(box().get(UnfinishedWorkoutStore.key), isNull);
     });
@@ -544,6 +554,19 @@ void main() {
         expect(WorkoutRepository.instance.currentStreak(), have);
       });
     }
+
+    test('an older missed day waits with the held one', () async {
+      await plan(thu);
+      await freezes(1);
+      trainLate();
+      at(sat, '00:05');
+      WorkoutRepository.instance.reckonStreakDecayAndPersist();
+      expect(stock(), 1);
+      at(sat, '00:20');
+      await n().completeWorkout();
+      await settled();
+      expect(stock(), 0);
+    });
 
     test('begun before midnight, no set yet: the day waits too', () async {
       await freezes(1);

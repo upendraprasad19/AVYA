@@ -199,6 +199,33 @@ void main() {
     expect(HiveService.instance.workoutBox.isEmpty, isTrue);
   });
 
+  test('sign-in and Hive disagree: a write is dropped, never thrown', () {
+    setTestClockTo(ist(sat, '00:05'));
+    UnfinishedWorkoutStore.write(draft());
+    final box = HiveService.instance.workoutBox;
+    final kept = box.get(UnfinishedWorkoutStore.key);
+    debugAuthUidResolverForTests = () => 'bbbbbbbb-bbbb-cccc-dddd-0000000000d2';
+    addTearDown(() => debugAuthUidResolverForTests = null);
+    expect(() => UnfinishedWorkoutStore.write(draft(sets: 9)), returnsNormally);
+    expect(UnfinishedWorkoutStore.read(), isNull);
+    expect(box.get(UnfinishedWorkoutStore.key), kept);
+  });
+
+  test('no open session: nothing goes into the box of whoever signs in next',
+      () async {
+    const uid = 'aaaaaaaa-bbbb-cccc-dddd-0000000000d1';
+    final name = HiveService.instance.workoutBox.name;
+    await HiveUserSession.closeAll();
+    final box = await Hive.openBox<dynamic>(name);
+    debugAuthUidResolverForTests = () => uid;
+    addTearDown(() async {
+      debugAuthUidResolverForTests = null;
+      await HiveUserSession.openForUser(uid);
+    });
+    UnfinishedWorkoutStore.write(draft());
+    expect(box.isEmpty, isTrue);
+  });
+
   test('the data export has no draft', () {
     setTestClockTo(ist(fri, '23:55'));
     UnfinishedWorkoutStore.write(draft());

@@ -197,11 +197,17 @@ class UnfinishedWorkoutStore {
       _guard(() => HiveService.instance.workoutBox.delete(k));
 
   /// In the root zone: nobody waits for these writes, and a caller's zone (a
-  /// fake clock) must not be able to stall the box.
+  /// fake clock) must not be able to stall the box. A box that refuses at once
+  /// (sign-in and Hive disagree) must not break the LOG tap either.
   static void _guard(Future<void> Function() write) {
-    unawaited(Zone.root.run(write).catchError((Object e, StackTrace st) {
-      unawaited(ErrorTelemetry.recordNonFatal(e, st,
-          reason: 'unfinished_workout_write'));
-    }));
+    Zone.root.run(() async {
+      try {
+        await write();
+      } catch (e, st) {
+        // Caught in here: an error does not cross from one zone to another.
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'unfinished_workout_write'));
+      }
+    });
   }
 }

@@ -18,6 +18,7 @@ paths:
   - "services/session_length.dart"
   - "services/superset_persist_logic.dart"
   - "services/swap_move_hint.dart"
+  - "services/unfinished_workout_codec.dart"
   - "widgets/readiness_sheet.dart"
   - "widgets/today_workout_card.dart"
 ---

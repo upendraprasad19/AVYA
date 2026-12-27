@@ -118,6 +118,8 @@ const _engine = <String>[
   // OI-674: asks the server for the freeze row and replaces the device's
   // cache with the answer (the restore merge sites call the same rule).
   '${_services}streak_settle.dart',
+  // 6f2d9a: heldDay() decides when the settle and the freeze writer may judge.
+  '${_services}unfinished_workout_store.dart',
   '${_services}day_swap/day_swap_rules.dart',
   // OI-348 P3: the rescue kill switch gates the freeze refund in
   // streak_progress_service.dart (settleRescueRefunds).
