@@ -419,9 +419,11 @@ void main() {
       n().addSet(0);
       n().recordSetValues(0, 3, const SetInputValues(weight: 60, reps: 8));
       n().logSets(0, {3});
+      n().recordSetValues(0, 1, const SetInputValues(weight: 60, reps: 10));
       await n().completeWorkout();
-      expect(sets(fri, 'Test Bench'), hasLength(4),
-          reason: 'three known, one new although its values are the same');
+      expect(sets(fri, 'Test Bench').map((x) => x['reps']), [8, 10, 8, 8],
+          reason: 'three known, one of them corrected, and one new although '
+              'its values are the same');
       expect(sets(fri, 'Test Row'), hasLength(3));
       expect(dayStatus(fri), 'completed');
     });
@@ -648,17 +650,21 @@ void main() {
           .status;
       int missed() =>
           WorkoutScheduleReadService.instance.lapseFacts().missedInPhase;
+      Object? adherenceMissed() =>
+          WorkoutRepository.instance.getWorkoutAdherence(days: 28)['missed'];
       // ignore: deprecated_member_use
       DaySwapRefusal? lock() => SwapService.instance.weekStates(fri)[4].lock;
       at(sat, '00:10');
       expect(friday(), CalendarDayStatus.planned);
       expect(c.read(calendarWeekProvider)[4].status, CalendarDayStatus.planned);
       expect(missed(), 0);
+      expect(adherenceMissed(), 0);
       expect(lock(), DaySwapRefusal.started);
       at(sat, '02:50');
       n().dropIfOver();
       expect(friday(), CalendarDayStatus.missed);
       expect(missed(), 1);
+      expect(adherenceMissed(), 1);
       expect(lock(), isNull);
     });
 

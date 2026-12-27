@@ -81,5 +81,5 @@ day is completed later, but Monday's credit is stamped first: a Sunday judged af
 streak breaks. So the whole settle waits, not only the day. No screen or coach line calls the day missed meanwhile, and
 it cannot be swapped away.
 
-**Residuals.** A value corrected after an app was killed inside COMPLETE is added beside the old one. A repeat-or-advance
+**Residuals.** A repeat-or-advance
 decision made on the last Sunday night may read that Sunday as not done. Not checked on a phone.

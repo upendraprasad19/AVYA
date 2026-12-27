@@ -276,12 +276,14 @@ class WorkoutRepository {
   /// OI-390 U2 — the one walk behind [getDayOfWeekCompletionStats] and
   /// [getWorkoutAdherence]: IST days 1..[days] before today (today itself only
   /// when [includeTodayIfCompleted] and it is completed), oldest first, minus
-  /// days before the anchor and days [classifyScheduleDay] excludes. Reads go
-  /// through `getScheduleForDate` (hides moved/dropped).
+  /// days before the anchor, days [classifyScheduleDay] excludes and a day whose
+  /// workout can still be finished. Reads go through `getScheduleForDate` (hides
+  /// moved/dropped).
   List<EligibleScheduleDay> _eligibleDaysBack(int days,
       {bool includeTodayIfCompleted = false}) {
     final now = nowWall();
     final anchorKey = _earliestUserAnchorKey();
+    final held = UnfinishedWorkoutStore.heldDay();
     final out = <EligibleScheduleDay>[];
     for (var i = includeTodayIfCompleted ? 0 : 1; i <= days; i++) {
       final t = now.subtract(Duration(days: i));
@@ -289,6 +291,7 @@ class WorkoutRepository {
       if (kind == ScheduleDayKind.excluded) continue;
       if (i == 0 && kind != ScheduleDayKind.completed) continue;
       final istDate = istDateStr(t);
+      if (istDate == held) continue;
       if (anchorKey != null && istDate.compareTo(anchorKey) < 0) continue;
       out.add((
         istDate: istDate,

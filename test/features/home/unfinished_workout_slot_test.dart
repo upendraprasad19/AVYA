@@ -240,48 +240,54 @@ void main() {
     await end(t);
   });
 
-  testWidgets('the real observer: back in the app, Friday is judged once',
-      (t) async {
-    setTestClockTo(ist(fri, '23:50'));
-    await pump(t);
-    const key = 'schedule_$fri';
-    final box = HiveService.instance.workoutBox;
-    unawaited(Zone.root.run(() => box.put(
-        key, {'date': fri, 'type': 'workout', 'status': 'planned'})));
-    unawaited(Zone.root.run(() => HiveService.instance.userBox.put('progress', {
-          'current_phase': 1,
-          'streak_freezes_available': 1,
-          'streak_freeze_used_dates': <String>[],
-          'streak_freezes_last_refill': '2026-05-25', // this Monday's is due
-          'streak_progress_version': 1,
-        })));
-    int stock() => UserRepository.instance
-        .getProgress()!['streak_freezes_available'] as int;
-    Object? credited() =>
-        UserRepository.instance.getProgress()!['streak_freezes_last_refill'];
-    SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-    HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
-    addTearDown(() {
-      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
-      HiveUserSession.debugCurrentUidResolverForTests = null;
+  // This Monday's freeze is still due, or was given already.
+  for (final stamp in ['2026-05-25', '2026-06-01']) {
+    testWidgets('the real observer: back in the app, Friday is judged ($stamp)',
+        (t) async {
+      setTestClockTo(ist(fri, '23:50'));
+      await pump(t);
+      const key = 'schedule_$fri';
+      final box = HiveService.instance.workoutBox;
+      unawaited(Zone.root.run(() => box.put(
+          key, {'date': fri, 'type': 'workout', 'status': 'planned'})));
+      unawaited(Zone.root.run(() => HiveService.instance.userBox.put('progress', {
+            'current_phase': 1,
+            'streak_freezes_available': 1,
+            'streak_freeze_used_dates': <String>[],
+            'streak_freezes_last_refill': stamp,
+            'streak_progress_version': 1,
+          })));
+      int stock() => UserRepository.instance
+          .getProgress()!['streak_freezes_available'] as int;
+      Object? credited() =>
+          UserRepository.instance.getProgress()!['streak_freezes_last_refill'];
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+      HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+      addTearDown(() {
+        SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+        HiveUserSession.debugCurrentUidResolverForTests = null;
+      });
+      final observer = DayRolloverObserver.instance..init(_ref);
+      await train(t);
+      setTestClockTo(ist(sat, '00:10'));
+      observer.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await t.pump();
+      expect(stock(), 1, reason: 'held');
+      expect(credited(), stamp, reason: 'held');
+      // The rollover of Saturday is done: only the return itself checks now.
+      unawaited(Zone.root.run(
+          () => HiveService.instance.configBox.put('last_known_date', sat)));
+      expect(card, findsOneWidget);
+      setTestClockTo(ist(sat, '02:50'));
+      observer.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      await t.pump();
+      expect(credited(), '2026-06-01');
+      expect(stock(), 0, reason: 'credited first, then Friday is paid');
+      expect(card, findsNothing);
+      unawaited(Zone.root.run(() => box.delete(key)));
+      await end(t);
     });
-    final observer = DayRolloverObserver.instance..init(_ref);
-    await train(t);
-    setTestClockTo(ist(sat, '00:10'));
-    observer.didChangeAppLifecycleState(AppLifecycleState.resumed);
-    await t.pump();
-    expect(stock(), 1, reason: 'held');
-    expect(credited(), '2026-05-25', reason: 'held');
-    expect(card, findsOneWidget);
-    setTestClockTo(ist(sat, '02:50'));
-    observer.didChangeAppLifecycleState(AppLifecycleState.resumed);
-    await t.pump();
-    expect(credited(), '2026-06-01');
-    expect(stock(), 0, reason: 'credited first, then Friday is paid');
-    expect(card, findsNothing);
-    unawaited(Zone.root.run(() => box.delete(key)));
-    await end(t);
-  });
+  }
 
   testWidgets('left open over midnight: the midnight check sets the end timer',
       (t) async {
