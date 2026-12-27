@@ -3317,6 +3317,62 @@ extension SyncServiceWorkout on SyncService {
     await _syncWorkoutPlan(userId);
   }
 
+  /// The plan of a new account, sent as soon as onboarding put its users row in
+  /// the cloud (diagnose 9b4e27): until then only the daily sweep sent it, which
+  /// a fresh device puts off for 24 hours. [owner] is the account that finished
+  /// onboarding; nothing is sent when another one is signed in by now.
+  Future<void> pushNewPlan(String? owner) async {
+    if (!SyncFlags.newPlanPushEnabled) return;
+    if (owner == null || ownerChangedSince(owner)) return;
+    await pushWorkoutPlanForSyncDomain();
+  }
+
+  /// Launch backstop: a phone that holds a plan the cloud has no row for sends
+  /// it. Asks the cloud only while this phone has no confirmed manifest (a
+  /// manifest is written by a confirmed plan-row push or a restore that got the
+  /// row), and sends only after a read that answered with no row: a failed or
+  /// skipped read must never let a new phone replace a real plan. Never throws.
+  Future<void> sendPlanIfCloudHasNone(String userId) async {
+    var asked = false;
+    try {
+      if (!SyncFlags.newPlanPushEnabled || SyncService.pausedForSimulation) return;
+      bool mine() =>
+          !ownerChangedSince(userId) &&
+          HiveUserSession.currentOwnerFullId == userId;
+      if (!mine()) return;
+      // The users row is not confirmed yet (the replay just above failed).
+      if (MigratedKey.read<bool>('pending_onboarding_sync') == true) return;
+      if (!UserRepository.instance.isOnboarded) return;
+      final workoutBox = _hive.workoutBox;
+      if (workoutBox.get('current_plan') == null) return;
+      if (SchedWeekRows.readManifest(workoutBox) != null) return;
+      // Null on no session or a dead token: the read would not be this user's.
+      if (await _supabase.ensureFreshToken() == null) return;
+      asked = true;
+      final rows = await _supabase.client
+          .from('user_workout_plan')
+          .select('user_id')
+          .eq('user_id', userId)
+          .limit(1);
+      asked = false;
+      if (rows.isNotEmpty || !mine()) return;
+      // The cloud has no row, so a stored "already sent" mark is wrong.
+      await workoutBox.delete(SyncSkipDomain.planRow.indexKey);
+      if (!mine()) return;
+      await _syncWorkoutPlan(userId);
+      if (mine() && SchedWeekRows.readManifest(workoutBox) != null) {
+        unawaited(ErrorTelemetry.logEvent('plan_backstop_sent'));
+      }
+    } catch (e, st) {
+      debugPrint('[SyncService.sendPlanIfCloudHasNone] $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'sync_plan_backstop'));
+      if (asked) {
+        unawaited(ErrorTelemetry.logEvent('plan_backstop_read_failed'));
+      }
+    }
+  }
+
   Future<void> restoreWorkoutPlanForSyncDomain() async {
     final userId = await _ensureSessionOpen();
     if (userId == null) return;

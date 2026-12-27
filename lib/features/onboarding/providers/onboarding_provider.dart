@@ -756,6 +756,21 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     unawaited(RestoreHealth.instance.firstReload());
   }
 
+  /// The most a plan send may hold back the first reload.
+  @visibleForTesting
+  static Duration planSendTimeout = const Duration(seconds: 20);
+
+  /// The new plan goes up first (9b4e27), then the reload reads it back.
+  static Future<void> _sendPlanThenReload(String? owner) async {
+    try {
+      await SyncService.instance.pushNewPlan(owner).timeout(planSendTimeout);
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'onboarding_plan_send'));
+    }
+    _firstReload(owner);
+  }
+
   /// Cloud catch-up after onboarding's LOCAL writes are durable. Fire-and-forget
   /// (Hive-first — diagnose a1f9c4) so I COMMIT navigation never blocks on
   /// a slow / stalled backend. ORDER MATTERS: the user_profile/users upsert
@@ -770,7 +785,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       owner = SupabaseService.instance.client.auth.currentUser?.id;
       await _syncOnboardingToSupabase(profile);
       await MigratedKey.delete('pending_onboarding_sync');
-      _firstReload(owner);
+      unawaited(_sendPlanThenReload(owner));
     } catch (syncErr) {
       // Visible in debug console for testing; not shown to the user.
       debugPrint('[Onboarding] Supabase sync failed: $syncErr — scheduling retry');
@@ -789,7 +804,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
           await _syncOnboardingToSupabase(profile);
           await MigratedKey.delete('pending_onboarding_sync');
           debugPrint('[Onboarding] Retry succeeded');
-          _firstReload(owner);
+          unawaited(_sendPlanThenReload(owner));
         } catch (e) {
           debugPrint('[Onboarding] Retry also failed: $e — '
               'pending_onboarding_sync flag left set; bootstrap will replay on next launch');

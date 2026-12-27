@@ -123,6 +123,9 @@ void main() {
         'pushWeightLogsForSyncDomain',
         'pushWorkoutLogsForSyncDomain',
         'pushWorkoutPlanForSyncDomain',
+        // 9b4e27: a new account's plan, at the end of onboarding and at launch.
+        'pushNewPlan',
+        'sendPlanIfCloudHasNone',
         'pushWorkoutTemplatesForSyncDomain',
         // Restore wrappers — one per domain.
         'restoreCoachInteractionsForSyncDomain',
