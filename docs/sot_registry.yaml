@@ -19526,7 +19526,7 @@ concepts:
           defensive for FUTURE callers and is deliberately NOT claimed as
           mutation-proven.
       - file: scripts/safe_push.sh
-        line_range: 287-287
+        line_range: 293-293
         method: STARTED write
         semantic: git-dir-write
         notes: |

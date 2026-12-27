@@ -234,7 +234,8 @@ _is_protected() {
   return 1
 }
 # Everything after the branch must be one of these options: any bare word is one more refspec (`HEAD`, `@` and
-# `refs/heads/m*` all reached main from a checkout of main), and so are --all, --mirror and --branches.
+# `refs/heads/m*` all reached main from a checkout of main), and so are --all, --mirror and --branches. No --delete: it
+# removed main itself, after which the next push counted as a repository's first one.
 case "$REMOTE" in -*) _refuse_push "'$REMOTE' is an option, not a remote" ;; esac
 case "$BRANCH" in *:*|+*) _refuse_push "'$BRANCH' is a refspec; name the branch" ;; esac
 _VALUE_NEXT=0
@@ -243,7 +244,7 @@ for _arg in "$@"; do
   case "$_arg" in
     -o|--push-option) _VALUE_NEXT=1 ;;
     --push-option=*|--force-with-lease|--force-with-lease=*|--force-if-includes|-f|--force) ;;
-    -u|--set-upstream|--tags|--follow-tags|--atomic|-d|--delete|-n|--dry-run) ;;
+    -u|--set-upstream|--tags|--follow-tags|--atomic|-n|--dry-run) ;;
     -q|--quiet|-v|--verbose|--progress|--porcelain|--no-verify) ;;
     *) _refuse_push "'$_arg' is not an option this wrapper passes on; push one named branch" ;;
   esac
@@ -252,6 +253,11 @@ if _is_protected "$BRANCH" || _is_protected "$REF"; then
   _DEST="${REF##*/}"
   if [ "$(git symbolic-ref --quiet HEAD)" != "refs/heads/$_DEST" ] || [ "$(git rev-parse HEAD)" != "$LOCAL_SHA" ]; then
     _refuse_push "check out '$_DEST' first: only its own tip is pushed to it"
+  fi
+  # The tip is read from the fetch address, so the push must go to that same single address (pushurl, pushInsteadOf).
+  _PUSH_URL="$(git remote get-url --push --all "$REMOTE" 2>/dev/null)" || _refuse_push "'$REMOTE' is not a named remote"
+  if [ "$_PUSH_URL" != "$(git remote get-url "$REMOTE")" ]; then
+    _refuse_push "$REMOTE pushes to another address than it fetches from"
   fi
   _TIP_LINE="$(git ls-remote "$REMOTE" "refs/heads/$_DEST")" || _refuse_push "could not read '$_DEST' on $REMOTE"
   _TIP="$(printf '%s' "$_TIP_LINE" | cut -f1)"

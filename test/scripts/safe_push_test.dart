@@ -250,6 +250,34 @@ void main() {
       }
     });
 
+    test('main is never deleted, and never pushed to an address the check did not read', () {
+      final before = remoteTip('main');
+      for (final flag in ['--delete', '-d']) {
+        final r = push(['origin', 'main', flag]);
+        expect(r.exitCode, 1, reason: '$flag: ${r.stdout}${r.stderr}');
+        expect(remoteTip('main'), before, reason: flag);
+      }
+      // A second repository whose main is behind. The fetch address is level with us, so only the address check can refuse.
+      final other = '${repo.remote}_other';
+      _run('git', ['clone', '-q', '--bare', repo.remote, other], repo.primary);
+      addTearDown(() => Directory(other).deleteSync(recursive: true));
+      commit(strictPath, 'unreviewed\n');
+      _run('git', ['push', '-q', repo.remote, 'main'], repo.primary);
+      void refused(String how) {
+        final r = push(['origin', 'main']);
+        expect(r.exitCode, 1, reason: '$how: ${r.stdout}${r.stderr}');
+        expect(r.stderr.toString(), contains('another address'), reason: how);
+        expect(Process.runSync('git', ['rev-parse', 'main'], workingDirectory: other).stdout.toString().trim(), before, reason: how);
+      }
+
+      _run('git', ['config', 'remote.origin.pushurl', other], repo.primary);
+      refused('pushurl');
+      _run('git', ['config', '--unset', 'remote.origin.pushurl'], repo.primary);
+      final url = Process.runSync('git', ['config', 'remote.origin.url'], workingDirectory: repo.primary).stdout.toString().trim();
+      _run('git', ['config', 'url.$other.pushInsteadOf', url], repo.primary);
+      refused('pushInsteadOf');
+    });
+
     test('the usual options still pass on a feature branch, also with a value that holds a colon', () {
       _run('git', ['config', 'receive.advertisePushOptions', 'true'], repo.remote);
       _run('git', ['checkout', '-q', '-b', 'feat'], repo.primary);
@@ -280,7 +308,6 @@ void main() {
     test('a remote that cannot be read: refused before the push, and no record of a failed push is written', () {
       commit('notes.txt', 'n\n');
       final rec = File('${repo.primary}/.git/.safe_push_result').readAsStringSync();
-      _run('git', ['remote', 'set-url', '--push', 'origin', _fileUri(repo.remote)], repo.primary);
       _run('git', ['remote', 'set-url', 'origin', _fileUri('${repo.remote}.gone')], repo.primary);
       final r = push(['origin', 'main']);
       expect(r.exitCode, 1);

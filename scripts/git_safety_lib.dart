@@ -188,7 +188,7 @@ bool commandHasNoVerifyFlag(String command) =>
 
 /// True if a statement a shell would really run invokes `gh ... pr ... merge` (docs/plans/strict-tier-ci-first.md): the raw
 /// merge skips every check of scripts/safe_pr_merge.sh. Reads EXECUTABLE statements, so the words inside a quoted commit
-/// message or a heredoc do not count. Only a statement that STARTS with `gh` is seen: not `gh api`, `bash -c`, a subshell, a
+/// message or a heredoc do not count. Only a statement that STARTS with `gh` is seen, in its first 2000 characters: not `gh api`, `bash -c`, a subshell, a
 /// loop body or `xargs` (stated limit; the gate on main reports such a merge afterwards).
 bool commandInvokesGhPrMerge(String command) {
   const flags = r'(?:\s+-\S+(?:\s+[^\s-]\S*)??)*';
