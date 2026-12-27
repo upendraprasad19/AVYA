@@ -63,4 +63,18 @@ void main() {
               'writer) — was device-local y/m/d');
     });
   });
+
+  // No test builds the whole Home screen, so its two lines are held here; what
+  // they do: health_reconnect_slot_test, today_workout_card_macro_column_test.
+  test('OI-776: Home asks for the lost sync and hands its note to every card', () {
+    final home = _strip(
+        File('lib/features/home/screens/home_screen.dart').readAsStringSync());
+    expect('const HealthReconnectSlot(),'.allMatches(home), hasLength(1));
+    expect(
+        home.replaceAll(RegExp(r'\s'), ''),
+        contains('finalstepsNote=stepsTileNote(steps:steps,syncOn:ref.watch('
+            'biometricProvider.select((b)=>b.isSyncEnabled)));'));
+    expect('TodayWorkoutCard('.allMatches(home).length,
+        'stepsNote: stepsNote,'.allMatches(home).length);
+  });
 }

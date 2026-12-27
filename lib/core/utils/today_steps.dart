@@ -9,6 +9,12 @@
 int todayStepsOf(Iterable<dynamic> healthValues, String todayStr) =>
     todayStepLogOf(healthValues, todayStr) ?? 0;
 
+/// Whether [steps] of today says something: while the step sync of this phone is
+/// off, 0 is "nobody counted" and not a day without a step (OI-776). Home's row
+/// then says CONNECT and the coach gets null.
+bool stepsAreKnown({required int steps, required bool syncOn}) =>
+    steps > 0 || syncOn;
+
 /// The same row as [todayStepsOf], or null when there is no `step_log` row
 /// for [todayStr] with a number of steps (the Profile tile's "no data").
 int? todayStepLogOf(Iterable<dynamic> healthValues, String todayStr) {

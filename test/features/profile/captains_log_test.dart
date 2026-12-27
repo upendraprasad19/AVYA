@@ -88,6 +88,11 @@ CaptainsLogEntry usual(Map<String, TopFoods> bySlot) =>
 List<String> lines(CaptainsLogEntry e) => captainsLogTextOf(e).lines;
 
 void main() {
+  test('the thousands mark, over a million too', () {
+    expect([0, 999, 8200, 12045, 2000000].map(CaptainsLogCopy.grouped),
+        ['0', '999', '8,200', '12,045', '2,000,000']);
+  });
+
   group('training days', () {
     test('under the bar', () {
       for (final c in [none, low]) {

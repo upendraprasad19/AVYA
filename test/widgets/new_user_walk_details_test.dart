@@ -168,7 +168,10 @@ void main() {
   testWidgets('the health sheet is as tall as its card', (tester) async {
     await openHealth(tester);
     final sheet = tester.getSize(find.byType(BottomSheet));
-    expect(sheet.height, lessThan(400), reason: 'the page is 600 high');
+    final card = tester.getSize(find.byType(BiometricSyncCard));
+    expect(sheet.height, lessThan(card.height + 60),
+        reason: 'as tall as its card, not as the screen');
+    expect(sheet.height, lessThan(600), reason: 'the page is 600 high');
   });
 
   testWidgets('with doubled text on a small phone the health sheet scrolls', (tester) async {
@@ -181,7 +184,7 @@ void main() {
     expect(tester.takeException(), isNull);
     final card = find.byType(BiometricSyncCard);
     final before = tester.getTopLeft(card).dy;
-    await tester.drag(card, const Offset(0, -200));
+    await tester.drag(find.text('HEALTH CONNECT'), const Offset(0, -200));
     await tester.pump();
     expect(tester.getTopLeft(card).dy, lessThan(before));
   });

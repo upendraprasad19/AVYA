@@ -38,7 +38,10 @@ import '../services/water_day.dart';
 import 'package:icanbefitter/features/nutrition/repositories/nutrition_repository.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
-    show calendarWeekProvider, restoreCompletedTickProvider;
+    show
+        calendarWeekProvider,
+        restoreCompletedTickProvider,
+        todayStepsProvider;
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
     show subscriptionInfoProvider, userProfileProvider;
@@ -1883,7 +1886,11 @@ final waterNumbersProvider = Provider<WaterNumbers>((ref) {
   // A raw box read throws there; serve the empty value, and the token
   // flipping back re-runs this with the real data.
   if (token == '<anon>') {
-    return (restMl: WaterTargetService.floorMl, ownMl: null);
+    return (
+      restMl: WaterTargetService.floorMl,
+      ownMl: null,
+      stepsFrom: WaterTargetService.stepsFromFor(null),
+    );
   }
   // c8e4f1: the fields the rule reads (WaterTargetService.computeFromProfile),
   // and a restore, which does not touch the profile provider.
@@ -1918,18 +1925,34 @@ bool? Function(String day) planDaysReader(Ref ref) {
   };
 }
 
+/// What today's steps add to the target, in ml (AS8a); 0 with the user's own
+/// target. It changes at a border only, not with every step.
+final waterStepsProvider = Provider<int>((ref) {
+  final numbers = ref.watch(waterNumbersProvider);
+  if (numbers.ownMl != null) return 0;
+  return ref.watch(
+      todayStepsProvider.select((s) => waterStepsMl(s, numbers.stepsFrom)));
+});
+
 /// Today's target, and whether today is a training day of the plan: null when
 /// it is neither that nor a rest day of it, or when the target is the user's
-/// own, the same on every day.
-final waterTodayProvider = Provider<({int ml, bool? training})>((ref) {
+/// own, the same on every day. `stepsMl` is what the steps put on top of it,
+/// less than [waterStepsProvider] says where the ceiling holds.
+final waterTodayProvider =
+    Provider<({int ml, bool? training, int stepsMl})>((ref) {
   final numbers = ref.watch(waterNumbersProvider);
   if (ref.watch(authUserIdTokenProvider) == '<anon>' || numbers.ownMl != null) {
-    return (ml: waterOn(numbers, null), training: null);
+    return (ml: waterOn(numbers, null, moreMl: 0), training: null, stepsMl: 0);
   }
   // Every workout write, plan change and midnight makes a new week.
   ref.watch(calendarWeekProvider);
   final training = planDaysReader(ref)(istTodayStr());
-  return (ml: waterOn(numbers, training), training: training);
+  final ml = waterOn(numbers, training, moreMl: ref.watch(waterStepsProvider));
+  return (
+    ml: ml,
+    training: training,
+    stepsMl: ml - waterOn(numbers, training, moreMl: 0),
+  );
 });
 
 final waterTargetProvider =

@@ -476,6 +476,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/home/providers/device_pr_flags_provider.dart': 1,
   'lib/features/home/providers/home_provider.dart': 19,
   'lib/features/home/providers/pr_series_provider.dart': 1,
+  'lib/features/home/widgets/health_reconnect_slot.dart': 3,
   'lib/features/home/widgets/home_weight_trend_card.dart': 1,
   'lib/features/nutrition/providers/diet_plan_provider.dart': 2,
   'lib/features/nutrition/providers/diet_serving_view_provider.dart': 1,
@@ -521,7 +522,8 @@ const _kTokenWatchSites = <String, int>{
   // Two providers, no box read (nothing to serve stale): no `_cases()` entry.
   'lib/features/profile/services/progress_photo_bytes.dart': 2,
   'lib/features/profile/providers/profile_completeness_provider.dart': 1,
-  'lib/features/profile/providers/profile_provider.dart': 6,
+  // The seventh is the owner of an "off" of the health sync (OI-776).
+  'lib/features/profile/providers/profile_provider.dart': 7,
   'lib/features/profile/providers/promotion_history_provider.dart': 1,
   'lib/features/profile/providers/referral_eligibility_provider.dart': 1,
   'lib/features/profile/providers/referral_summary_provider.dart': 6,
@@ -1169,18 +1171,28 @@ List<_Case> _cases() => <_Case>[
   _Case(
     'waterNumbersProvider (AS4b-1)',
     waterNumbersProvider,
-    isEmpty: (v) => v == (restMl: WaterTargetService.floorMl, ownMl: null),
+    isEmpty: (v) =>
+        v ==
+        (restMl: WaterTargetService.floorMl, ownMl: null, stepsFrom: 10000),
     seed: () =>
         HiveService.instance.userBox.put('water_target_override_ml', 3300),
     isSeeded: (v) => v is WaterNumbers && v.ownMl == 3300,
   ),
   _Case(
+    'waterStepsProvider (AS8a)',
+    waterStepsProvider,
+    isEmpty: (v) => v == 0,
+    seed: () => HiveService.instance.healthBox.put('step_$_today',
+        {'type': 'step_log', 'date': _today, 'steps': 11000}),
+    isSeeded: (v) => v == 300,
+  ),
+  _Case(
     'waterTodayProvider (AS4b-1)',
     waterTodayProvider,
-    isEmpty: (v) => v == (ml: WaterTargetService.floorMl, training: null),
+    isEmpty: (v) => v == (ml: WaterTargetService.floorMl, training: null, stepsMl: 0),
     seed: () => HiveService.instance.workoutBox.put('schedule_$_today',
         {'date': _today, 'type': 'workout', 'status': 'planned'}),
-    isSeeded: (v) => v == (ml: 3000, training: true),
+    isSeeded: (v) => v == (ml: 3000, training: true, stepsMl: 0),
   ),
   _Case(
     'weeklyReportDataProvider',

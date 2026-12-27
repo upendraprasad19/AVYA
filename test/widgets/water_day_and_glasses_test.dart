@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/home/widgets/water_quick_sheet.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/widgets/hydration_card.dart';
@@ -22,6 +23,14 @@ class _Drunk extends WaterIntakeNotifier {
   Future<void> addWater(int ml) async => state = state + ml;
 }
 
+class _Steps extends TodayStepsNotifier {
+  _Steps(this.count);
+  final int count;
+  @override
+  int build() => count;
+  void walk(int to) => state = to;
+}
+
 class _NoColour extends UrineColorNotifier {
   @override
   int build() => -1;
@@ -34,6 +43,8 @@ void main() {
     required int target,
     bool? training,
     int drunk = 0,
+    int steps = 0,
+    int stepsMl = 0,
   }) async {
     // Wide: the test font is far wider than the app's.
     tester.view.physicalSize = const Size(760, 1200);
@@ -43,7 +54,9 @@ void main() {
       ProviderScope(
         key: UniqueKey(),
         overrides: [
-          waterTodayProvider.overrideWithValue((ml: target, training: training)),
+          waterTodayProvider.overrideWithValue(
+              (ml: target, training: training, stepsMl: stepsMl)),
+          todayStepsProvider.overrideWith(() => _Steps(steps)),
           waterIntakeProvider.overrideWith(() => _Drunk(drunk)),
           urineColorProvider.overrideWith(_NoColour.new),
         ],
@@ -173,7 +186,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
-          waterTodayProvider.overrideWithValue((ml: 3500, training: true)),
+          waterTodayProvider.overrideWithValue((ml: 3500, training: true, stepsMl: 0)),
           waterIntakeProvider.overrideWith(() => _Drunk(0)),
         ],
         child: MaterialApp(
@@ -211,12 +224,37 @@ void main() {
       expect(find.text(training), findsNothing);
       await show(tester, child, target: 3000);
       expect(find.byKey(const Key('water_day_line')), findsNothing);
+      await show(tester, child,
+          target: 4700, training: false, steps: 25000, stepsMl: 300);
+      expect(find.textContaining('Rest day: 300 ml less than a training day.'),
+          findsOneWidget,
+          reason: 'a training day stops at 5,000');
+      const many = '12,400 steps today: 300 ml more.';
+      await show(tester, child, target: 3300, steps: 12400, stepsMl: 300);
+      expect(find.text(many), findsOneWidget);
+      await show(tester, child,
+          target: 3800, training: true, steps: 12400, stepsMl: 300);
+      expect(find.text('$training\n$many'), findsOneWidget);
+      await show(tester, child, target: 3000, steps: 9000);
+      expect(find.byKey(const Key('water_day_line')), findsNothing);
       expect(
         find.text('Hot days, pregnancy and breastfeeding need more.'),
         child is WaterQuickSheet ? findsOneWidget : findsNothing,
       );
     });
   }
+
+  testWidgets('the line counts on with the steps, between two borders too',
+      (tester) async {
+    await show(tester, const HydrationCard(),
+        target: 3300, steps: 10100, stepsMl: 300);
+    expect(find.text('10,100 steps today: 300 ml more.'), findsOneWidget);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(HydrationCard)));
+    (container.read(todayStepsProvider.notifier) as _Steps).walk(10900);
+    await tester.pump();
+    expect(find.text('10,900 steps today: 300 ml more.'), findsOneWidget);
+  });
 
   testWidgets(
       'large text on a 320-wide phone: the LOG WATER title stays inside the sheet (scale 1.3)',

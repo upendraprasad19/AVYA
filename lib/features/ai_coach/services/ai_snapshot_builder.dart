@@ -59,6 +59,7 @@ import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.da
 import 'package:icanbefitter/features/train/services/coach_day_completion.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
     show plannedRepsText;
+import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/swap_service.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_allowance.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
@@ -251,8 +252,8 @@ class AiSnapshotBuilder {
       'targets_are_default': targets.isFallback,
       'this_week_workouts': _getThisWeekWorkouts(),
       'today_nutrition': _getTodayNutrition(profile),
-      // N8: Home's step card rule.
-      'today_steps': todayStepsOf(_hive.healthBox.values, istTodayStr()),
+      // N8: Home's step card rule; null where Home says CONNECT.
+      'today_steps': _getTodaySteps(),
       'step_history_7d': _getStepHistory(days: 7),
       'latest_weight': _getLatestWeight(),
       'personal_records': _getPersonalRecords(),
@@ -913,6 +914,13 @@ class AiSnapshotBuilder {
           (d) => d.isToday && d.status == CalendarDayStatus.completed),
       'today_exercises': exerciseNames.take(5).toList(),
     };
+  }
+
+  int? _getTodaySteps() {
+    final steps = todayStepsOf(_hive.healthBox.values, istTodayStr());
+    return stepsAreKnown(steps: steps, syncOn: HealthSyncService.isEnabled())
+        ? steps
+        : null;
   }
 
   List<Map<String, dynamic>> _getStepHistory({int days = 7}) {
