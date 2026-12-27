@@ -3,10 +3,11 @@ branch: coach-rules-live
 date: 2026-12-27
 plan: docs/plans/coach-rules-live.md
 blast_radius: platform
-review_rounds: 2
+review_rounds: 3
 ground_truth_verified: true
-verdict: pending
-bpass: pending
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/ab9e00b9c-review.md
 ---
 
 # Plan-review record: the coach's rules after their first live check (OI-767, OI-775, OI-777)
@@ -47,3 +48,19 @@ Both found the same three things. The first draft's answer to two of them was a 
 | 9 | P3: ordinary answers read as claims | "Changing your plan mid-week is fine" is none now. A name with brackets in an explanation is still read as a call: nobody was seen to write one, and the card waits for APPLY. |
 | 10 | P3: an open tag swallowed what follows | It ends with its line. |
 | 11 | P3: documents | Corrected. |
+
+## Round 3 (narrow, on 9817da33d): 2 P2, 5 P3, nothing likely to fail on the emergency path
+
+| # | Finding | Answer |
+|---|---|---|
+| 1 | P2: a condition behind the call ("once you tell me", "but only if you ask") was not read, so an offer was forced | Read right behind the brackets; "say the word" and "I'd" before it are offers too. A condition further on ("see a doctor if it stays") is advice and changes nothing. |
+| 2 | P2: a line that begins with a call and goes on with advice went whole | Only the call and its brackets go; what stands behind them stays. |
+| 3 | P3: a hospital, 108 and 911 were not read as help | They are, and more units are none. |
+| 4 | P3: what the model writes beside a call it makes is not shown (as before) | Said in section 3. |
+| 5 | P3: an open tag took the help behind it on its line | It ends with its last bracket. |
+| 6 | P3: ten claims not read; two ordinary sentences read | Seven of the ten are read now. Not "I've gone ahead and swapped the lunges", "I've set up a lighter week for you" and "I switched your goal to maintenance": their words fit ordinary answers too well. The two ordinary ones stay: "not applied until you tap Apply" speaks of a card, and with none there the line under it is true. |
+| 7 | P3: four breaks no test finds | Each has its case; 22 more breaks, 93 in all, each red. |
+
+117 stored live answers read by the check before and after this round: the same ones are claims.
+
+Accepted by the author under the founder's delegation, every finding answered, CI on the exact commit before the merge.

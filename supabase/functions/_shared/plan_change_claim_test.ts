@@ -28,11 +28,14 @@ const CLAIMS = [
   "Your workout was adjusted to protect your knee.", "I've cut your sessions this week.", "I've set today's workout to light.",
   "I've cut the overhead work from your plan.",
   // Live, 2026-12-27, on the first version of this check.
+  "Tap the Apply button to confirm.", "Press APPLY on the card below.", "Let me adjust your workouts to avoid knee strain.", "I've dialed back the leg days this week.", "I dialled back your leg days.", "I've adapted your sessions around the shoulder.",
+  "I have made your leg days lighter.", "I've regenerated your plan block.",
   "I am adjusting your workouts, confirm it on your Home screen.", "I've updated your plan, confirm it on your Home screen.", "I've logged your water and updated your plan.", "Changing your plan now.", "Review the changes on your Train tab.", "I have flagged your profile for a knee injury.", "Acknowledged. I've updated your injury status: knee is clear, shoulder is the new point of failure.", "Review the updated plan in the Train tab.", "modify_workout_for_injury(knee)",
 ];
 const NONE = [
   "Tell me where it hurts and I will adjust your workouts.", "I can adjust your plan if you want.", "I have not changed your plan.", "Nothing in your plan has changed.", "You can swap exercises on the Train tab.", "Swap squats for leg press if it hurts.",
   "The app suggests increasing protein. The card is on your Home screen. Your call.", "Queued. Tap CONFIRM to log it.", "Your plan changes next week, in week 4.", "I am proud of your training this week.", "I've noted the shoulder pain.", "I've changed my mind about your diet.",
+  "Your plan is adapted to your goal.", "Let me explain your plan.", "Let me adjust your workouts if you tell me what hurts.", "I'll call modifyWorkoutForInjury(bodyPart: knee) once you tell me how bad it is.", "Say the word and I'll run swapExercise(old, new).", "For that I'd use swapExercise(from, to).", "It is swapExercise(from, to), but only if you ask.",
   "I've taken a look at your plan.", "I've pulled up your training history.", "I'm moving on to your plan for this week.", "I'm taking your sleep into account for the workout.", "I'm clearing up the confusion about your plan.", "I have taken your week into account.",
   "I've changed my mind about your schedule.", "I'm pulling your numbers: your week looks consistent.", "I've scaled back my expectations for your training.", "Yesterday I moved your leg day to Friday.", "Once your plan is updated, you will see it.", "If your plan is changed, tell me.",
   "I've reviewed your week.", "I'm looking at your plan.", "Your workout is done. Good work.", "You've made changes to your plan.", "I've taken note of your training days.", "Your plan was changed 2 days ago.",
@@ -199,6 +202,7 @@ Deno.test("the call is written in the second answer only: then it is forced, and
   assertEquals(late.calls.map(forced), [null, null, ["modifyWorkoutForInjury"]]);
   assertEquals([late.result.intents.length, late.result.text.startsWith("See a doctor.")], [1, true]);
   assertStringIncludes(late.result.text, "queued that below");
+  assertEquals(planCallWritten(late.result.text), null, "the call itself is not shown above its card");
   assertEquals((await run([okText(LIVE), okText(KNEE), injury])).result.text.startsWith(`${KNEE_TEXT}\n\nCopy that`), true, "without its tag");
   const never = await run([okText(KNEE), okText(KNEE), okText("not asked")], { maxRounds: 5 });
   assertEquals([never.calls.length, never.asked, never.result.text], [2, 1, `${KNEE_TEXT}\n\n${NOTHING_CHANGED_LINE}`]);
@@ -217,7 +221,7 @@ Deno.test("a real log's tag is kept, with no second try, and the line beside it 
   const said = `See a doctor. I have updated your plan. Queued. It logs in 5 seconds.\n${water}`;
   const { calls, result } = await run([okText(said)]);
   assertEquals([calls.length, result.text], [1, `${said}\n\n${NOTHING_CHANGED}`]);
-  for (const slips of ["I've logged your water and updated your plan.", "Your plan has been adjusted, review it.", "I've updated your plan, confirm it below."]) assert(claimsPlanChange(`${slips}\n${water}`), slips);
+  for (const slips of ["I've logged your water and updated your plan.", "Your plan has been adjusted, review it.", "I've updated your plan, confirm it below.", "I've removed squats from your workout, review it below.", "I've swapped the lunges in your workout, confirm below."]) assert(claimsPlanChange(`${slips}\n${water}`), slips);
   const both = await run([okText(`I am adjusting your plan.\n${tag("modifyWorkoutForInjury", { bodyPart: "knee" })}\n${water}`)]);
   assertEquals([both.calls.length, both.result.text], [1, `I am adjusting your plan.\n\n${water}\n\n${NOTHING_CHANGED}`], "the log beside a dead tag is not lost");
   for (const own of ["Queued. Tap CONFIRM to log it.", "Review the changes and tap CONFIRM.", "I've updated your workout, review it and tap CONFIRM."]) {
@@ -241,12 +245,20 @@ Deno.test("an answer that sends them for help is never sent back nor replaced by
   const { calls, result, asked } = await run([okText(help), injury]);
   assertEquals([calls.length, asked, result.intents.length], [1, 0, 0]);
   assertEquals(result.text, `Stop now and sit down. Call 112 if it is happening now, and see a doctor. I am adjusting your plan.\n\n${NOTHING_CHANGED_LINE}`);
-  assertEquals(["Call 112.", "This is an emergency.", "Get an ambulance.", "You did 112 kg.", "112 reps", "1120 steps", "See a doctor."].map(sendsForHelp), [true, true, true, false, false, false, false]);
+  assertEquals(["Call 112.", "This is an emergency.", "Get an ambulance.", "You did 112 kg.", "112 reps", "1120 steps", "See a doctor.",
+    "Go to the hospital now.", "Call 108.", "Go to casualty.", "Your pulse was 112 bpm.", "112 kcal", "2112 steps", "1.112 km", "Lift 108 kg."].map(sendsForHelp), [true, true, true, false, false, false, false, true, true, true, false, false, false, false, false]);
 });
 
 Deno.test("a call that is written out is not shown; a log's card alone backs nothing said before it", async () => {
   assertEquals(withoutWrittenCalls(`Understood.\n\n* ${WRITTEN}\n\nSee a doctor.`), "Understood.\n\nSee a doctor.");
   assertEquals(withoutWrittenCalls("print(default_api.swap_exercise(a='b'))\nRest."), "Rest.");
+  // What stands behind a call on its line is the answer.
+  for (const [line, rest] of [
+    ["`modifyWorkoutForInjury(bodyPart: knee)` Also see a doctor if it stays (more than a week).", "Also see a doctor if it stays (more than a week)."],
+    ["swapExercise(x) then call 112 now (please)", "then call 112 now (please)"],
+    ["modifyWorkoutForInjury(notes: 'the knee (left) hurts') Rest.", "Rest."],
+  ]) assertEquals(withoutWrittenCalls(line), rest);
+  assertEquals(withoutDeadTags('See a doctor. <ICBF_LOG>{"action":"modifyWorkoutForInjury","data":{"x":1}} Call 112 if it gets worse.'), "See a doctor.  Call 112 if it gets worse.");
   for (const stay of ["Squats (3 sets)", "Calling modifyWorkoutForInjury for the knee.", "- Leg press (machine)"]) assertEquals(withoutWrittenCalls(stay), stay);
   const twice = await run([okText(`Rest.\n${WRITTEN}`), okText(`Rest.\n${WRITTEN}`)]);
   assertEquals(twice.result.text, `Rest.\n\n${NOTHING_CHANGED_LINE}`);

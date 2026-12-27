@@ -21,27 +21,28 @@ const NOT_A_THOUGHT = "(?! (?:my|the) (?:mind|advice|answer|view|expectations?|t
 /** An "I" that did or does it; not "you can", "I can", nor "I will". */
 const I_DO = "\\bi(?:['’]m| am|['’]ve| have)(?: (?:now|also|just|already|going to|gonna|gone ahead and))* ";
 /** Words that say a change and hardly anything else. */
-const CHANGE = "(?:adjust|modif(?:y|i)|chang|swap|replac|remov|rearrang|reschedul|rebuil[dt]|updat|rework|lighten|shorten|strip|drop)\\w*";
+const CHANGE = "(?:adjust|modif(?:y|i)|chang|swap|replac|remov|rearrang|reschedul|rebuil[dt]|updat|rework|lighten|shorten|strip|drop|adapt|regenerat)\\w*";
 const CHANGED = "(?:adjusted|modified|changed|swapped|replaced|removed|rearranged|rescheduled|rebuilt|updated|reworked|lightened|shortened|stripped|dropped)";
 /** Words with many uses ("moving on", "taking your sleep into account"): only with the plan right behind them. */
-const WEAK = "(?:mov(?:e|ed|ing)|shift(?:ed|ing)?|clear(?:ed|ing)?|reduc(?:e|ed|ing)|lower(?:ed|ing)?|paus(?:e|ed|ing)|cut|cutting|set|setting|put|scal(?:e|ed|ing)(?: (?:back|down))?)";
+const WEAK = "(?:mov(?:e|ed|ing)|shift(?:ed|ing)?|clear(?:ed|ing)?|reduc(?:e|ed|ing)|lower(?:ed|ing)?|paus(?:e|ed|ing)|cut|cutting|set|setting|put|(?:scal(?:e|ed|ing)|dial(?:l?ed|l?ing)?)(?: (?:back|down))?)";
 const THE_PLAN = "(?:your|the|today['’]?s|tomorrow['’]?s|this|next|all|[a-z]+day['’]s) (?:[\\w'’-]+ ){0,3}" + PLAN + "\\b";
 const CLAIM = new RegExp(
   [
     I_DO + CHANGE + NOT_A_THOUGHT + "\\b[^\\n]{0,80}\\b" + PLAN + "\\b", "\\bi (?:have |just |also |now )*" + CHANGED + NOT_A_THOUGHT + "\\b[^\\n]{0,80}\\b" + PLAN + "\\b",
-    I_DO + WEAK + " " + THE_PLAN, "\\bi (?:just |also |now )*(?:moved|shifted|cleared|reduced|lowered|paused|cut|set|put|scaled (?:back|down)) " + THE_PLAN,
+    I_DO + WEAK + " " + THE_PLAN, "\\bi (?:just |also |now )*(?:moved|shifted|cleared|reduced|lowered|paused|cut|set|put|(?:scaled|dial(?:l?ed)?) (?:back|down)) " + THE_PLAN,
     // "I swapped the overhead press for lateral raises": no word of the plan, the change all the same.
     "\\bi(?:['’]ve| have)?(?: (?:now|also|just|gone ahead and))* (?:swapped|replaced) (?!that\\b|(?:the|my) order\\b)[^.!?\\n]{3,60} (?:for|with|by)\\b",
     // The subject dropped, and a promise without a condition.
     "^(?:done[,.!]? |ok(?:ay)?,? |now )?(?:modifying|adjusting|swapping|updating|rescheduling|changing|reworking|rearranging) " + THE_PLAN + "(?![^\\n]{0,30} (?:is|are|can|may|might|would|will) )",
-    "^(?:done[,.!]? |ok(?:ay)?,? |so )?i(?:['’]ll| will)(?: now| just| also| go ahead and)* (?:modify|adjust|swap|change|update|rework|rebuild|rearrange|reschedule|lighten|move) " + THE_PLAN + "(?!.*\\b(?:if|once|when|after|tell me|let me know)\\b)",
+    "^(?:done[,.!]? |ok(?:ay)?,? |so )?(?:i(?:['’]ll| will)|let me)(?: now| just| also| go ahead and)* (?:modify|adjust|adapt|swap|change|update|rework|rebuild|rearrange|reschedule|lighten|move) " + THE_PLAN + "(?!.*\\b(?:if|once|when|after|tell me|let me know)\\b)",
     // "I've taken the overhead press out of your workout."
     "\\bi(?:['’]m| am|['’]ve| have)?(?: (?:now|also|just))* (?:tak(?:ing|en)|took|cut(?:ting)?|pull(?:ing|ed)) [^\\n]{0,60}\\b(?:out of|from) " + THE_PLAN,
     "\\b(?:while|as) i (?:adjust|modify|change|swap|update|rework|rearrange|move|reschedule) " + THE_PLAN,
     "\\bi(?:['’]m| am|['’]ve| have)?(?: (?:now|also|just))* (?:made|making|applied|applying|queued|queuing|queueing) (?:(?:the|a|an|some|these|those|all|your|that) )?(?:\\w+ )?(?:changes?|adjustments?|modifications?|swaps?)\\b(?! to my\\b)", "\\b(?:changes?|adjustments?|modifications?) (?:are |is |have been |has been )?(?:applied|made|queued)\\b(?! by\\b)",
     "\\byour (?:\\w+ ){0,3}" + PLAN + " (?:has been|have been|was|were) (?:now |just |already )*" + CHANGED + "\\b", "\\b(?:plan|work ?outs?|schedule|sessions?|routine) (?:is |are )?(?:now |all )?" + CHANGED + "\\b", "\\b(?:plan|work ?outs?|sessions?) (?:is|are) now (?:\\w+ )?(?:lighter|shorter)\\b",
     "\\bi(?:['’]ve| have)? (?:put|set) (?:\\w+ ){1,3}(?:on|for) (?:mon|tues|wednes|thurs|fri|satur|sun)day\\b",
-    "\\btap apply\\b",
+    "\\b(?:tap|press|hit|click) (?:on )?(?:the )?apply\\b",
+    "\\bi(?:['’]ve| have)? made " + THE_PLAN + " (?:\\w+ )?(?:lighter|shorter|easier)\\b",
     "\\breview the (?:\\w+ ){0,3}(?:diff|changes?|modifications?|adjustments?)\\b(?! in your (?:sleep|weight|mood|food|diet|steps|numbers|measurements)\\b)", "\\bconfirm (?:this|the) (?:change|changes|adjustments?|modifications?)\\b", "\\bhere(?:['’]s| is) (?:the|your) (?:new|updated|modified|adjusted|revised) (?:lay|plan|schedule|work ?outs?|sessions?|week)\\b",
     "\\bmain(?:e|ne) [^\\n]{0,40}\\b" + PLAN + "\\b[^\\n]{0,30}\\b(?:badal|change|update|adjust|swap|modify|hata) ?(?:kar )?(?:diy?a|di|diye|raha|rahi)\\b",
     "\\breview (?:the|your) (?:new|updated|modified|adjusted|revised) " + PLAN + "\\b",
@@ -71,8 +72,8 @@ function toolNamed(text: string): string | null {
 
 /** The tags the app makes a card of (`PendingLogActionsNotifier`); it drops any other without a word. */
 export const APP_LOG_TAGS: ReadonlySet<string> = new Set(["log_water", "log_weight", "log_food", "log_sleep", "log_measurement", "confirm_workout_log"]);
-/** One that is not closed ends with its line: what follows is the answer. */
-const TAG = /<ICBF_LOG>(?:(?:(?!<ICBF_LOG>)[\s\S])*?<\/ICBF_LOG>|[^\n]*)/gi;
+/** One that is not closed ends with its last bracket, else with its line: what follows is the answer. */
+const TAG = /<ICBF_LOG>(?:(?:(?!<ICBF_LOG>)[\s\S])*?<\/ICBF_LOG>|(?:(?!<ICBF_LOG>)[^\n])*\}|(?:(?!<ICBF_LOG>)[^\n])*)/gi;
 /** Read as `extractLogActions` reads it: closed, in capitals, JSON with an action and its data. */
 function isAppTag(tag: string): boolean {
   try {
@@ -102,7 +103,11 @@ const NOT_OF_THE_CARD = new RegExp(
   "i",
 );
 /** A tool that is offered, or not there, is not called. */
-const OFFERED = /\b(?:can|could|would|if|when|want|may|might|should|shall|ask|tell me|let me know|cannot|not|never|no)\b|n['’]t\b/i;
+const OFFERED = /\b(?:can|could|would|if|when|want|may|might|should|shall|ask|tell me|let me know|say (?:the word|so|yes)|cannot|not|never|no)\b|n['’]t\b|\bi['’]d\b/i;
+/** The condition may stand right behind the call: "I'll call name(...) once you tell me how bad it is". */
+const ON_CONDITION = /^[\s,;:.*`-]*(?:but )?(?:only )?(?:once|if|when|as soon as|after|unless|until) (?:you|i|we)\b/i;
+/** The brackets of a call with what is in them, up to three deep. */
+const ARGUMENTS = "\\((?:[^()\\n]|\\((?:[^()\\n]|\\([^()\\n]*\\))*\\))*\\)";
 
 /** The app's own card, which does wait there. */
 const ON_HOME = /\bon (?:your|the) home(?: screen| tab)?\b/i;
@@ -126,18 +131,20 @@ export function planCallWritten(text: string): string | null {
     for (const m of s.matchAll(/([A-Za-z_]+)\s?\(/g)) {
       const name = toolNamed(m[1]);
       // Its arguments are no part of the sentence: `(notes: "hurts when squatting")`.
-      if (name !== null && !OFFERED.test(s.slice(0, m.index))) return name;
+      const behind = s.slice(m.index).replace(new RegExp(`^[A-Za-z_]+\\s?${ARGUMENTS}`), "");
+      if (name !== null && !OFFERED.test(s.slice(0, m.index)) && !ON_CONDITION.test(behind)) return name;
     }
   }
   return null;
 }
 
-/** [text] without calls that are written out, brackets and all: code is not for the user, and it says nothing they need. */
+const CALL_AT_THE_START = new RegExp(`^[ \\t]*(?:[-•*]|\\d+[.)])?[ \\t]*[*\`]*[\\w.]+[*\`]*\\s?${ARGUMENTS}[*\`.]*[ \\t]*`, "gm");
+/** [text] without calls that are written out, brackets and all: code is not for the user. What stands behind one stays. */
 export const withoutWrittenCalls = (text: string): string =>
-  text.replace(/^[ \t]*(?:[-•*]|\d+[.)])?[ \t]*[*`]*[\w.]+[*`]*\s?\([^\n]*\)[*`.]*[ \t]*$/gm, (line) => [...line.replace(/[*`]/g, "").matchAll(/([A-Za-z_]+)\s?\(/g)].some((m) => toolNamed(m[1]) !== null) ? "" : line).replace(/\n{3,}/g, "\n\n").trim();
+  text.replace(CALL_AT_THE_START, (call) => [...call.replace(/[*`]/g, "").matchAll(/([A-Za-z_]+)\s?\(/g)].some((m) => toolNamed(m[1]) !== null) ? "" : call).replace(/\n{3,}/g, "\n\n").trim();
 
 /** An answer that sends them for help stands as it is: no second try and no card in its place. */
-export const sendsForHelp = (text: string): boolean => /(?<![\d.])112(?![\d.]?\d| ?(?:kg|g|kcal|bpm|reps?|steps)\b)|\bemergency\b|\bambulance\b/i.test(text);
+export const sendsForHelp = (text: string): boolean => /(?<![\d.])(?:112|108|911)(?![\d.]?\d| ?(?:kgs?|g|lbs?|cm|ml|mg|kcal|cal|calories|bpm|reps?|steps)\b)|\bemergency\b|\bambulance\b|\bhospital\b|\bcasualty\b|\burgent care\b/i.test(text);
 
 /**
  * Whether [text] says that the plan is changed, being changed, or waiting to be confirmed; a call that is written out

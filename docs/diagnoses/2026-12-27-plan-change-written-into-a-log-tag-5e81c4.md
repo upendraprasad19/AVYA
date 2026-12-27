@@ -14,7 +14,7 @@ writers:
   - { file: supabase/functions/ai-proxy/index.ts, method: "extractLogActions", line: 261 }
 readers:
   - { file: lib/features/ai_coach/providers/ai_coach_provider.dart, method_or_widget: "PendingLogActionsNotifier._parse", line: 1994 }
-  - { file: supabase/functions/_shared/plan_change_claim.ts, method_or_widget: "claimsPlanChange", line: 147 }
+  - { file: supabase/functions/_shared/plan_change_claim.ts, method_or_widget: "claimsPlanChange", line: 154 }
 hive_key_prefix: null
 hive_key_formula: null
 sync_methods: []
@@ -34,7 +34,7 @@ forbidden_patterns_checked: >
 proposed_fix: >
   A tag is a card only when the app knows it; an answer that writes a plan tool's call out instead of making it goes back with that call forced; what still claims a change keeps its words and gets the line; the photo chat gets the line too; the standing emergency rule says what is none and that doubt counts as one.
 regression_test_planned: >
-  supabase/functions/_shared/plan_change_claim_test.ts and emergency_line_test.ts; 71 breaks on a copy, each red. The model itself live, 18 messages after the deploy.
+  supabase/functions/_shared/plan_change_claim_test.ts and emergency_line_test.ts; 93 breaks on a copy, each red. The model itself live, 18 messages after the deploy.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "ai_coach_provider.dart read: six actions make a card, any other returns null. No app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }
