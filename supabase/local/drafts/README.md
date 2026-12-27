@@ -9,4 +9,6 @@ A migration cannot be committed under `supabase/migrations/` before it is applie
 - After the live apply the commit that adds `supabase/migrations/NNN_<slug>.sql` (byte for byte the same, `cmp`) and the
   ledger entry also DELETES the draft. A draft left behind would undo a later version of the same function in CI;
   `test/contracts/restore_bundle_one_statement_test.dart` turns red for it.
+- A draft is graded like the migration it becomes: SECURITY DEFINER in it, or `rls`, `security_definer`, `pseudonymize` in its name, makes
+  the branch catastrophic from the first commit (`docs/plans/strict-tier-part2.md`).
 - Nothing is ever applied to the live project from this folder.

@@ -269,7 +269,11 @@ check_code_review_pass_exists.dart:
     - test/scripts/merge_scope_git_test.dart
     - test/scripts/merge_scope_git_fuzz_test.dart
     - test/contracts/review_gate_staged_content_not_working_tree_test.dart
+    - test/contracts/strict_commit_before_review_test.dart
   evidence: >
+    Changed 2026-12-27 (docs/plans/strict-tier-part2.md): a feature branch with reviewFirst=false may commit
+    before its review; each clause of that condition is broken once, results in
+    docs/plan-reviews/strict-tier-part2.md. Before that:
     Changed 2026-10-25 (landing C1 of the merge-conflict-treadmill plan, OI-413, diagnose d1264d): the gate
     now grades only what a branch sync adds beyond main (scripts/merge_scope_lib.dart), reads its staged
     paths with -z, --no-renames, --ignore-submodules=none and a strict UTF-8 decode, hashes the staged diff

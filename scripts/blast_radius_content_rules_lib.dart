@@ -23,11 +23,15 @@ import 'dart:io';
 
 /// A path is eligible for content scanning if it's a `.sql` file under
 /// `supabase/migrations/` (any depth — the `041_chunks/` sub-directory
-/// holds real migration content split into row-batch files).
+/// holds real migration content split into row-batch files), or the DRAFT of
+/// one: a draft is graded like the migration it becomes, from its first commit
+/// (docs/plans/strict-tier-part2.md U2b).
 bool isMigrationSqlPath(String path) {
   final normalized = path.replaceAll('\\', '/');
-  return normalized.startsWith('supabase/migrations/') &&
-      normalized.endsWith('.sql');
+  if (!normalized.endsWith('.sql')) return false;
+  return normalized.startsWith('supabase/migrations/') ||
+      normalized.startsWith('supabase/local/drafts/') ||
+      (normalized.startsWith('test/sql/') && normalized.endsWith('_draft.sql'));
 }
 
 /// Matches `SECURITY DEFINER` with arbitrary whitespace between the two

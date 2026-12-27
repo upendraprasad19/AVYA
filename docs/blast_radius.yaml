@@ -6,7 +6,8 @@
 # Each commit's max touched-path tier determines:
 #   - the auto-prepended `Blast-radius:` line in the commit body (via .githooks/prepare-commit-msg)
 #   - whether code-review B pass is required (account+)
-#   - whether code-review acceptance file is required (catastrophic only)
+#   - whether an accepted code review AND Hermes report must name the exact code before the merge (catastrophic only), and
+#     before the commit where the branch did not choose `reviewFirst false` (CLAUDE.md §4.12.8)
 #   - the per-fix discipline declared in `requires:` per tier
 #
 # Default tier for unmatched paths: `feature`.
@@ -104,6 +105,14 @@ paths:
   - { glob: "supabase/migrations/*rls*.sql", tier: catastrophic }
   - { glob: "supabase/migrations/*security_definer*.sql", tier: catastrophic }
   - { glob: "supabase/migrations/*subscriptions_rls*.sql", tier: catastrophic }
+  # The draft of a migration is graded like the migration it becomes (docs/plans/strict-tier-part2.md U2b; the content rule
+  # does the same). Under test/sql/ only `_draft.sql`: other scripts there have these words in their names.
+  - { glob: "supabase/local/drafts/*pseudonymize*.sql", tier: catastrophic }
+  - { glob: "supabase/local/drafts/*rls*.sql", tier: catastrophic }
+  - { glob: "supabase/local/drafts/*security_definer*.sql", tier: catastrophic }
+  - { glob: "test/sql/*pseudonymize*_draft.sql", tier: catastrophic }
+  - { glob: "test/sql/*rls*_draft.sql", tier: catastrophic }
+  - { glob: "test/sql/*security_definer*_draft.sql", tier: catastrophic }
   - { glob: "android/app/google-services.json", tier: catastrophic }
   - { glob: ".env*", tier: catastrophic }
 

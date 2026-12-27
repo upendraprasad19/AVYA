@@ -13,7 +13,7 @@ self-evolving: true
 ## 0. When to invoke
 
 - **Reminder-triggered** by `scripts/pre-commit.sh` — it PRINTS a `NOTE: blast-radius=<tier> (>=account) — run /code-review (B-pass)` nudge when the staged blast-radius is ≥ `account` (per `docs/blast_radius.yaml`). Git hooks **cannot invoke Claude skills**, so this is a printed reminder; run `/code-review` **manually** when you see it. (Corrected lean-workflow batch 2026-06-01 — the prior "auto-triggered" wording described behaviour the hook never had.)
-- **Required** for commits with blast-radius `catastrophic` (gate `check_code_review_pass_exists.dart` blocks without an `accepted` verdict)
+- **Required** for blast-radius `catastrophic`. The MERGE is refused without an `accepted` verdict that names the exact code (`reviewed_commit`, §1). On a branch with `reviewFirst false` it runs after `ci-green`, on the committed diff; everywhere else the gate `check_code_review_pass_exists.dart` still blocks the commit (CLAUDE.md §4.12.8)
   - **Branch sync (landing C1, OI-413).** While a merge of an ancestor of `origin/main` is pending, the gate grades only the staged paths whose index entry matches NEITHER HEAD's NOR `origin/main`'s: what main already holds, or the branch already holds, is not reviewed again. A review file is demanded only when a graded path reaches `catastrophic` (by its path or by `SECURITY DEFINER` content): a sync that adds nothing of its own needs none, and hand edits to feature-tier paths need none; when one is demanded it covers the graded paths only, and the file is still named for the hash of the FULL staged diff. Re-run `dart run scripts/check_code_review_pass_exists.dart` while the merge is pending to read the NOTE (it names the first 20 graded paths; a FAIL lists every one, and the pre-commit loop shows a gate's output only when the gate FAILS, so a passing run's NOTE is not shown). If the NOTE says "scoping not applied", the full staged list is graded, as before.
 - **Manual**: `/review` any time, including pre-push and pre-batch-finalization
 - **Skip**: commits with blast-radius `feature` (cost > value)
@@ -229,12 +229,13 @@ When invoked, this skill should:
    a sub-defect and its widened test were verified working-tree-only and never `git add`-ed;
    the reviewer caught it by resetting to `git show :<path>` content. Lens 10 is the
    reviewer-side half; this is the check that makes the author's "done" mean the index.
-   **Review CI (2026-11-11, CLAUDE.md §4.12.8):** below catastrophic tier the draft is COMMITTED and its full suite
+   **Review CI (2026-11-11, catastrophic tier too since 2026-12-27, CLAUDE.md §4.12.8):** the draft is COMMITTED and its full suite
    comes from CI (`sh scripts/land_pr.sh <pr> --ci-only` → `result: ci-green`; its `sweeps:` line says whether
    the plan-generator sweeps ran or were out of scope for the diff) before dispatch, so the reviewer reads
    the committed three-dot diff (`origin/main...HEAD`) of the head that went green; this index check then only
-   guards against uncommitted leftovers. A catastrophic diff is still reviewed STAGED (its commit is gated on that
-   review), with its pre-review full suite from `sh scripts/run_full_suite.sh`.
+   guards against uncommitted leftovers. Name the file after the reviewed head (`docs/reviews/<sha9>-review.md`) and skip
+   steps 1 and 3 below. Only a fix of an open security weakness (`reviewFirst true`) is reviewed STAGED, with its
+   pre-review full suite from `sh scripts/run_full_suite.sh`: nothing of it is pushed before the review.
 0b. **Refuse to dispatch on a stale base.** After `git fetch origin main`, run
    `git rev-list --left-right --count HEAD...origin/main`; if the right-hand number is non-zero, run
    `git diff --name-status $(git merge-base HEAD origin/main) origin/main` and intersect it with the
@@ -314,7 +315,7 @@ For each finding:
 - **false_alarm** — annotate `status: false_alarm` with reason. Helps tune the skill via self-evolution.
 - **spawn_followup_task** — emit a new task via `TaskCreate`; status becomes `spawned`.
 
-When ALL findings have non-`pending` status, founder sets `verdict: accepted` and the commit can proceed (for catastrophic; for account/platform the verdict is advisory).
+When ALL findings have non-`pending` status, founder sets `verdict: accepted` and the merge can proceed (catastrophic: with `reviewed_commit` in this file and in the Hermes report).
 
 ## 5. False-positive tracking (self-evolution)
 
