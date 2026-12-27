@@ -6,8 +6,10 @@ blast_radius: catastrophic
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
-hermes: pending
+bpass: accepted
+bpass_review: docs/reviews/e979fafc4ae2-review.md
+hermes: accepted
+hermes_report: docs/audit/2026-12-27-hermes-summary-taken-back.md
 ---
 
 # Plan-review record: the summary and what was taken back (OI-764)
@@ -40,3 +42,7 @@ hermes: pending
 ## The deep review (2026-12-27, two context-blind seats on the staged change after the full test run)
 
 `docs/audit/2026-12-27-hermes-summary-taken-back.md`: no fault in the code, 5 P2, 7 P3. Answered: the health line names lasting illnesses, their medicines and a pregnancy; a corrected detail is no way out for it; six more cases; the check is a gate of twelve accounts, not a table nobody would run; the plan says that the chat memory still holds the turn.
+
+## The code reviews (2026-12-27, a context-blind seat each)
+
+The first, on the draft the full local suite had passed (25,767 tests): 2 P2, 5 P3. The second, on the text after the deep review: 2 P2, 7 P3. All are answered in `docs/reviews/e979fafc4ae2-review.md`. After the second only its answers changed; nine breaks of the final text are red.
