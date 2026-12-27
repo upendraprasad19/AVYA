@@ -9554,11 +9554,11 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 **What.** After a missed workout is swapped into today (the missed-day rescue), the confirm sheet and the picker show "Your Streak Freeze is back." when a freeze spent on the missed day was returned (`day_swap_copy.dart:191`, shown from `swap_confirm_sheet.dart:191` and `swap_picker_sheet.dart:249` when `freezeRefunded` is true). Since OI-674 the server pays that refund: `StreakProgressService.settleRescueRefunds` only asks for a settle and returns 0 in server mode (`streak_progress_service.dart:163-166`), so `swap_service.dart:693` always passes `freezeRefunded: false`. The freeze does come back (the count on Profile rises after the answer); only the sentence is never shown. Found by the deep review of PR 508 (seat G); it predates that PR.
 
 **To do.** Decide where the sentence comes from in server mode: the settle answer's `refunded_now` arrives after the sheet has closed, so either the swap waits for that answer before it reports, or the sentence moves to a place that can react to the answer (the notice path `adoptServerRow` already has). Then a behavioural test with a server answer that refunds the rescued date. Related: a refund is silent everywhere in server mode (no text says a freeze came back).
-- **Decided**: the sentence moved to where the answer is taken in (`adoptServerRow`), and Home shows it once, for every refund of a loss that was told. Diagnose `9e41b6`, plan `docs/plans/badge-count-and-freeze-back.md`. The look on the phone stands on the founder's page.
+- **Decided**: the sentence moved to where the answer is taken in (`adoptServerRow`), and Home shows it once, for every refund that raises the stock. Diagnose `9e41b6`, plan `docs/plans/badge-count-and-freeze-back.md`. The look on the phone stands on the founder's page.
 
 ## OI-696 — Workout badges count completed days held on the device while the lifetime total (rank, morning push milestones) is a stored monotonic counter
 
-- **Status**: CLOSED 2026-12-28 (branch `badge-count-and-freeze-back`) — the badge reads the lifetime total
+- **Status**: CLOSED 2026-12-28 (branch `badge-count-and-freeze-back`) — the badge reads the lifetime total, or the days on the phone when they are more
 - **Verified**: never
 - **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b4`
 - **Surfaces**: `lib/core/services/badge_service.dart` (`checkAll`), `lib/features/train/services/workout_completion_bookkeeping.dart` (the count step), `supabase/functions/morning-alert/message.ts` (workout count moments)

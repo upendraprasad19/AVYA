@@ -39,7 +39,8 @@ String streakFreezeBackNotice(int count) =>
 
 /// The notice for the progress map `UserRepository.getProgress()` returns, or
 /// null when no freeze was just spent or given back. A spent one comes first:
-/// its text says how many are left now.
+/// its text says how many are left now. One given back is told only while a
+/// freeze is there.
 ///
 /// `remaining` is the LIVE `streak_freezes_available`, read at show time. The
 /// `streak_freeze_remaining_after_use` snapshot, written when the freeze was
@@ -51,7 +52,8 @@ String? streakFreezeNoticeFromProgress(Map<String, dynamic>? progress) {
   if (progress == null) return null;
   if (progress['streak_freeze_just_used'] != true) {
     final back = _wholeNumber(progress['streak_freeze_just_back_count']) ?? 0;
-    return back > 0 ? streakFreezeBackNotice(back) : null;
+    final stock = _wholeNumber(progress['streak_freezes_available']) ?? 0;
+    return back > 0 && stock > 0 ? streakFreezeBackNotice(back) : null;
   }
   final used = _wholeNumber(progress['streak_freeze_just_used_count']) ?? 1;
   final remaining = _wholeNumber(progress['streak_freezes_available']) ??

@@ -168,7 +168,7 @@ class BadgeService {
     // deleted workout or a phone that holds fewer days keeps no badge back. The completed days on this phone count when
     // they are more (the total is healed up to them at the next completion).
     final total = progress['total_workouts_done'];
-    final int totalWorkouts = math.max(total is num ? total.toInt() : 0,
+    final int totalWorkouts = math.max(total is num && total.isFinite ? total.toInt() : 0,
         WorkoutReadService.instance.completedWorkoutDayCount());
     // Phase 1 complete if user graduated to phase 2+
     final phase1Complete = currentPhase >= 2;

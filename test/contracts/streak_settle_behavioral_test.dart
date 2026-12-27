@@ -1649,9 +1649,21 @@ void main() {
         'streak_freeze_just_used_count': 1,
         'streak_freeze_just_back_count': double.infinity,
       });
-      StreakProgressService.instance.adoptServerRow(const {}, refundedNow: 3);
+      StreakProgressService.instance.adoptServerRow(
+          {'streak_freezes_available': 3, 'streak_freezes_used_dates': <String>[]}, refundedNow: 3);
       expect(prog()['streak_freeze_just_used'], false);
       expect(StreakProgressService.instance.takeFreezeNotice(), '2 Streak Freezes are back.');
+    });
+
+    test('C-B3 one that is gone again before Home looked is not told, then or later', () async {
+      await founderWeek();
+      Future<void> waiting(int stock) => HiveService.instance.userBox.put('progress',
+          {'streak_freezes_available': stock, 'streak_freeze_just_back_count': 1});
+      await waiting(0);
+      expect(StreakProgressService.instance.takeFreezeNotice(), isNull);
+      expect(prog()['streak_freeze_just_back_count'], 0);
+      await waiting(1);
+      expect(StreakProgressService.instance.takeFreezeNotice(), 'Your Streak Freeze is back.');
     });
 
     test('C-F same-length, different dates in used_dates still replace the cache (P31)', () async {

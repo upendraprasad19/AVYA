@@ -10,12 +10,12 @@ symptom: >
 concept: Two user-visible facts whose reader looks at another source than the rest of the app.
 sot_registry_entry: streak_freeze_notice
 writers:
-  - { file: lib/features/train/services/workout_completion_bookkeeping.dart, method: "afterCompletion (total_workouts_done)", line: 152 }
-  - { file: lib/core/services/streak_progress_service.dart, method: "adoptServerRow (streak_freeze_just_back_count)", line: 641 }
+  - { file: lib/features/train/services/workout_completion_bookkeeping.dart, method: "afterCompletion (total_workouts_done)", line: 154 }
+  - { file: lib/core/services/streak_progress_service.dart, method: "adoptServerRow (streak_freeze_just_back_count)", line: 645 }
 readers:
   - { file: lib/core/services/badge_service.dart, method_or_widget: "_checkAll", line: 147 }
   - { file: lib/core/services/streak_progress_service.dart, method_or_widget: "takeFreezeNotice", line: 260 }
-  - { file: lib/core/copy/streak_freeze_copy.dart, method_or_widget: "streakFreezeNoticeFromProgress", line: 50 }
+  - { file: lib/core/copy/streak_freeze_copy.dart, method_or_widget: "streakFreezeNoticeFromProgress", line: 51 }
   - { file: lib/features/home/screens/home_screen.dart, method_or_widget: "_checkStreakFreezeUsed", line: 271 }
 hive_key_prefix: "userBox progress (total_workouts_done, streak_freeze_just_back_count), configBox unlockedBadges, workoutBox wlog_ (read)"
 hive_key_formula: "one new local-only field in the progress map"
@@ -34,11 +34,11 @@ telemetry_op_types: none.
 forbidden_patterns_checked: >
   No second total: the badge reads the stored lifetime number the rank rule reads. No second clearer of the notice. The new field is not in any payload of the progress row (sync_profile.dart names its keys).
 proposed_fix: >
-  The badge takes the larger of the lifetime total and the completed days on this phone. The server's answer, when it gives back more than the notice still held, counts what came back; Home shows it once, where it shows a spent freeze.
+  The badge takes the larger of the lifetime total and the completed days on this phone. The server's answer, when it gives back more than the notice still held, counts what came back; Home shows it once, where it shows a spent freeze, also after a restart, and not when no freeze is left.
 regression_test_planned: >
-  test/contracts/badge_every_tile_can_be_earned_behavioral_test.dart (two tests), test/contracts/streak_settle_behavioral_test.dart (C-B, C-B2); 12 breaks in a copy, each red.
+  test/contracts/badge_every_tile_can_be_earned_behavioral_test.dart (two tests), test/contracts/streak_settle_behavioral_test.dart (C-B, C-B2, C-B3), test/contracts/streak_freeze_notice_copy_test.dart; 18 breaks in a copy, each red.
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "six files of lib/." }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "five files of lib/." }
   - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "real boxes in both tests; the field is cleared with the other three." }
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "none." }
   - { tier: 4, name: postgres_data, status: not_applicable, evidence: "none." }

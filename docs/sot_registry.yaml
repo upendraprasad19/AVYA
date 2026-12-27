@@ -7510,14 +7510,14 @@ concepts:
       re-purchase after lapse does not re-grant.
     writers:
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 446-475
+        line_range: 450-479
         method: grantFirstProFreezes
         notes: |
           Reads flag from progress map; no-op if already true. Sets
           streak_freezes_available = max(current, 3) then flag = true.
           Fire-and-forget syncFreezes() + telemetry.
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 486-518
+        line_range: 490-522
         method: resetToFreeCapOnLapse
         notes: |
           Clamps streak_freezes_available to 1 on lapse. Does NOT touch
@@ -7539,7 +7539,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 446-461
+        line_range: 450-465
         method: grantFirstProFreezes (idempotency check)
         semantic: pass-through
         fields_read: [streak_freezes_first_pro_grant_done]
@@ -7998,7 +7998,7 @@ concepts:
         method: _runAdvanceWith
         notes: calls resetFreezesAfterGap ONLY when commitPhaseAdvance returned true and the written window left >= 7 blank days (freezeResetGapDays); runGraduationPhaseAdvance does the same at ~943-948 (`runGraduationPhaseAdvance`).
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 530-551
+        line_range: 534-555
         method: resetFreezesAfterGap
         notes: writes ONLY streak_freezes_available (0) via updateProgress, then syncFreezes; flag and ledger untouched.
     reader_manifest_complete: false
@@ -9662,7 +9662,7 @@ concepts:
         semantic: transformed
         fields_read: [streakFreezeCap(isPro)]
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 344-419
+        line_range: 348-423
         method: refillIfNewWeek (cap)
         semantic: transformed
         fields_read: [streakFreezeCap(isPro)]
@@ -23125,7 +23125,7 @@ concepts:
       while the previous notice is still unshown.
     writers:
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 234-333
+        line_range: 234-337
         method: freezeNoticeCountAfterConsume / takeFreezeNotice / commitConsume
         notes: |
           takeFreezeNotice hands the notice out ONCE (reads it through
@@ -23133,10 +23133,14 @@ concepts:
           (via the pure freezeNoticeCountAfterConsume: carries the count of a still
           unshown notice over; absent or non-positive reads as 1; a debit naming no date
           counts one), the streak_freeze_remaining_after_use snapshot and
-          streak_freezes_available. The three notice keys are local-only: every progress
+          streak_freezes_available. The four notice keys are local-only: every progress
           payload builder names its keys (sync_profile.dart _buildUserProgressRpcParams).
           adoptServerRow writes them in server mode, and streak_freeze_just_back_count (OI-681, 9e41b6):
-          the freezes given back whose loss was already told.
+          the freezes given back that no waiting notice took up.
+      - file: lib/core/services/streak_progress_service.dart
+        line_range: 639-690
+        method: adoptServerRow
+        notes: server mode only; raises and lowers the used notice, raises streak_freeze_just_back_count.
       - file: lib/shared/repositories/user_repository.dart
         line_range: 1064-1081
         method: clearStreakFreezeNotice
@@ -23157,7 +23161,7 @@ concepts:
           call, so initTab plus the background-restore listener can never double-fire) and
           shows exactly it; reads none of the notice keys itself.
       - file: lib/core/copy/streak_freeze_copy.dart
-        line_range: 1-82
+        line_range: 1-84
         method: streakFreezeNoticeFromProgress
         semantic: aggregated
         fields_read: [streak_freeze_just_used, streak_freeze_just_used_count, streak_freeze_just_back_count, streak_freezes_available, streak_freeze_remaining_after_use]
@@ -23177,7 +23181,7 @@ concepts:
         line_range: 363-529
         method: _ensureOwnershipBeforeHome
         semantic: flag-check
-        fields_read: [streak_freeze_just_used, streak_freeze_just_back_count]
+        fields_read: [streak_freeze_just_used]
         notes: Cold-start clear of a notice a previous session never showed (calls the one clearer).
       - file: lib/features/profile/widgets/rank_service_record_sheet.dart
         line_range: 201-234

@@ -121,8 +121,12 @@ void main() {
         final d = '2026-11-${i.toString().padLeft(2, '0')}';
         await HiveService.instance.workoutBox.put('wlog_$d', {'type': 'workout_log', 'date': d});
       }
-      await HiveService.instance.userBox.put('progress', {'total_workouts_done': 9});
-      expect(BadgeService.instance.checkAll(), contains(BadgeId.workouts10));
+      // A stored value that is no number stops no other badge.
+      for (final bad in <Object?>[double.nan, 'many', null, 9]) {
+        await HiveService.instance.configBox.delete('unlockedBadges');
+        await HiveService.instance.userBox.put('progress', {'total_workouts_done': bad});
+        expect(BadgeService.instance.checkAll(), contains(BadgeId.workouts10), reason: '$bad');
+      }
     });
 
     test("Coach's Pet is for a message to the coach, not for signing up", () async {
