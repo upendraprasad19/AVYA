@@ -147,6 +147,8 @@ void main() {
         'lib/features/ai_coach/services/coach_log_for_turn.dart',
         // Home's word that a Progress Review can be written (AS6e-3b).
         'lib/features/profile/providers/progress_review_news_provider.dart',
+        // A new account's one reload after onboarding: not when it is back.
+        'lib/features/onboarding/providers/onboarding_provider.dart',
         // A weight from the health app (OI-713): not stored before the user's
         // own weigh-ins are back, so it never takes the place of one of them.
         'lib/core/services/imported_weigh_in.dart',

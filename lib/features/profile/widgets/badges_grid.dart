@@ -262,7 +262,7 @@ class _UnlockedBadgeCard extends StatelessWidget {
                 badge.name,
                 style: AppTypography.monoXs.copyWith(fontSize: 10, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
                 textAlign: TextAlign.center,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
               const SizedBox(height: 2),

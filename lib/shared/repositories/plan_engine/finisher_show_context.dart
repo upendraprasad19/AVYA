@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/utils/injury_vocab.dart';
 
 import '../user_repository.dart';
 import 'finisher_safety.dart';
@@ -13,19 +14,20 @@ class FinisherShowContextReader {
   const FinisherShowContextReader._();
 
   /// The profile's injuries. Total: a read failure (no user session, a corrupt box) or NO profile (a
-  /// device before its restore lands; B-pass seat A F1) gives `injured: true`, the safe side (only the bike finisher
-  /// can show). Generation does not use this.
+  /// device before its restore lands; B-pass seat A F1) reads as every injury, the safe side (only the bike finisher
+  /// and the warm-up moves that load nothing can show). Generation does not use this.
   static FinisherShowContext read() {
     try {
       final profile = UserRepository.instance.getProfile();
-      return FinisherShowContext(injured: profile == null || FinisherSafety.isInjured(profile['injuries']));
+      return FinisherShowContext(
+          profile == null ? InjuryVocab.canonicalTokens : FinisherSafety.injuriesOf(profile['injuries']));
     } catch (e, st) {
       // Once per process: this runs on every build, and a persistent failure must not flood telemetry.
       if (!_failureReported) {
         _failureReported = true;
         unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'finisher_show_context_read_failed'));
       }
-      return const FinisherShowContext(injured: true);
+      return const FinisherShowContext(InjuryVocab.canonicalTokens);
     }
   }
 

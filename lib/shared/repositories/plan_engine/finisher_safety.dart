@@ -10,8 +10,11 @@ class FinisherSafety {
   /// The one "injured" predicate (d78: the PROFILE is the only signal). True when the profile's injuries normalise
   /// to at least one canonical token, the engine's own `normalizedInjuries` test, so `['none']`, `'none'`, `[]` and
   /// free text no alias maps are NOT injured.
-  static bool isInjured(Object? profileInjuries) =>
-      InjuryVocab.normalize(InjuryVocab.fromProfile(profileInjuries)).isNotEmpty;
+  static bool isInjured(Object? profileInjuries) => injuriesOf(profileInjuries).isNotEmpty;
+
+  /// The canonical tokens of the profile's injuries, as the engine normalises them.
+  static Set<String> injuriesOf(Object? profileInjuries) =>
+      InjuryVocab.normalize(InjuryVocab.fromProfile(profileInjuries)).toSet();
 
   /// The finisher maps a screen shows for a stored [raw] finisher. No injury -> every map entry
   /// (non-map entries dropped). Injured -> [raw]'s maps only when there is at least one and EVERY item is
@@ -54,10 +57,14 @@ class FinisherSafety {
   static String minutesLabel(int seconds) => '${(seconds / 60).round()} MIN';
 }
 
-/// The input of [FinisherSafety.shownFinisherMaps] (`FinisherShowContextReader.read()`).
+/// What a stored day may show to this user (`FinisherShowContextReader.read()`): the input of
+/// [FinisherSafety.shownFinisherMaps] and of `WarmupCooldownSelector.shownDay`.
 class FinisherShowContext {
-  const FinisherShowContext({required this.injured});
+  const FinisherShowContext(this.injuries);
+
+  /// The profile's injuries as `InjuryVocab` tokens; every token when the profile could not be read.
+  final Set<String> injuries;
 
   /// [FinisherSafety.isInjured] of the profile.
-  final bool injured;
+  bool get injured => injuries.isNotEmpty;
 }

@@ -36,6 +36,7 @@ import '../utils/exercise_name_identity.dart';
 import '../utils/ist_date.dart';
 import '../../shared/repositories/plan_engine/finisher_safety.dart';
 import '../../shared/repositories/plan_engine/finisher_show_context.dart';
+import '../../shared/repositories/plan_engine/warmup_cooldown.dart';
 import '../../shared/repositories/plan_engine/session_budget.dart' show SessionBudget;
 import '../../shared/repositories/plan_engine/session_estimate.dart' show budgetedDaySeconds, fallbackExerciseListSeconds;
 import '../../shared/repositories/plan_engine/training_history_analyzer.dart';
@@ -1019,8 +1020,11 @@ class SwapService {
 
     final originalCount = exercises.length;
     // Unit 3C (OI-396, d79): the finisher the user sees counts in the day's time, and it is the first thing to go.
-    final shownFinisher = FinisherSafety.shownOfRow(scheduleMap, FinisherShowContextReader.read());
-    final originalEstimateSec = _estimateSeconds(scheduleMap, exercises, finisher: shownFinisher);
+    // OI-770: and so do only the warm-up and cool-down moves they see; the stored row keeps them all.
+    final showContext = FinisherShowContextReader.read();
+    final shownFinisher = FinisherSafety.shownOfRow(scheduleMap, showContext);
+    final shownDay = WarmupCooldownSelector.shownDay(scheduleMap, showContext.injuries);
+    final originalEstimateSec = _estimateSeconds(shownDay, exercises, finisher: shownFinisher);
     final originalMinutes = (originalEstimateSec / 60).ceil();
 
     if (originalMinutes <= targetMinutes) {
@@ -1055,7 +1059,7 @@ class SwapService {
     final droppedNames = <String>[];
     while (indexed.length > 2) {
       final estimateSec = _estimateSeconds(
-          scheduleMap, indexed.map((e) => e.entry).toList(growable: false),
+          shownDay, indexed.map((e) => e.entry).toList(growable: false),
           finisher: const []);
       if ((estimateSec / 60).ceil() <= targetMinutes) break;
       final dropped = indexed.removeLast();
@@ -1066,7 +1070,7 @@ class SwapService {
     }
 
     final keptEntries = indexed.map((e) => e.entry).toList(growable: false);
-    final keptEstimateSec = _estimateSeconds(scheduleMap, keptEntries, finisher: const []);
+    final keptEstimateSec = _estimateSeconds(shownDay, keptEntries, finisher: const []);
     final keptMinutes = (keptEstimateSec / 60).ceil();
     if (keptMinutes > targetMinutes) {
       throw ShortenDayException(

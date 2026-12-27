@@ -11,6 +11,7 @@ import 'log_food_modes/barcode_mode_body.dart';
 import 'log_food_modes/search_mode_body.dart';
 import '../providers/nutrition_provider.dart' show mealTypeProvider;
 import '../services/meal_slot_inference.dart' show inferMealSlot, mealSlotLabel;
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
 
 /// The five modes hosted by [LogFoodSheet]. AI is the default tab.
 enum LogFoodMode { ai, scan, cart, barcode, search }
@@ -104,6 +105,7 @@ class _LogFoodSheetState extends ConsumerState<LogFoodSheet> {
         ),
         child: Column(
           children: [
+            const SheetHandle(),
             _buildHeader(),
             _buildTabs(),
             const WardRule(margin: EdgeInsets.zero),
@@ -120,20 +122,11 @@ class _LogFoodSheetState extends ConsumerState<LogFoodSheet> {
     // actual write destination after open — B-pass finding, 2026-09-20.
     final currentSlot = ref.watch(mealTypeProvider);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 14, 12, 8),
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 8),
       child: Row(
         children: [
-          // Drag handle
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.line2,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
+          // As wide as the close button, so the title stands in the middle.
+          const SizedBox(width: kMinInteractiveDimension),
           Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,

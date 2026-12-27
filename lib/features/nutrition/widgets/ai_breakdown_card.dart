@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
@@ -505,7 +506,6 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
               color: color,
             ),
             decoration: InputDecoration(
-              border: InputBorder.none,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               isDense: true,
@@ -513,7 +513,7 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
               hintStyle: AppTypography.bodySm.copyWith(
                 color: AppColors.textDim,
               ),
-            ),
+            ).bare,
           ),
         ),
       ],

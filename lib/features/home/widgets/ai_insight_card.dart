@@ -20,12 +20,16 @@ class AiInsightCard extends StatelessWidget {
   final double proteinCurrent;
   final double proteinTarget;
 
+  /// The foods the user eats and their protein (`proteinCheatSheetOf`).
+  final String cheatSheet;
+
   const AiInsightCard({
     super.key,
     this.insight,
     this.userName = 'there',
     this.proteinCurrent = 0,
     this.proteinTarget = 184,
+    required this.cheatSheet,
   });
 
   @override
@@ -76,18 +80,15 @@ class AiInsightCard extends StatelessWidget {
                   letterSpacing: 0.3,
                   height: 1.6,
                 ),
-                children: const [
-                  TextSpan(
+                children: [
+                  const TextSpan(
                     text: 'PROTEIN CHEAT SHEET',
                     style: TextStyle(
                       color: AppColors.accent,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  TextSpan(
-                    text:
-                        ' \u00B7 3 eggs = 18g \u00B7 100g chicken = 31g \u00B7 1 scoop whey = 25g \u00B7 200g paneer = 36g',
-                  ),
+                  TextSpan(text: cheatSheet),
                 ],
               ),
             ),

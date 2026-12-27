@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
@@ -269,11 +270,10 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
                   hintStyle: AppTypography.body.copyWith(
                     color: AppColors.textMute,
                   ),
-                  border: InputBorder.none,
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                   isDense: true,
-                ),
+                ).bare,
               ),
             ),
           ),

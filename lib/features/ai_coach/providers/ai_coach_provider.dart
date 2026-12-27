@@ -739,7 +739,9 @@ class MessageLimitNotifier extends Notifier<int> {
 
   /// Removes `msg_count_*` keys older than 7 IST days. Call fire-and-forget
   /// on app launch — non-blocking, safe to fail silently.
+  /// Nobody signed in: there is no box to tidy.
   static Future<void> pruneOld() async {
+    if (HiveUserSession.currentOwnerFullId == null) return;
     final box = HiveService.instance.userBox;
     final today = DateTime.parse(istDateStr(DateTime.now()));
     final cutoff = today.subtract(const Duration(days: 7));

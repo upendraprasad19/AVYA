@@ -13,6 +13,10 @@ class ReferralCopy {
       'after their first payment (30 for the yearly plan), unless they cancel '
       'in that week.';
 
+  /// Profile's row that opens the invite sheet.
+  static const String inviteRowSubtitle =
+      'Your friend gets 7 days of PRO free';
+
   /// The disclosure line next to EVERY code-entry surface (the friend side).
   static const String friendDisclosure =
       'The friend who shared this code can see how many of their friends '
