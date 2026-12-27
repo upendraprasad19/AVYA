@@ -118,6 +118,8 @@ const _engine = <String>[
   // OI-674: asks the server for the freeze row and replaces the device's
   // cache with the answer (the restore merge sites call the same rule).
   '${_services}streak_settle.dart',
+  // 6f2d9a: heldDay() decides when the settle and the freeze writer may judge.
+  '${_services}unfinished_workout_store.dart',
   '${_services}day_swap/day_swap_rules.dart',
   // OI-348 P3: the rescue kill switch gates the freeze refund in
   // streak_progress_service.dart (settleRescueRefunds).
@@ -210,6 +212,13 @@ const _declined = <String, String>{
       'tags, the five keys) would become a full pipeline run. If the engine '
       'ever normalises or rewrites diet_preference through this file, it '
       'stops being declined-eligible',
+  // --- lib/core/services/ ---
+  'lib/core/services/write_result.dart':
+      'the result and set types of the write services: '
+      'unfinished_workout_store.dart (engine file, heldDay) reads one name '
+      'from it, WriteSource.activeWorkout.code, to see that a set was saved by '
+      'the workout screen. Nothing in it decides a push, a merge or a judged '
+      'day',
   // --- lib/core/utils/ ---
   'lib/core/utils/bmr_calculator.dart':
       'the calorie formula: burn_correction_rule.dart (engine file, the burn '

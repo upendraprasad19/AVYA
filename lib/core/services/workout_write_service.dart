@@ -168,6 +168,11 @@ class WorkoutWriteService {
     /// of them (OI-759); for a name nobody knows only `cardio` and `distance`
     /// count. The library's type stands above it.
     String? loggingTypeHint,
+    /// The sets carry times that a repeated save gives again, so the time names
+    /// the set (6f2d9a): one stored at the SAME time is replaced, any other
+    /// stays. The 60 s window would drop an equal set that the coach logged just
+    /// before, and would keep a corrected set beside its old values.
+    bool exactTimes = false,
   }) async {
     // OI-751: every door of this service stores text the database takes, and
     // cleans it before a key, a lock or a check sees it.
@@ -260,14 +265,22 @@ class WorkoutWriteService {
 
       final List<ExerciseSet> cleanedSets;
       if (existingMap != null) {
-        final List<ExerciseSet> additions = [];
-        for (final candidate in cleanIncoming) {
-          // Dedup against existing sets (60s window).
-          final isDup = cleanExisting.any((existing) =>
-              candidate.isDuplicateWithin(existing, windowMs: kDedupWindowMs));
-          if (!isDup) additions.add(candidate);
+        if (exactTimes) {
+          final again = {for (final s in cleanIncoming) s.loggedAtMs};
+          cleanedSets = [
+            ...cleanExisting.where((s) => !again.contains(s.loggedAtMs)),
+            ...cleanIncoming,
+          ];
+        } else {
+          final List<ExerciseSet> additions = [];
+          for (final candidate in cleanIncoming) {
+            // Dedup against existing sets (60s window).
+            final isDup = cleanExisting.any((existing) => candidate
+                .isDuplicateWithin(existing, windowMs: kDedupWindowMs));
+            if (!isDup) additions.add(candidate);
+          }
+          cleanedSets = [...cleanExisting, ...additions];
         }
-        cleanedSets = [...cleanExisting, ...additions];
       } else {
         cleanedSets = cleanIncoming;
       }

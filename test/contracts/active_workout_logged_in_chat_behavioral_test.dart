@@ -1026,27 +1026,33 @@ void main() {
       expect(s.liveVolumeKg, 500);
     });
 
-    test('R7: a session crossing 00:00 IST: snapshot for D, introduced-name '
-        'read for D+1; new sets save to D+1; nothing written twice', () async {
+    test('R7: a session crossing 00:00 IST belongs to the day it started: the '
+        'chat reads and the new sets are that day\'s; nothing written twice',
+        () async {
       final d = istTodayStr();
       final d1 = istDateStr(DateTime.now().add(const Duration(days: 1)));
       await coachLog('X', [set_(60, 8)], ist: d);
-      await coachLog('Y', [set_(40, 8)], ist: d1);
+      await coachLog('Y', [set_(40, 8)], ist: d);
+      await coachLog('Z', [set_(40, 8)], ist: d1);
+      setTestClockTo(DateTime.parse('${d}T23:50:00+05:30'));
       final c = started([ex('X'), ex('A')]);
       expect(c.read(activeWorkoutProvider).isChatLoggedDone(0), isTrue);
-      setTestClockTo(DateTime.now().add(const Duration(days: 1)));
+      setTestClockTo(DateTime.parse('${d1}T00:20:00+05:30'));
       final n = c.read(activeWorkoutProvider.notifier);
+      n.swapExercise(1, ex('Z'));
+      expect(c.read(activeWorkoutProvider).isChatLoggedDone(1), isFalse,
+          reason: 'logged for the next day');
       n.swapExercise(1, ex('Y'));
       expect(c.read(activeWorkoutProvider).isChatLoggedDone(1), isTrue);
       n.addExercise(ex('B'));
       n.logSets(2, {0});
       n.recordSetValues(2, 0, const SetInputValues(weight: 30, reps: 10));
       final xBefore = storedRow('X', ist: d);
-      final yBefore = storedRow('Y', ist: d1);
+      final yBefore = storedRow('Y', ist: d);
       await n.completeWorkout();
       expect(storedRow('X', ist: d), xBefore);
-      expect(storedRow('Y', ist: d1), yBefore);
-      expect((storedRow('B', ist: d1)['sets'] as List).length, 1);
+      expect(storedRow('Y', ist: d), yBefore);
+      expect((storedRow('B', ist: d)['sets'] as List).length, 1);
     });
 
     test('R8: an identical real set within 60 s of the chat log is dropped by '

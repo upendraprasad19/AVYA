@@ -18,6 +18,7 @@ import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/swap_service.dart' show SwapService;
 import 'package:icanbefitter/core/services/template_names.dart';
+import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/custom_food_rules.dart' show utcInstantStamp;
 import 'package:icanbefitter/core/services/write_result.dart';
@@ -56,6 +57,7 @@ import '../services/coach_day_completion.dart';
 import '../services/log_exercise_flags.dart';
 import '../services/past_week_days.dart';
 import '../services/session_changes.dart';
+import '../services/unfinished_workout_codec.dart';
 import '../services/exercise_pr_flags.dart';
 import '../services/finish_pr_lines.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -847,7 +849,31 @@ DateTime resolveSessionDate({
   required DateTime? planStart,
   required int? holdOrdinal,
   required DateTime workoutDate,
+  bool countStartedWeek = false,
 }) {
+  // A workout begun on Sunday and finished on Monday belongs to Sunday's week,
+  // whatever the plan's week number or phase is by now: count that calendar
+  // week by its dates. Active Workout only ([countStartedWeek]); a coach log
+  // for an old week still earns no credit.
+  if (countStartedWeek &&
+      calendarWeekKey(workoutDate) < calendarWeekKey(istDateOf(nowWall()))) {
+    final day = DateTime(workoutDate.year, workoutDate.month, workoutDate.day);
+    final monday = readSvc.normalizeToMonday(day);
+    final rows = [
+      for (var i = 0; i < 7; i++)
+        readSvc.getScheduleForDate(
+            DateTime(monday.year, monday.month, monday.day + i)),
+    ].whereType<Map<String, dynamic>>().where((r) => isTrainingDayType(r['type']));
+    return (
+      streakWeekId: 0,
+      weekKey: calendarWeekKey(workoutDate),
+      weekIsCurrent: true,
+      weekStartDate: monday,
+      planned: rows.length,
+      completedCount: rows.where((r) => r['status'] == 'completed').length,
+    );
+  }
+
   // The INJECTED ordinal only says "holding or not" (null for a non-holder,
   // from holdStatusProvider). The ordinal that actually drives the
   // COUNTS is re-derived from workoutDate, because the two can disagree:
@@ -1669,6 +1695,12 @@ class ActiveWorkoutData {
   /// copyWith.
   final Map<String, int> logSeconds;
 
+  /// When the last set was logged (START, before the first one). Moved only by
+  /// the notifier's `state` setter when the number of checked sets grows. It
+  /// decides how long an unfinished workout lives after midnight
+  /// (`unfinishedWorkoutLives`). Null: not begun by START.
+  final DateTime? lastSetAt;
+
   const ActiveWorkoutData({
     this.workoutDay,
     this.exercises = const [],
@@ -1693,6 +1725,7 @@ class ActiveWorkoutData {
     this.lastBeforeSave = const {},
     this.everythingLoggedOnce = false,
     this.logSeconds = const {},
+    this.lastSetAt,
   });
 
   ActiveWorkoutData copyWith({
@@ -1715,6 +1748,7 @@ class ActiveWorkoutData {
     Map<String, LastPerformanceData>? lastBeforeSave,
     bool? everythingLoggedOnce,
     Map<String, int>? logSeconds,
+    DateTime? lastSetAt,
   }) {
     return ActiveWorkoutData(
       workoutDay: workoutDay ?? this.workoutDay,
@@ -1744,6 +1778,7 @@ class ActiveWorkoutData {
       lastBeforeSave: lastBeforeSave ?? this.lastBeforeSave,
       everythingLoggedOnce: everythingLoggedOnce ?? this.everythingLoggedOnce,
       logSeconds: logSeconds ?? this.logSeconds,
+      lastSetAt: lastSetAt ?? this.lastSetAt,
     );
   }
 
@@ -1845,6 +1880,15 @@ class ActiveWorkoutData {
   /// `beginWorkoutWithReadiness`'s discard-confirmation guard.
   bool get hasInProgressSession =>
       workoutDay != null && !isComplete && !isSaved;
+
+  /// This unfinished workout is the one planned on [day]: that day's card says
+  /// RESUME, another day's card says START. A session with no date fits any
+  /// card, as before.
+  bool isSessionOf(DateTime? day) {
+    if (!hasInProgressSession) return false;
+    final mine = workoutDay?.date;
+    return mine == null || day == null || istDateStr(mine) == istDateStr(day);
+  }
 
   String get timerFormatted {
     final mins = (elapsedSeconds ~/ 60).toString().padLeft(2, '0');
@@ -1995,7 +2039,139 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
   ActiveWorkoutData build() {
     ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
     ref.onDispose(() => _timer?.cancel());
-    return const ActiveWorkoutData();
+    // A rebuild keeps this object: no field may outlive the session it was for.
+    _timer = null;
+    _workoutStartTime = null;
+    _completing = false;
+    _draftDirty = false;
+    final stored = _storedSession();
+    _paused = stored != null;
+    return stored ?? const ActiveWorkoutData();
+  }
+
+  // ── The unfinished workout (`UnfinishedWorkoutStore`) ──
+
+  /// Typed values changed since the draft was written; the next timer tick
+  /// writes them.
+  bool _draftDirty = false;
+
+  /// Keeps the draft equal to the session: every change is written at once,
+  /// typing within a second, the timer's own ticks never. Nothing is written
+  /// while a save runs or after it.
+  void _keepDraft(ActiveWorkoutData before, ActiveWorkoutData now) {
+    if (_completing || !now.hasInProgressSession) return;
+    final changed = before.sessionId != now.sessionId ||
+        !identical(before.exercises, now.exercises) ||
+        !identical(before.checkedSets, now.checkedSets) ||
+        !identical(before.warmUpSets, now.warmUpSets) ||
+        !identical(before.reopenedExercises, now.reopenedExercises) ||
+        !identical(before.loggedInChat, now.loggedInChat);
+    if (changed) {
+      _writeDraft(now);
+    } else if (!identical(before.setInputValues, now.setInputValues) ||
+        !identical(before.suggestedInputs, now.suggestedInputs)) {
+      _draftDirty = true;
+    }
+  }
+
+  void _writeDraft(ActiveWorkoutData s) {
+    _draftDirty = false;
+    final draft = unfinishedWorkoutOf(s);
+    if (draft != null) UnfinishedWorkoutStore.write(draft);
+  }
+
+  /// The stored session, when it can still be finished and has a set to save.
+  ActiveWorkoutData? _storedSession() {
+    final draft = UnfinishedWorkoutStore.read();
+    if (draft == null || draft.saveableSets == 0) return null;
+    final s = decodeWorkoutSession(draft.session);
+    if (s == null) {
+      UnfinishedWorkoutStore.removeUnreadable();
+      return null;
+    }
+    // What the coach logged for this day while the app was closed.
+    final chat = _chatLoggedSnapshot(s.workoutDay!, s.exercises,
+        startedAt: s.sessionStartedAt);
+    final added = <String, ChatLoggedExercise>{
+      for (var i = 0; i < s.exercises.length; i++)
+        if (!hasCheckedRow(s, i) &&
+            s.loggedInChat[chatLoggedKey(s.exercises[i].name)] == null)
+          chatLoggedKey(s.exercises[i].name):
+              ?chat[chatLoggedKey(s.exercises[i].name)],
+    };
+    return added.isEmpty
+        ? s
+        : s.copyWith(loggedInChat: {...s.loggedInChat, ...added});
+  }
+
+  /// Brings the stored workout back when no session is open; one without a set
+  /// has nothing to resume and goes.
+  void restoreDraft() {
+    if (state.workoutDay != null) return;
+    final s = _storedSession();
+    if (s != null) {
+      _paused = true;
+      state = s;
+    } else if (UnfinishedWorkoutStore.read()?.saveableSets == 0) {
+      UnfinishedWorkoutStore.remove();
+    }
+  }
+
+  /// A session brought back from the store whose clock has not started again.
+  bool get isPaused => _paused && state.hasInProgressSession;
+  bool _paused = false;
+
+  /// The workout screen is open: the clock goes on from the stored seconds, so
+  /// the time the app was closed is not counted.
+  void ensureRunning() {
+    if (isPaused) _startTimer();
+  }
+
+  /// Ends a session that ran out (`unfinishedWorkoutLives`): nothing is saved
+  /// and the workout is missed. False when it can go on.
+  bool dropIfOver() {
+    final s = state;
+    final startedAt = s.sessionStartedAt;
+    final lastSetAt = s.lastSetAt;
+    if (!UnfinishedWorkoutStore.enabled ||
+        _completing ||
+        !s.hasInProgressSession ||
+        startedAt == null ||
+        lastSetAt == null ||
+        unfinishedWorkoutLives(
+            startedAt: startedAt, lastSetAt: lastSetAt, now: nowWall())) {
+      return false;
+    }
+    _timer?.cancel();
+    _timer = null;
+    UnfinishedWorkoutStore.sweep();
+    state = const ActiveWorkoutData();
+    return true;
+  }
+
+  /// The day a session is saved under: the day it STARTED, never the plan's
+  /// day (diagnose a3c8e2) and never the day it was finished.
+  static DateTime _sessionDate(DateTime? scheduledDate, DateTime? startedAt) =>
+      resolveSessionDate(
+        scheduledDate: scheduledDate,
+        now: UnfinishedWorkoutStore.enabled
+            ? (startedAt ?? nowWall())
+            : nowWall(),
+      );
+
+  /// The clock follows wall time, so it survives a locked phone; the Timer only
+  /// repaints.
+  void _startTimer() {
+    _paused = false;
+    _timer?.cancel();
+    _workoutStartTime =
+        nowWall().subtract(Duration(seconds: state.elapsedSeconds));
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final from = _workoutStartTime;
+      if (from == null) return;
+      state = state.copyWith(elapsedSeconds: nowWall().difference(from).inSeconds);
+      if (_draftDirty) _writeDraft(state);
+    });
   }
 
   /// The one writer of [ActiveWorkoutData.everythingLoggedOnce]: whatever
@@ -2006,14 +2182,24 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     final latch = !next.everythingLoggedOnce &&
         finishReady(next) &&
         !finishReady(state);
-    super.state = latch ? next.copyWith(everythingLoggedOnce: true) : next;
+    final before = state;
+    final logged = next.sessionId != null &&
+        next.sessionId == before.sessionId &&
+        next.checkedSets.length > before.checkedSets.length;
+    final now = !latch && !logged
+        ? next
+        : next.copyWith(
+            everythingLoggedOnce: latch ? true : null,
+            lastSetAt: logged ? nowWall() : null);
+    super.state = now;
+    _keepDraft(before, now);
   }
 
   void startWorkout(WorkoutDayData day, {ReadinessLevel? readiness}) {
     _completing = false;
     _timer?.cancel();
 
-    _workoutStartTime = DateTime.now();
+    final startedAt = nowWall();
 
     // ⑦(b) session-time detraining cut: a user resuming after a training gap
     // restarts lighter. Compute ONE session factor from the global days-since-
@@ -2077,7 +2263,8 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
 
     // Coach workout parity 1c (C2): the one chat snapshot, after the Red-day
     // drop (plannedSets reads the dropped count) and before the state build.
-    final loggedInChat = _chatLoggedSnapshot(day, exercises);
+    final loggedInChat =
+        _chatLoggedSnapshot(day, exercises, startedAt: startedAt);
 
     state = ActiveWorkoutData(
       workoutDay: day,
@@ -2089,19 +2276,13 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
       readinessLevel: level,
       loggedInChat: loggedInChat,
       sessionId: debugSessionIdSource(),
-      sessionStartedAt: nowWall(),
+      sessionStartedAt: startedAt,
+      lastSetAt: startedAt,
       plannedSnapshot: plannedSnapshot,
       readinessDrop: readinessDrop,
     );
 
-    // Use wall-clock elapsed time so the timer survives phone lock / app pause.
-    // The Timer only triggers rebuilds; actual duration = now − startTime.
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (_workoutStartTime != null) {
-        final elapsed = DateTime.now().difference(_workoutStartTime!).inSeconds;
-        state = state.copyWith(elapsedSeconds: elapsed);
-      }
-    });
+    _startTimer();
   }
 
   /// Coach workout parity 1c (C2): which of [exercises] the coach already
@@ -2114,12 +2295,12 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
   /// reports counts and error types only, never row values.
   Map<String, ChatLoggedExercise> _chatLoggedSnapshot(
     WorkoutDayData day,
-    List<ExerciseData> exercises,
-  ) {
+    List<ExerciseData> exercises, {
+    required DateTime? startedAt,
+  }) {
     try {
       if (!LogExerciseFlags.logExerciseButtonEnabled) return const {};
-      final sessionDate =
-          resolveSessionDate(scheduledDate: day.date, now: nowWall());
+      final sessionDate = _sessionDate(day.date, startedAt);
       final swappedFrom = <String, String>{};
       final planDate = day.date;
       if (planDate != null &&
@@ -2201,6 +2382,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
   }
 
   void toggleSet(int exerciseIndex, int setIndex) {
+    if (dropIfOver()) return;
     // Coach workout parity 1c (R6A-F5): a done chat exercise has no rows.
     if (state.isChatLoggedDone(exerciseIndex)) return;
     final key = '$exerciseIndex-$setIndex';
@@ -2222,6 +2404,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     // While a save runs, a LOG would change `checkedSets` under the save's
     // reads (completeWorkout reads them per exercise across awaits).
     if (_completing || state.isSaved || state.isComplete) return;
+    if (dropIfOver()) return;
     if (exerciseIndex < 0 || exerciseIndex >= state.exercises.length) return;
     // Coach workout parity 1c (R6A-F5): a done chat exercise has no rows.
     if (state.isChatLoggedDone(exerciseIndex)) return;
@@ -2558,8 +2741,8 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
   }) {
     try {
       if (!LogExerciseFlags.logExerciseButtonEnabled) return null;
-      final date = resolveSessionDate(
-          scheduledDate: state.workoutDay?.date, now: nowWall());
+      final date =
+          _sessionDate(state.workoutDay?.date, state.sessionStartedAt);
       return chatLoggedEntryFor(
         date,
         {'exercise_name': exercise.name},
@@ -2815,6 +2998,9 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     // is left exactly as it was. The FINISH dialog already disables COMPLETE;
     // this is the defence for any other caller. Review mode keeps its path.
     if (!state.isSaved && !state.hasSaveableSet) return;
+    if (dropIfOver()) return;
+    // The last typed values and the chosen duration, should the save be killed.
+    if (state.hasInProgressSession && !_completing) _writeDraft(state);
     _timer?.cancel();
     _timer = null;
     _workoutStartTime = null;
@@ -2895,12 +3081,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     // changed.
     final owner = HiveUserSession.currentOwnerFullId;
     final hive = HiveService.instance;
-    // `nowWall()` (not DateTime.now()) so the dev/test clock seam reaches the
-    // session date below. Byte-identical to DateTime.now() in release
-    // (ist_date.dart:56-57). The year-sim is unaffected — it bypasses this
-    // method entirely and calls WorkoutWriteService directly
-    // (simulation_service.dart:444/452), driving dates via setTestClockTo.
-    final now = nowWall();
 
     // OI-538 Landing 4e-i-b3-i: the FINISH banner reads the app's one PR rule
     // (`prFlagDetailsOfYielding`) over a snapshot of the rows taken here and
@@ -2926,10 +3106,10 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     // a live user finishing right now — so today is
     // always the correct date. Clamped rather than blanket-replaced so the
     // healthy path (scheduled == today) is provably unchanged.
-    final workoutDate = resolveSessionDate(
-      scheduledDate: state.workoutDay?.date,
-      now: now,
-    );
+    // Since 2026-12-27 "performed" is the day it STARTED: finished after
+    // midnight, it was ticking off the next day's workout.
+    final workoutDate =
+        _sessionDate(state.workoutDay?.date, state.sessionStartedAt);
 
     // AS1c session changes (OI-717, D5): the session's facts, read before the
     // first await. A state with no session id (not made by startWorkout)
@@ -2956,7 +3136,10 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
       // extended by checked keys beyond it), shared with the FINISH guard.
       // Read on the live `state`, in this synchronous block, before any await.
       final exerciseSets = <ExerciseSet>[];
-      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      final startMs = UnfinishedWorkoutStore.enabled
+          ? sessionStartedAt?.millisecondsSinceEpoch
+          : null;
+      final nowMs = startMs ?? DateTime.now().millisecondsSinceEpoch;
       for (final s in state.saveableSetIndexes(exIdx)) {
         final vals = state.setInputValues['$exIdx-$s']!;
 
@@ -2981,7 +3164,9 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         // OI-389 U5: the set the slot's boxes stand for (km kept, minutes
         // already seconds since capture). Stagger loggedAtMs by set index so
         // dedup never collapses legitimate consecutive sets typed in the same
-        // UI tick.
+        // UI tick. Counted from START, a set has the same time in every
+        // COMPLETE: one repeated after a killed or failed save finds the rows
+        // already written (`exactTimes`), and an added set never does.
         exerciseSets.add(exerciseSetFromInput(vals, slotType, nowMs + s * 1000));
       }
 
@@ -3003,6 +3188,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         // OI-389 U3, OI-759: the slot's type. An own exercise is stored by the
         // type whose boxes were filled; the library's stands above it.
         loggingTypeHint: exercise.loggingType,
+        exactTimes: startMs != null,
         // Don't pass ref here — we trigger our own provider invalidations
         // at the end of completeWorkout (broader than the service default).
       );
@@ -3040,6 +3226,11 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     // badges, rank) is the ONE shared step every completion door calls. A
     // failed markCompleted recorded nothing, so nothing is counted.
     if (mark.success) {
+      // Only now: until the day is marked, the draft is what a killed app comes
+      // back to. A failed mark keeps it.
+      if (HiveUserSession.currentOwnerFullId == owner) {
+        UnfinishedWorkoutStore.remove();
+      }
       // AS1c session changes (OI-717, D5): recorded after the mark and BEFORE
       // the bookkeeping, in its own try, so it can never skip the streak,
       // badges and rank, and a throwing bookkeeping step cannot lose it.
@@ -3149,6 +3340,9 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
   void cancelWorkout() {
     _timer?.cancel();
     _timer = null;
+    // A finished workout removed its own draft; one whose day could not be
+    // marked keeps it.
+    if (!state.isSaved) UnfinishedWorkoutStore.remove();
     state = const ActiveWorkoutData();
   }
 }
