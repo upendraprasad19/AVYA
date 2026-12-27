@@ -3,9 +3,9 @@
 
 /// Every proposal the app can make, in the design's §4 order, plus the debug
 /// fixture. Each real code arrives with its landing (N1, N2, N5, N6: AS4a;
-/// N3, N4: AS4b; T1 to T4: AS5; R1: AS7). No rule raises `fixture`:
+/// N7: AS8b; N3, N4: AS4b; T1 to T4: AS5; R1: AS7). No rule raises `fixture`:
 /// it is the code of the tests, and the one the table refuses.
-enum ProposalCode { n1, n2, n5, n6, n3, n4, t1, t2, t3, t4, r1, fixture }
+enum ProposalCode { n1, n2, n5, n7, n6, n3, n4, t1, t2, t3, t4, r1, fixture }
 
 /// IST days a declined (or accepted) proposal stays away (founder decision
 /// 17): 28 for the calorie steps and those of the training volume, 14 for the
@@ -14,6 +14,7 @@ int returnDaysOf(ProposalCode code) => switch (code) {
       ProposalCode.n1 ||
       ProposalCode.n2 ||
       ProposalCode.n5 ||
+      ProposalCode.n7 ||
       ProposalCode.t2 ||
       ProposalCode.t3 =>
         28,
@@ -64,11 +65,16 @@ class Proposal {
 }
 
 /// True for a card of the PRO weekly check. Open to everyone: `n5` (a move back
-/// toward the formula is never locked) and `r1` (founder decisions 14 and 21),
+/// toward the formula is never locked), `n7` (falling lifts are a warning) and
+/// `r1` (founder decisions 14 and 21),
 /// and the code of the tests. A rule that moves the correction back toward 0 must
 /// raise it as `n5`, whatever found it, or a free user is locked out of it.
 bool needsWeeklyCheck(ProposalCode code) => switch (code) {
-      ProposalCode.n5 || ProposalCode.r1 || ProposalCode.fixture => false,
+      ProposalCode.n5 ||
+      ProposalCode.n7 ||
+      ProposalCode.r1 ||
+      ProposalCode.fixture =>
+        false,
       ProposalCode.n1 ||
       ProposalCode.n2 ||
       ProposalCode.n6 ||

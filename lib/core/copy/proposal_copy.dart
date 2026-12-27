@@ -36,6 +36,7 @@ class ProposalCopy {
   static const String nameN1 = 'Calories, from your weight';
   static const String nameN2 = 'Calories, from your food log';
   static const String nameN5 = 'Calories, back toward the formula';
+  static const String nameN7 = 'A slower pace';
   static const String nameN6 = 'Logging more days';
   static const String nameN3 = 'Protein at your short meal';
   static const String nameN4 = 'Diet plans from foods you eat often';
@@ -247,6 +248,27 @@ class ProposalCopy {
       'Your target changed in the meantime. Look at the suggestion again.';
   static const String calorieNotSaved =
       'That went wrong. Your target stays as it was.';
+
+  // ── N7: a slower pace when the lifts fall (AS8b) ──
+  static const String n7Ask = 'GO SLOWER';
+
+  static String n7Reason({required int fell, required int of}) =>
+      'Your weight goes down, but in the last 4 weeks $fell of $of lifts were '
+      'weaker than in the 4 weeks before. Your pace may be too fast for you.';
+
+  /// [pace]: the names of Edit Profile.
+  static String n7Change(
+          {required String pace, required String was, required int from, required int to}) =>
+      '$pace pace instead of $was: ${calorieChange(from, to, least: false)}.';
+  static const String n7Note =
+      'Your weight will go down more slowly. Sleep and protein matter for your '
+      'lifts too, and a break, an injury or an illness can make them weaker. '
+      'Carbs and fat follow; a saved diet plan stays as it is.';
+  static String n7Done(String pace, int kcal) =>
+      'Your pace is $pace now. ${calorieSet(kcal)} You can change it in Edit '
+      'Profile.';
+  static const String n7NotSaved =
+      'That went wrong. Your pace stays as it was.';
 
   // ── N6: food in the log on a few days a week (AS4a-5) ──
   static const String n6Reason =
