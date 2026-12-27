@@ -19,6 +19,7 @@
 // Hive contract: every read routes through HiveService.instance (rule #4
 // — Hive-first). No direct Hive.openBox calls from this file.
 
+import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -892,7 +893,8 @@ class AiSnapshotBuilder {
   /// empty week. `today_exercises` stays a raw fact (today's logged names).
   Map<String, dynamic> _getThisWeekWorkouts() {
     final week = stripWeek(
-        WorkoutScheduleService.instance.getScheduleForDate, nowWall());
+        WorkoutScheduleService.instance.getScheduleForDate, nowWall(),
+        heldDay: UnfinishedWorkoutStore.heldDay());
     final todayStr = istTodayStr();
 
     final exerciseNames = <String>[];

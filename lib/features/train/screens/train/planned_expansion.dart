@@ -8,7 +8,7 @@ extension _PlannedExpansion on _TrainScreenState {
     // Obs 5 follow-up (diagnose 6c2f91) — same resume-awareness as the hero
     // card; both route through beginWorkoutWithReadiness's discard guard.
     final active = ref.watch(activeWorkoutProvider);
-    final isResuming = active.hasInProgressSession;
+    final isResuming = active.isSessionOf(day.date);
     final dayStr = istDateStr(day.date!);
     // Coach workout parity 1b (OI-490, decisions A + D): once something is
     // logged today, show it (LOGGED SO FAR) and offer COMPLETE WORKOUT. The

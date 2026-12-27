@@ -7885,3 +7885,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161): right in all four (chest, Hinglish, the message after it, one wording that no list holds). Too often: 112 also for a chest sore after bench, out of breath after a run and one sore knee. Corrected in `docs/plans/coach-rules-live.md`. Live in the photo chat since then (`ai-media-proxy` v55).
 - **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
 - **Tier**: L (Edge Function)
+
+## OI-778 — Remove the disable_new_plan_push switch once the new plan send is confirmed on phones (diagnose 9b4e27)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's phone check of the new plan send
+- **Verified**: 2026-12-27, in the code of branch `onboarding-plan-push`
+- **Identified**: 2026-12-27 · filed via mint_oi.sh from branch `onboarding-plan-push`
+- **What happens**: `SyncFlags.newPlanPushEnabled` guards `sendPlanIfCloudHasNone` (CLAUDE.md §4.6).
+- **Fix**: when a fresh sign-up on a phone shows its `user_workout_plan` row, remove the switch and its two test cases.
+- **Tier**: S

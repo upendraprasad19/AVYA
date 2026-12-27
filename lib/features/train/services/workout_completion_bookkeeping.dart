@@ -212,6 +212,7 @@ class WorkoutCompletionBookkeeping {
           planStart: WorkoutScheduleService.instance.getPlanStartDate(),
           holdOrdinal: readSvc.activeHoldOrdinalFor(nowWall()),
           workoutDate: day,
+          countStartedWeek: door == CompletionDoor.activeWorkout,
         );
         final progress = users.getProgress() ?? const <String, dynamic>{};
         weekly = weeklyStreakAfterCompletion(

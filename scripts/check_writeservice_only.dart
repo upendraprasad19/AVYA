@@ -130,6 +130,13 @@ const knownViolations = <String>{
   // writer for `active_workout_session`; pending registry addition.
   'lib/features/train/services/active_workout_persistence.dart:ActiveWorkoutPersistence:workoutBox.put',
   'lib/features/train/services/active_workout_persistence.dart:ActiveWorkoutPersistence:workoutBox.delete',
+  // 2026-12-27 (closes-diagnose 6f2d9a): UnfinishedWorkoutStore is the sole
+  // writer of its two phone-only keys, `unfinished_workout` and
+  // `unfinished_workout_missed` (docs/sot_registry.yaml, unfinished_workout).
+  // It never writes history or a schedule row: a finished workout still goes
+  // through WorkoutWriteService.
+  'lib/core/services/unfinished_workout_store.dart:UnfinishedWorkoutStore:workoutBox.put',
+  'lib/core/services/unfinished_workout_store.dart:UnfinishedWorkoutStore:workoutBox.delete',
   // 2026-05-27 (gate-cleanup batch, closes-diagnose `<gate-cleanup>`):
   // WarmupCooldownSection writes a per-day checkbox state cache at key
   // `warmup_checks_<ist-date>_<exercise-slug>` to survive scroll / reopen.

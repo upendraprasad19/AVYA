@@ -44,6 +44,7 @@ import 'subscription_service.dart';
 import '../utils/ist_date.dart';
 import '../../features/train/repositories/workout_repository.dart';
 import '../../shared/repositories/user_repository.dart';
+import 'unfinished_workout_store.dart';
 
 /// Sole writer for `user_progress.streak_freezes_available`,
 /// `streak_freeze_used_dates`, `streak_freezes_last_refill`.
@@ -367,6 +368,10 @@ class StreakProgressService {
     if (!willRefill) {
       return null;
     }
+
+    // A workout of last week can still be finished: its day is not judged yet,
+    // so the credit waits too. The end of the hold asks again.
+    if (UnfinishedWorkoutStore.heldDay() != null) return null;
 
     // freeze-order-d1 — settle, THEN credit. Off under the kill switch
     // `disable_settle_before_refill`, the legacy tick gate and the dev

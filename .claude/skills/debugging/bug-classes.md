@@ -2628,3 +2628,18 @@ added, false of the flip being performed.
 - **Root-cause shape:** a memory or a history puts the model's own output back into its instruction. The rules against it stand in the same instruction and lose.
 - **Fix pattern:** do not show it. Keep the user's words, drop the model's. A sentence "do not repeat yourself" is one more rule to pass over.
 - **Test:** what reaches the instruction, by content: `supabase/functions/_shared/memory_retrieval.test.ts`; the model itself live, the same question before and after the fact that changes the answer.
+
+### 2.215 A date guard that fixes one side of a day boundary and breaks the other (`6f2d9a`, mirror of `a3c8e2`)
+
+- **Telltale:** something done late in the evening lands on the next day, and the next day's item is ticked off with it.
+- **Root-cause shape:** "never a past date" was written as "always the date at the END of the action". Same day: identical. Across midnight: the wrong day, and tests pinned it as intended.
+- **Fix pattern:** take the day from the START of the action and carry it to every write. Then ask what already judged the old day at midnight (a missed day, a weekly credit) and make it wait.
+- **Test:** begin 23:15, end 00:20, on a weekday and from Sunday to Monday: `test/contracts/unfinished_workout_session_behavioral_test.dart`.
+- **Two traps in the same fix.** (1) `Zone.root.run(write).catchError(...)` catches nothing: an error does not cross from one error zone to another; put the try/catch INSIDE the zone. (2) A duplicate rule by time distance changes meaning when the times it compares are moved: name the retry by its exact time instead (`logExercise(exactTimes:)`).
+
+### 2.217 A pass that is put off or skipped was some data's only sender (NEW 2026-12-27, diagnose `9b4e27`, plan `docs/plans/onboarding-plan-push.md`)
+
+- **Telltale:** one table is missing its row for new accounts only, while sibling tables filled at the same moment are there.
+- **Root-cause shape:** a performance change delays a whole sweep; one `_syncX` inside it has no other caller on that path, so its data waits for a launch that may never come.
+- **Fix pattern:** before delaying or skipping a pass, list what ONLY that pass sends and give each a sender of its own. A send that repairs a gap reads first and pushes only after a successful "no row".
+- **Test:** the real end-of-flow against the stub server, the row read on the wire: `test/sync/new_plan_push_test.dart`.
