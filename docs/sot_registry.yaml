@@ -1829,7 +1829,7 @@ concepts:
     writers:
       - file: lib/core/services/water_target_service.dart
         line_range: 78-120
-        method: numbers + computeFromProfile + setUserOverride
+        method: numbers + stepsFromFor + computeFromProfile + setUserOverride
         notes: computeFromProfile is the number of a REST day; the day's part is waterOn (lib/features/nutrition/services/water_day.dart).
     reader_manifest_complete: true
     readers:
@@ -1868,13 +1868,13 @@ concepts:
         line_range: 1-9999
         method: nutritionHistoryProvider (waterTargetOf of each day)
         semantic: historical-series
-        fields_read: [waterNumbersProvider, waterStepsProvider (rebuild), HealthReadService.stepsByDay, calendarWeekProvider (rebuild), planDaysReader]
-        notes: Each past day is judged by that day's own target, worked out with today's weight and job (JudgedDay.waterTargetMl).
+        fields_read: [waterNumbersProvider, waterStepsProvider (today), calendarWeekProvider (rebuild), planDaysReader]
+        notes: Each past day is judged by that day's own target, worked out with today's weight and job and without that day's steps (JudgedDay.waterTargetMl).
       - file: lib/features/nutrition/widgets/water_day_line.dart
         line_range: 1-9999
-        method: WaterDayLine ("Training day: 500 ml more than a rest day.")
+        method: WaterDayLine ("Training day: 500 ml more than a rest day.", "12,400 steps today: 300 ml more.")
         semantic: display-only
-        fields_read: [waterTodayProvider training]
+        fields_read: [waterTodayProvider (ml, training, stepsMl), todayStepsProvider]
       - file: lib/features/profile/screens/profile/daily_completion.dart
         line_range: 1-9999
         method: _buildDailyCompletionInner (Profile daily-goals Water dot)
@@ -1898,10 +1898,10 @@ concepts:
         notes: |
           Drives the Done/Idle state of the home Water QuickActionButton.
       - file: lib/features/home/widgets/water_quick_sheet.dart
-        line_range: 58-96
+        line_range: 58-97
         method: WaterQuickSheet (_openEditTarget + build)
         semantic: display-only
-        fields_read: [waterTargetProvider, waterNumbersProvider (is there an own target)]
+        fields_read: [waterTargetProvider, waterTodayProvider stepsMl, waterNumbersProvider (is there an own target)]
         notes: |
           The edit sheet starts from today's number and offers from the
           minimum of the user's gender. Calls setUserOverride +
@@ -6965,7 +6965,7 @@ concepts:
         semantic: pass-through
         fields_read: [via waterIntakeProvider]
       - file: lib/features/home/widgets/water_quick_sheet.dart
-        line_range: 94-99
+        line_range: 95-100
         method: WaterQuickSheet.build (progress bar)
         semantic: pass-through
         fields_read: [via waterIntakeProvider]

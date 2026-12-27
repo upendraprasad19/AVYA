@@ -132,6 +132,28 @@ void main() {
           profile: {'current_weight_kg': 75.0, 'gender': 'male'});
       expect(find.text('12,000 steps today: 300 ml more.'), findsOneWidget);
       expect(text(tester), '3000');
+      expect(
+          find.text('Your own target counts every day, training or rest. The '
+              "300 ml for today's steps are not in it."),
+          findsOneWidget);
+    });
+
+    testWidgets('at the ceiling it starts without what the steps really add',
+        (tester) async {
+      final day = istTodayStr();
+      await tester.runAsync(() async {
+        await HiveService.instance.healthBox.put(
+            'step_$day', {'type': 'step_log', 'date': day, 'steps': 26000});
+        await HiveService.instance.workoutBox.put('schedule_$day',
+            {'type': 'workout', 'status': 'planned', 'date': day});
+      });
+      await openTargetSheet(tester, profile: {
+        'current_weight_kg': 95.0,
+        'gender': 'male',
+        'lifestyle_activity': 'very_active_job',
+      });
+      expect(text(tester), '4900');
+      expect(find.textContaining('The 100 ml for'), findsOneWidget);
     });
 
     testWidgets('on a low phone with the keyboard up the sheet scrolls: SAVE '

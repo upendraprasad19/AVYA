@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
@@ -14,12 +16,20 @@ import '../providers/nutrition_provider.dart';
 /// card and the LOG WATER sheet: the plan's day, and many steps. Nothing when
 /// neither has a say, or with the user's own target.
 class WaterDayLine extends ConsumerWidget {
-  const WaterDayLine({super.key});
+  const WaterDayLine({super.key, this.textAlign});
+
+  final TextAlign? textAlign;
 
   static const String training = 'Training day: '
       '${WaterTargetService.trainingDayMl} ml more than a rest day.';
-  static const String rest = 'Rest day: '
-      '${WaterTargetService.trainingDayMl} ml less than a training day.';
+
+  /// [target]: today's. The ceiling can leave a training day less than its 500.
+  static String rest(int target) {
+    final less = min(WaterTargetService.trainingDayMl,
+        WaterTargetService.ceilingMl - target);
+    return 'Rest day: $less ml less than a training day.';
+  }
+
   static String steps(int count, int ml) =>
       '${CaptainsLogCopy.grouped(count)} steps today: $ml ml more.';
 
@@ -29,7 +39,7 @@ class WaterDayLine extends ConsumerWidget {
     final day = today.training;
     if (day == null && today.stepsMl == 0) return const SizedBox.shrink();
     final words = [
-      if (day != null) day ? training : rest,
+      if (day != null) day ? training : rest(today.ml),
       if (today.stepsMl > 0)
         steps(ref.watch(todayStepsProvider), today.stepsMl),
     ].join('\n');
@@ -38,6 +48,7 @@ class WaterDayLine extends ConsumerWidget {
       child: Text(
         words,
         key: const Key('water_day_line'),
+        textAlign: textAlign,
         style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
       ),
     );

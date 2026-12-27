@@ -251,6 +251,14 @@ void main() {
           (ml: 5000, training: true, stepsMl: 100));
     });
 
+    test('signed out the steps add nothing', () {
+      final c = ProviderContainer(
+          overrides: [authUserIdTokenProvider.overrideWithValue('<anon>')]);
+      addTearDown(c.dispose);
+      expect(c.read(waterStepsProvider), 0);
+      expect(c.read(waterTargetProvider), 2500);
+    });
+
     test('midnight: the next day by its own row', () async {
       await store(profile());
       // 23:50 and 00:10 IST.
@@ -324,17 +332,18 @@ void main() {
           .read(userProfileProvider.notifier)
           .updateProfile({'lifestyle_activity': 'lightly_active'});
       expect(targets(), [3500, 4000, 4000, 4000, 3500]);
-      // Each day by its own steps: a past one, and today's as they come.
+      // Today by its steps as they come. A past day by the rule without them: the
+      // phone can tell more of them weeks later.
       await HiveService.instance.healthBox.put('step_${key(2)}',
           {'type': 'step_log', 'date': key(2), 'steps': 16000});
       await HiveService.instance.healthBox.put('step_${key(0)}',
           {'type': 'step_log', 'date': key(0), 'steps': 20000});
-      // Read again for the past day: today's stays what the card has.
+      // Read again: today's stays what the card has.
       c.invalidate(calendarWeekProvider);
-      expect(targets(), [3500, 4000, 4300, 4000, 3500]);
+      expect(targets(), [3500, 4000, 4000, 4000, 3500]);
       expect(c.read(waterTargetProvider), 3500);
       c.invalidate(todayStepsProvider);
-      expect(targets(), [3500, 4000, 4300, 4000, 4000]);
+      expect(targets(), [3500, 4000, 4000, 4000, 4000]);
       expect(c.read(waterTargetProvider), 4000);
       // A count that crosses no border reads nothing again.
       var builds = 0;
@@ -342,7 +351,7 @@ void main() {
       await HiveService.instance.healthBox.put('step_${key(0)}',
           {'type': 'step_log', 'date': key(0), 'steps': 20500});
       c.invalidate(todayStepsProvider);
-      expect(targets(), [3500, 4000, 4300, 4000, 4000]);
+      expect(targets(), [3500, 4000, 4000, 4000, 4000]);
       await c.pump();
       expect(builds, 0);
     });

@@ -28,6 +28,7 @@ class _Steps extends TodayStepsNotifier {
   final int count;
   @override
   int build() => count;
+  void walk(int to) => state = to;
 }
 
 class _NoColour extends UrineColorNotifier {
@@ -223,6 +224,11 @@ void main() {
       expect(find.text(training), findsNothing);
       await show(tester, child, target: 3000);
       expect(find.byKey(const Key('water_day_line')), findsNothing);
+      await show(tester, child,
+          target: 4700, training: false, steps: 25000, stepsMl: 300);
+      expect(find.textContaining('Rest day: 300 ml less than a training day.'),
+          findsOneWidget,
+          reason: 'a training day stops at 5,000');
       const many = '12,400 steps today: 300 ml more.';
       await show(tester, child, target: 3300, steps: 12400, stepsMl: 300);
       expect(find.text(many), findsOneWidget);
@@ -237,6 +243,18 @@ void main() {
       );
     });
   }
+
+  testWidgets('the line counts on with the steps, between two borders too',
+      (tester) async {
+    await show(tester, const HydrationCard(),
+        target: 3300, steps: 10100, stepsMl: 300);
+    expect(find.text('10,100 steps today: 300 ml more.'), findsOneWidget);
+    final container =
+        ProviderScope.containerOf(tester.element(find.byType(HydrationCard)));
+    (container.read(todayStepsProvider.notifier) as _Steps).walk(10900);
+    await tester.pump();
+    expect(find.text('10,900 steps today: 300 ml more.'), findsOneWidget);
+  });
 
   testWidgets(
       'large text on a 320-wide phone: the LOG WATER title stays inside the sheet (scale 1.3)',
