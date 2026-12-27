@@ -109,12 +109,12 @@ const BODY = any(
   /घुटन|जोड़|टांग|टाँग|बाजू|बाज़ू|कंध|कमर|गर्दन|कोहनी|कलाई|पैर|पांव|पाँव|पिंडली|जांघ|हाथ|पीठ|बदन|शरीर|मांसपेशि/,
 );
 const HURTS = any(
-  /\b(?:hurt\w*|pain\w*|sore\w*|ach(?:e|es|ed|ing|y)|stiff\w*|tight\w*|doms|tweak\w*|pulled|strain\w*|sprain\w*|injur\w*|tor[en]|twist\w*|niggl\w*|acting up|bothering|clicks?|clicking|popped|swell\w*|swollen|throb\w*|cramp\w*|killing me|on fire|buckl\w*|twinge\w*|lock(?:s|ed|ing) up|locks|(?:gives?|giving|gave) (?:way|out)|rolled|broken?|fractur\w*|inflam\w*|burning|pinch\w*|tender|can(?:no|['’]?)t (?:bend|move|straighten|raise|walk))\b/,
+  /\b(?:hurt\w*|pain\w*|sore\w*|ach(?:e|es|ed|ing|y)|stiff\w*|tight\w*|doms|tweak\w*|pulled|strain\w*|sprain\w*|injur\w*|tor[en]|twist\w*|niggl\w*|acting up|bothering|clicks?|clicking|pop(?:s|ped|ping)|swell\w*|swollen|throb\w*|cramp\w*|killing me|on fire|buckl\w*|twinge\w*|lock(?:s|ed|ing) up|locks|(?:gives?|giving|gave) (?:way|out)|rolled|broken?|fractur\w*|inflam\w*|burn(?:s|ing)|pinch\w*|tender|can(?:no|['’]?)t (?:bend|move|straighten|raise|walk))\b/,
   /\b(?:dard|dukh\w*|chubh\w*|jalan|akad\w*|moch|chot|khichav)\b|दर्द|दुख|अकड़|मोच|चोट|खिंचाव/,
 );
 
 /** Said without a part of the body. */
-const HURTS_ALONE = /\bit hurts\b|\bi(?:['’]?m| am) (?:so |very |really |still )?(?:sore|aching)\b/i;
+const HURTS_ALONE = /\bit hurts\b|\bhurts to\b|\bi(?:['’]ve)? (?:have )?hurt myself (?:lifting|training|running|squatting|at the gym|in the gym)\b|\b(?:sciatica|tennis elbow|golfer['’]?s elbow|shin splints)\b|\bi(?:['’]?m| am) (?:so |very |really |still )?(?:sore|aching)\b|\bso sore\b/i;
 
 /** Whether [message] speaks of a pain in the body, of soreness, or of being out of breath. */
 export const speaksOfPain = (message: string): boolean => {

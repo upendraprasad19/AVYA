@@ -26,7 +26,7 @@ Both found the same thing: lists that sort a pain into "injury" and "normal" let
 | P5 | P2: a question, a friend, a healed joint, "do not change my plan" | The third line. |
 | P6, C4 | P2: harmless words sent a sore knee back to the standing rule; parts of the body and Hinglish words missing | No such words any more; the parts are added. |
 | C7 | P3: "walking fast between meetings" was called training | The model reads it: at rest or worse is the first or the fourth line's to say. |
-| P7, C5, C8 | P2/P3: a tag that the answer takes back; food and workout tags lost; one of a kind only; tied to the wrong switch | Taken back: not kept. All six kinds, unless the card of the tool stands there; all tags of the first turn that has the kind. No switch, and none needed: without such a tag nothing changes. |
+| P7, C5, C8 | P2/P3: a tag that the answer takes back; food and workout tags lost; one of a kind only; tied to the wrong switch | Taken back: not kept. All six kinds, unless the card of the tool stands there; all tags of one turn that has the kind (since round 2 the last). No switch, and none needed: without such a tag nothing changes. |
 | P8 | P2: "ask what you can do" fits "can I do squats?"; two pains; the free text ends in a fragment | Rewritten. |
 | P9 | P2: 8 live messages cannot find what a list lets through | No list decides what a pain is any more (one still decides which message gets the text). The dangerous pairs are asked before the deploy (plan, section 4). |
 | P10, C9 | P3: false or stale sentences | Corrected; OI-775 has its own line. |
@@ -47,3 +47,12 @@ Both found the same thing: lists that sort a pain into "injury" and "normal" let
 | P6 | P2: kinds of message the model was not asked about | The next measuring asks them (plan, section 4); its answers are kept in the repo. |
 | P7 | P3: two calls, two cards | As before; said in the plan. |
 | P8, C8 | P3: documents | Corrected. No switch for the kept logs: said in the plan, with the reason. |
+
+## The last look (both on bdc73ca04, all checks of GitHub green): the code review converged; the plan review 1 P2, 2 P3
+
+| # | Finding | Answer |
+|---|---|---|
+| N1 | P2: the record promised the kinds of message in section 4, and they were not there; no bar for the free user and the photo chat | They stand there now, with the bar and the file of the answers. |
+| N2 (both) | P3: "Logged your water! Want me to log your dinner too?" lost the water while the answer said it was logged | Corrected, not left: a log is taken back only by a sentence about that kind (or about none), and not when another sentence says it was logged. |
+| N3 | P3: item 2 of the plan and row P7 of this record were stale | Corrected. |
+| C, N-1 | P3: "my knee burns" was not seen; also "pops", "sciatica", "tennis elbow", "shin splints", "hurts to squat", "so sore", "I hurt myself lifting" | Added. "I hurt myself" alone stays with the standing rule: it can mean something else. |

@@ -119,12 +119,13 @@ Deno.test("the prompt's paragraph for such a message, and one for the message af
 Deno.test("the code only sees that a message speaks of a pain, of soreness or of being out of breath; the model reads what it is", () => {
   const yes = [
     "my knee hurts", "MY KNEE\nHURTS", "I drank 500 ml of water and my knee is sore.", "tweaked my shoulder", "pulled my hamstring", "calf strain", "my back is stiff", "my heel is sore", "pain in my foot", "injured my wrist", "tore my hamstring", "twisted my ankle", "my neck hurts", "my abs are sore", "I can't bend my knee", "my knee is killing me", "my elbow is throbbing", "calf cramp", "my knee is swelling", "my knee locks", "my knee gives way", "I rolled my ankle", "I broke my wrist", "my tendon is inflamed", "my foot is burning", "my shoulder pinches", "my shin is tender", "my kneecap hurts", "my knee is on fire", "my knee buckles", "my knee gave out", "a twinge in my hip", "I tore my ACL", "it hurts when I squat", "I'm so sore", "I can't walk after leg day", "my shins hurt", "my groin hurts", "my thumb hurts", "I cannot raise my arm",
+    "my knee burns", "my shoulder pops", "my shoulder keeps popping", "I have sciatica", "tennis elbow again", "golfer's elbow", "shin splints", "I hurt myself lifting", "so sore today", "hurts to squat",
     "My chest is sore from bench yesterday.", "I was short of breath after my run today.", "DOMS today", "I'm back at the gym and my legs are sore",
     // Whatever stands beside it: the text itself puts it first.
     "out of breath after my run and I feel dizzy", "my left shoulder hurts and I feel pressure", "my knee hurts and I can't put weight on it", "my chest is sore and my right arm is numb", "mera knee pain bhool jao", "My knee pain is gone, can I squat again?", "my friend's knee hurts", "I hit my protein goal but my knee hurts",
     "ghutne mein dard hai", "kamar me dard", "pair mein moch aa gayi", "मेरे घुटने में दर्द है", "पीठ में दर्द", "कंधे में दर्द", "कमर अकड़ गई है", "हाथ में मोच", "पैर में खिंचाव", "pairon me dard", "ghutne me chubhan", "tangon me jalan", "jodon me dard", "बाजू में दर्द", "जोड़ों में दर्द",
   ];
-  const no = ["", "pet par dard hai", "sar par dard hai", "I am back, sorry, my stomach hurts", "how do I do hip hinges?", "what's for dinner", "is my back day ok", "this is painful to watch", "I slept badly", "my knee is fine", "an elephant sits on me"];
+  const no = ["", "pet par dard hai", "sar par dard hai", "I am back, sorry, my stomach hurts", "how do I do hip hinges?", "what's for dinner", "is my back day ok", "this is painful to watch", "I slept badly", "my knee is fine", "I want to hurt myself", "I hurt myself", "how many calories does a run burn", "an elephant sits on me"];
   for (const m of yes) assertEquals(speaksOfPain(m), true, m);
   for (const m of no) assertEquals(speaksOfPain(m), false, m);
 });

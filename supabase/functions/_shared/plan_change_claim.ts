@@ -91,15 +91,33 @@ export const hasLogTag = (text: string): boolean => (text.match(TAG) ?? []).some
 /** The card of a tool that logs the same as a tag: with it the tag is no second one. */
 const CARD_OF: Readonly<Record<string, string>> = { log_food: "log_meal_by_text", confirm_workout_log: "log_set" };
 const actionOf = (tag: string): string => JSON.parse(tag.replace(/<\/?ICBF_LOG>/g, "")).action;
-/** "I did not log it", "nothing was logged", "that is already logged", "want me to log it?": the answer took the log back, or only offers it. */
+/** "I did not log it", "nothing was logged", "that is already logged", "want me to log it?": the sentence takes a log back, or only offers it. */
 const TAKEN_BACK = new RegExp(
   [
-    "\\b(?:not|(?:did|could|do|does|was|is|has|have|will|would|wo|ca)n['’]?t|cannot|unable to|nothing|cancel|skip|already)(?: (?:was|is|has been|have been))? (?:\\w+ ){0,2}log(?:ged)?\\b(?![^.!?\\n]{0,20}\\b(?:yet|until|unless)\\b)",
+    "\\b(?:not|(?:did|could|do|does|was|is|has|have|will|would|wo|ca)n['’]?t|cannot|unable to|nothing|cancel|skip)(?! (?:else|forget)\\b)(?: (?:was|is|has been|have been))? (?:\\w+ ){0,2}log(?:ged)?\\b(?![^.!?\\n]{0,20}\\b(?:yet|until|unless)\\b)",
+    "\\balready (?:been )?logged\\b",
     "\\b(?:want|like|should|shall) (?:me |i |to ){1,2}log\\b[^.!\\n]*\\?",
     "\\bi(?:['’]ll| will) log (?:\\w+ ){0,5}(?:once|when|after|if)\\b",
   ].join("|"),
   "i",
 );
+/** "Logged.", "I've logged it", "your lunch is logged". */
+const SAYS_LOGGED = /^(?:done|ok|okay)?[,.! ]*(?:logged|queued)\b|\bi(?:['’]ve| have)? (?:just |now )?logged\b|\b(?:is|are|has been|have been) (?:now )?(?:logged|queued)\b/i;
+/** What a sentence about a log can name. */
+const NAMED: Readonly<Record<string, RegExp>> = {
+  log_water: /\b(?:water|pa+ni|hydration|ml|lit(?:er|re)s?)\b/i,
+  log_weight: /\b(?:body ?)?weight\b/i,
+  log_food: /\b(?:food|meals?|breakfast|lunch|dinner|snacks?|calories|protein)\b/i,
+  log_sleep: /\bsleep\b/i,
+  log_measurement: /\b(?:measurements?|waist|hips|cm)\b/i,
+  confirm_workout_log: /\b(?:workouts?|sessions?|sets?|reps|exercises?|lifts?)\b/i,
+  "": /\b(?:plan|schedule|injury|pain)\b/i,
+};
+/** Whether [answer] takes the log of [action] back: a sentence that names something else is not about it, and "Logged your lunch. Want me to log dinner too?" logged it. */
+function takesBack(answer: string, action: string): boolean {
+  const about = answer.split(/(?<=[.!?\n])\s+/).filter((s) => NAMED[action].test(s) || !Object.values(NAMED).some((n) => n.test(s)));
+  return about.some((s) => TAKEN_BACK.test(s)) && !about.some((s) => SAYS_LOGGED.test(s) && !TAKEN_BACK.test(s));
+}
 /**
  * [reply] with the logs that the model wrote beside a tool's call ([before], the turns before it, in order): only the
  * last turn is the answer, so "I drank 500 ml and my knee is sore" got the plan's card and lost the water. Of each kind
@@ -107,11 +125,11 @@ const TAKEN_BACK = new RegExp(
  * card in [cards] stands for.
  */
 export function withLogsOf(before: readonly string[], reply: string, cards: readonly string[] = []): string {
-  if (TAKEN_BACK.test(reply.replace(TAG, ""))) return reply;
+  const answer = reply.replace(TAG, "").trim();
   const has = new Set((reply.match(TAG) ?? []).filter(isAppTag).map(actionOf)), lost: string[] = [];
   for (const turn of [...before].reverse()) {
     const tags = [...new Set((turn.match(TAG) ?? []).filter(isAppTag))]
-      .filter((t) => !has.has(actionOf(t)) && !cards.includes(CARD_OF[actionOf(t)]));
+      .filter((t) => !has.has(actionOf(t)) && !cards.includes(CARD_OF[actionOf(t)]) && !takesBack(answer, actionOf(t)));
     lost.unshift(...tags);
     for (const t of tags) has.add(actionOf(t));
   }
