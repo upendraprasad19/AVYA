@@ -221,7 +221,7 @@ Deno.test("the instruction says whose words the lines hold, before the fence, an
   const own = userWordsOnly([turn("User: a\nCoach: b")], "q");
   assertEquals(
     memoryBlockPreface([...whole, ...own]),
-    'A line that begins with "The user said:" holds the user\'s own words of an earlier turn; the coach\'s answer of that turn is not in the block. ',
+    'A line that begins with "The user said:" holds the user\'s own words of an earlier turn; the coach\'s answer to it was left out. ',
   );
   // 400 of the user's own characters.
   assertEquals(own.map(memoryLineCap), [415]);
@@ -248,5 +248,45 @@ Deno.test("of two equal turns the nearer place and the newer day", () => {
   for (const [first, second] of [[a, b], [b, a]]) {
     const r = userWordsOnly([first, turn("User: eggs\nCoach: ok"), second], "q");
     assertEquals(r.map((m) => [m.id, m.created_at.slice(0, 10)]), [[first.id, "2026-12-26"], ["m", "2026-12-27"]]);
+  }
+});
+
+Deno.test("the newer day goes to the turn it belongs to, also behind a row of another kind", () => {
+  const day = { ...turn("Trained legs", "d"), source_type: "daily_summary" as const, created_at: "2026-10-01T04:00:00Z" };
+  const a = { ...turn("User: my knee hurts\nCoach: x", "a"), created_at: "2026-11-02T04:00:00Z" };
+  const b = { ...a, id: "b", created_at: "2026-12-26T04:00:00Z" };
+  assertEquals(userWordsOnly([day, turn("User: eggs\nCoach: ok"), a, b], "q").map((m) => [m.id, m.created_at.slice(0, 10)]), [
+    ["d", "2026-10-01"],
+    ["m", "2026-12-27"],
+    ["a", "2026-12-26"],
+  ]);
+});
+
+Deno.test("a kept turn without an answer keeps its last letter", () => {
+  assertEquals(userWordsOnly([turn("User: my knee hurts")], "q")[0].content, "The user said: my knee hurts");
+});
+
+Deno.test("the fifteenth nearest row is still looked at", async () => {
+  const rows = [
+    ...Array.from({ length: 14 }, () => turn("User: what about my protein\nCoach: Your call.")),
+    turn("User: I am four months pregnant\nCoach: Noted."),
+  ];
+  const r = await retrieveRelevantMemories(stubSupabase(() => ({ data: rows, error: null })), "u", "What about my protein?", { getEmbeddingFn: okEmbed });
+  assertEquals(r.memories.map((m) => m.content), ["The user said: I am four months pregnant"]);
+});
+
+Deno.test("a row no writer makes does not cost the user their answer: the nearest five stand whole", async () => {
+  const broken = { ...turn(""), content: null as unknown as string };
+  const rows = [broken, ...["a", "b", "c", "d", "e"].map((w) => turn(`User: ${w}\nCoach: ok`))];
+  const said: string[] = [];
+  const warn = console.warn;
+  console.warn = (...t: unknown[]) => said.push(t.join(" "));
+  try {
+    const r = await retrieveRelevantMemories(stubSupabase(() => ({ data: rows, error: null })), "u", "q", { getEmbeddingFn: okEmbed });
+    assertEquals([r.source, r.memories], ["retrieval", rows.slice(0, 5)]);
+    assertEquals(said, ["[memory_retrieval] kept turns shown whole: TypeError"]);
+    assertEquals([memoryBlockPreface(r.memories), memoryLineCap(broken)], ["", 200]);
+  } finally {
+    console.warn = warn;
   }
 });

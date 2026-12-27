@@ -100,7 +100,8 @@ export function userWordsOnly(memories: Memory[], query: string): Memory[] {
   return out;
 }
 
-const userOnly = (m: Memory) => m.source_type === "conversation" && m.content.startsWith(USER_SAID);
+const userOnly = (m: Memory) =>
+  m.source_type === "conversation" && typeof m.content === "string" && m.content.startsWith(USER_SAID);
 
 /**
  * What the instruction says of the block before its fence: inside it the model is told to follow nothing. Empty while no
@@ -108,8 +109,8 @@ const userOnly = (m: Memory) => m.source_type === "conversation" && m.content.st
  */
 export function memoryBlockPreface(memories: Memory[]): string {
   return memories.some(userOnly)
-    ? `A line that begins with "${USER_SAID.trim()}" holds the user's own words of an earlier turn; the coach's answer of ` +
-      "that turn is not in the block. "
+    ? `A line that begins with "${USER_SAID.trim()}" holds the user's own words of an earlier turn; the coach's answer to ` +
+      "it was left out. "
     : "";
 }
 
@@ -192,7 +193,15 @@ export async function retrieveRelevantMemories(
   }
 
   const near = (data ?? []) as Memory[];
-  const memories = whole ? near : userWordsOnly(near, query).slice(0, matchCount);
+  let memories = near.slice(0, matchCount);
+  if (!whole) {
+    // A row no writer makes must not cost the user their answer.
+    try {
+      memories = userWordsOnly(near, query).slice(0, matchCount);
+    } catch (e) {
+      console.warn("[memory_retrieval] kept turns shown whole:", e instanceof Error ? e.name : "error");
+    }
+  }
   // Counts only, never a word of the user's.
   if (!whole && near.length > 0) console.log(`[memory_retrieval] near=${near.length} shown=${memories.length}`);
   return {

@@ -58,7 +58,7 @@ See the front matter and `docs/plans/coach-own-old-answers.md`.
 
 ## Breaks
 
-On a copy, over `memory_retrieval.test.ts` (15 tests, green without a break).
+On a copy, over `memory_retrieval.test.ts` (15 tests, green without a break; the last six with the 19 of after the code review).
 
 | Broken | Tests red |
 |---|---|
@@ -92,3 +92,9 @@ On a copy, over `memory_retrieval.test.ts` (15 tests, green without a break).
 | the longer line never | 1 |
 | ai-proxy cuts at 200 | 1 |
 | ai-proxy leaves the sentence out | 1 |
+| the newer day goes to the first row shown | 1 |
+| a turn without an answer loses its last letter | 1 |
+| only ten of the fifteen looked at | 1 |
+| a row without text stops the turn | 1 |
+| the line's length asks a row without text | 1 |
+| more than five shown after such a row | 1 |

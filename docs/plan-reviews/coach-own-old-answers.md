@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/7b6bcaafc-review.md
 ---
 
 # Plan-review record: the coach does not give its own older answer again (OI-775)

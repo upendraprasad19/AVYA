@@ -7888,5 +7888,5 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: the nearest earlier turns go into the coach's instruction with its own answers, and it gives those again. Asked about protein after "I am four months pregnant" it told of the app's card, three of three. About a shoulder it said twice of three that the plan is being changed, with no tool called.
 - **Who is hit**: a user who asks about the same thing twice. Test accounts only today.
 - **In work** (2026-12-27): only the user's words are shown; this entry closes when the live answers are read.
-- **Left to do**: the deploy of `ai-proxy` and 39 messages (the founder's go).
+- **Left to do**: the deploy of `ai-proxy` and 33 messages (the founder's go).
 - **Tier**: L (Edge Function)

@@ -1334,7 +1334,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     //                             (validateAiProxyInput measures the
     //                             sanitizeJsonForPrompt output and 400s
     //                             over 10000 chars)
-    //   retrievalBlock            ≤ ~1.2 KB (5 × 200 chars + header)
+    //   retrievalBlock            ≤ ~2.4 KB (5 × memoryLineCap + header)
     // Total ceiling ≈ 35 KB, far under Gemini 3.1 Flash Lite's context limit.
     // Unit 2b: captainManual() (inside chatLeadParts' head) serves the pre-2b
     // food rules when DISABLE_FOOD_TYPE_MANUAL_RULES is exactly "true". OI-538
