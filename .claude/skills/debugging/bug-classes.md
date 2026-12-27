@@ -2628,3 +2628,10 @@ added, false of the flip being performed.
 - **Root-cause shape:** a memory or a history puts the model's own output back into its instruction. The rules against it stand in the same instruction and lose.
 - **Fix pattern:** do not show it. Keep the user's words, drop the model's. A sentence "do not repeat yourself" is one more rule to pass over.
 - **Test:** what reaches the instruction, by content: `supabase/functions/_shared/memory_retrieval.test.ts`; the model itself live, the same question before and after the fact that changes the answer.
+
+### 2.215 A pass that is put off or skipped was some data's only sender (NEW 2026-12-27, diagnose `9b4e27`, plan `docs/plans/onboarding-plan-push.md`)
+
+- **Telltale:** one table is missing its row for new accounts only, while sibling tables filled at the same moment are there.
+- **Root-cause shape:** a performance change delays a whole sweep; one `_syncX` inside it has no other caller on that path, so its data waits for a launch that may never come.
+- **Fix pattern:** before delaying or skipping a pass, list what ONLY that pass sends and give each a sender of its own. A send that repairs a gap reads first and pushes only after a successful "no row".
+- **Test:** the real end-of-flow against the stub server, the row read on the wire: `test/sync/new_plan_push_test.dart`.
