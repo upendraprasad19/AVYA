@@ -146,7 +146,8 @@ void main() {
         expect(evaluateChangedFiles([f], allowWorkflowChange: false).ok, isFalse, reason: f);
       }
       for (final f in ['scripts/review_binding_lib.dart', 'scripts/check_plan_review_record_exists.dart', 'scripts/safe_push.sh',
-          'scripts/land_pr.dart']) {
+          'scripts/land_pr.dart', 'scripts/_dart_bin.sh', 'scripts/dart_race_retry_lib.dart', 'scripts/sync_with_main.sh',
+          'scripts/sync_with_main.dart']) {
         expect(judgeScripts, contains(f));
       }
     });
