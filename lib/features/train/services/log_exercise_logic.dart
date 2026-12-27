@@ -979,6 +979,27 @@ bool allExercisesLogged(ActiveWorkoutData data) {
   return true;
 }
 
+/// Everything is logged AND the save would write something: the finish panel
+/// may open. A day logged only in chat (or only as warm-ups) is never ready;
+/// the FINISH dialog explains it.
+bool finishReady(ActiveWorkoutData data) =>
+    allExercisesLogged(data) && data.hasSaveableSet;
+
+/// The duration FINISH starts from: while everything is logged, the time of
+/// the latest LOG among the exercises that are here and still logged (an
+/// undone LOG or a removed exercise does not count). Otherwise, or with no
+/// such time recorded, the timer.
+int finishSeconds(ActiveWorkoutData data) {
+  if (!finishReady(data)) return data.elapsedSeconds;
+  int? last;
+  for (var i = 0; i < data.exercises.length; i++) {
+    final at = data.logSeconds[data.exercises[i].name];
+    if (at == null || !hasCheckedRow(data, i)) continue;
+    if (last == null || at > last) last = at;
+  }
+  return last ?? data.elapsedSeconds;
+}
+
 // ── FINISH guard + working counts (flip batch §3, OI-361 §3b) ─────────────
 
 /// `(saved, total)` working sets for the day: `saved` is what is logged for

@@ -285,6 +285,16 @@ class WardroomCopy {
   /// Above the gold FINISH WORKOUT once every exercise is logged.
   static const activeAllExercisesLogged = 'All exercises logged.';
 
+  // Finish panel (founder 2026-12-27;
+  // docs/superpowers/specs/2026-12-27-workout-finish-panel-design.md). It opens
+  // under the list once every exercise is logged; NOT YET leaves the fixed
+  // FINISH button.
+  static const activeFinishPanelTitle = 'All sets logged.';
+  static const activeFinishPanelComplete = 'COMPLETE WORKOUT';
+  static const activeFinishPanelNotYet = 'NOT YET';
+  static const activeFinishButton = '✓ FINISH WORKOUT';
+  static const activeAddExercise = '+ ADD EXERCISE';
+
   // Flip batch (docs/plans/log-exercise-flip.md §3, §3b): the FINISH dialog in
   // LOG mode. `{names}` = up to five names joined with `, ` then ` +N more`.
   static const activeFinishCountTemplate = '{saved}/{total} sets logged';
