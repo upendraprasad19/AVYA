@@ -114,7 +114,7 @@ One pure Dart function per fact (values in, values out), one service that gather
 | Usual session length | completed workouts | not built: a workout log's `duration_seconds` has two meanings stored the same way (OI-721); it needs the door on the row first. T2 does not need it: it counts the sets left undone | to be set with OI-721 | OI-721 |
 | Session changes | the Active Workout's planned and final lists | new store (G8) | from the store's landing onward | AS1c store (OI-717), its sync (OI-718) |
 | Daily energy burn | mean intake on good days + trend weight change × the formula's own kcal-per-kg constant ÷ days | weight trend, good-day rule, the one exported constant (G2) | 14 good days (2 of them at a weekend) and 8 weigh-in days in up to 8 weeks; the range narrows from week 4 to week 8 (changed by AS4a-1 from "3 good days a week for 4 weeks"; who logs the 3 days the app asks for has it in the fifth week) | AS4a-1 |
-| Hydration need | weight, gender, job, training day of the plan. **Built 2026-12-23 with the founder's numbers** (plan `docs/plans/athlete-state-as4b1-water-target.md`): urine colour and steps are not in it | `WaterTargetService` | none (works from the profile and the schedule) | AS4b |
+| Hydration need | weight, gender, job, training day of the plan. **Built 2026-12-23 with the founder's numbers** (plan `docs/plans/athlete-state-as4b1-water-target.md`): urine colour is not in it; many steps raise today's since AS8a (`docs/plans/training-and-nutrition-rules.md`) | `WaterTargetService` | none (works from the profile and the schedule) | AS4b |
 | Progression rate per lift | exercise logs | the estimated one-rep max history the plateau, deload and titration scans read (`e1rm_history.dart`), and the plateau rule; not the resolver's rule, which says what to do next (AS5a-2 plan, 2026-12-22) | PROPOSED: 2 days in each of the last two 4-week blocks, about even; `high` from 4 | AS5a-2 |
 | Bonus, never required: sleep, steps, readiness taps, measurements | existing logs | existing readers (measurements through `HealthReadService`, which applies the L2b bounds) | shown when present. Built in AS2d4 (2026-12-22): sleep and steps are entries; readiness (`readinessOfLastDays`, the Reports card; the closed OI-725 still says the log will use it) and measurements (the Progress comparison card) are not, their cards show the same numbers | AS2 |
 
@@ -243,7 +243,7 @@ Flag: server constants (October L3.9); the app's `enable_progress_review` went w
 October L4-flip and L4-server, unchanged; OI-430 closes with it. Requires: `enable_progress_review` flipped (the client flip rides with it, as in October).
 
 ### AS8 — Cross-domain rules
-New catalogue entries, each with its own evidence bar, once the loops have outcome data. First candidates: a deficit with falling strength moves the correction toward 0; a high-step day raises the water target. Requires: the calorie cards (on) and the AS5 flags its rules read.
+Built from 2026-12-27 on, before the Android build (founder: they use the app themselves, so nothing waits for the launch). **AS8a** (plan `docs/plans/training-and-nutrition-rules.md`): a day of many steps raises the water target; a rule of the target, no card. **AS8b**: a deficit with falling strength is eased; a card, its own plan. Requires: the calorie cards (on) and the AS5 flags its rules read.
 
 ---
 

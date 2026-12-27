@@ -511,7 +511,7 @@ void main() {
       await tester.runAsync(() => HiveService.instance.userBox
           .delete('water_target_override_ml'));
       final c = await _pumpTrain(tester);
-      expect(c.read(waterTodayProvider), (ml: 3000, training: true));
+      expect(c.read(waterTodayProvider), (ml: 3000, training: true, stepsMl: 0));
       await _week(tester, c, 1);
       await tester.tap(_rowLabel(3));
       await tester.pumpAndSettle();

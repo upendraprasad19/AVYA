@@ -582,12 +582,14 @@ void main() {
       final hb = HiveService.instance.healthBox;
       await hb.put('steps_today', 5000);
       await hb.put('steps_date', istDateStr(nowWall()));
-      expect(_ctx()['today_steps'], 0, reason: 'was 5000');
+      expect(_ctx()['today_steps'], isNull,
+          reason: 'the sync is off and Home says CONNECT: no "0 steps" (OI-776)');
       expect(c.read(todayStepsProvider), 0);
       // B-pass: the Profile tile reads the same rule ("no data", not 5000).
       await HiveService.instance.configBox.put('health_sync_enabled', true);
       expect(c.read(biometricProvider).isSyncEnabled, isTrue);
       expect(c.read(biometricProvider).stepsToday, isNull, reason: 'was 5000');
+      expect(_ctx()['today_steps'], 0, reason: 'on: a day without a step');
     });
 
     test("today's step_log row, as on Home", () async {
