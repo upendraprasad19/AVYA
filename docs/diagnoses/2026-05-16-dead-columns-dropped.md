@@ -61,6 +61,7 @@ CASCADE NOT needed — all columns are nullable with no FK / index dependencies.
   - `applied_migrations.json lists migration 067` ✓
 - All 5/5 PASS via `flutter test`.
 - Live apply status: **AWAITING EXPLICIT FOUNDER APPROVAL** — classifier (correctly) blocked the auto-apply per CLAUDE.md "Executing actions with care" destructive-operations rule.
+- **Read on live 2026-12-27 (OI-732): it was never applied.** All 19 columns the file names (it says 17) are still there, 18 of them empty; `user_progress.experience_last_calculated` is written by `weekly-recalc` and must stay. The record in `backups/applied_migrations.json` carries a note. The app has not sent these columns since.
 
 ## Live verification (post-apply, by founder)
 

@@ -7692,16 +7692,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix** (the plan chooses): measure the 'before the fix' picture in the same run instead of pinning numbers, or keep per-platform values. Never widen the tolerance alone: the test exists to see a small shift.
 - **Tier**: S (one test file).
 
-## OI-732 — Migration 067 is recorded as applied but the columns it drops are still on live
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-22 · live `information_schema` read: 6 of the 17 columns checked, all 6 present; the replay from zero lacked all 17
-- **Identified**: 2026-12-22 · plan review of OI-632, branch `oi632-ci-local-supabase`
-- **What**: `backups/applied_migrations.json` says 067 (`drop_dead_columns`) was applied on 2026-05-16. Migration 097 later indexes two of the columns, so something still uses them or brought them back. Same class as OI-272 (nothing checks the ledger against live).
-- **Fix**: find out which of the 17 are read or written today; then either drop the dead ones with a new migration or correct the record. Never edit 067.
-- **Tier**: L (schema), after a read-only look.
-
 ## OI-733 — Two Deno test files hold the live project address with a dummy key
 
 - **Status**: OPEN
@@ -7790,18 +7780,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Not covered by way 1**: the chat over a photo (`ai-media-proxy`), which builds its prompt itself and has no such paragraph; it comes with that function's next deploy.
 - **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, seat 2, F1.
 - **Tier**: L (prompt, `ai-proxy`; for (2) a delete path)
-
-## OI-748 — An old app version can put its own copy of the chat summary over the one the night wrote (daily-snapshot takes fitness_summary from the push)
-
-- **Status**: OPEN
-- **Blocked on**: the deploy of `daily-snapshot`, which needs the founder's go. The code is ready (branch `coach-memory-loose-ends`, diagnose `c748b2`, plan `docs/plans/coach-memory-loose-ends.md`); the phone's side goes live with the merge; this entry closes with the deploy. It matters from the first store release on: until then only test phones hold an older build
-- **Verified**: 2026-12-25, by reading: `daily-snapshot/index.ts` merges `{...existing, ...incoming}`; the app takes the key out since September 2026 (`sync_service.dart`)
-- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-coach-server`
-- **What happens**: a build older than 2026-09-21 sends its lagging copy of `fitness_summary` with the day's snapshot. It lands on the row the night wrote, and since the summary carries on, the next night starts from the old copy: what the last night folded in is gone from the summary (its messages are still in `memory_embeddings`).
-- **Fix**: `daily-snapshot` drops `fitness_summary` and `fitness_summary_updated_at` from what is sent, as the owner of the key is the night; one line beside `mergeSnapshotJson` and a test. Its own deploy.
-- **Beside it, the other direction**: `_syncFitnessSummary` (`sync_service.dart`) takes the newest row with a summary, also one dated in the future, which only the user's own hand can write; the night reads up to its own day since `docs/plans/flip-coach-server.md`. One limit more in that query.
-- **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, both seats (F5 and F5).
-- **Tier**: L (an Edge Function)
 
 ## OI-749 — Raise the calorie cards' limit from 10 to 20 percent after the founder has seen a card on a phone
 
