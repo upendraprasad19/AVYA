@@ -7747,15 +7747,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: no ref line on stdin means nothing is pushed: leave with 0 before any check. A test with an empty stdin.
 - **Tier**: S (one hook).
 
-## OI-738 — Captain's Log AS6b: the coach and the open suggestion, a chat memory that carries on, the weekly report beside the week before (built; deploys wait)
-
-- **Status**: OPEN
-- **Blocked on**: the founder's go for the three deploys of `docs/plans/flip-coach-server.md` (`weekly-report`, `rolling-context`, `ai-proxy`) and its checks with the real model
-- **Verified**: 2026-12-24, by building it; the server's switches are deleted, nothing of it runs live before the deploys
-- **Identified**: 2026-12-24 · filed via mint_oi.sh from branch `as6b2a-chat-archive`
-- **Scope**: design `docs/superpowers/specs/2026-12-19-athlete-state-personalisation-design.md`, AS6b (decision 29). AS6b-2a (what the night deletes) is live since 2026-12-24 (OI-398). AS6b-2b (the summary that carries on) and AS6b-3 (the weekly report beside the 7 days before) have no switch any more and go live with their deploys. AS6b-1 (the coach knows the open suggestion) and AS6b-1b (its card under the reply): on for everyone since `docs/plans/flip-coach-reads-log.md`
-- **Tier**: L (Edge Functions, prompts)
-
 ## OI-743 — Load test before the store launch: 500, 2,000 and 10,000 simulated users on a copy, and the decision on the single trip (PR 626)
 
 - **Status**: OPEN
@@ -7800,20 +7791,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, seat 2, F1.
 - **Tier**: L (prompt, `ai-proxy`; for (2) a delete path)
 
-## OI-747 — A chat the model refuses to summarise freezes that user's chat memory and raises the Gemini alert every night
-
-- **Status**: OPEN
-- **Blocked on**: the deploy of `rolling-context`, which needs the founder's go. The code is ready (branch `coach-memory-loose-ends`, diagnose `c747a1`, plan `docs/plans/coach-memory-loose-ends.md`); this entry closes with the deploy
-- **Verified**: 2026-12-25, on the test's own database: 60 turns, no answer of the model, 60 left, the same batch again the next night
-- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `flip-coach-server`
-- **What happens**: `rolling-context` always takes the oldest messages. If the model gives no answer for them for a reason that does not pass (a safety block over a message about self-harm, an eating disorder, steroids), the same batch is asked again every night: nothing is lost and nothing is deleted, but the summary stands still, the chat table grows, and `reportGeminiExhaustion` writes "Gemini exhausted all attempts" every night, which sends the reader to the quota. Older than the summary that carries on: v32 does the same.
-- **Direction**: tell a block (finish reason, block reason) from an outage in `gemini.ts`; after a block ask again without the user's own words of the single message, or by halves; one alert a user, with its true name.
-- **Done otherwise than in Direction**: no asking again in halves (a refused message that cannot be embedded would be asked for every night for ever) and no alert per user (the same one every night): a chat that every model refuses is treated as a refused text is, and `error_summary` counts it.
-- **Also seen there**: the users are done one after another, so a run the platform stops never reaches the end of the list, and `error_summary` of a night "success" is read by no alert. Now the longest chat goes first, and a night in which the database refused everybody is `failed`.
-- **Still so after the fix**: an answer that is missing for another reason that comes back every night (`RECITATION`, a block for `OTHER`, the wrong language, an empty answer): nothing is deleted, the summary waits, and the exhaustion alert says so each night. None was ever seen.
-- **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, both seats (F2 and F2).
-- **Tier**: L (`rolling-context`, `_shared/gemini.ts`)
-
 ## OI-748 — An old app version can put its own copy of the chat summary over the one the night wrote (daily-snapshot takes fitness_summary from the push)
 
 - **Status**: OPEN
@@ -7845,17 +7822,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: `configBox['disable_nutrition_sent_note']` (`kDisableNutritionSentNoteKey`, `lib/core/services/sync/nutrition_slot_engine.dart`; read once in `nutrition_slot_section.dart`) turns off the note a phone makes of what it sends (CLAUDE.md 4.6). Delete the key, `notesSent`, its branch in `readLedger` and in `_noteSent`, its test, and the sentences in `docs/architecture/sync.md` and `docs/naming_conventions.md`.
 - **Tier**: M
 
-## OI-754 — The weekly report judges the week before, or leaves it out, when the model is only asked not to
-
-- **Status**: OPEN
-- **Blocked on**: the deploy of `weekly-report`, which needs the founder's go (branch `weekly-report-line-by-code`)
-- **Verified**: 2026-12-25, live (`weekly-report` v66), four reports of test accounts: three as planned; the fourth, after a worse week, wrote "Protein intake trending down" and "Stabilize protein intake at 100g" (100 g was the earlier week's average, no target), and left out the sessions of the 7 days before. Every number it did give was right
-- **Identified**: 2026-12-25 · filed via mint_oi.sh from branch `weekly-report-line-by-code`
-- **Found**: the check after the deploy of 2026-12-25 23:31 IST
-- **What happens**: a PRO user reads a trend made of two weeks, which our rule forbids, and may take an old average for a target. No wrong number. And the headline, whose date the model was asked to copy, came without its weekday or with another day or month.
-- **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
-- **Tier**: L (Edge Function)
-
 ## OI-764 — The nightly chat summary still alludes to a fact it was asked to forget, and takes over a planted line about the user
 
 - **Status**: OPEN
@@ -7886,7 +7852,8 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `flip-coach-reads-log`
 - **What happens**: (1) Right after NOT NOW, "another suggestion?" is not sent to the Captain's Log in one answer of two. (2) "What do you suggest for my protein?" with the protein card open got the coach's own advice, once of one. (3) "ok forget it" to a question of the coach still gets "I cannot delete single items" once of two. (4) "mera knee pain bhool jao" opened the card that changes the workouts around the knee, once of two; nothing changes without the user's tap.
 - **Who is hit**: nobody is told anything false or harmful; the card on Home stands all the same.
-- **Fix, to be planned**: with the next change of the coach's prompt, each asked ten times before and after. A second look at (4) first: the tool may need a request, not a mention.
+- **In work** (2026-12-27): the four sentences are written, `docs/plans/coach-small-misses.md`; this entry closes when the live answers are read.
+- **Left to do**: the deploy of `ai-proxy` (the founder's go), then each case asked ten times, before and after it.
 - **Tier**: L (Edge Function)
 
 ## OI-768 — Home's workout card runs one pixel over its height at the START button in a debug web build
