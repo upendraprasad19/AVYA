@@ -54,7 +54,7 @@ void main() {
         'doing any work and delegates the real work to a separate method',
         () {
       final sig = RegExp(
-        r'Future<void>\s+syncToHive\(\)\s*async\s*\{([\s\S]*?)\n  \}\n',
+        r'Future<void>\s+syncToHive\(\{bool mayAsk = true\}\)\s*async\s*\{([\s\S]*?)\n  \}\n',
       ).firstMatch(source);
       expect(sig, isNotNull,
           reason: 'syncToHive signature shape changed — update this regex');
@@ -83,7 +83,7 @@ void main() {
       // method exists under that name, so a rename can't silently drop
       // the privacy guarantee without this test needing an update too.
       expect(
-        RegExp(r'Future<void>\s+_syncToHiveLocked\(\)\s*async\s*\{').hasMatch(source),
+        RegExp(r'Future<void>\s+_syncToHiveLocked\(bool mayAsk\)\s*async\s*\{').hasMatch(source),
         isTrue,
         reason: 'the real sync work must live in a private (underscore) '
             'method — public would let a caller route around the guard.',
@@ -93,7 +93,7 @@ void main() {
     test('the in-flight future is always cleared, even if the sync throws',
         () {
       final sig = RegExp(
-        r'Future<void>\s+syncToHive\(\)\s*async\s*\{([\s\S]*?)\n  \}\n',
+        r'Future<void>\s+syncToHive\(\{bool mayAsk = true\}\)\s*async\s*\{([\s\S]*?)\n  \}\n',
       ).firstMatch(source);
       final body = sig!.group(1)!;
       expect(body.contains('finally'), isTrue,
@@ -107,7 +107,7 @@ void main() {
         'outcome the leader actually had — success only calls complete(), '
         'failure calls completeError() and rethrows', () {
       final sig = RegExp(
-        r'Future<void>\s+syncToHive\(\)\s*async\s*\{([\s\S]*?)\n  \}\n',
+        r'Future<void>\s+syncToHive\(\{bool mayAsk = true\}\)\s*async\s*\{([\s\S]*?)\n  \}\n',
       ).firstMatch(source);
       final body = sig!.group(1)!;
 
@@ -160,7 +160,7 @@ void main() {
       // outcome; only the phantom "nobody was listening" report is
       // silenced.
       final sig = RegExp(
-        r'Future<void>\s+syncToHive\(\)\s*async\s*\{([\s\S]*?)\n  \}\n',
+        r'Future<void>\s+syncToHive\(\{bool mayAsk = true\}\)\s*async\s*\{([\s\S]*?)\n  \}\n',
       ).firstMatch(source);
       final body = sig!.group(1)!;
 

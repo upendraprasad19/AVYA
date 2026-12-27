@@ -1600,7 +1600,7 @@ concepts:
           (phases_2_to_12, ai_coach_unlimited, progress_photos) through
           verifyFromServer() with a 5-min cache TTL.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 658-719
+        line_range: 660-721
         method: SubscriptionInfoNotifier / subscriptionInfoProvider
         semantic: pass-through
         fields_read: [isPro, expiresAt, plan, isVerifying]
@@ -2213,7 +2213,7 @@ concepts:
       concept; merged into one entry at 2a's sync with main.)
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 172-227
+        line_range: 174-229
         method: setFoodType + _applyFoodType (UserProfileNotifier; the Diet Plan screen's door)
         notes: |
           Serialised through a chained future (a failed link does not block
@@ -2343,7 +2343,7 @@ concepts:
       a COMPLETE stored four-pack and keeps its own zeros otherwise.
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 229-269
+        line_range: 231-271
         method: setDietStrategy + _applyDietStrategy (UserProfileNotifier; the Diet Plan screen's door)
         notes: |
           Serialised; captures the user id at call time and writes nothing
@@ -2488,7 +2488,7 @@ concepts:
       configBox['disable_diet_supplements']; removal tracked as OI-512.
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 271-305
+        line_range: 273-307
         method: setDietSupplements + _applyDietSupplements (UserProfileNotifier; the Diet Plan screen's door; serialised, account check, no-op on an equal stored bool, one updateProfile, pushSnapshot when signed in)
       - file: lib/core/services/sync/sync_profile.dart
         line_range: 241-245
@@ -5522,7 +5522,14 @@ concepts:
         method: BiometricNotifier.toggleSync
         notes: |
           awaits permissions + syncToHive, writes health_sync_enabled,
-          ref.invalidateSelf(). todayStr via istDateStr.
+          ref.invalidateSelf(). todayStr via istDateStr. Returns a HealthToggle;
+          a refusal writes nothing (OI-776).
+      - file: lib/features/home/widgets/health_reconnect_slot.dart
+        line_range: 1-9999
+        method: HealthReconnectSlot._check
+        notes: |
+          configBox health_reconnect_asked = the account asked for once after a
+          new install (OI-776); it never writes health_sync_enabled.
     readers:
       - file: lib/features/profile/widgets/health_sync_sheet.dart
         line_range: 1-9999
@@ -5837,7 +5844,7 @@ concepts:
           splash-time verify doesn't downgrade an optimistic isPro=true
           before the webhook lands.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 612-719
+        line_range: 614-721
         method: subscriptionInfoProvider (isVerifying field)
         semantic: flag-check
         fields_read: [isPaymentInFlight]
@@ -6607,7 +6614,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 802-962
+        line_range: 805-972
         method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 558)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -7166,7 +7173,7 @@ concepts:
           7-day mean, the recomputed targets and targets_basis_weight_kg (concept
           weigh_in_target_refresh).
       - file: lib/core/services/health_sync_service.dart
-        line_range: 310-373
+        line_range: 311-376
         method: _syncToHiveLocked
         notes: |
           Health Connect import (weight portion): hands the last reading of seven days to ImportedWeighIns.take. The
@@ -7845,7 +7852,7 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 221-226
+        line_range: 222-227
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
@@ -8262,7 +8269,7 @@ concepts:
           Consumed by the readiness sheet's SLEEP axis via sleepAxisFromHours.
           Test: sleep_nights_behavioral_test.dart.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 828-836
+        line_range: 877-885
         method: logSleep
         # Was `BiometricNotifier.logSleep`. check_sot_registry_parity's
         # _extractSymbol takes the FIRST identifier of a dotted value, so the
@@ -8277,7 +8284,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 736-802
+        line_range: 758-840
         method: BiometricNotifier.build (biometricProvider)
         semantic: latest
         fields_read: [type, sleep_hours, duration_hrs, date]
@@ -8390,7 +8397,7 @@ concepts:
     sync_methods: [_syncSleepLogs]
     restore_methods: [_restoreSleepLogs]
     ist_sites:
-      - { file: lib/features/profile/providers/profile_provider.dart, line: 841, fn: logSleep }
+      - { file: lib/features/profile/providers/profile_provider.dart, line: 890, fn: logSleep }
     telemetry:
       failure_op_types: [upsert_sleep_log]
     class_constraints: |
@@ -8482,7 +8489,7 @@ concepts:
           defect) — closed with a dedicated assertion, verified to fail on
           that same mutation before being accepted.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 85-106
+        line_range: 87-108
         method: UserProfileNotifier.build
         semantic: pass-through
         fields_read: [full_name]
@@ -8608,7 +8615,7 @@ concepts:
       public URL is identical after a re-upload; the stored `?v=` is what moves.
     writers:
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 331-495
+        line_range: 333-497
         method: uploadAvatar / uploadBanner
         notes: |
           Store ProfileImageUrl.versioned(publicUrl, version: now-millis) into
@@ -9675,7 +9682,7 @@ concepts:
         semantic: pass-through
         fields_read: [todayStepsOf(healthBox.values, istTodayStr())]
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 736-802
+        line_range: 758-840
         method: BiometricNotifier.build (stepsToday)
         semantic: pass-through
         fields_read: [todayStepLogOf(healthBox.values, istDateStr(nowWall()))]
@@ -11346,7 +11353,7 @@ concepts:
           WeightLogNotifier.logWeight (line 779) calls HealthWriteService.logWeight
           + invalidates the canonical provider set.
       - file: lib/features/profile/providers/profile_provider.dart
-        line_range: 736-841
+        line_range: 758-890
         method: BiometricNotifier (sleep) + logSleep
         semantic: latest
         fields_read: [type, sleep_hours, date]
@@ -12622,7 +12629,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 242-264
+        line_range: 243-265
         method: _maybeShowPendingPromotion
         semantic: read
         fields_read: [pending_promotion_rank_code]
@@ -22999,7 +23006,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 266-290
+        line_range: 267-291
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -23803,11 +23810,11 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 175-211
+        line_range: 176-212
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 537-537
+        line_range: 542-542
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart

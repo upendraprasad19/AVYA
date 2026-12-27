@@ -139,7 +139,7 @@ void main() {
       expect('logSleep('.allMatches(sync).length, 0);
       expect('syncSleepNights(fetchSleepSessions)'.allMatches(sync).length, 1);
       final locked =
-          sync.substring(sync.indexOf('Future<void> _syncToHiveLocked()'));
+          sync.substring(sync.indexOf('Future<void> _syncToHiveLocked(bool mayAsk)'));
       expect('await syncSleepOnly();'.allMatches(locked).length, 1);
       expect(locked.indexOf('await syncSleepOnly();'),
           lessThan(locked.indexOf('_checkPermissionsQuietly()')));

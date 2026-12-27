@@ -256,7 +256,8 @@ class HealthSyncService {
   /// independent, overlapping run.
   Future<void>? _syncInFlight;
 
-  Future<void> syncToHive() async {
+  /// [mayAsk] false: never the system's permission window, only what is granted.
+  Future<void> syncToHive({bool mayAsk = true}) async {
     final inFlight = _syncInFlight;
     if (inFlight != null) return inFlight;
     final completer = Completer<void>();
@@ -278,7 +279,7 @@ class HealthSyncService {
     // _syncInFlight still independently observes the real outcome below.
     unawaited(completer.future.catchError((_) {}));
     try {
-      await _syncToHiveLocked();
+      await _syncToHiveLocked(mayAsk);
       completer.complete();
     } catch (e, st) {
       // Round-1 review P2: completer.complete() was previously called
@@ -307,9 +308,10 @@ class HealthSyncService {
   ///
   /// Callers MUST go through the public [syncToHive] wrapper, not this
   /// method directly — the wrapper is what closes the double-invocation gap.
-  Future<void> _syncToHiveLocked() async {
+  Future<void> _syncToHiveLocked(bool mayAsk) async {
     if (kIsWeb) return; // Unit 3 obs 2b — native-only; no-op on web
     _lastSyncWroteData = false;
+    _readAt = DateTime.now();
 
     // Declared ABOVE the steps/weight permission gate so the sleep block below
     // can run regardless of it -- the two tracks must not be able to disable
@@ -328,6 +330,7 @@ class HealthSyncService {
       // previously granted access, this will succeed silently.
       final quietOk = await _checkPermissionsQuietly();
       if (!quietOk) {
+        if (!mayAsk) return;
         // Fall back to the full request (may show system dialog).
         final granted = await requestPermissions();
         if (!granted) {
@@ -370,6 +373,57 @@ class HealthSyncService {
     // OI-724: past days again, once a day. Not awaited: the splash waits for
     // this method. It never throws.
     unawaited(StepsReread.instance.run(fetchStepsBetween));
+  }
+
+  DateTime? _readAt;
+
+  @visibleForTesting
+  void debugForgetLastReadForTests() => _readAt = null;
+
+  /// Between two reads of [readAgain].
+  static const Duration kReadAgainAfter = Duration(minutes: 1);
+
+  /// OI-776: reads again when the user comes back to the app or opens the health
+  /// sheet; a start of the app was the only read before. Never asks for a
+  /// permission: the system's own window closes with a return to the app too.
+  /// True when something was written. Never throws.
+  Future<bool> readAgain() async {
+    if (kIsWeb) return false;
+    try {
+      if (!isEnabled()) return false;
+      final last = _readAt;
+      if (last != null && DateTime.now().difference(last).abs() < kReadAgainAfter) {
+        return false;
+      }
+      await syncToHive(mayAsk: false);
+      return _lastSyncWroteData;
+    } catch (e, st) {
+      debugPrint('[HealthSync] readAgain error: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'health_sync_read_again'));
+      return false;
+    }
+  }
+
+  /// Whether this phone has Health Connect (an iPhone always has its own).
+  Future<bool> isAvailable() async {
+    if (kIsWeb) return false;
+    try {
+      _ensureConfigured();
+      return await _health!.isHealthConnectAvailable();
+    } catch (e, st) {
+      debugPrint('[HealthSync] isAvailable error: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'health_sync_is_available'));
+      return true;
+    }
+  }
+
+  /// Opens the store page of Health Connect.
+  Future<void> install() async {
+    if (kIsWeb) return;
+    _ensureConfigured();
+    await _health!.installHealthConnect();
   }
 
   /// Whether health sync is enabled in user config.

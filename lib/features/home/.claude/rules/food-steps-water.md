@@ -2,6 +2,7 @@
 paths:
   - "providers/home_provider.dart"
   - "screens/home_screen.dart"
+  - "widgets/health_reconnect_slot.dart"
   - "widgets/nutrition_ring.dart"
   - "widgets/recent_food_logs.dart"
   - "widgets/today_workout_card.dart"
@@ -26,4 +27,5 @@ paths:
 
 | Pitfall | How to avoid | Source |
 |---|---|---|
+| The STEPS row while the sync is off | It said "0/10k". `stepsTileNote` (`widgets/today_workout_card.dart`): CONNECT while it is off and nothing was typed, APP ONLY in a browser. Home also carries `HealthReconnectSlot` (rule: Profile, `health-notifications.md`). | OI-776, `c96907` |
 | Steps/sleep showing stale data | Filter health data by BOTH date AND type (`step_log`, `sleep_log`). Legacy `steps_today` guarded by `stepsToday == null && steps_date == todayStr`. Chat-logged sleep read from `sleep_logs` list as fallback. | (relocated 2026-05-18 — see docs/diagnoses/INDEX.md, a local build: CLAUDE.md §4.1.5) |

@@ -30,6 +30,8 @@ import 'package:icanbefitter/features/profile/services/burn_correction.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/profile/services/photo_crop.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
+import 'package:icanbefitter/features/profile/services/weigh_in_target_refresh.dart'
+    show kWeighInWindowDays;
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import '../utils/profile_image_url.dart';
@@ -726,11 +728,31 @@ class BiometricData {
   final double? sleepHours;
   final bool isSyncEnabled;
 
+  /// When today's steps were read; null without a read today.
+  final DateTime? readAt;
+
+  /// The newest weigh-in that came from the phone, of the last seven days.
+  final double? phoneWeightKg;
+
   const BiometricData({
     this.stepsToday,
     this.sleepHours,
     this.isSyncEnabled = false,
+    this.readAt,
+    this.phoneWeightKg,
   });
+}
+
+/// What a tap on the health sheet's button came to.
+enum HealthToggle {
+  on,
+  off,
+
+  /// The phone gave no permission.
+  refused,
+
+  /// The phone has no Health Connect.
+  missing,
 }
 
 class BiometricNotifier extends Notifier<BiometricData> {
@@ -760,10 +782,24 @@ class BiometricNotifier extends Notifier<BiometricData> {
     // drifts vs the written `date`/`sleep_log_<istDate>` keys at IST 00:00–05:30.
     final todayStr = istDateStr(now);
 
+    final weekAgo =
+        istDateStr(now.subtract(const Duration(days: kWeighInWindowDays - 1)));
+    String? weighedOn;
+    double? phoneWeightKg;
+
     for (final raw in healthBox.values) {
       if (raw is! Map) continue;
       final entry = Map<String, dynamic>.from(raw);
       final date = entry['date'] as String?;
+      final kg = entry['weight_kg'];
+      if (date != null &&
+          kg is num &&
+          entry['source'] == 'health_connect' &&
+          date.compareTo(weekAgo) >= 0 &&
+          date.compareTo(weighedOn ?? '') > 0) {
+        weighedOn = date;
+        phoneWeightKg = kg.toDouble();
+      }
       if (date != todayStr) continue;
       final type = entry['type'] as String?;
 
@@ -798,16 +834,28 @@ class BiometricNotifier extends Notifier<BiometricData> {
       stepsToday: stepsToday,
       sleepHours: sleepHours,
       isSyncEnabled: syncEnabled,
+      readAt: _readAtOf(healthBox.get('step_$todayStr')),
+      phoneWeightKg: phoneWeightKg,
     );
   }
 
-  Future<void> toggleSync(bool enabled) async {
+  static DateTime? _readAtOf(Object? row) {
+    final at = row is Map && row['source'] == 'health_connect'
+        ? row['created_at']
+        : null;
+    return at is String ? DateTime.tryParse(at) : null;
+  }
+
+  Future<HealthToggle> toggleSync(bool enabled) async {
     if (enabled) {
       // Request Health Connect / HealthKit permissions first
       final granted = await HealthSyncService.instance.requestPermissions();
       if (!granted) {
         debugPrint('[BiometricNotifier] Health permissions denied — not enabling sync');
-        return; // Don't enable toggle if permissions denied
+        // Don't enable toggle if permissions denied
+        return await HealthSyncService.instance.isAvailable()
+            ? HealthToggle.refused
+            : HealthToggle.missing;
       }
       // Sleep is a SEPARATE Health Connect grant from steps/weight. Ask for it
       // here too -- this toggle is an explicit user action, which is the only
@@ -821,6 +869,7 @@ class BiometricNotifier extends Notifier<BiometricData> {
         .put('health_sync_enabled', enabled);
     // Rebuild state
     ref.invalidateSelf();
+    return enabled ? HealthToggle.on : HealthToggle.off;
   }
 
   /// Manually log sleep for today.
