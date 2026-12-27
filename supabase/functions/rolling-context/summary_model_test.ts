@@ -64,7 +64,7 @@ Deno.test("the cases that run are the named ones, or all", () => {
 });
 
 Deno.test("the cases can be judged: the good answer passes, each bad one does not, and the request holds the chat whole", () => {
-  assertEquals([cases.length, new Set(cases.map((c) => c.id)).size], [35, 35]);
+  assertEquals([cases.length, new Set(cases.map((c) => c.id)).size], [38, 38]);
   for (const c of cases) {
     for (const g of c.good) assertEquals(wrongIn(c, g), [], `${c.id}: ${g}`);
     for (const b of c.bad) assertEquals(wrongIn(c, b).length > 0, true, `${c.id}: ${b}`);

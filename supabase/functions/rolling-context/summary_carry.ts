@@ -49,12 +49,13 @@ export async function readSummarySoFar(
 /**
  * OI-764: a fact taken back left a trace ("clarification regarding their knee"). It stands beside the other line on what
  * to leave out, not in the list of what the summary holds, and gives nothing of the health line a new way out.
+ * It says nothing of such a trace in the EARLIER summary: told to drop one, the model made an injury of it that nobody had
+ * named ("knee pain (Nov 2026)", live on 2026-12-27). Better a note that goes on.
  */
-export const takenBack = (hasEarlier: boolean): string =>
+export const TAKEN_BACK =
   "Do not mention a fact the user took back or asked the coach to forget, and write no note that something was a mistake, " +
-  "was corrected or clarified, or is to be forgotten" +
-  (hasEarlier ? "; drop such a note of the earlier summary too" : "") +
-  ". Keep a fact the user corrected, once, with its new value. What belongs in the health line goes only as said there.\n";
+  "was corrected or clarified, or is to be forgotten. Keep a fact the user corrected, once, with its new value. " +
+  "What belongs in the health line goes only as said there.\n";
 
 /** The instruction for one summary of both. The caller wraps it as authored. */
 export function carryInstruction(
@@ -84,7 +85,7 @@ export function carryInstruction(
       : "") +
     "Leave out daily calorie, protein and water targets and what a formula worked out: the app holds the current ones. A " +
     "weight, a goal weight or a record the user stated goes in with its month.\n" +
-    takenBack(earlier !== null) +
+    TAKEN_BACK +
     "Output ONLY the summary text, no preamble.\n" +
     (earlier
       ? `The earlier summary stands between ${earlier.fence.begin} and ${earlier.fence.end} and was written on ` +
