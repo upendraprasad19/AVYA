@@ -89,6 +89,9 @@ String _makeRepo(String srcRoot, String label, String registry) {
     'plan_review_record_lib.dart',
     'blast_radius_content_rules_lib.dart',
     'version_bump_git_lib.dart',
+    'blast_radius_tier_lib.dart',
+    'review_binding_lib.dart',
+    'merge_scope_lib.dart',
   ]) {
     File('$srcRoot/scripts/$f').copySync('$repo/scripts/$f');
   }
@@ -1193,6 +1196,9 @@ void main() {
         'plan_review_record_lib.dart',
         'blast_radius_content_rules_lib.dart',
         'version_bump_git_lib.dart',
+        'blast_radius_tier_lib.dart',
+        'review_binding_lib.dart',
+        'merge_scope_lib.dart',
       ]) {
         File('$srcRoot/scripts/$f').copySync('$clone/scripts/$f');
       }

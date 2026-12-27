@@ -139,11 +139,56 @@ void main() {
   });
 
   test('the gate script missing from the merge commit: record-failed', () {
-    final fx = LandFixture.create();
-    fx.cli.featureCommit({'docs/notes.md': 'x\n'});
-    final r = realReplay(fx);
+    final fx = replayFixture();
+    fx.cli.repo.must(['rm', '-q', '--cached', 'scripts/check_plan_review_record_exists.dart']);
+    fx.cli.repo.commitIndex('drop the gate');
+    fx.cli.repo.remove('scripts/check_plan_review_record_exists.dart');
+    final r = runLand(fx, ['191', '--allow-workflow-change', ...seamArgs(fx, recordGate: false)]);
     expectResult(r, 5, 'record-failed');
     expect(out(r), contains('is missing from the merge commit'));
+  });
+
+  // docs/plans/strict-tier-ci-first.md
+  group('a strict (catastrophic) change', () {
+    const path = 'supabase/functions/verify-payment/index.ts';
+    String accepted(String sha) => '---\nverdict: accepted\nreviewed_commit: $sha\n---\n';
+    LandFixture strictFixture({required bool bound}) {
+      final fx = replayFixture();
+      fx.cli.featureCommit({path: 'reviewed\n'});
+      final sha = fx.cli.repo.head();
+      fx.cli.featureCommit({
+        'docs/plan-reviews/feature.md': goodRecord.replaceFirst('\n---\n', '\nhermes: accepted\nhermes_report: docs/audit/h.md\n---\n', 4),
+        'docs/reviews/probe.md': accepted(sha),
+        'docs/audit/h.md': accepted(sha),
+      });
+      if (!bound) fx.cli.featureCommit({path: 'changed after the review\n'});
+      return fx;
+    }
+
+    test('changed after its reviews: record-failed before the push and before CI, no merge', () {
+      final fx = strictFixture(bound: false);
+      final r = realReplay(fx);
+      expectResult(r, 5, 'record-failed');
+      expect(out(r), contains('review binding refused'));
+      expect(out(r), contains(path));
+      expect(fx.calls, isNot(contains('push')));
+      expect(fx.calls, isNot(contains('merge')));
+    });
+
+    test('covered by its reviews, but the live run never appears: the CI wait ends in ci-timeout, no merge', () {
+      final fx = strictFixture(bound: true);
+      final r = realReplay(fx);
+      expectResult(r, 3, 'ci-timeout');
+      expect(out(r), contains('Live integration tests'));
+      expect(fx.calls, isNot(contains('merge')));
+    });
+
+    test('--ci-only asks no review and no live run, and never merges', () {
+      final fx = strictFixture(bound: false);
+      final r = runLand(fx, ['191', '--ci-only', ...seamArgs(fx, recordGate: false)]);
+      expectResult(r, 0, 'ci-green');
+      expect(fx.calls, isNot(contains('merge')));
+    });
   });
 
   test('a replay leaves the real repository untouched and its scratch clone is gone', () {
