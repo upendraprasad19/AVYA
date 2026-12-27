@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
-import 'package:icanbefitter/core/services/day_rollover_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -109,10 +108,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // the first-mount check.
     StreakProgressService.instance.freezeCacheTick
         .addListener(_checkStreakFreezeUsed);
-    // The restoring screen's CONTINUE reaches Home without a rollover.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) DayRolloverObserver.instance.checkUnfinishedWorkout(ref);
-    });
   }
 
   @override

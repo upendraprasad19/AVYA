@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/copy/unfinished_workout_copy.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
+import 'package:icanbefitter/core/services/day_rollover_service.dart';
 import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
@@ -29,6 +30,18 @@ class UnfinishedWorkoutSlot extends ConsumerStatefulWidget {
 }
 
 class _UnfinishedWorkoutSlotState extends ConsumerState<UnfinishedWorkoutSlot> {
+  @override
+  void initState() {
+    super.initState();
+    // The restoring screen's CONTINUE reaches Home without a rollover. The
+    // check may leave a missed line behind, which no provider announces.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      DayRolloverObserver.instance.checkUnfinishedWorkout(ref);
+      setState(() {});
+    });
+  }
+
   Future<void> _discard() async {
     final sure = await showDialog<bool>(
       context: context,

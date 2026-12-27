@@ -2,6 +2,7 @@
 // ends or brings back a workout (DayRolloverObserver.checkUnfinishedWorkout),
 // on real widgets over real Hive.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -10,12 +11,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/copy/unfinished_workout_copy.dart';
 import 'package:icanbefitter/core/services/day_rollover_service.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/home/widgets/unfinished_workout_slot.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
+
+import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../../helpers/hive_test_setup.dart';
 
@@ -218,6 +224,78 @@ void main() {
     await t.pump();
     expect(card, findsOneWidget);
     expect(n().isPaused, isTrue);
+    await end(t);
+  });
+
+  testWidgets('Home alone, with no rollover, ends an old one and says so',
+      (t) async {
+    setTestClockTo(ist(fri, '18:00'));
+    await pump(t);
+    await train(t);
+    setTestClockTo(ist(sat, '08:00'));
+    await pump(t);
+    await t.pump();
+    expect(card, findsNothing);
+    expect(find.byKey(const ValueKey('missed-workout')), findsOneWidget);
+    await end(t);
+  });
+
+  testWidgets('the real observer: back in the app, Friday is judged once',
+      (t) async {
+    setTestClockTo(ist(fri, '23:50'));
+    await pump(t);
+    const key = 'schedule_$fri';
+    final box = HiveService.instance.workoutBox;
+    unawaited(Zone.root.run(() => box.put(
+        key, {'date': fri, 'type': 'workout', 'status': 'planned'})));
+    unawaited(Zone.root.run(() => HiveService.instance.userBox.put('progress', {
+          'current_phase': 1,
+          'streak_freezes_available': 1,
+          'streak_freeze_used_dates': <String>[],
+          'streak_freezes_last_refill': '2026-05-25', // this Monday's is due
+          'streak_progress_version': 1,
+        })));
+    int stock() => UserRepository.instance
+        .getProgress()!['streak_freezes_available'] as int;
+    Object? credited() =>
+        UserRepository.instance.getProgress()!['streak_freezes_last_refill'];
+    SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+    HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
+    addTearDown(() {
+      SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+      HiveUserSession.debugCurrentUidResolverForTests = null;
+    });
+    final observer = DayRolloverObserver.instance..init(_ref);
+    await train(t);
+    setTestClockTo(ist(sat, '00:10'));
+    observer.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await t.pump();
+    expect(stock(), 1, reason: 'held');
+    expect(credited(), '2026-05-25', reason: 'held');
+    expect(card, findsOneWidget);
+    setTestClockTo(ist(sat, '02:50'));
+    observer.didChangeAppLifecycleState(AppLifecycleState.resumed);
+    await t.pump();
+    expect(credited(), '2026-06-01');
+    expect(stock(), 0, reason: 'credited first, then Friday is paid');
+    expect(card, findsNothing);
+    unawaited(Zone.root.run(() => box.delete(key)));
+    await end(t);
+  });
+
+  testWidgets('left open over midnight: the midnight check sets the end timer',
+      (t) async {
+    setTestClockTo(ist(fri, '23:50'));
+    await pump(t);
+    DayRolloverObserver.instance.init(_ref);
+    await train(t);
+    setTestClockTo(ist(sat, '00:00'));
+    await t.pump(const Duration(minutes: 11));
+    expect(card, findsOneWidget);
+    setTestClockTo(ist(sat, '02:50'));
+    await t.pump(const Duration(hours: 2, minutes: 51));
+    await t.pump();
+    expect(s().workoutDay, isNull);
     await end(t);
   });
 

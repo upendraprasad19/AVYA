@@ -3164,15 +3164,10 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         // OI-389 U5: the set the slot's boxes stand for (km kept, minutes
         // already seconds since capture). Stagger loggedAtMs by set index so
         // dedup never collapses legitimate consecutive sets typed in the same
-        // UI tick. Counted from START, each set index has its own slot, further
-        // apart than the dedup window: a COMPLETE repeated after a killed or
-        // failed save matches the rows already written, and an added set never
-        // does.
-        final stepMs = startMs == null
-            ? 1000
-            : WorkoutWriteService.kDedupWindowMs + 1000;
-        exerciseSets
-            .add(exerciseSetFromInput(vals, slotType, nowMs + s * stepMs));
+        // UI tick. Counted from START, a set has the same time in every
+        // COMPLETE: one repeated after a killed or failed save finds the rows
+        // already written (`exactTimes`), and an added set never does.
+        exerciseSets.add(exerciseSetFromInput(vals, slotType, nowMs + s * 1000));
       }
 
       // AS1c session changes (OI-717, D5): this exercise's final entry, from
@@ -3193,6 +3188,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         // OI-389 U3, OI-759: the slot's type. An own exercise is stored by the
         // type whose boxes were filled; the library's stands above it.
         loggingTypeHint: exercise.loggingType,
+        exactTimes: startMs != null,
         // Don't pass ref here — we trigger our own provider invalidations
         // at the end of completeWorkout (broader than the service default).
       );

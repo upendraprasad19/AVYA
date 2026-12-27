@@ -138,6 +138,12 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(released, 1);
 
+    // Logged through the coach since: the line would be false.
+    final box = HiveService.instance.workoutBox;
+    await box.put('schedule_$fri', {'type': 'workout', 'status': 'completed'});
+    expect(UnfinishedWorkoutStore.missedDay(), isNull);
+    await box.delete('schedule_$fri');
+
     UnfinishedWorkoutStore.clearMissed();
     expect(UnfinishedWorkoutStore.missedDay(), isNull);
   });

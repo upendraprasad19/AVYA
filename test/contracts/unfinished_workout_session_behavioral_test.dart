@@ -18,21 +18,26 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/day_rollover_service.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/services/streak_settle.dart';
+import 'package:icanbefitter/core/services/swap_service.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
+import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/core/utils/readiness.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/chat_logged_exercises.dart';
+import 'package:icanbefitter/features/train/services/log_exercise_logic.dart';
 import 'package:icanbefitter/features/train/services/unfinished_workout_codec.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
@@ -338,7 +343,7 @@ void main() {
       expect(sets(fri, 'Test Bench').map((x) => x['logged_at_ms']), [
         for (var i = 0; i < 3; i++)
           ist(fri, '18:00').millisecondsSinceEpoch +
-              i * (WorkoutWriteService.kDedupWindowMs + 1000),
+              i * 1000,
       ]);
       expect(sets(fri, 'Test Row').map((x) => x['weight_kg']), [40, 40, 40]);
       expect(box().get(UnfinishedWorkoutStore.key), isNull);
@@ -419,6 +424,70 @@ void main() {
           reason: 'three known, one new although its values are the same');
       expect(sets(fri, 'Test Row'), hasLength(3));
       expect(dayStatus(fri), 'completed');
+    });
+
+    test('equal sets the coach logged just before COMPLETE\'s times are kept',
+        () async {
+      await plan(fri);
+      at(fri, '18:00');
+      n().startWorkout(push(fri));
+      final start = ist(fri, '18:00').millisecondsSinceEpoch;
+      await WorkoutWriteService.instance.logExercise(
+        date: midnight(fri),
+        exerciseName: 'Test Bench',
+        sets: [
+          ExerciseSet(weightKg: 60, reps: 8, loggedAtMs: start - 20000),
+          ExerciseSet(weightKg: 60, reps: 8, loggedAtMs: start - 19999),
+        ],
+        source: WriteSource.aiCoach,
+      );
+      log(0);
+      await n().completeWorkout();
+      expect(sets(fri, 'Test Bench'), hasLength(5));
+    });
+
+    test('discarded with the kill switch on: it does not come back', () async {
+      at(fri, '18:00');
+      n().startWorkout(push(fri));
+      log(0);
+      final config = HiveService.instance.configBox;
+      await config.put(UnfinishedWorkoutStore.killSwitch, true);
+      n().cancelWorkout();
+      await config.put(UnfinishedWorkoutStore.killSwitch, false);
+      n().restoreDraft();
+      expect(s().workoutDay, isNull);
+    });
+
+    test('closed inside COMPLETE and never resumed: no "it wasn\'t saved"',
+        () async {
+      await plan(fri);
+      at(fri, '18:00');
+      n().startWorkout(push(fri));
+      log(0);
+      WorkoutWriteService.debugMarkCompletedResultForTests =
+          (_) => WriteResult.fail('x');
+      await n().completeWorkout();
+      expect(sets(fri, 'Test Bench'), hasLength(3));
+      at(sat, '08:00');
+      expect(UnfinishedWorkoutStore.sweep(), isTrue);
+      expect(UnfinishedWorkoutStore.missedDay(), isNull);
+    });
+
+    test('a coach log of that day does not hide that the workout was not saved',
+        () async {
+      await plan(fri);
+      at(fri, '18:00');
+      n().startWorkout(push(fri));
+      log(0);
+      await WorkoutWriteService.instance.logExercise(
+        date: midnight(fri),
+        exerciseName: 'Test Curl',
+        sets: const [ExerciseSet(weightKg: 12, reps: 10)],
+        source: WriteSource.aiCoach,
+      );
+      at(sat, '08:00');
+      expect(UnfinishedWorkoutStore.sweep(), isTrue);
+      expect(UnfinishedWorkoutStore.missedDay(), fri);
     });
 
     test('a day that could not be marked keeps the workout', () async {
@@ -554,6 +623,44 @@ void main() {
         expect(WorkoutRepository.instance.currentStreak(), have);
       });
     }
+
+    test('a LOG that comes too late is no error', () async {
+      trainLate();
+      at(sat, '02:50');
+      final out = LogExerciseController(clock: () => Duration.zero).log(
+        exerciseIndex: 1,
+        setIndexes: {0},
+        logSets: n().logSets,
+        readState: s,
+      );
+      expect(out.kind, LogOutcomeKind.noop);
+      expect(s().workoutDay, isNull);
+    });
+
+    test('while held no one calls it missed, and it cannot be moved away',
+        () async {
+      await HiveService.instance.workoutBox.put('schedule_$sat',
+          {'date': sat, 'type': 'rest', 'status': 'rest'});
+      trainLate();
+      CalendarDayStatus friday() => stripWeek(
+              WorkoutScheduleReadService.instance.getScheduleForDate, nowWall(),
+              heldDay: UnfinishedWorkoutStore.heldDay())[4]
+          .status;
+      int missed() =>
+          WorkoutScheduleReadService.instance.lapseFacts().missedInPhase;
+      // ignore: deprecated_member_use
+      DaySwapRefusal? lock() => SwapService.instance.weekStates(fri)[4].lock;
+      at(sat, '00:10');
+      expect(friday(), CalendarDayStatus.planned);
+      expect(c.read(calendarWeekProvider)[4].status, CalendarDayStatus.planned);
+      expect(missed(), 0);
+      expect(lock(), DaySwapRefusal.started);
+      at(sat, '02:50');
+      n().dropIfOver();
+      expect(friday(), CalendarDayStatus.missed);
+      expect(missed(), 1);
+      expect(lock(), isNull);
+    });
 
     test('an older missed day waits with the held one', () async {
       await plan(thu);

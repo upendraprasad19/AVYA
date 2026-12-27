@@ -19,6 +19,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -519,6 +520,29 @@ void main() {
       expect(find.textContaining('oday'), findsNothing,
           reason: 'the sheet also opens for another day');
       expect(find.textContaining('tonight'), findsNothing);
+      await _done(tester);
+    });
+
+    testWidgets('a past day whose workout can still be finished is not drawn '
+        'as missed', (tester) async {
+      await open(tester);
+      addTearDown(UnfinishedWorkoutStore.remove);
+      final c = await _pumpTrain(tester);
+      await _week(tester, c, 1);
+      final dash = find.text('\u2014');
+      final before = tester.widgetList(dash).length;
+      final wed = _lastMonday.add(const Duration(days: 2));
+      UnfinishedWorkoutStore.write(UnfinishedWorkout(
+        startedAt: wed,
+        lastSetAt: DateTime.now(),
+        saveableSets: 0,
+        session: const {},
+      ));
+      expect(UnfinishedWorkoutStore.heldDay(), istDateStr(wed));
+      await _done(tester);
+      final c2 = await _pumpTrain(tester);
+      await _week(tester, c2, 1);
+      expect(tester.widgetList(dash).length, before - 1);
       await _done(tester);
     });
 

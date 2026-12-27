@@ -2635,3 +2635,4 @@ added, false of the flip being performed.
 - **Root-cause shape:** "never a past date" was written as "always the date at the END of the action". Same day: identical. Across midnight: the wrong day, and tests pinned it as intended.
 - **Fix pattern:** take the day from the START of the action and carry it to every write. Then ask what already judged the old day at midnight (a missed day, a weekly credit) and make it wait.
 - **Test:** begin 23:15, end 00:20, on a weekday and from Sunday to Monday: `test/contracts/unfinished_workout_session_behavioral_test.dart`.
+- **Two traps in the same fix.** (1) `Zone.root.run(write).catchError(...)` catches nothing: an error does not cross from one error zone to another; put the try/catch INSIDE the zone. (2) A duplicate rule by time distance changes meaning when the times it compares are moved: name the retry by its exact time instead (`logExercise(exactTimes:)`).

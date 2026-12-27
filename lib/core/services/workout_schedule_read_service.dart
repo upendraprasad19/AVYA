@@ -14,6 +14,7 @@
 //
 // closes-diagnose: 2026-05-22-a2-workout-schedule-4way-split-<6char>
 
+import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -2410,7 +2411,8 @@ class WorkoutScheduleReadService {
   /// `plan_start_date` and the plan start (0 = the phases are back to back or
   /// there is no earlier row); `missedInPhase` = past (before today) workout
   /// days of the current window that are not completed (rest, moved, dropped
-  /// and pre-onboarding placeholders excluded).
+  /// and pre-onboarding placeholders excluded, and a day whose workout can
+  /// still be finished).
   ({int blankGapBeforePlan, int missedInPhase}) lapseFacts() {
     final start = getPlanStartDate();
     if (start == null) return (blankGapBeforePlan: 0, missedInPhase: 0);
@@ -2436,8 +2438,10 @@ class WorkoutScheduleReadService {
     }
     final now = nowWall();
     final today = DateTime(now.year, now.month, now.day);
+    final held = UnfinishedWorkoutStore.heldDay();
     var missed = 0;
     for (var d = startDay; d.isBefore(today); d = d.add(const Duration(days: 1))) {
+      if (_dateKey(d) == held) continue;
       final raw = _hive.workoutBox.get('schedule_${_dateKey(d)}');
       if (raw is! Map) continue;
       final type = raw['type']?.toString();

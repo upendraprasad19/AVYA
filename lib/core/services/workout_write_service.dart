@@ -168,6 +168,10 @@ class WorkoutWriteService {
     /// of them (OI-759); for a name nobody knows only `cardio` and `distance`
     /// count. The library's type stands above it.
     String? loggingTypeHint,
+    /// The sets carry times that a repeated save gives again, so only the same
+    /// set at the SAME time is a duplicate (6f2d9a). The 60 s window would drop
+    /// an equal set that the coach logged just before.
+    bool exactTimes = false,
   }) async {
     // OI-751: every door of this service stores text the database takes, and
     // cleans it before a key, a lock or a check sees it.
@@ -262,9 +266,10 @@ class WorkoutWriteService {
       if (existingMap != null) {
         final List<ExerciseSet> additions = [];
         for (final candidate in cleanIncoming) {
-          // Dedup against existing sets (60s window).
+          // Dedup against existing sets (60s window, or the exact time).
           final isDup = cleanExisting.any((existing) =>
-              candidate.isDuplicateWithin(existing, windowMs: kDedupWindowMs));
+              candidate.isDuplicateWithin(existing,
+                  windowMs: exactTimes ? 0 : kDedupWindowMs));
           if (!isDup) additions.add(candidate);
         }
         cleanedSets = [...cleanExisting, ...additions];

@@ -78,7 +78,8 @@ Correct on the same day, wrong across midnight: `markCompleted` then completes t
 
 **Why the streak had to wait too.** At 00:00 the rollover judges yesterday. The server gives a freeze back when the
 day is completed later, but Monday's credit is stamped first: a Sunday judged after it can no longer be paid and the
-streak breaks. So the whole settle waits, not only the day.
+streak breaks. So the whole settle waits, not only the day. No screen or coach line calls the day missed meanwhile, and
+it cannot be swapped away.
 
 **Residuals.** A value corrected after an app was killed inside COMPLETE is added beside the old one. A repeat-or-advance
 decision made on the last Sunday night may read that Sunday as not done. Not checked on a phone.

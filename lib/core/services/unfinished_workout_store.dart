@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 
 /// After midnight an unfinished workout can be resumed this long after its
@@ -99,8 +100,10 @@ class UnfinishedWorkoutStore {
   static bool get _open =>
       enabled && HiveUserSession.currentOwnerFullId != null;
 
-  static Object? _raw(String k) {
-    if (!_open) return null;
+  static Object? _raw(String k, {bool alsoOff = false}) {
+    if (!(_open || alsoOff && HiveUserSession.currentOwnerFullId != null)) {
+      return null;
+    }
     try {
       return HiveService.instance.workoutBox.get(k);
     } catch (_) {
@@ -150,7 +153,9 @@ class UnfinishedWorkoutStore {
       return true;
     }
     if (d.livesAt(nowWall())) return false;
-    if (d.saveableSets > 0 && !_dayCompleted(d.startDay)) {
+    if (d.saveableSets > 0 &&
+        !_dayCompleted(d.startDay) &&
+        !_partlySaved(d.startDay)) {
       _put(missedKey, d.startDay);
     }
     _delete(key);
@@ -164,16 +169,20 @@ class UnfinishedWorkoutStore {
     remove();
   }
 
+  /// Also with the kill switch on: a discarded or finished workout must not
+  /// come back when the switch is turned off again.
   static void remove() {
-    final d = UnfinishedWorkout.parse(_raw(key));
-    if (_raw(key) == null) return;
+    final raw = _raw(key, alsoOff: true);
+    if (raw == null) return;
+    final d = UnfinishedWorkout.parse(raw);
     _delete(key);
     if (d != null) _released(d);
   }
 
   static String? missedDay() {
     final v = _raw(missedKey);
-    return v is String ? v : null;
+    // Logged another way since: the line would be false.
+    return v is String && !_dayCompleted(v) ? v : null;
   }
 
   static void clearMissed() {
@@ -183,6 +192,17 @@ class UnfinishedWorkoutStore {
   static bool _dayCompleted(String day) {
     final row = _raw('schedule_$day');
     return row is Map && row['status'] == 'completed';
+  }
+
+  /// The app was closed inside COMPLETE: some of its sets are in the history,
+  /// so "it wasn't saved" would be false.
+  static bool _partlySaved(String day) {
+    final index = _raw('exercise_log_index_$day');
+    return index is List &&
+        index.any((k) {
+          final row = _raw('$k');
+          return row is Map && row['source'] == WriteSource.activeWorkout.code;
+        });
   }
 
   static void _released(UnfinishedWorkout d) {

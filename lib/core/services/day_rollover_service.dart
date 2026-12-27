@@ -105,7 +105,7 @@ class DayRolloverObserver with WidgetsBindingObserver {
 
   /// Ends an unfinished workout that ran out, brings a stored one back, and
   /// comes again when a workout of an earlier day runs out. Called by every
-  /// rollover, every return to the app, and Home after its first frame.
+  /// rollover, every return to the app, and Home's slot after its first frame.
   void checkUnfinishedWorkout(WidgetRef ref) {
     if (HiveUserSession.currentOwnerFullId == null) return;
     try {

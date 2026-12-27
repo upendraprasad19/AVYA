@@ -784,6 +784,10 @@ class LogExerciseController {
     final after = readState();
     // `logSets` leaves state untouched when it adds nothing.
     if (identical(after, before)) return const LogOutcome(LogOutcomeKind.noop);
+    // It ran out and ended instead (`dropIfOver`).
+    if (exerciseIndex >= after.exercises.length) {
+      return const LogOutcome(LogOutcomeKind.noop);
+    }
     if (!after.isExerciseDone(exerciseIndex)) {
       return const LogOutcome(LogOutcomeKind.logged);
     }
