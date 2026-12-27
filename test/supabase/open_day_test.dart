@@ -45,6 +45,10 @@ void main() {
       }
       rethrow;
     }
+    // The account is shared by the suite: start from an old value of our own.
+    await client.from('users').update({
+      'last_active_at': DateTime.now().toUtc().subtract(const Duration(days: 3)).toIso8601String(),
+    }).eq('id', userId);
     expect(await record(today), true);
     final rows = await client
         .from('user_open_days')
