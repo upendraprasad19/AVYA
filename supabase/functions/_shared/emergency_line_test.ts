@@ -123,5 +123,4 @@ Deno.test("both chats send every reply through it, a refusal at the day's limit 
   assertEquals([own.length, own.filter((o) => !o.startsWith("withHelp(message, ")).length], [6, 0]);
   assertStringIncludes(media, "\n      emergencyAddendumFor(message));");
   assertStringIncludes(media, "actions: answersWithoutTools(message) ? [] : extracted.actions,");
-  assertStringIncludes(proxy, 'forceFirstTool: toldOfHealth === "serious" && !healthFirstOff() ? null : forceFirst,');
 });

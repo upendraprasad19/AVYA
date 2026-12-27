@@ -14,7 +14,7 @@ writers:
   - { file: supabase/functions/_shared/tool-loop.ts, method: "runToolLoop, the terminal answer", line: 513 }
 readers:
   - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "shownSnapshot", line: 1416 }
-  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "cleanReply", line: 1611 }
+  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "cleanReply", line: 1612 }
 hive_key_prefix: null
 hive_key_formula: null
 sync_methods: []

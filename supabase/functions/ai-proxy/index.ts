@@ -1414,6 +1414,8 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     // numbers, where a wrong amount does harm.
     const toldOfHealth = tellsOfHealth(message, cappedHistory, coachMemoryBlock, retrieval.memories);
     const shownSnapshot = withHeldBack(withoutSilencedKeys(snapshot_json), toldOfHealth);
+    // The meal card needs a budget, which is not shown there: not forced.
+    const firstTool = toldOfHealth === "serious" && !healthFirstOff() ? null : forceFirst;
     if (shownSnapshot) {
       const fencedSnapshot = fenceAsData(
         sanitizeJsonForPrompt(shownSnapshot),
@@ -1504,7 +1506,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     systemPrompt += emergencyAddendumFor(message, cappedHistory);
 
     // Smoke-test log: confirms CAPTAIN_MANUAL is wired in every chat turn.
-    console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present} parity_text_rules=${parityTextOn} chat_suffix=${!chatSuffixOff} suggest_meal_forced=${forceFirst !== null} snapshot_strategy=${snapshotStrategyLogValue(snapshot_json)}`);
+    console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present} parity_text_rules=${parityTextOn} chat_suffix=${!chatSuffixOff} suggest_meal_forced=${firstTool !== null} snapshot_strategy=${snapshotStrategyLogValue(snapshot_json)}`);
 
     // ── Multi-round tool-calling loop (Phase A, 2026-04-19) ────────
     // Replaces the previous single-shot geminiChat() with a 3-round
@@ -1547,8 +1549,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         writeClaimRule: ruleOn,
         mealItemsRule: mealOn,
         parityTextRules: parityTextOn,
-        // OI-767: the meal card needs a budget, which is not shown where the app's numbers can do harm.
-        forceFirstTool: toldOfHealth === "serious" && !healthFirstOff() ? null : forceFirst,
+        forceFirstTool: firstTool,
         // An emergency has no tool and no time for a second try.
         planClaimCheck: !withoutTools && !planClaimCheckOff(),
         withoutTools,

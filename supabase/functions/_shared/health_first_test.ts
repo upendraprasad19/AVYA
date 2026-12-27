@@ -218,4 +218,7 @@ Deno.test("ai-proxy: before the snapshot is fenced, over the message, the capped
   assert(src.includes("const saidBefore = healthSaidBefore(supabaseClient, userId);\n      retrieval = await retrieveRelevantMemories("), "beside the search, not after it");
   assert(src.includes("retrieval = { ...retrieval, memories: withHealthSaid(retrieval.memories, await saidBefore) };"));
   assert(src.includes("const shownSnapshot = withHeldBack(withoutSilencedKeys(snapshot_json), toldOfHealth);"));
+  // No forced meal card where its budget is not shown.
+  assert(src.includes('const firstTool = toldOfHealth === "serious" && !healthFirstOff() ? null : forceFirst;'));
+  assert(src.includes("\n        forceFirstTool: firstTool,\n"));
 });
