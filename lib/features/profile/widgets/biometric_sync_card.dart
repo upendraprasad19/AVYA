@@ -1,170 +1,257 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/core/copy/captains_log_copy.dart';
+import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/number_input.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
+    show HealthToggle;
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
-/// Biometric sync card displaying steps and sleep from Health Connect.
+/// What the card says under its first line.
+enum _Face { usual, asksOff, refused, missing }
+
+/// The health sync of this phone: what is read and why, what came, and the one
+/// button for it (OI-776, drawing agreed with the founder on 2026-12-27). SYNCED
+/// is the way out: a tap asks once, so a stray one does not stop the steps.
 ///
 /// FREE for all users. Display-only for now — adaptive workouts = Phase 2.
-class BiometricSyncCard extends StatelessWidget {
+class BiometricSyncCard extends StatefulWidget {
   final int? stepsToday;
   final double? sleepHours;
+  final double? phoneWeightKg;
+
+  /// The day of [phoneWeightKg] when that is not today.
+  final String? phoneWeightOn;
+  final DateTime? readAt;
   final bool isSyncEnabled;
-  final VoidCallback onToggleSync;
+
+  /// The account had the sync on before this install (`healthSyncLapsed`).
+  final bool lapsed;
+
+  final Future<HealthToggle> Function(bool on) onToggleSync;
   final void Function(double hours, String quality)? onLogSleep;
 
   const BiometricSyncCard({
     super.key,
     this.stepsToday,
     this.sleepHours,
+    this.phoneWeightKg,
+    this.phoneWeightOn,
+    this.readAt,
     required this.isSyncEnabled,
+    this.lapsed = false,
     required this.onToggleSync,
     this.onLogSleep,
   });
 
   @override
+  State<BiometricSyncCard> createState() => _BiometricSyncCardState();
+}
+
+class _BiometricSyncCardState extends State<BiometricSyncCard> {
+  _Face _face = _Face.usual;
+  bool _busy = false;
+
+  /// Over once it is on: a new off is the user's own.
+  late bool _lapsed = widget.lapsed;
+
+  Future<void> _toggle(bool on) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    HealthToggle? result;
+    try {
+      result = await widget.onToggleSync(on);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          if (result == HealthToggle.on) _lapsed = false;
+          _face = switch (result) {
+            HealthToggle.refused => _Face.refused,
+            HealthToggle.missing => _Face.missing,
+            _ => _Face.usual,
+          };
+        });
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final on = widget.isSyncEnabled && !kIsWeb;
     return WardCard(
       variant: WardCardVariant.inset,
       margin: const EdgeInsets.symmetric(horizontal: 16),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Header row
-          Row(
-            children: [
-              // Status dot
-              Container(
-                width: 8,
-                height: 8,
-                decoration: BoxDecoration(
-                  color: isSyncEnabled ? AppColors.ok : AppColors.textMute,
-                  shape: BoxShape.circle,
-                ),
+          WardTwoEnds(
+            start: Text(
+              'HEALTH CONNECT',
+              style: AppTypography.mono.copyWith(
+                color: AppColors.textMute,
+                letterSpacing: 2,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'HEALTH CONNECT',
-                      style: AppTypography.mono.copyWith(
-                        color: AppColors.textMute,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      kIsWeb
-                          ? 'Available in the mobile app'
-                          : isSyncEnabled
-                              ? 'Google Fit / Health Connect'
-                              : 'Tap to enable',
-                      style: AppTypography.bodySm.copyWith(
-                        color: AppColors.textDim,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Sharp slab CONNECT / SYNCED toggle. On web there is no Health
-              // Connect / HealthKit binding (Unit 3 obs 2b) — disable the tap
-              // and render a dimmed "APP ONLY" chip so it never dead-ends.
-              GestureDetector(
-                onTap: kIsWeb ? null : onToggleSync,
-                behavior: HitTestBehavior.opaque,
-                child: Opacity(
-                  opacity: kIsWeb ? 0.4 : 1.0,
-                  child: Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                    decoration: BoxDecoration(
-                      // On web the chip is always the dimmed "APP ONLY" state
-                      // (gold-fill + dark text), regardless of a returning
-                      // mobile user's isSyncEnabled (B-pass Finding 8).
-                      color: (isSyncEnabled && !kIsWeb)
-                          ? Colors.transparent
-                          : AppColors.accent,
-                      border: Border.all(color: AppColors.accent),
-                      borderRadius: BorderRadius.circular(AppRadius.sharp),
-                    ),
-                    child: Text(
-                      kIsWeb
-                          ? 'APP ONLY'
-                          : isSyncEnabled
-                              ? 'SYNCED'
-                              : 'CONNECT',
-                      style: AppTypography.monoXs.copyWith(
-                        color: (isSyncEnabled && !kIsWeb)
-                            ? AppColors.accent
-                            : AppColors.bgDeep,
-                        letterSpacing: 2.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-
-          if (isSyncEnabled) ...[
-            const SizedBox(height: 14),
-            const WardRule(margin: EdgeInsets.zero),
-            const SizedBox(height: 14),
-
-            // Stats row
-            Row(
-              children: [
-                Expanded(
-                  child: _MetricTile(
-                    icon: Icons.directions_walk,
-                    iconColor: AppColors.accent,
-                    label: 'STEPS TODAY',
-                    value: stepsToday != null
-                        ? _formatNumber(stepsToday!)
-                        : '--',
-                  ),
-                ),
-                Container(
-                  width: 1,
-                  height: 40,
-                  color: AppColors.line2,
-                ),
-                // Sleep (with manual entry pencil)
-                Expanded(
-                  child: GestureDetector(
-                    onTap: () => _showSleepSheet(context),
-                    child: _MetricTile(
-                      icon: Icons.bedtime_outlined,
-                      iconColor: AppColors.info,
-                      label: 'SLEEP',
-                      value: sleepHours != null
-                          ? '${sleepHours!.toStringAsFixed(1)}h'
-                          : '--',
-                      trailing: const Icon(Icons.edit,
-                          size: 12, color: AppColors.textMute),
-                    ),
-                  ),
-                ),
-              ],
             ),
-          ],
+            end: on && _face == _Face.usual
+                ? WardButton(
+                    label: 'Synced',
+                    variant: WardButtonVariant.outline,
+                    size: WardButtonSize.small,
+                    fullWidth: false,
+                    onPressed: () => setState(() => _face = _Face.asksOff),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          const SizedBox(height: 6),
+          ...switch (_face) {
+            _ when kIsWeb => _web(),
+            _Face.asksOff when on => _asksOff(),
+            _Face.refused when !on => _refused(),
+            _Face.missing when !on => _missing(),
+            _ => on ? _connected() : _notConnected(),
+          },
         ],
       ),
     );
   }
 
-  String _formatNumber(int n) {
-    if (n >= 1000) {
-      return '${(n / 1000).toStringAsFixed(1)}k';
-    }
-    return n.toString();
+  List<Widget> _web() => [
+        _title('Steps and sleep come from the phone app'),
+        _line('A browser cannot read them. What your phone sends shows here too.'),
+      ];
+
+  List<Widget> _notConnected() => [
+        _title(_lapsed
+            ? 'Get your steps back'
+            : 'Let your phone fill in the log'),
+        if (_lapsed) ...[
+          _line('You had this on before. Your phone needs your yes again.'),
+          const SizedBox(height: 8),
+        ],
+        _row('Steps', "your day's count on Home"),
+        _row('Sleep', 'answers the sleep question before a workout'),
+        _row('Weight', 'weigh-ins from your other apps'),
+        const SizedBox(height: 14),
+        _button(_lapsed ? 'Connect again' : 'Connect', () => _toggle(true)),
+        const SizedBox(height: 10),
+        _small('AVYA only reads. You can stop it at any time.'),
+      ];
+
+  List<Widget> _connected() {
+    final at = widget.readAt?.toLocal();
+    final kg = widget.phoneWeightKg;
+    return [
+      _title(at == null
+          ? 'Connected'
+          : 'Read today at ${clockWords(clockOfMinute(at.hour * 60 + at.minute))}'),
+      _row('Steps', 'today', value: _count(widget.stepsToday)),
+      _row(
+        'Sleep',
+        widget.sleepHours == null ? 'tap to add last night' : 'last night',
+        value: widget.sleepHours == null
+            ? '--'
+            : '${widget.sleepHours!.toStringAsFixed(1)} h',
+        onTap: () => _showSleepSheet(context),
+      ),
+      _row(
+          'Weight',
+          kg == null
+              ? 'none from another app'
+              : widget.phoneWeightOn == null
+                  ? 'from another app'
+                  : 'from another app, ${CaptainsLogCopy.dayMonth(widget.phoneWeightOn!)}',
+          value: kg == null ? '--' : '${kg.toStringAsFixed(1)} kg'),
+    ];
   }
+
+  List<Widget> _asksOff() => [
+        _title('Stop reading steps, sleep and weight?'),
+        _line('What is saved stays.'),
+        const SizedBox(height: 14),
+        _button('Keep it on', () => setState(() => _face = _Face.usual)),
+        const SizedBox(height: 8),
+        _button('Turn off', () => _toggle(false), quiet: true),
+      ];
+
+  List<Widget> _refused() => [
+        _title('Your phone did not allow it'),
+        _line('Try again and tap Allow. If no window opens: go to the phone\'s '
+            'settings, search for Health Connect, open App permissions, then '
+            'AVYA Fit, and allow steps, sleep and weight.'),
+        const SizedBox(height: 14),
+        _button('Try again', () => _toggle(true)),
+      ];
+
+  List<Widget> _missing() => [
+        _title('This phone needs Health Connect'),
+        _line('It is a free app by Google that keeps steps, sleep and weight '
+            'on your phone. Install or update it, then come back.'),
+        const SizedBox(height: 14),
+        _button('Get Health Connect',
+            () => unawaited(HealthSyncService.instance.install())),
+        const SizedBox(height: 8),
+        _button('Try again', () => _toggle(true), quiet: true),
+      ];
+
+  Widget _title(String text) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(text, style: AppTypography.titleM),
+      );
+
+  Widget _line(String text) => Text(text,
+      style: AppTypography.bodyM.copyWith(color: AppColors.textDim));
+
+  Widget _small(String text) => Text(text,
+      style: AppTypography.bodySm.copyWith(color: AppColors.textMute));
+
+  Widget _button(String label, VoidCallback onPressed, {bool quiet = false}) =>
+      WardButton(
+        label: label,
+        variant:
+            quiet ? WardButtonVariant.outline : WardButtonVariant.primary,
+        onPressed: _busy ? null : onPressed,
+      );
+
+  Widget _row(String name, String words, {String? value, VoidCallback? onTap}) {
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: WardTwoEnds(
+        start: Text.rich(TextSpan(
+          text: '$name  ',
+          style: AppTypography.titleS,
+          children: [
+            TextSpan(
+              text: words,
+              style: AppTypography.bodyM.copyWith(
+                color: onTap == null ? AppColors.textDim : AppColors.accent,
+              ),
+            ),
+          ],
+        )),
+        end: value == null
+            ? const SizedBox.shrink()
+            : Text(value, style: AppTypography.titleM),
+      ),
+    );
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        border: Border(top: BorderSide(color: AppColors.line2)),
+      ),
+      child: onTap == null
+          ? row
+          : InkWell(onTap: onTap, child: row),
+    );
+  }
+
+  static String _count(int? n) =>
+      n == null ? '--' : CaptainsLogCopy.grouped(n);
 
   void _showSleepSheet(BuildContext context) {
     showModalBottomSheet(
@@ -174,8 +261,8 @@ class BiometricSyncCard extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
       builder: (_) => ManualSleepSheet(
-        initialHours: sleepHours,
-        onSave: onLogSleep,
+        initialHours: widget.sleepHours,
+        onSave: widget.onLogSleep,
       ),
     );
   }
@@ -362,56 +449,6 @@ class _ManualSleepSheetState extends State<ManualSleepSheet> {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _MetricTile extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String label;
-  final String value;
-  final Widget? trailing;
-
-  const _MetricTile({
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    required this.value,
-    this.trailing,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, color: iconColor, size: 20),
-            if (trailing != null) ...[
-              const SizedBox(width: 4),
-              trailing!,
-            ],
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          value,
-          style: AppTypography.h3.copyWith(
-            color: AppColors.textPrimary,
-            height: 1,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: AppTypography.monoXs.copyWith(
-            color: AppColors.textMute,
-            letterSpacing: 2,
-          ),
-        ),
-      ],
     );
   }
 }

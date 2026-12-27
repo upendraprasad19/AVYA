@@ -9512,3 +9512,12 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **What happens**: a PRO user reads a trend made of two weeks, which our rule forbids, and may take an old average for a target. No wrong number. And the headline, whose date the model was asked to copy, came without its weekday or with another day or month.
 - **Cause and fix**: `docs/diagnoses/2026-12-26-weekly-report-judges-the-week-before-c754a9.md`, plan `docs/plans/weekly-report-line-by-code.md`: the code writes the line and the headline itself, the model is told nothing about the earlier week.
 - **Tier**: L (Edge Function)
+
+## OI-776 — After a new install the step sync is off and nothing says so: no steps, no line, no way back offered
+
+- **Status**: CLOSED 2026-12-27 (branch `steps-reconnect`, diagnose `c96907`)
+- **Verified**: 2026-12-27, live and by the founder: last count 16 Dec 00:50, signed out 16 Dec 17:33, version 53 first opened 21 Dec with a new sign-in, no step row since; on their phone the row said "Connect"
+- **Identified**: 2026-12-27 · filed via mint_oi.sh from branch `steps-reconnect`
+- **What happens**: `health_sync_enabled` is a switch of the phone (configBox, off by default) and Android takes the permission back with the app. Home then shows "0/10k", as if nobody had walked. Android 14 counts steps only while some app holds the permission, so the days between are not there either.
+- **Fixed**: Home says CONNECT and the coach gets no count instead of 0; the sheet comes up once by itself after a new install; the phone is read again on each return to the app; the sheet says what is read and what to do when the phone refuses (plan `docs/plans/steps-reconnect.md`).
+- **Tier**: M

@@ -32,6 +32,7 @@ import '../../train/widgets/readiness_sheet.dart';
 import '../widgets/weekly_calendar.dart';
 import '../widgets/day_detail_sheet.dart';
 import '../widgets/quick_action_button.dart';
+import '../widgets/health_reconnect_slot.dart';
 import '../widgets/profile_nudge_card.dart';
 import '../widgets/phase_repeat_nudge_banner.dart';
 import '../widgets/measurement_due_slot.dart';
@@ -534,6 +535,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         _buildStreakWarning(ref),
         _buildExpiryBanner(ref),
         _buildRepeatNudge(ref),
+        // OI-776: step sync comes up by itself once after a new install.
+        const HealthReconnectSlot(),
         // L2b Landing B — body-measurements banner (flag-gated slot; owns its own
         // flag + prompt checks, so an OFF build creates no measurements provider).
         const MeasurementDueSlot(),
@@ -857,6 +860,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final progress = UserRepository.instance.getProgress() ?? {};
     final currentPhase = (progress['current_phase'] as int?) ?? 1;
 
+    final steps = ref.watch(todayStepsProvider);
+    final stepsNote = stepsTileNote(
+        steps: steps,
+        syncOn: ref.watch(biometricProvider.select((b) => b.isSyncEnabled)));
+
     // The week's character word (Baseline / Overreach / Peak / Deload; a lifted
     // deload shows Baseline) — renders as the italic-gold second line under the
     // workout title. Same resolver as Train's hero card; null => no label.
@@ -878,7 +886,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         caloriesTarget: nutrition.calorieTarget,
         proteinCurrent: nutrition.protein,
         proteinTarget: nutrition.proteinTarget,
-        steps: ref.watch(todayStepsProvider),
+        steps: steps,
+        stepsNote: stepsNote,
         onNutritionTap: () => context.go('/nutrition'),
         onStepsTap: () => showHealthSyncSheet(context),
         stepsGoal: AppConstants.defaultDailyStepGoal,
@@ -932,7 +941,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         caloriesTarget: nutrition.calorieTarget,
         proteinCurrent: nutrition.protein,
         proteinTarget: nutrition.proteinTarget,
-        steps: ref.watch(todayStepsProvider),
+        steps: steps,
+        stepsNote: stepsNote,
         onNutritionTap: () => context.go('/nutrition'),
         onStepsTap: () => showHealthSyncSheet(context),
         stepsGoal: AppConstants.defaultDailyStepGoal,
@@ -969,7 +979,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       caloriesTarget: nutrition.calorieTarget,
       proteinCurrent: nutrition.protein,
       proteinTarget: nutrition.proteinTarget,
-      steps: ref.watch(todayStepsProvider),
+      steps: steps,
+      stepsNote: stepsNote,
       onNutritionTap: () => context.go('/nutrition'),
       onStepsTap: () => showHealthSyncSheet(context),
       stepsGoal: 10000,

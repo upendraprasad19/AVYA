@@ -607,10 +607,12 @@ extension SyncServiceHealth on SyncService {
         final steps = (map['steps'] as num?)?.toInt();
         if (date == null || steps == null) continue;
         final key = 'step_$date';
-        // Only restore if local doesn't already have a step entry for this
-        // date (covers the case where Health Connect will repopulate on
-        // device-local sync).
-        if (healthBox.get(key) != null) continue;
+        // A day's count only grows, as in every writer of these rows: on a new
+        // install the phone can have stored its part of today before this runs
+        // (OI-776), and the push would then send the smaller count back.
+        final local = healthBox.get(key);
+        final held = local is Map ? local['steps'] : null;
+        if (held is num && held >= steps) continue;
         await healthBox.put(key, {
           'type': 'step_log',
           'date': date,
