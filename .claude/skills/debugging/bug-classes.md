@@ -2628,3 +2628,10 @@ added, false of the flip being performed.
 - **Root-cause shape:** a memory or a history puts the model's own output back into its instruction. The rules against it stand in the same instruction and lose.
 - **Fix pattern:** do not show it. Keep the user's words, drop the model's. A sentence "do not repeat yourself" is one more rule to pass over.
 - **Test:** what reaches the instruction, by content: `supabase/functions/_shared/memory_retrieval.test.ts`; the model itself live, the same question before and after the fact that changes the answer.
+
+### 2.216 One request with no time limit stops a one-at-a-time worker for the rest of the process (NEW 2026-12-27, diagnose `7d1a04`, plan `docs/plans/user-open-days.md`; caught by the code review before merge)
+
+- **Telltale:** a background job that stops doing anything until the app is restarted, after a network switch.
+- **Root-cause shape:** a "one run at a time, rerun flag" worker awaits a request nobody bounded. `RequestGate` gives a time limit to background requests only, so a foreground write can wait for ever and every later call just sets the flag.
+- **Fix pattern:** bound every await inside the run (`.timeout`), and let a time-out take the same path as no signal.
+- **Test:** hold the stub's reply, call again, and expect the run to end: `test/contracts/user_open_days_writer_to_reader_test.dart` ("no answer").
