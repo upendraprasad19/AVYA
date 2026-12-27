@@ -6725,6 +6725,11 @@ concepts:
         method: TargetHistoryService.read / parse / targetFor
         semantic: historical-series
         fields_read: [from, calories, protein, carbs, fat, strategy, at_ms]
+      - file: lib/features/profile/providers/proposals_provider.dart
+        line_range: 1-9999
+        method: paceCandidateProvider (movedAfter, 28 days; AS8b)
+        semantic: gate
+        fields_read: [from, calories]
       - file: lib/features/nutrition/repositories/nutrition_repository.dart
         line_range: 1-9999
         method: loadHistoryInputs
@@ -13452,6 +13457,14 @@ concepts:
       merge changes nothing, and no recompute fires. The lock is honoured
       structurally rather than by a special case for body fat.
     writers:
+      - file: lib/features/profile/services/pace_proposal.dart
+        method: slowerPace
+        notes: >
+          AS8b, plan docs/plans/slower-pace-card.md: one pace slower with the
+          targets it gives, from inputsOfStoredTargets and targetsFor, as the
+          burn correction works them out. Written by _slowDown
+          (lib/features/profile/widgets/proposal_cards.dart) in one patch.
+          Test: test/contracts/slower_pace_card_behavioral_test.dart.
       - file: lib/features/profile/services/profile_target_recompute.dart
         method: recomputeDerivedTargets
         notes: >

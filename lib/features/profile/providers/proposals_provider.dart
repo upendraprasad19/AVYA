@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/target_history_service.dart';
 import 'package:icanbefitter/core/utils/burn_correction_rule.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -52,6 +53,7 @@ import 'package:icanbefitter/features/train/services/volume_step.dart';
 import 'package:icanbefitter/features/train/services/volume_step_accepts.dart';
 import 'package:icanbefitter/features/train/services/volume_step_reader.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress_reader.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_generator.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -60,6 +62,7 @@ import '../services/burn_correction.dart';
 import '../services/burn_correction_accepts.dart';
 import '../services/burn_proposal.dart';
 import '../services/notification_prefs_repository.dart';
+import '../services/pace_proposal.dart';
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_decision_store.dart';
 import '../services/proposal_engine.dart';
@@ -76,6 +79,7 @@ import 'proposal_decisions_provider.dart';
 final proposalCandidatesProvider =
     Provider.autoDispose<List<Proposal>>((ref) => [
           ?ref.watch(burnCandidateProvider),
+          ?ref.watch(paceCandidateProvider),
           ?ref.watch(proteinMealCandidateProvider),
           ?ref.watch(usualFoodsCandidateProvider),
           ?ref.watch(trainingDaysCandidateProvider),
@@ -137,6 +141,12 @@ final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
       return null;
     }
     if (p == null) return _askToLog(ref, burn);
+    // Nobody is asked to eat less while their lifts fall (AS8b).
+    // Nor while the log could not be read for it.
+    if (p.lower) {
+      final lifts = ref.watch(fallenLiftsProvider);
+      if (!lifts.read || lifts.fell != null) return null;
+    }
     return _calories(p, burn, today,
         pro: ref.watch(cardRightsProvider).pro,
         halfOnly: lastAnswerTo(p.code, decisions)?.kind ==
@@ -145,6 +155,89 @@ final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
     debugPrint('[burnCandidateProvider] $e');
     unawaited(
         ErrorTelemetry.recordNonFatal(e, st, reason: 'burn_candidate'));
+    return null;
+  }
+});
+
+/// `fell`: the lifts that fell, when they are most of those the log can judge
+/// (AS8b). `read` is false when the log is not back or could not be read: that
+/// is no answer, and each reader takes its own safe side. It follows the
+/// calendar week, as every workout write makes a new one.
+final fallenLiftsProvider = Provider.autoDispose<
+    ({bool read, ({int fell, int of})? fell})>((ref) {
+  if (!ownLogsAreBack(ref)) return (read: false, fell: null);
+  ref.watch(calendarWeekProvider);
+  try {
+    return (
+      read: true,
+      fell: liftsFell(
+          liftsProgress(HiveService.instance.workoutBox, istTodayStr()).values),
+    );
+  } catch (e, st) {
+    debugPrint('[fallenLiftsProvider] $e');
+    unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'fallen_lifts'));
+    return (read: false, fell: null);
+  }
+});
+
+/// N7, a slower pace when the lifts fall in a deficit (AS8b, plan
+/// docs/plans/slower-pace-card.md).
+final paceCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
+  if (!_mayAsk(ref, ProposalCode.n7)) return null;
+  // The day ends the rest.
+  ref.watch(calendarWeekProvider
+      .select((w) => w.where((d) => d.isToday).firstOrNull?.date));
+  final decisions = ref.watch(proposalDecisionsProvider);
+  final profile = ref.watch(userProfileProvider);
+  try {
+    final today = istTodayStr();
+    if (calorieCardRests(ProposalCode.n7, decisions, today)) return null;
+    final trend = ref.watch(goalForecastProvider.select((v) => v?.trend));
+    final kg = trend?.nowKg;
+    if (trend == null || kg == null) return null;
+    // A change by hand, in Edit Profile, needs the same time to show. Without
+    // the history nobody can say that there was none.
+    if (HiveService.instance.configBox.get(TargetHistoryService.killSwitch) ==
+            true ||
+        TargetHistoryService.movedAfter(
+            DaySwapRules.addDays(today, -returnDaysOf(ProposalCode.n7)),
+            TargetHistoryService.read(),
+            kcal: (kPaceMovedKcalPerKg * kg).round())) {
+      return null;
+    }
+    final p = paceProposalOf(
+      profile,
+      trend: trend,
+      now: nowWall(),
+      bodyFatCalcDisabled:
+          HiveService.instance.configBox.get('disable_bodyfat_calc') == true,
+    );
+    // The lifts last: they cost a walk over the logged workouts.
+    final lifts = p == null ? null : ref.watch(fallenLiftsProvider).fell;
+    if (p == null || lifts == null) return null;
+    return Proposal(
+      code: ProposalCode.n7,
+      key: 'n7:${p.to}',
+      reason: ProposalCopy.n7Reason(fell: lifts.fell, of: lifts.of),
+      fullChange: ProposalCopy.n7Change(
+          pace: paceNameOf(p.to),
+          was: paceNameOf(p.from),
+          from: p.caloriesBefore,
+          to: p.caloriesAfter),
+      askLabel: ProposalCopy.n7Ask,
+      note: ProposalCopy.n7Note,
+      payload: {
+        kProposalValueKey: p.to,
+        kWasPaceKey: p.from,
+        'fell': lifts.fell,
+        'of': lifts.of,
+        'kcal_before': p.caloriesBefore,
+        'kcal_after': p.caloriesAfter,
+      },
+    );
+  } catch (e, st) {
+    debugPrint('[paceCandidateProvider] $e');
+    unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'pace_candidate'));
     return null;
   }
 });

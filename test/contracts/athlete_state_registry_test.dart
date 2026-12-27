@@ -71,6 +71,7 @@ const _ruleFileImporters = <String, Set<String>>{
     _logTextHome,
     _burnHome,
     _burnCardHome, // AS4a-4: the least movement the app calls one
+    _paceHome, // AS8b: the forecast's trend, handed in
     _reviewSafetyHome,
     _reviewFindingsHome,
   },
@@ -98,8 +99,9 @@ const _ruleFileImporters = <String, Set<String>>{
     _logHome,
     _logTextHome,
     _reviewFindingsHome,
+    _paceHome, // AS8b: how many lifts fell
   },
-  'lift_progress_reader.dart': {_logProviderHome},
+  'lift_progress_reader.dart': {_logProviderHome, _proposalsHome},
   // ... read by the Captain's Log (AS2b1, OI-299) and the training-days
   // suggestion (AS5b-2).
   'training_pattern.dart': {
@@ -129,6 +131,9 @@ const _logTextHome = 'lib/features/profile/services/captains_log_text.dart';
 /// AS4a-1: what the user burns (pure), and its one provider.
 const _burnHome = 'lib/features/profile/services/daily_burn.dart';
 const _burnCardHome = 'lib/features/profile/services/burn_proposal.dart';
+
+/// AS8b: a slower pace when the lifts fall (pure).
+const _paceHome = 'lib/features/profile/services/pace_proposal.dart';
 const _burnProviderHome =
     'lib/features/profile/providers/daily_burn_provider.dart';
 const _habitsHome = 'lib/features/profile/services/health_habits.dart';
@@ -1087,7 +1092,8 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
           e.key,
     ]..sort();
     expect(readers,
-        [_logHome, _burnHome, _reviewFindingsHome, _reviewSafetyHome]);
+        [_logHome, _burnHome, _paceHome, _reviewFindingsHome,
+          _reviewSafetyHome]);
     final lib = _dartSources('lib');
     String collapse(String s) => s.replaceAll(RegExp(r'\s+'), ' ').trim();
     String import(String path) => collapse(
@@ -2139,14 +2145,15 @@ class B {
     }
   });
 
-  test('how a lift moves is one pure rule with one reader (AS5a-2)', () {
+  test('how a lift moves is one pure rule with one read of the box (AS5a-2)', () {
     final lib = _dartSources('lib');
     List<String> callers(String name) => [
           for (final MapEntry(key: path, value: src) in lib.entries)
             if (RegExp('\\b$name\\(').hasMatch(_strip(src))) path,
         ]..sort();
     expect(callers('liftProgressOf'), [_liftHome, _liftReaderHome]);
-    expect(callers('liftsProgress'), [_logProviderHome, _liftReaderHome]);
+    expect(callers('liftsProgress'),
+        [_logProviderHome, _proposalsHome, _liftReaderHome]);
     // One history loop and one Epley for sets: the reader has neither.
     expect(callers('buildBestSetByDate'), [
       'lib/shared/repositories/plan_engine/e1rm_history.dart',
