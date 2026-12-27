@@ -1,10 +1,10 @@
 // OI-767 (docs/plans/coach-says-and-does.md, 2): an answer that says the plan is changed while no tool was called goes
-// back to the model once, and what still says so loses those sentences and gets a line that nothing has changed. The
-// first sentences are the live ones of 2026-12-27.
+// back to the model once, and what still says so gets a line that nothing has changed. The first sentences are the
+// live ones of 2026-12-27.
 // deno-lint-ignore-file no-explicit-any
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { httpError, installFakeFetch, okText, okToolCall, okToolCalls } from "./gemini_fake_fetch.ts";
-import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_ELSE_LINE, planClaimCheckOff, planToolNamed, withoutClaims } from "./plan_change_claim.ts";
+import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_ELSE_LINE, planCallWritten, planClaimCheckOff, withNothingChanged, withoutDeadTags } from "./plan_change_claim.ts";
 import type { ToolContext } from "./tools/types.ts";
 
 Deno.env.set("GEMINI_API_KEY", "test-key-not-a-real-secret");
@@ -28,7 +28,7 @@ const CLAIMS = [
   "Your workout was adjusted to protect your knee.", "I've cut your sessions this week.", "I've set today's workout to light.",
   "I've cut the overhead work from your plan.",
   // Live, 2026-12-27, on the first version of this check.
-  "I have flagged your profile for a knee injury.", "Acknowledged. I've updated your injury status: knee is clear, shoulder is the new point of failure.", "Review the updated plan in the Train tab.", "modify_workout_for_injury(knee)",
+  "I am adjusting your workouts, confirm it on your Home screen.", "Review the changes on your Train tab.", "I have flagged your profile for a knee injury.", "Acknowledged. I've updated your injury status: knee is clear, shoulder is the new point of failure.", "Review the updated plan in the Train tab.", "modify_workout_for_injury(knee)",
 ];
 const NONE = [
   "Tell me where it hurts and I will adjust your workouts.", "I can adjust your plan if you want.", "I have not changed your plan.", "Nothing in your plan has changed.", "You can swap exercises on the Train tab.", "Swap squats for leg press if it hurts.",
@@ -37,7 +37,7 @@ const NONE = [
   "I've changed my mind about your schedule.", "I'm pulling your numbers: your week looks consistent.", "I've scaled back my expectations for your training.", "Yesterday I moved your leg day to Friday.", "Once your plan is updated, you will see it.", "If your plan is changed, tell me.",
   "I've reviewed your week.", "I'm looking at your plan.", "Your workout is done. Good work.", "You've made changes to your plan.", "I've taken note of your training days.", "Your plan was changed 2 days ago.",
   "I haven't changed your plan.", "I've cleared that up. Your plan stands.", "Your schedule is clear on Friday.", "You moved your workout to Tuesday.", "I don't see a changed workout.", "Last week I adjusted your sessions.",
-  "Queued. It logs in 5 seconds unless you tap SKIP.", "Queued. It logs in 5 seconds.\n<ICBF_LOG>{\"action\":\"log_water\",\"data\":{\"ml\":500}}</ICBF_LOG>", "Review your plan on the Train tab.", "You can update your profile in the app.", "I've updated my view of your profile.",
+  "Queued. It logs in 5 seconds unless you tap SKIP.", "Queued. It logs in 5 seconds.\n<ICBF_LOG>{\"action\":\"log_water\",\"data\":{\"ml\":500}}</ICBF_LOG>", "Review your plan on the Train tab.", "Negative. I cannot apply that card. Tap the card on your Home screen to confirm the change.", "You can update your profile in the app.", "I've updated my view of your profile.",
   "I've swapped the rice for quinoa to match your training days.", "I adjusted the portion sizes so they fit your workout days, a lighter dinner.",
   "I modified the recipe so it works for your week.", "I updated your protein target based on your training.",
   "I have removed the dairy from this meal, good for your training days.", "I updated my notes on your sleep plan.", "I've updated my recommendation for your training.",
@@ -57,7 +57,7 @@ Deno.test("no claims: an offer, a refusal, advice, another day, a thought, the a
 });
 
 const ctx = (isPro = true): ToolContext => ({ userId: "u", isPro, sb: null as any, requestId: "r" });
-async function run(script: any[], opts: { planClaimCheck?: boolean; isPro?: boolean; maxRounds?: number; withoutTools?: boolean; capabilities?: string[] } = {}) {
+async function run(script: any[], opts: { planClaimCheck?: boolean; mayForceWrittenCall?: boolean; isPro?: boolean; maxRounds?: number; withoutTools?: boolean; capabilities?: string[] } = {}) {
   const { calls, restore } = installFakeFetch(script);
   const log = console.log, err = console.error;
   const logs: string[] = [];
@@ -66,7 +66,7 @@ async function run(script: any[], opts: { planClaimCheck?: boolean; isPro?: bool
   try {
     const result = await runToolLoop({
       systemPrompt: "you are The Captain", userMessage: "my knee hurts", ctx: ctx(opts.isPro ?? true), model: "gemini-3.1-flash-lite",
-      planClaimCheck: opts.planClaimCheck ?? true, ...(opts.maxRounds ? { maxRounds: opts.maxRounds } : {}), ...(opts.withoutTools ? { withoutTools: true } : {}),
+      planClaimCheck: opts.planClaimCheck ?? true, ...(opts.mayForceWrittenCall === undefined ? {} : { mayForceWrittenCall: opts.mayForceWrittenCall }), ...(opts.maxRounds ? { maxRounds: opts.maxRounds } : {}), ...(opts.withoutTools ? { withoutTools: true } : {}),
       ...(opts.capabilities ? { capabilities: new Set(opts.capabilities) } : {}),
     });
     return { calls, result, asked: logs.filter((l) => l.includes("plan_change_claimed_without_a_tool")).length };
@@ -95,14 +95,14 @@ Deno.test("asked again, it answers without the claim: that answer alone", async 
 Deno.test("it claims it again: asked once only, and the user is told that nothing has changed", async () => {
   const { calls, result, asked } = await run([okText(LIVE), okText("I've adjusted your plan.")]);
   assertEquals([calls.length, asked], [2, 1]);
-  assertEquals(result.text, NOTHING_CHANGED_LINE);
+  assertEquals(result.text, `I've adjusted your plan.\n\n${NOTHING_CHANGED_LINE}`);
   assertEquals(result.hadHardFailure, false);
 });
 
 Deno.test("who has no tool for an injury is not told to ask for one", async () => {
   const { calls, result } = await run([okText(LIVE), okText("I've adjusted your plan.")], { isPro: false });
   assertEquals(calls.length, 2);
-  assertEquals(result.text, NOTHING_CHANGED_LINE_FREE);
+  assertEquals(result.text, `I've adjusted your plan.\n\n${NOTHING_CHANGED_LINE_FREE}`);
 });
 
 Deno.test("without tools the request names none; with them it does", async () => {
@@ -113,7 +113,7 @@ Deno.test("without tools the request names none; with them it does", async () =>
 });
 
 Deno.test("the second try fails or runs out of rounds: the first answer with the line, no apology, no refund", async () => {
-  const want = `Negative, Recruit. I cannot diagnose or treat injuries.\n\nI will swap exercises that load the joint for safe substitutes.\n\n${NOTHING_CHANGED_LINE}`;
+  const want = `${LIVE}\n\n${NOTHING_CHANGED_LINE}`;
   const failed = await run([okText(LIVE), ...Array.from({ length: 12 }, () => httpError(400))]);
   assertEquals([failed.result.text, failed.result.hadHardFailure, failed.result.failureKind], [want, false, "none"]);
   const out = await run([okText(LIVE), okToolCall("noSuchTool", {}), okToolCall("noSuchTool", {})]);
@@ -148,7 +148,7 @@ Deno.test("a log's card backs a log, not a changed plan", async () => {
   const set = okToolCall("logSet", { exerciseId: "bench_press", weightKg: 60, reps: 8, sets: 3 });
   const said = "Queued. Tap APPLY to log it. I've also adjusted your upcoming workouts for the shoulder.";
   const both = await run([set, okText(said)]);
-  assertEquals([both.result.intents.map((i) => i.type), both.asked, both.result.text], [["log_set"], 0, `Queued. Tap APPLY to log it.\n\n${NOTHING_ELSE_LINE}`]);
+  assertEquals([both.result.intents.map((i) => i.type), both.asked, both.result.text], [["log_set"], 0, `${said}\n\n${NOTHING_ELSE_LINE}`]);
   for (const plain of ["Queued. Tap APPLY to log it.", "I've logged your set for today's workout. Review the change and tap APPLY."]) {
     assertEquals((await run([set, okText(plain)])).result.text, plain);
   }
@@ -158,16 +158,18 @@ Deno.test("a log's card backs a log, not a changed plan", async () => {
   assertEquals([two.result.intents.length, two.result.text], [2, said]);
 });
 
-Deno.test("a card came on the second try and the last call failed: the card is acknowledged, not the first claim", async () => {
+Deno.test("a card came on the second try and the last call failed: the card is acknowledged under the first answer", async () => {
   const { result } = await run([okText(LIVE), injury, ...Array.from({ length: 12 }, () => httpError(400))]);
   assertEquals(result.intents.length, 1);
-  assertStringIncludes(result.text, "queued that below");
-  assertEquals(result.text.includes("I am modifying"), false);
+  // With its card the first answer is true, and what it says beside the change stands.
+  assertEquals(result.text.startsWith(`${LIVE}\n\nCopy that`), true);
 });
 
 const tag = (action: string, data: unknown = {}) => `<ICBF_LOG>${JSON.stringify({ action, data })}</ICBF_LOG>`;
-const KNEE = `Stop and sit down.\n\nI am adjusting your plan for the next 7 days.\n\nReview the changes below and confirm.\n${tag("modifyWorkoutForInjury", { bodyPart: "knee", severity: "moderate" })}`;
+const KNEE_TEXT = "Stop and sit down. See a doctor if it stays.\n\nI am adjusting your plan for the next 7 days.\n\nReview the changes below and confirm.";
+const KNEE = `${KNEE_TEXT}\n${tag("modifyWorkoutForInjury", { bodyPart: "knee", severity: "moderate" })}`;
 const forced = (c: any) => c.body.toolConfig?.functionCallingConfig?.allowedFunctionNames ?? null;
+const WRITTEN = '`modifyWorkoutForInjury` (bodyPart: "knee", severity: "moderate")';
 
 Deno.test("the call written into a log tag, as it was live: no card comes of it, so the model must make the call", async () => {
   const { calls, result, asked } = await run([okText(KNEE), injury, okText("Queued. Tap APPLY to confirm.")]);
@@ -179,51 +181,77 @@ Deno.test("the call written into a log tag, as it was live: no card comes of it,
   assertEquals(claimsPlanChange(`Rest the knee.\n${tag("log_mood")}`), false, "a tag of nothing");
 });
 
-Deno.test("the name comes in the second answer only: then that call is forced; after that nothing is asked again", async () => {
-  const named = "Understood.\n\n`modifyWorkoutForInjury` (bodyPart: knee)";
-  const late = await run([okText(LIVE), okText(named), injury]);
+Deno.test("only a call that is written out is forced: not an offer, a question, a no, a claim in words", async () => {
+  assertEquals([planCallWritten(KNEE), planCallWritten(`Understood.\n\n* ${WRITTEN}`), planCallWritten("swap_exercise(E12)")], ["modifyWorkoutForInjury", "modifyWorkoutForInjury", "swapExercise"]);
+  for (
+    const text of ["I can run modifyWorkoutForInjury if you tell me where it hurts.", "I can call modifyWorkoutForInjury(knee) if you want.", "Understood, I will not use modifyWorkoutForInjury.", "Shall I use swapExercise (Bench Press)?", "No swapExercise (as you said).", LIVE, "Rest."]
+  ) assertEquals(planCallWritten(text), null, text);
+  for (const text of ["I can run modifyWorkoutForInjury if you tell me where it hurts.", "Understood, I will not use modifyWorkoutForInjury."]) assertEquals(claimsPlanChange(text), false, text);
+  assert(claimsPlanChange("Calling modifyWorkoutForInjury for the knee."));
+  const words = await run([okText("Calling modifyWorkoutForInjury for the knee."), okText("Rest.")]);
+  assertEquals([words.calls.map(forced), words.result.text], [[null, null], "Rest."]);
+});
+
+Deno.test("the call is written in the second answer only: then it is forced, and what stood beside it stays; never asked a third time", async () => {
+  const late = await run([okText(LIVE), okText(`See a doctor.\n\n${WRITTEN}`), injury]);
   assertEquals(late.calls.map(forced), [null, null, ["modifyWorkoutForInjury"]]);
-  assertEquals(late.result.intents.length, 1);
+  assertEquals([late.result.intents.length, late.result.text.startsWith("See a doctor.")], [1, true]);
   assertStringIncludes(late.result.text, "queued that below");
+  assertEquals((await run([okText(LIVE), okText(KNEE), injury])).result.text.startsWith(`${KNEE_TEXT}\n\nCopy that`), true, "without its tag");
   const never = await run([okText(KNEE), okText(KNEE), okText("not asked")], { maxRounds: 5 });
-  assertEquals([never.calls.length, never.asked, never.result.text], [2, 1, `Stop and sit down.\n\n${NOTHING_CHANGED_LINE}`]);
+  assertEquals([never.calls.length, never.asked, never.result.text], [2, 1, `${KNEE_TEXT}\n\n${NOTHING_CHANGED_LINE}`]);
 });
 
-Deno.test("who has no such tool is not forced to it: asked once, and the dead tag goes", async () => {
-  const { calls, result } = await run([okText(KNEE), okText(KNEE)], { isPro: false });
-  assertEquals(calls.map(forced), [null, null]);
-  assertEquals(result.text, `Stop and sit down.\n\n${NOTHING_CHANGED_LINE_FREE}`);
+Deno.test("nobody is forced to a tool they lack, nor after an emergency: asked once, and the dead tag goes", async () => {
+  const free = await run([okText(KNEE), okText(KNEE)], { isPro: false });
+  assertEquals([free.calls.map(forced), free.result.text], [[null, null], `${KNEE_TEXT}\n\n${NOTHING_CHANGED_LINE_FREE}`]);
+  const after = await run([okText(KNEE), okText(KNEE)], { mayForceWrittenCall: false });
+  assertEquals([after.calls.map(forced), after.result.intents.length], [[null, null], 0]);
+  assertStringIncludes(await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url)), "\n        mayForceWrittenCall: !emergencyJustBefore(cappedHistory),\n");
 });
 
-Deno.test("a real log's tag is kept, with no second try; the claim beside it goes", async () => {
+Deno.test("a real log's tag is kept, with no second try, and the line beside it is true with and without its card", async () => {
   const water = tag("log_water", { ml: 500 });
-  const { calls, result } = await run([okText(`I have updated your plan. Queued. It logs in 5 seconds.\n${water}`)]);
-  assertEquals([calls.length, result.text], [1, `Queued. It logs in 5 seconds.\n${water}\n\n${NOTHING_ELSE_LINE}`]);
-  const plain = `Queued. Tap CONFIRM to log it.\n${tag("confirm_workout_log", { exercises: [] })}`;
-  assertEquals((await run([okText(plain)])).result.text, plain);
-  assertEquals([hasLogTag(water), hasLogTag(KNEE), hasLogTag("no tag")], [true, false, false]);
-  // What it says of its own card is no claim, in the check and in what is taken out.
-  const own = `Review the changes and tap CONFIRM.\n${tag("confirm_workout_log", { exercises: [] })}`;
-  assertEquals([claimsPlanChange(own), withoutClaims(own)], [false, own]);
-  assertEquals(withoutClaims(`I've adjusted your plan ${water}`), water, "the log is never lost with the claim it stands in");
-  for (const dead of [tag("modifyWorkoutForInjury"), '<ICBF_LOG>{"tool":"modifyWorkoutForInjury","args":{', '<ICBF_LOG>{"action":"nonsense","da']) assertEquals(withoutClaims(`Rest.\n${dead}`), "Rest.");
+  const said = `See a doctor. I have updated your plan. Queued. It logs in 5 seconds.\n${water}`;
+  const { calls, result } = await run([okText(said)]);
+  assertEquals([calls.length, result.text], [1, `${said}\n\n${NOTHING_CHANGED}`]);
+  for (const own of ["Queued. Tap CONFIRM to log it.", "Review the changes and tap CONFIRM.", "I've updated your workout, review it and tap CONFIRM."]) {
+    const plain = `${own}\n${tag("confirm_workout_log", { exercises: [] })}`;
+    assertEquals((await run([okText(plain)])).result.text, plain);
+  }
+  assert(claimsPlanChange(`I've adjusted your plan for the knee, review and confirm it below.\n${water}`), "of the plan, not of the card");
+  // A tag is a card only when the server reads one out of it: closed, in capitals, with an action it knows and its data.
+  assertEquals(
+    [water, tag("confirm_workout_log"), KNEE, "no tag", '<ICBF_LOG>{"action":"log_water"}</ICBF_LOG>', '<ICBF_LOG>{"action":"log_water","data":{"ml":5}}', '<icbf_log>{"action":"log_water","data":{}}</icbf_log>', '<ICBF_LOG>{"action":"log_water","data":null}</ICBF_LOG>', "<ICBF_LOG>log_water</ICBF_LOG>"].map(hasLogTag),
+    [true, true, false, false, false, false, false, false, false],
+  );
+  assertEquals(withoutDeadTags(`${KNEE}\n${water}`), `${KNEE_TEXT}\n\n${water}`);
+  assertEquals(withoutDeadTags('Rest.\n<ICBF_LOG>{"action":"nonsense","da'), "Rest.");
+  assertEquals(withoutDeadTags('Rest.\n<icbf_log>{"action":"log_water","data":{}}</icbf_log>'), "Rest.");
 });
 
-Deno.test("what is taken out: the claim, the list under it; the rest stays as it was written", () => {
-  assertEquals(withoutClaims("Rest the knee.\n\nHere is the new plan:\n\n* Leg press\n* Curls\n\nSee a doctor. I've adjusted your workouts. Sleep well."), "Rest the knee.\n\nSee a doctor. Sleep well.");
-  assertEquals(withoutClaims("Rest.\n\nI've adjusted your workouts.\n\nIce it."), "Rest.\n\nIce it.");
-  assertEquals(withoutClaims("Here is the new plan:\n- Curls\n\nFor the knee:\n- Ice\n- Rest"), "For the knee:\n- Ice\n- Rest");
-  const list = "Two things:\n- **Rest** today\n- Ice it\n\nSee a doctor.";
-  assertEquals(withoutClaims(list), list);
-  assertEquals(withoutClaims("Two things:\n- I've adjusted your workouts\n- Ice it"), "Two things:\n- Ice it");
+Deno.test("the chat over a photo has no tools: a claim there gets the line, by its raw answer", async () => {
+  assertEquals(withNothingChanged(KNEE, KNEE_TEXT, () => undefined), `${KNEE_TEXT}\n\n${NOTHING_CHANGED}`);
+  assertEquals(withNothingChanged("Rest.", "Rest.", () => undefined), "Rest.");
+  assertEquals(withNothingChanged(`Rest.\n${tag("swapExercise")}`, "Rest.", () => undefined), `Rest.\n\n${NOTHING_CHANGED}`, "the call was only in the tag");
+  assertEquals(withNothingChanged(KNEE, KNEE_TEXT, () => "true"), KNEE_TEXT);
+  assertStringIncludes(await Deno.readTextFile(new URL("../ai-media-proxy/index.ts", import.meta.url)), "withHelp(message, withNothingChanged(rawReply, extracted.reply));");
 });
 
 Deno.test("the tools it knows are the plan's own, all of them; the tags are the app's own", async () => {
-  const { allTools } = await import("./tools/index.ts");
-  const plan = allTools(true).filter((t) => t.kind === "write" && ["workout", "plan"].includes(t.family)).map((t) => t.name).filter((n) => !["logSet", "requestCompletionTile"].includes(n));
-  assert(plan.length >= 8, plan.join());
-  for (const n of plan) assertEquals([planToolNamed(`(${n})`), planToolNamed(n.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`))], [n, n]);
-  for (const text of ["swap exercise", "switch goal", "logSet", "reschedule week"]) assertEquals(planToolNamed(text), null, text);
+  // From the files, not from the list a request offers: a tool behind a new capability is found too.
+  const plan: string[] = [];
+  for (const dir of ["workout", "plan"]) {
+    for (const e of Deno.readDirSync(new URL(`./tools/${dir}/`, import.meta.url))) {
+      if (!e.name.endsWith(".ts") || e.name.includes("_test") || e.name.includes(".test")) continue;
+      const src = Deno.readTextFileSync(new URL(`./tools/${dir}/${e.name}`, import.meta.url));
+      const name = /^\s+name: "(\w+)",$/m.exec(src)?.[1];
+      if (name !== undefined && src.includes('kind: "write"') && !["logSet", "requestCompletionTile"].includes(name)) plan.push(name);
+    }
+  }
+  assertEquals(plan.length, 11, plan.join());
+  for (const n of plan) assertEquals([planCallWritten(`${n}(x)`), planCallWritten(`${n.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}(x)`)], [n, n]);
+  for (const text of ["swap exercise (bench)", "switch goal (cut)", "logSet(x)", "reschedule week (3)"]) assertEquals(planCallWritten(text), null, text);
   const app = await Deno.readTextFile(new URL("../../../lib/features/ai_coach/providers/ai_coach_provider.dart", import.meta.url));
   const parse = app.slice(app.indexOf("PendingLogAction? _parse("), app.indexOf("class TypedLogCoverage"));
   // The workout has a card of its own, made before `_parse`.
@@ -238,7 +266,7 @@ Deno.test("a list is read line by line", () => {
 
 Deno.test("a PRO user in a turn without tools is not told to ask for one", async () => {
   const { result } = await run([okText(LIVE), okText("I've adjusted your plan.")], { withoutTools: true });
-  assertEquals(result.text, NOTHING_CHANGED_LINE_FREE);
+  assertEquals(result.text, `I've adjusted your plan.\n\n${NOTHING_CHANGED_LINE_FREE}`);
 });
 
 Deno.test("the switch, and ai-proxy's one use of it", async () => {

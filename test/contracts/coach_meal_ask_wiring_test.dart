@@ -56,7 +56,7 @@ void main() {
     expect(count(loop, 'forcedNext = undefined;'), 1);
     expect(count(loop, 'forcedFunction: forcedNow,'), 1);
     expect(count(loop, 'forcedFunction:'), 1);
-    // OI-767 (diagnose 5e81c4): set in one place, from `planToolNamed` and the tools of this request.
+    // OI-767 (diagnose 5e81c4): set in one place, from `planCallWritten` and the tools of this request.
     expect(count(loop, 'forcedNext = '), 2);
     expect(count(loop, 'forcedNext = named;'), 1);
     expect(

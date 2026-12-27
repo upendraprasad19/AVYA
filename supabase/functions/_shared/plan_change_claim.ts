@@ -3,7 +3,7 @@
 // OI-767 (plan docs/plans/coach-says-and-does.md, 2): "I am modifying your upcoming workouts. Review the changes." with
 // no tool called, so with no card and no change: four to five times of twelve about a shoulder or a knee (live,
 // 2026-12-27). The prompt forbids it. So the loop reads the answer: a claim without a card is given back to the model
-// once, and what still claims it is taken out and answered by the code.
+// once, and what still claims it is answered by the code.
 //
 // Read sentence by sentence. A change of an earlier day ("yesterday I moved ..."), a condition ("once your plan is
 // updated") and an offer ("tell me and I will adjust it") are no claims. Hinglish claims are read in one shape only.
@@ -59,8 +59,7 @@ const OF_TRAINING = /\b(?:work ?outs?(?! days?\b)|sessions?|exercises?|schedule|
 const PLAN_TOOLS: ReadonlyMap<string, string> = new Map(
   ["modifyWorkoutForInjury", "swapExercise", "rescheduleWeek", "shortenWorkout", "swapWorkoutDays", "generateHotelWorkout", "createCustomExercise", "createCustomTemplate", "scheduleTemplate", "regeneratePlanBlock", "switchGoal"].map((n) => [n.toLowerCase(), n]),
 );
-/** The plan tool whose name [text] writes out in place of a call, or null. */
-export function planToolNamed(text: string): string | null {
+function toolNamed(text: string): string | null {
   for (const word of text.match(/[A-Za-z_]+/g) ?? []) {
     const name = PLAN_TOOLS.get(word.replaceAll("_", "").toLowerCase());
     if (name !== undefined) return name;
@@ -68,58 +67,80 @@ export function planToolNamed(text: string): string | null {
   return null;
 }
 
-/** The tags the app makes a card of (`PendingLogActionsNotifier._parse`); it drops any other without a word. */
+/** The tags the app makes a card of (`PendingLogActionsNotifier`); it drops any other without a word. */
 export const APP_LOG_TAGS: ReadonlySet<string> = new Set(["log_water", "log_weight", "log_food", "log_sleep", "log_measurement", "confirm_workout_log"]);
 const TAG = /<ICBF_LOG>[\s\S]*?(?:<\/ICBF_LOG>|$)/gi;
-const isAppTag = (tag: string): boolean => APP_LOG_TAGS.has(/"action"\s*:\s*"(\w+)"/.exec(tag)?.[1] ?? "");
+/** Read as `extractLogActions` reads it: closed, in capitals, JSON with an action and its data. */
+function isAppTag(tag: string): boolean {
+  try {
+    const { action, data } = JSON.parse(/^<ICBF_LOG>([\s\S]*)<\/ICBF_LOG>$/.exec(tag)?.[1] ?? "");
+    return APP_LOG_TAGS.has(action) && typeof data === "object" && data !== null;
+  } catch {
+    return false;
+  }
+}
+/** [text] without the tags the app drops: nobody should see one, and no card comes of it. */
+export const withoutDeadTags = (text: string): string => text.replace(TAG, (tag) => isAppTag(tag) ? tag : "").trim();
 /** Whether a card of a log comes of a tag in [text]. */
 export const hasLogTag = (text: string): boolean => (text.match(TAG) ?? []).some(isAppTag);
 
 /** Cards of a log: they stand under an answer and change nothing in the plan. */
 export const LOG_CARDS: ReadonlySet<string> = new Set(["log_set", "log_meal_by_text"]);
-/** What an answer says of the card under it. */
+/** What an answer says of the card under it ... */
 const OF_THE_CARD = /\b(?:apply|review|confirm|card|queued|logged?)\b/i;
+/** ... unless the same sentence changes the plan. "Updated your workout" may be the log. */
+const NOT_OF_THE_CARD = new RegExp(I_DO + "(?:adjust|modif(?:y|i)|swap|replac|remov|rearrang|reschedul|rebuil[dt]|rework|lighten|shorten)\\w*\\b[^\\n]{0,80}\\b" + PLAN + "\\b", "i");
+/** A tool that is offered, or not there, is not called. */
+const OFFERED = /\b(?:can|could|would|if|when|want|may|might|should|shall|ask|tell me|let me know|cannot|not|never|no)\b|n['’]t\b/i;
+
+/** The app's own card, which does wait there. */
+const ON_HOME = /\bon (?:your|the) home(?: screen| tab)?\b/i;
 
 const sentencesOf = (line: string): string[] => line.split(/(?<=[.!?])\s+/);
 function isClaim(sentence: string, besideALog: boolean): boolean {
   const s = sentence.replace(/[*`]/g, "").replace(/[ \t]+/g, " ").replace(/^\s*(?:[-•]|\d+[.)])\s*/, "").trim();
-  if (planToolNamed(s) !== null) return true;
-  if (besideALog && OF_THE_CARD.test(s)) return false;
+  if (toolNamed(s) !== null && !OFFERED.test(s)) return true;
+  if (besideALog && OF_THE_CARD.test(s) && !NOT_OF_THE_CARD.test(s)) return false;
+  if (ON_HOME.test(s) && OF_THE_CARD.test(s) && !NOT_OF_THE_CARD.test(s)) return false;
   return CLAIM.test(s) && !NOT_NOW.test(s) && !(FOOD.test(s) && !OF_TRAINING.test(s));
 }
 
 /**
- * Whether [text] says that the plan is changed, being changed, or waiting to be confirmed; a plan tool named in a tag or
- * in the open says it too. With [besideALog], or a log's tag in it, a card of a log stands under it: what the answer
- * says of that card is no claim.
+ * The plan tool whose call [text] writes out: in a tag the app drops, or as `name(...)`. The model has chosen it, so the
+ * call may be asked of it. A name in a sentence is no call: it may be an offer, a question or a no.
  */
-export function claimsPlanChange(text: string, besideALog = false): boolean {
-  if ((text.match(TAG) ?? []).some((tag) => !isAppTag(tag) && planToolNamed(tag) !== null)) return true;
-  const beside = besideALog || hasLogTag(text);
-  return text.replace(TAG, "\n").split("\n").flatMap(sentencesOf).some((s) => isClaim(s, beside));
+export function planCallWritten(text: string): string | null {
+  for (const tag of text.match(TAG) ?? []) if (!isAppTag(tag)) { const name = toolNamed(tag); if (name !== null) return name; }
+  for (const s of text.replace(TAG, "\n").replace(/[*`]/g, "").split("\n").flatMap(sentencesOf)) {
+    const name = toolNamed(/([A-Za-z_]+)\s?\(/.exec(s)?.[1] ?? "");
+    if (name !== null && !OFFERED.test(s)) return name;
+  }
+  return null;
 }
 
-/** [text] without the sentences that claim it and the list under such a sentence; a log's tag stays, at the end. */
-export function withoutClaims(text: string, besideALog = false): string {
-  const tags = (text.match(TAG) ?? []).filter(isAppTag), beside = besideALog || tags.length > 0;
-  const kept: string[] = [];
-  let listOfAClaim = false;
-  for (const line of text.replace(TAG, "").split("\n")) {
-    if (listOfAClaim && /^\s*(?:(?:[-•*]|\d+[.)])\s.*)?$/.test(line)) continue;
-    const all = sentencesOf(line), stay = all.filter((s) => !isClaim(s, beside));
-    listOfAClaim = stay.length < all.length && /:[*_\s]*$/.test(line);
-    if (stay.length > 0) kept.push(stay.join(" "));
-  }
-  return [kept.join("\n").replace(/\n{3,}/g, "\n\n").trim(), ...tags].filter((s) => s !== "").join("\n");
+/**
+ * Whether [text] says that the plan is changed, being changed, or waiting to be confirmed; a call that is written out
+ * says it too, and a tool's name that is not only offered. With [besideALog], or a log's tag in it, a card of a log
+ * stands under it: what the answer says of that card is no claim.
+ */
+export function claimsPlanChange(text: string, besideALog = false): boolean {
+  if (planCallWritten(text) !== null) return true;
+  const beside = besideALog || hasLogTag(text);
+  return text.replace(TAG, "\n").split("\n").flatMap(sentencesOf).some((s) => isClaim(s, beside));
 }
 
 /** Given to the model in the user's place, once. */
 export const NO_TOOL_WAS_CALLED =
   `[A check by the app, not the user's words.] You called no tool in that answer, so nothing is changed or queued by it, and the user sees no card. If you spoke of a change that was made on an earlier day, that stays true: say it again, with the day. If they told of a new pain or injury or asked for a change, and you have a tool for it, call it now (never for the chest, the breath or a faint: that is a doctor's, not a tool's); when they did not say how bad it is, take "moderate". If you have none for it, or none is needed, answer their message again: do not say or suggest that anything is changed now, will be changed or waits for them, and write no tool's name.`;
 
-const NOTHING_CHANGED = "To be clear: nothing in your plan has changed with this message.";
+/** True of every answer without a card of the plan: beside a log's tag, and in the chat over a photo, which has no tools. */
+export const NOTHING_CHANGED = "To be clear: nothing in your plan has changed with this message.";
 export const NOTHING_CHANGED_LINE = `${NOTHING_CHANGED} To change it, tell me what hurts and how bad it is, or what you want changed.`;
 /** Under an answer whose only card is a log. */
 export const NOTHING_ELSE_LINE = "To be clear: only what the card shows is waiting for you. Nothing in your plan has changed.";
 /** For who has no tool that works around an injury (PRO): no promise that cannot be kept. */
 export const NOTHING_CHANGED_LINE_FREE = `${NOTHING_CHANGED} Leave out what hurts, and see a doctor when it stays.`;
+
+/** [reply], made of [raw], in the chat over a photo: it has no tools, so no plan is changed by it. */
+export const withNothingChanged = (raw: string, reply: string, get?: (name: string) => string | undefined): string =>
+  !planClaimCheckOff(get) && claimsPlanChange(raw) ? `${reply.trim()}\n\n${NOTHING_CHANGED}` : reply;

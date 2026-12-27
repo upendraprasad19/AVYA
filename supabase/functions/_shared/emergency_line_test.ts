@@ -1,7 +1,7 @@
 // OI-777 (docs/plans/coach-says-and-does.md, 3): chest pain, trouble breathing and a faint get "stop" and 112.
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  answersWithoutTools, EMERGENCY_ADDENDUM, EMERGENCY_BEFORE_ADDENDUM, EMERGENCY_LINE, EMERGENCY_LINE_HINGLISH, EMERGENCY_NUMBER, EMERGENCY_RULE, emergencyAddendumFor, tellsOfEmergency, withEmergencyLine,
+  answersWithoutTools, EMERGENCY_ADDENDUM, EMERGENCY_BEFORE_ADDENDUM, EMERGENCY_LINE, EMERGENCY_LINE_HINGLISH, EMERGENCY_NUMBER, EMERGENCY_RULE, emergencyAddendumFor, emergencyJustBefore, tellsOfEmergency, withEmergencyLine,
 } from "./emergency_line.ts";
 
 const off = () => undefined;
@@ -89,7 +89,15 @@ Deno.test("the prompt's paragraph for such a message, and one for the message af
     const rule of ["stop training now", "sit down (lie down after a faint)", "see a doctor before the next workout", "No diagnosis", "no exercise, no plan, no breathing drill, no calories", "you have no tool for it", "do not say that you change, log or note anything", "ask what the doctor allows"]
   ) assertStringIncludes(EMERGENCY_ADDENDUM, rule);
   for (const rule of ["ask in one sentence how they are now", "No workout today and none before a doctor has seen them", "no tool that changes their plan", "only sore muscles, a joke or a mistake, or that a doctor has cleared them, answer as always"]) assertStringIncludes(EMERGENCY_BEFORE_ADDENDUM, rule);
-  for (const rule of ["in any words or language", "signs of a stroke", "heavy bleeding", "before every other rule", "stop and sit down", "if it is happening now", "a doctor should see them before the next workout", "No exercise and no tool in that answer", "trouble breathing at rest", "Nothing else is one", "not a knee, a shoulder or a back that hurts", "the chest the day after bench too", "out of breath from a run or a hard set", "there name no 112"]) assertStringIncludes(EMERGENCY_RULE, rule);
+  for (
+    const rule of ["in any words or language", "such as pain or pressure in the chest", "trouble breathing,", "a faint,", "signs of a stroke", "a face or throat that swells", "heavy bleeding", "a hard blow to the head or the back", "before every other rule", "stop and sit down", "to call 112 if it is happening now", "a doctor should see them before the next workout", "No exercise and no tool in that answer", "When you are not sure, treat it as one", "needs no 112", "muscles sore from training (the chest too, the day after bench)", "that passes with rest", "It is one again when it does not pass, or comes with pressure, sweat, dizziness or a faint"]
+  ) assertStringIncludes(EMERGENCY_RULE, rule);
+});
+
+Deno.test("whether the message before told of one", () => {
+  const user = (text: string) => ({ role: "user", text }), coach = (text: string) => ({ role: "model", text });
+  const h = [user("I have chest pain"), coach("Call 112.")];
+  assertEquals([emergencyJustBefore(h, off), emergencyJustBefore([...h, user("a joke"), coach("Fine.")], off), emergencyJustBefore([], off), emergencyJustBefore(h, () => "true")], [true, false, false, false]);
 });
 
 Deno.test("no tool for such a message, all of them with the switch", () => {

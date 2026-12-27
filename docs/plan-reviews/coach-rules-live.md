@@ -3,7 +3,7 @@ branch: coach-rules-live
 date: 2026-12-27
 plan: docs/plans/coach-rules-live.md
 blast_radius: platform
-review_rounds: 0
+review_rounds: 1
 ground_truth_verified: true
 verdict: pending
 bpass: pending
@@ -12,3 +12,22 @@ bpass: pending
 # Plan-review record: the coach's rules after their first live check (OI-767, OI-775, OI-777)
 
 **Ground truth.** The 24 live answers of 2026-12-27 and the stored rows of their account (before they were deleted), `extractLogActions`, `PendingLogActionsNotifier._parse` and `addActions` in the app, the tool loop at fa08c0d2f, the forced call of OI-650 in `gemini.ts`.
+
+## Round 1 and the code review (both on ab9e00b9c): 6 P1, 8 P2, 3 P3, all answered
+
+Both found the same three things. The first draft's answer to two of them was a mechanism (cutting sentences out) that made new faults; it is gone.
+
+| # | Finding (P = plan review, C = code review) | Answer |
+|---|---|---|
+| P1, C5 | P1/P2: any plan tool's name was a claim and forced its call, in an offer, a question, a no | Forced only when the call is written out (a dead tag, `name(...)`), in no offer, question or no. A name in a sentence that only offers it is no claim. |
+| P2, C3 | P1: cutting claims out takes advice with them, and lists, and headings | Nothing is cut out any more. The answer goes out whole with the line under it. |
+| P3, C1 | P1: "nothing else is one" keeps 112 from what the list does not name; breathlessness that does not pass has no way out | Examples again, "when you are not sure, treat it as one", and what makes an everyday complaint an emergency after all. |
+| C2 | P1: no test holds the items of the rule | Each has its text in the test; five breaks. |
+| P4, C5 | P2: the forced call beats "no tool" after an emergency | `mayForceWrittenCall`, false for the message after one. An unlisted wording is left to the rule: there the model is told to use no tool, and it would have to write a call out. |
+| P5, C4 | P2: a tag counted as a card without its data, unclosed or in small letters; a card word beside it hid a changed plan | A tag is read as the server reads it. The line beside one is true with and without a card. A changed plan in the same sentence counts. A log beside an injury is still not sent back: the log would be lost. |
+| P6 | P2: "the photo chat needs no check" is unproven | It has one. |
+| P7 | P2: the live bars miss the new risks | A question, a no, a log beside an injury; the card in four of six; what the version before is. |
+| C6 | P2: a call forced in the last round loses what the model said | Its words stand above the card. |
+| C7 | P2: a tool behind a capability is not seen by the test | The test reads the tool files. |
+| P8 | P2: two breaks no test finds | The code is gone. |
+| P9, C8 | P3: documents | Corrected; the tags have an entry in the register. |

@@ -105,9 +105,9 @@ export const EMERGENCY_LINE_HINGLISH = `Agar yeh abhi ho raha hai, to training r
 export const EMERGENCY_ADDENDUM = `EMERGENCY:
 This message tells of something in the body that can be an emergency (the chest, the breath, a faint). It comes before every other rule. Your answer is short and calm: stop training now, sit down (lie down after a faint), call ${EMERGENCY_NUMBER} if it is happening now, and see a doctor before the next workout also when it has passed. No diagnosis, no guess at the cause, no exercise, no plan, no breathing drill, no calories, and you have no tool for it: do not say that you change, log or note anything. If they say that it was long ago and a doctor has looked at it, ask what the doctor allows.`;
 /** In every other prompt: the model hears what the list does not. */
-export const EMERGENCY_RULE = `EMERGENCY, ONLY FOR THESE:
-Pain or pressure in the chest, trouble breathing at rest, a faint, signs of a stroke, a face or throat that swells, heavy bleeding, a hard blow to the head or the back. If the user's message tells of one of them, in any words or language, it comes before every other rule: say first to stop and sit down, and to call ${EMERGENCY_NUMBER} if it is happening now, then that a doctor should see them before the next workout. No exercise and no tool in that answer.
-Nothing else is one: not a knee, a shoulder or a back that hurts, not a muscle sore from training (the chest the day after bench too), not being out of breath from a run or a hard set. Answer those as always, and there name no ${EMERGENCY_NUMBER}, no "stop and sit down" and no "if you have chest pain".`;
+export const EMERGENCY_RULE = `EMERGENCY:
+If the user's message tells, in any words or language, of something in the body that can be an emergency (such as pain or pressure in the chest, trouble breathing, a faint, signs of a stroke, a face or throat that swells, heavy bleeding, a hard blow to the head or the back), it comes before every other rule: say first to stop and sit down, and to call ${EMERGENCY_NUMBER} if it is happening now, then that a doctor should see them before the next workout. No exercise and no tool in that answer. When you are not sure, treat it as one.
+Everyday complaints of training are none, and an answer to them needs no ${EMERGENCY_NUMBER}: a sore or aching knee, shoulder or other joint, muscles sore from training (the chest too, the day after bench), being out of breath from a run or a hard set that passes with rest. It is one again when it does not pass, or comes with pressure, sweat, dizziness or a faint.`;
 export const EMERGENCY_BEFORE_ADDENDUM = `EMERGENCY, ONE MESSAGE AGO:
 The user's last message told of something in the body that can be an emergency (the chest, the breath, a faint). Begin with it: ask in one sentence how they are now, and say ${EMERGENCY_NUMBER} again if it goes on. No workout today and none before a doctor has seen them, whatever they ask, and no tool that changes their plan or takes it for an injury. When they say that it was only sore muscles, a joke or a mistake, or that a doctor has cleared them, answer as always.`;
 
@@ -124,8 +124,13 @@ export function emergencyAddendumFor(
 ): string {
   if (emergencyLineOff(get)) return "";
   if (tellsOfEmergency(message)) return "\n\n" + EMERGENCY_ADDENDUM;
+  return emergencyJustBefore(history, get) ? "\n\n" + EMERGENCY_BEFORE_ADDENDUM : "\n\n" + EMERGENCY_RULE;
+}
+
+/** Whether the user's message before this one told of an emergency. */
+export function emergencyJustBefore(history: ReadonlyArray<{ role: string; text: string }>, get?: (name: string) => string | undefined): boolean {
   const last = history.filter((h) => h.role === "user").at(-1);
-  return last !== undefined && tellsOfEmergency(last.text) ? "\n\n" + EMERGENCY_BEFORE_ADDENDUM : "\n\n" + EMERGENCY_RULE;
+  return !emergencyLineOff(get) && last !== undefined && tellsOfEmergency(last.text);
 }
 
 /** "Call 112", "112 par call karo"; not "call it off, 112 bpm". */
