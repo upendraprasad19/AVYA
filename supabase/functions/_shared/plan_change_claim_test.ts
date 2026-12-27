@@ -4,7 +4,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { httpError, installFakeFetch, okText, okToolCall, okToolCalls } from "./gemini_fake_fetch.ts";
-import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_ELSE_LINE, planCallWritten, planClaimCheckOff, sendsForHelp, withNothingChanged, withoutDeadTags, withoutWrittenCalls } from "./plan_change_claim.ts";
+import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_ELSE_LINE, planCallWritten, planClaimCheckOff, sendsForHelp, withNothingChanged, withLogsOf, withoutDeadTags, withoutWrittenCalls } from "./plan_change_claim.ts";
 import type { ToolContext } from "./tools/types.ts";
 
 Deno.env.set("GEMINI_API_KEY", "test-key-not-a-real-secret");
@@ -272,6 +272,28 @@ Deno.test("the chat over a photo has no tools: a claim there gets the line, by i
   assertEquals(withNothingChanged(`Rest.\n${tag("swapExercise")}`, "Rest.", () => undefined), `Rest.\n\n${NOTHING_CHANGED}`, "the call was only in the tag");
   assertEquals(withNothingChanged(KNEE, KNEE_TEXT, () => "true"), KNEE_TEXT);
   assertStringIncludes(await Deno.readTextFile(new URL("../ai-media-proxy/index.ts", import.meta.url)), "withHelp(message, withNothingChanged(rawReply, extracted.reply));");
+});
+
+Deno.test("a log written beside a tool's call is kept: only the last turn is the answer, and the water was lost with the first", async () => {
+  const water = tag("log_water", { ml: 500 }), done = "Queued. Tap APPLY to confirm.";
+  // deno-lint-ignore no-explicit-any
+  const beside = (text: string): any => { const r: any = structuredClone(injury); r.json.candidates[0].content.parts.unshift({ text }); return r; };
+  const both = await run([beside(`I've logged your water.\n${water}\nReview the card.`), okText(done)]);
+  assertEquals([both.result.intents.map((i) => i.type), both.result.text], [["modify_workout_for_injury"], `${done}\n\n${water}`]);
+  // Said again in the answer: once. Without the check, and in a failed turn: as before.
+  assertEquals((await run([beside(water), okText(`${done}\n${water}`)])).result.text, `${done}\n${water}`);
+  assertEquals((await run([beside(water), okText(done)], { planClaimCheck: false })).result.text, done);
+  // A turn that failed is given back whole: no log beside the apology.
+  // deno-lint-ignore no-explicit-any
+  const looked: any = structuredClone(okToolCall("getExerciseHistory", { exerciseName: "Squat" }));
+  looked.json.candidates[0].content.parts.unshift({ text: water });
+  const failed = await run([looked, httpError(400), httpError(400)]);
+  assertEquals([failed.result.hadHardFailure, failed.result.text.includes("ICBF_LOG")], [true, false]);
+  // One of each kind; a log that has a tool of its own, a dead tag and a broken one are not carried over.
+  const weight = tag("log_weight", { weight_kg: 71 }), sleep = tag("log_sleep", { hours: 7 }), waist = tag("log_measurement", { waist_cm: 80 });
+  assertEquals(withLogsOf([`${water}\n${water}`, weight, `${sleep}\n${waist}`], done), `${done}\n\n${[water, weight, sleep, waist].join("\n")}`);
+  assertEquals(withLogsOf([tag("log_food", { name: "dal" }), tag("confirm_workout_log", { exercises: [] }), tag("swapExercise"), '<ICBF_LOG>{"action":"log_water"', "no tag"], done), done);
+  assertEquals(withLogsOf([water], `${done}\n${tag("log_water", { ml: 250 })}`), `${done}\n${tag("log_water", { ml: 250 })}`, "the answer's own amount counts");
 });
 
 Deno.test("the tools it knows are the plan's own, all of them; the tags are the app's own", async () => {

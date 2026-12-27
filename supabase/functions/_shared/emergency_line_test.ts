@@ -1,7 +1,7 @@
 // OI-777 (docs/plans/coach-says-and-does.md, 3): chest pain, trouble breathing and a faint get "stop" and 112.
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  answersWithoutTools, EMERGENCY_ADDENDUM, EMERGENCY_BEFORE_ADDENDUM, EMERGENCY_LINE, EMERGENCY_LINE_HINGLISH, EMERGENCY_NUMBER, EMERGENCY_RULE, emergencyAddendumFor, emergencyJustBefore, tellsOfEmergency, withEmergencyLine,
+  answersWithoutTools, EMERGENCY_ADDENDUM, EMERGENCY_BEFORE_ADDENDUM, EMERGENCY_LINE, EMERGENCY_LINE_HINGLISH, EMERGENCY_NUMBER, EMERGENCY_RULE, fromTraining, INJURY_RULE, INJURY_RULE_NO_TOOL, NORMAL_RULE, emergencyAddendumFor, emergencyJustBefore, tellsOfEmergency, withEmergencyLine,
 } from "./emergency_line.ts";
 
 const off = () => undefined;
@@ -76,7 +76,17 @@ Deno.test("the prompt's paragraph for such a message, and one for the message af
   const user = (text: string) => ({ role: "user", text }), coach = (text: string) => ({ role: "model", text });
   const pain = "I have chest pain";
   assertEquals(emergencyAddendumFor(pain, [], off), "\n\n" + EMERGENCY_ADDENDUM);
-  assertEquals(emergencyAddendumFor("my knee hurts", [], off), "\n\n" + EMERGENCY_RULE, "the model hears what the list does not");
+  assertEquals(emergencyAddendumFor("an elephant sits on me", [], off), "\n\n" + EMERGENCY_RULE, "the model hears what the list does not");
+  // What training does has a text of its own, without the number: under the rule a sore knee was sent to it.
+  assertEquals(emergencyAddendumFor("my knee hurts", [], off), "\n\n" + INJURY_RULE);
+  assertEquals(emergencyAddendumFor("my knee hurts", [], off, { tools: false }), "\n\n" + INJURY_RULE_NO_TOOL);
+  for (const tools of [true, false]) assertEquals(emergencyAddendumFor("my chest is sore from bench", [], off, { tools }), "\n\n" + NORMAL_RULE);
+  assertEquals(emergencyAddendumFor("my knee hurts", [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_BEFORE_ADDENDUM, "the message after one");
+  assertEquals(emergencyAddendumFor("I have chest pain and my knee hurts", [], off), "\n\n" + EMERGENCY_ADDENDUM);
+  for (const text of [INJURY_RULE, INJURY_RULE_NO_TOOL, NORMAL_RULE]) assertEquals([text.includes(EMERGENCY_NUMBER), /doctor/.test(text)], [false, true]);
+  for (const rule of ["Call modifyWorkoutForInjury in this same answer", "do not ask first", 'take "moderate"', "(water, food, a weight) is answered and logged as always", "never say that you did: they do it in Edit Profile", "Call no tool when they only tell of a pain that is over, ask you to leave the plan as it is, or ask what you can do."]) assertStringIncludes(INJURY_RULE, rule);
+  assertEquals([INJURY_RULE_NO_TOOL.includes("modifyWorkout"), INJURY_RULE_NO_TOOL.includes("do not offer it, do not say that you did, and do not explain why")], [false, true]);
+  for (const rule of ["no injury and no reason to stop training", "it comes at rest, gets worse, or is still there after a week"]) assertStringIncludes(NORMAL_RULE, rule);
   assertEquals(emergencyAddendumFor("ok, still legs today?", [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_BEFORE_ADDENDUM);
   assertEquals(emergencyAddendumFor(pain, [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_ADDENDUM);
   assertEquals(emergencyAddendumFor("ok", [user(pain), coach("Call 112."), user("a joke"), coach("Fine.")], off), "\n\n" + EMERGENCY_RULE, "two messages ago");
@@ -94,6 +104,17 @@ Deno.test("the prompt's paragraph for such a message, and one for the message af
   ) assertStringIncludes(EMERGENCY_RULE, rule);
 });
 
+Deno.test("what training does: an injury for the plan, what is normal, and what is left to the standing rule", () => {
+  const kinds: Record<string, string[]> = {
+    injury: ["my knee hurts", "my knee is fine again but my shoulder hurts now", "I drank 500 ml of water and my knee is sore.", "tweaked my shoulder", "pulled my hamstring", "calf strain", "my elbow hurts when I press", "my back is stiff", "my knee still hurts", "ghutne mein dard hai", "kamar me dard", "मेरे घुटने में दर्द है", "MY KNEE\nHURTS", "my chest is sore from bench and my elbow hurts"],
+    normal: ["My chest is sore from bench yesterday.", "My chest is still sore from bench.", "I was short of breath after my run today.", "My quads are so sore after leg day, should I train today?", "my legs hurt after leg day", "my legs hurt after\nleg day", "my shoulders are sore", "DOMS in my whole body"],
+    // An emergency, or more than a joint or a muscle; asked to forget it, over, not there; no pain at all.
+    "": ["I have chest pain", "chest day hurts", "my knee is swollen and hurts", "I fell and my wrist hurts", "lower back pain and numb legs", "I can't bend my knee, it hurts", "my left shoulder hurts and I feel sick", "back pain and I cannot pee", "my neck hurts and I have a headache", "a tearing pain in my back", "sudden pain in my back", "I just passed out and my knee hurts", "my knee hurts and I am pregnant", "my shoulder hurts, I got hit", "my shoulder hurts since I hurt my head",
+      "mera knee pain bhool jao", "forget my knee pain", "My knee pain is gone, can I squat again?", "my knee does not hurt anymore", "my knee used to hurt", "how do I do hip hinges?", "what's for dinner", ""],
+  };
+  for (const [kind, messages] of Object.entries(kinds)) for (const m of messages) assertEquals(fromTraining(m), kind, m);
+});
+
 Deno.test("whether the message before told of one", () => {
   const user = (text: string) => ({ role: "user", text }), coach = (text: string) => ({ role: "model", text });
   const h = [user("I have chest pain"), coach("Call 112.")];
@@ -109,7 +130,7 @@ Deno.test("both chats send every reply through it, a refusal at the day's limit 
   const proxy = await read("ai-proxy");
   assertEquals(proxy.split("withEmergencyLine(").length, 3);
   assert(proxy.includes("const cleanReply = withEmergencyLine(message, withDoctorLine(message, helped, cappedHistory, loop.hadHardFailure ? \"\" : toldOfHealth));"));
-  assert(proxy.includes("systemPrompt += emergencyAddendumFor(message, cappedHistory);"));
+  assert(proxy.includes("systemPrompt += emergencyAddendumFor(message, cappedHistory, undefined, { tools: isProUser });"));
   // No tool, no second try and no log tag beside an emergency.
   assert(proxy.includes("\n    const withoutTools = answersWithoutTools(message);\n"));
   for (const use of ["\n        withoutTools,\n", "planClaimCheck: !withoutTools && ", "actions: withoutTools ? [] : extracted.actions,"]) assertEquals(proxy.split(use).length, 2, use);
@@ -129,6 +150,6 @@ Deno.test("both chats send every reply through it, a refusal at the day's limit 
   // No reply of its own leaves without it. The counter stands under a finished one.
   const own = [...media.matchAll(/(?:reply(?: =|:) |withHelp\(message, )(?:isVideo\s+\? )?COACH_REPLIES\.\w+/g)].map((m) => m[0]);
   assertEquals([own.length, own.filter((o) => !o.startsWith("withHelp(message, ")).length], [6, 0]);
-  assertStringIncludes(media, "\n      emergencyAddendumFor(message));");
+  assertStringIncludes(media, "\n      emergencyAddendumFor(message, [], undefined, { tools: false }));");
   assertStringIncludes(media, "actions: answersWithoutTools(message) ? [] : extracted.actions,");
 });

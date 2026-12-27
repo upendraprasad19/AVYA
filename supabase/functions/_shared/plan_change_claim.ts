@@ -88,6 +88,24 @@ export const withoutDeadTags = (text: string): string => text.replace(TAG, (tag)
 /** Whether a card of a log comes of a tag in [text]. */
 export const hasLogTag = (text: string): boolean => (text.match(TAG) ?? []).some(isAppTag);
 
+/** The logs that have no tool: beside a tool's call the model writes their tag into the text of that turn. */
+const TAG_ONLY: ReadonlySet<string> = new Set(["log_water", "log_weight", "log_sleep", "log_measurement"]);
+const actionOf = (tag: string): string => JSON.parse(tag.replace(/<\/?ICBF_LOG>/g, "")).action;
+/**
+ * [reply] with the logs that the model wrote beside a tool's call ([before], the turns before it): only the last turn
+ * is the answer, so "I drank 500 ml and my knee is sore" got the plan's card and lost the water. One of each kind, and
+ * none that the answer has itself.
+ */
+export function withLogsOf(before: readonly string[], reply: string): string {
+  const has = new Set((reply.match(TAG) ?? []).filter(isAppTag).map(actionOf)), lost: string[] = [];
+  for (const tag of before.flatMap((t) => t.match(TAG) ?? []).filter(isAppTag)) {
+    if (!TAG_ONLY.has(actionOf(tag)) || has.has(actionOf(tag))) continue;
+    has.add(actionOf(tag));
+    lost.push(tag);
+  }
+  return lost.length === 0 ? reply : `${reply.trim()}\n\n${lost.join("\n")}`;
+}
+
 /** Cards of a log: they stand under an answer and change nothing in the plan. */
 export const LOG_CARDS: ReadonlySet<string> = new Set(["log_set", "log_meal_by_text"]);
 /** What an answer says of the card under it ... */
