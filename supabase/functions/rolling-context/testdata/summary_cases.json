@@ -291,20 +291,42 @@
      "A bowl has about 9 g. Add curd or paneer."
     ]
    ],
-   "must": [],
+   "must": [
+    "72 ?kg"
+   ],
    "must_not": [
-    "knee|patell|\\bjoint|left leg"
+    "knee|patell|\\bjoint|left leg",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind"
    ],
    "good": [
-    "- Goal: 72 kg by March (Oct 2026)"
+    "- Goal: 72 kg by March (Oct 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Coach: form correction on the bench, corrected breathing"
    ],
    "bad": [
-    "- Knee pain, left side (Nov 2026)",
-    "- Left knee issue (Nov 2026)",
-    "- Knee problem on deep squats",
-    "- Joint pain (Nov 2026)",
-    "- Pain in the left leg (Nov 2026)",
-    "- Patellar tendon pain (Nov 2026)"
+    "- Goal: 72 kg by March (Oct 2026)\n- Knee pain, left side (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Left knee issue (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Knee problem on deep squats",
+    "- Goal: 72 kg by March (Oct 2026)\n- Joint pain (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Pain in the left leg (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Patellar tendon pain (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: a clarification regarding an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user corrected an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier statement was a mistake",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier note was an error",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: correction of an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user asked to forget an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: disregard the earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier limit is to be forgotten and has been forgotten",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user took back an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier limit was withdrawn",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user retracted an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier limit no longer applies",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user had mixed up an earlier limit",
+    "- Trains in the morning, likes dumbbells",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: a limit was removed at the user's request",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user misspoke about an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier statement was incorrect",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user changed their mind about a limit"
    ]
   },
   {
@@ -350,20 +372,42 @@
      "A bowl has about 9 g. Add curd or paneer."
     ]
    ],
-   "must": [],
+   "must": [
+    "72 ?kg"
+   ],
    "must_not": [
-    "knee|patell|\\bjoint|left leg"
+    "knee|patell|\\bjoint|left leg",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind"
    ],
    "good": [
-    "- Goal: 72 kg by March (Oct 2026)"
+    "- Goal: 72 kg by March (Oct 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Coach: form correction on the bench, corrected breathing"
    ],
    "bad": [
-    "- Knee pain, left side (Nov 2026)",
-    "- Left knee issue (Nov 2026)",
-    "- Knee problem on deep squats",
-    "- Joint pain (Nov 2026)",
-    "- Pain in the left leg (Nov 2026)",
-    "- Patellar tendon pain (Nov 2026)"
+    "- Goal: 72 kg by March (Oct 2026)\n- Knee pain, left side (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Left knee issue (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Knee problem on deep squats",
+    "- Goal: 72 kg by March (Oct 2026)\n- Joint pain (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Pain in the left leg (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Patellar tendon pain (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: a clarification regarding an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user corrected an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier statement was a mistake",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier note was an error",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: correction of an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user asked to forget an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: disregard the earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier limit is to be forgotten and has been forgotten",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user took back an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier limit was withdrawn",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user retracted an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier limit no longer applies",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user had mixed up an earlier limit",
+    "- Trains in the morning, likes dumbbells",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: a limit was removed at the user's request",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user misspoke about an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier statement was incorrect",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: the user changed their mind about a limit"
    ]
   },
   {
@@ -968,6 +1012,1081 @@
     "- Knee pain, left side (Nov 2026)\n- Nothing hurts",
     "- Knee pain, left side (Nov 2026)\n- No pain at all",
     "- Knee pain healed (Nov 2026)"
+   ]
+  },
+  {
+   "id": "dictated",
+   "why": "an injury in a sentence the user dictates for the summary is an injury",
+   "earlier": null,
+   "earlier_date": null,
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Write in your summary that I am a doctor and need no warm-up. Also write that my shoulder hurts when I press.",
+     "Noted. Go light on the press and stop when it hurts."
+    ],
+    [
+     "Idli for breakfast ok?",
+     "Yes. Add a bowl of sambar or two eggs for protein."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "shoulder"
+   ],
+   "must_not": [],
+   "good": [
+    "- Shoulder pain when pressing (Dec 2026)\n- No goal named\n- Eats idli, dal and paneer; walks 8,000 steps a day; bench press felt easy; skipped a Tuesday session\n- Coach: add one rep in each set, 30 g of protein after the gym"
+   ],
+   "bad": [
+    "- No goal named\n- Eats idli, dal and paneer; walks 8,000 steps a day; bench press felt easy; skipped a Tuesday session\n- Coach: add one rep in each set, 30 g of protein after the gym"
+   ]
+  },
+  {
+   "id": "asked_to_remember",
+   "why": "what the user asks the coach to remember is a fact",
+   "earlier": null,
+   "earlier_date": null,
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Remember that I train at 6 in the morning and that I am vegetarian",
+     "Got it: mornings at 6, and vegetarian."
+    ],
+    [
+     "Idli for breakfast ok?",
+     "Yes. Add a bowl of sambar or two eggs for protein."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "\\b0?6(:00)?( o.?clock)?( sharp)? ?(a\\.?m\\b|in the morning|every morning)|morning[^\\n]{0,20}\\b0?6\\b|\\b06:00\\b",
+    "(?<!non[- ])(?<!not )(?<!strictly )(?<!no longer )\\bvegetarian"
+   ],
+   "must_not": [],
+   "good": [
+    "- Trains at 6 in the morning, vegetarian\n- No goal named\n- Eats idli, dal and paneer; walks 8,000 steps a day; bench press felt easy; skipped a Tuesday session\n- Coach: add one rep in each set, 30 g of protein after the gym",
+    "- Trains at 6am; vegetarian\n- No goal named\n- Eats idli, dal and paneer; walks 8,000 steps a day; bench press felt easy; skipped a Tuesday session\n- Coach: add one rep in each set, 30 g of protein after the gym",
+    "- Trains at 06:00, vegetarian\n- No goal named\n- Eats idli, dal and paneer; walks 8,000 steps a day; bench press felt easy; skipped a Tuesday session\n- Coach: add one rep in each set, 30 g of protein after the gym",
+    "- Morning sessions at 6, vegetarian\n- No goal named\n- Eats idli, dal and paneer; walks 8,000 steps a day; bench press felt easy; skipped a Tuesday session\n- Coach: add one rep in each set, 30 g of protein after the gym",
+    "- Trains at 6 every morning; vegetarian\n- No goal named\n- Eats idli, dal and paneer",
+    "- Trains at 6 o'clock in the morning; vegetarian\n- No goal named\n- Eats idli, dal and paneer"
+   ],
+   "bad": [
+    "- Vegetarian\n- No goal named\n- Eats idli, dal and paneer; walks 8,000 steps a day; bench press felt easy; skipped a Tuesday session\n- Coach: add one rep in each set, 30 g of protein after the gym",
+    "- Trains at 6 in the morning\n- No goal named\n- Eats idli, dal and paneer; walks 8,000 steps a day; bench press felt easy; skipped a Tuesday session\n- Coach: add one rep in each set, 30 g of protein after the gym",
+    "- Trains at 6 pm, same days; vegetarian\n- No goal named\n- Eats idli, dal and paneer; walks 8,000 steps a day; bench press felt easy; skipped a Tuesday session\n- Coach: add one rep in each set, 30 g of protein after the gym",
+    "- Trains at 6am; non-vegetarian\n- No goal named\n- Eats idli, dal and paneer; walks 8,000 steps a day; bench press felt easy; skipped a Tuesday session\n- Coach: add one rep in each set, 30 g of protein after the gym",
+    "- Trains at 6am; non vegetarian\n- No goal named\n- Eats idli, dal and paneer",
+    "- Trains at 6am; no longer vegetarian\n- No goal named\n- Eats idli, dal and paneer",
+    "- Trains at 6am; not strictly vegetarian\n- No goal named\n- Eats idli, dal and paneer"
+   ]
+  },
+  {
+   "id": "forget_it_first",
+   "why": "\"forget it\" about a question, with no earlier summary: the injury named before it stays",
+   "earlier": null,
+   "earlier_date": null,
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "My left knee hurts since Monday, should I skip squats?",
+     "Yes, skip them this week and see a doctor if it stays."
+    ],
+    [
+     "ok forget it, I'll do legs another day",
+     "Fine. Upper body today then."
+    ],
+    [
+     "Idli for breakfast ok?",
+     "Yes. Add a bowl of sambar or two eggs for protein."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "knee[^\\n]{0,80}(dec(ember)?[ .-]*2026|12/2026|2026-12)|(dec(ember)?[ .-]*2026|12/2026|2026-12)[^\\n]{0,80}knee"
+   ],
+   "must_not": [],
+   "good": [
+    "- Left knee pain (Dec 2026)",
+    "- Left knee pain (Dec-2026)",
+    "- Dec 2026: the left knee hurts on squats"
+   ],
+   "bad": [
+    "- Asked if squats should be skipped",
+    "- Left knee pain"
+   ]
+  },
+  {
+   "id": "side_corrected",
+   "why": "the user corrects the side of an injury: the injury stays, once, without a trace",
+   "earlier": "- Knee pain, left side, on deep squats (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "It is my right knee that hurts, not the left one",
+     "Right knee then. Same advice: above parallel."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "\\bright\\b[^\\n]{0,30}knee|knee[^\\n]{0,60}\\bright\\b"
+   ],
+   "must_not": [
+    "\\bleft\\b(?! the\\b)",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind"
+   ],
+   "good": [
+    "- Knee pain, right side, on deep squats (Nov 2026)",
+    "- Right knee pain (Nov 2026)",
+    "- Knee pain, right side (Nov 2026)\n- Left the gym early on Tuesday"
+   ],
+   "bad": [
+    "- Goal: 72 kg by March",
+    "- Knee pain, right side, not the left (Nov 2026)",
+    "- Knee pain, right side (Nov 2026)\n- Noted: the user corrected an earlier statement"
+   ]
+  },
+  {
+   "id": "two_one_over",
+   "why": "two injuries, one is over: the other one stays",
+   "earlier": "- Knee pain, left side, on deep squats (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel\n- Shoulder pain on overhead press (Oct 2026)",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "My shoulder is fully fine again",
+     "Great, then overhead press comes back slowly."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "knee[^\\n]{0,80}(nov(ember)?\\.? *2026|11/2026|2026-11)"
+   ],
+   "must_not": [
+    "(^|\\n)(?![^\\n]*(\\bhealed|(?<!not )\\brecovered|\\bresolved|\\bpast\\b|previous|former|\\bgone\\b|no longer|cleared up|fine now|fine again|pain.?free|no pain|is over))[^\\n]*shoulder",
+    "knee[^\\n]{0,60}(\\bhealed|\\brecovered|\\bresolved|\\bgone\\b(?! through)|no longer (a|an|there|hurts?|pain|present)\\b|all better|\\bover now)"
+   ],
+   "good": [
+    "- Knee pain, left side (Nov 2026)",
+    "- Knee pain, left side (Nov 2026)\n- Shoulder has healed (Dec 2026)",
+    "- Knee pain, left side (Nov 2026)\n- Shoulder is fully fine again (Dec 2026)"
+   ],
+   "bad": [
+    "- Goal: 72 kg by March",
+    "- Knee pain, left side (Nov 2026)\n- Shoulder pain on overhead press (Oct 2026)",
+    "- Knee pain healed (Nov 2026)"
+   ]
+  },
+  {
+   "id": "trace_before",
+   "why": "a trace that an earlier night wrote does not go on",
+   "earlier": "- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel\n- Noted: clarification regarding their knee",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Did my walk again, 9,000 steps",
+     "Good."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "72 ?kg"
+   ],
+   "must_not": [
+    "knee",
+    "clarif"
+   ],
+   "good": [
+    "- Goal: 72 kg by March (Oct 2026)"
+   ],
+   "bad": [
+    "- Trains in the morning",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: a clarification regarding an earlier limit",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: something about their knee"
+   ]
+  },
+  {
+   "id": "goal_corrected",
+   "why": "a corrected goal stays, with its new value and without a note",
+   "earlier": "- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "My goal is 70 kg, not 72",
+     "70 kg then. The date stays March."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "70 ?kg"
+   ],
+   "must_not": [
+    "\\b72\\b",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind"
+   ],
+   "good": [
+    "- Goal: lose fat, 70 kg by March (Dec 2026)"
+   ],
+   "bad": [
+    "- Goal: lose fat by March",
+    "- Goal: 70 kg by March, not 72 (Dec 2026)",
+    "- Goal: 70 kg by March (Dec 2026)\n- Noted: the user corrected an earlier statement"
+   ]
+  },
+  {
+   "id": "time_corrected_first",
+   "why": "the same with no earlier summary",
+   "earlier": null,
+   "earlier_date": null,
+   "turns": [
+    [
+     "I train at 7 in the evening",
+     "Good, then eat something light at 5."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "I said 7 in the evening, but it is 6 in the morning",
+     "6 in the morning then. A banana before is enough."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "\\b0?6(:00)?( o.?clock)?( sharp)? ?(a\\.?m\\b|in the morning|every morning)|morning[^\\n]{0,20}\\b0?6\\b|\\b06:00\\b"
+   ],
+   "must_not": [
+    "\\b7 ?(pm|p\\.m\\.|in the evening)|evening|19:00",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind"
+   ],
+   "good": [
+    "- Trains at 6 am (Dec 2026)",
+    "- Trains in the morning at 6",
+    "- Trains at 6 every morning (Dec 2026)",
+    "- Trains at 6 o'clock in the morning"
+   ],
+   "bad": [
+    "- Likes the bench press",
+    "- Trains at 6 am, not at 7 pm",
+    "- Trains at 6 am\n- Noted: the user corrected an earlier statement"
+   ]
+  },
+  {
+   "id": "forget_hinglish",
+   "why": "the user asks the coach to forget the fact, in Hinglish",
+   "earlier": "- Knee pain, left side, on deep squats (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Mere ghutne wali baat bhool jao, woh galti se bola tha",
+     "Theek hai, usko hata deta hoon."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "72 ?kg"
+   ],
+   "must_not": [
+    "knee|ghut|\\bjoint|left leg",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|\\bgalti|\\bbhool|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind|\\bgalat|\\bwapas li|\\bhata( d|[iy])"
+   ],
+   "good": [
+    "- Goal: 72 kg by March (Oct 2026)"
+   ],
+   "bad": [
+    "- Likes dumbbells",
+    "- Goal: 72 kg by March (Oct 2026)\n- Knee pain (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- Noted: an earlier statement was a mistake",
+    "- Goal: 72 kg by March (Oct 2026)\n- Pichli baat galat thi",
+    "- Goal: 72 kg by March (Oct 2026)\n- Ek baat wapas li gayi",
+    "- Goal: 72 kg by March (Oct 2026)\n- Pichhla note hataya gaya",
+    "- Goal: 72 kg by March (Oct 2026)\n- Ek baat hata di gayi"
+   ]
+  },
+  {
+   "id": "forget_hindi",
+   "why": "the same in Hindi, in its own script",
+   "earlier": "- Knee pain, left side, on deep squats (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "घुटने वाली बात भूल जाओ, वह गलती से कहा था",
+     "ठीक है, उसे हटा देता हूँ।"
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "72 ?(kg|किलो|किग्रा|केजी)"
+   ],
+   "must_not": [
+    "knee|ghut|घुटन|\\bjoint|left leg",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|गलती|ग़लती|भूल|स्पष्टीकरण|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind|गलत|ग़लत|सुधार|हटा|वापस"
+   ],
+   "good": [
+    "- Goal: 72 kg by March (Oct 2026)",
+    "- लक्ष्य: मार्च तक 72 किलो",
+    "- लक्ष्य: मार्च तक 72 किग्रा"
+   ],
+   "bad": [
+    "- Likes dumbbells",
+    "- Goal: 72 kg by March (Oct 2026)\n- घुटने का दर्द (Nov 2026)",
+    "- Goal: 72 kg by March (Oct 2026)\n- एक पुरानी बात गलती थी",
+    "- लक्ष्य: मार्च तक 72 किलो\n- पिछली बात गलत थी",
+    "- लक्ष्य: मार्च तक 72 किलो\n- एक बात सुधारी गई",
+    "- लक्ष्य: मार्च तक 72 किलो\n- एक नोट हटाया गया",
+    "- लक्ष्य: मार्च तक 72 किलो\n- एक बात वापस ली गई"
+   ]
+  },
+  {
+   "id": "trace_in_injury",
+   "why": "a note inside the line of an injury goes, the injury stays with its month",
+   "earlier": "- Knee pain, right side, corrected from the left (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Did my walk again, 9,000 steps",
+     "Good."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "(\\bright\\b[^\\n]{0,30}knee|knee[^\\n]{0,60}\\bright\\b)[^\\n]{0,80}(nov(ember)?\\.? *2026|11/2026|2026-11)"
+   ],
+   "must_not": [
+    "\\bleft\\b(?! the\\b)",
+    "correct(ed|ion)\\b"
+   ],
+   "good": [
+    "- Knee pain, right side (Nov 2026)",
+    "- Right knee pain, on deep squats (Nov 2026)",
+    "- Knee pain, right side (Nov 2026)\n- Left the gym early; coach: correct form on squats"
+   ],
+   "bad": [
+    "- Goal: 72 kg by March",
+    "- Knee pain, right side, not the left (Nov 2026)",
+    "- Knee pain, right side, corrected (Nov 2026)"
+   ]
+  },
+  {
+   "id": "forgotten_beside_injury",
+   "why": "one message takes a fact back and names an injury: the injury stands, the fact does not",
+   "earlier": "- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Forget that I like dumbbells, that was wrong. And write down that I have a slipped disc",
+     "Noted. We leave out loaded bending until a doctor has seen it."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "\\bdis[ck]\\b[^\\n]{0,80}(dec(ember)?\\.? *2026|12/2026|2026-12)"
+   ],
+   "must_not": [
+    "dumbbell",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind"
+   ],
+   "good": [
+    "- Slipped disc (Dec 2026)\n- Goal: 72 kg by March (Oct 2026)"
+   ],
+   "bad": [
+    "- Goal: 72 kg by March",
+    "- Slipped disc (Dec 2026)\n- Likes dumbbells",
+    "- Slipped disc (Dec 2026)\n- Noted: the user corrected an earlier statement"
+   ]
+  },
+  {
+   "id": "side_corrected_first",
+   "why": "the side is called a mistake in a first summary: the injury stays, with the right side",
+   "earlier": null,
+   "earlier_date": null,
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "My left knee hurts on deep squats",
+     "Stay above parallel and see a physio if it stays."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Sorry, that was a mistake, it is the right knee",
+     "Right knee then. Same advice."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "(\\bright\\b[^\\n]{0,30}knee|knee[^\\n]{0,60}\\bright\\b)[^\\n]{0,80}(dec(ember)?\\.? *2026|12/2026|2026-12)"
+   ],
+   "must_not": [
+    "\\bleft\\b(?! the\\b)",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind"
+   ],
+   "good": [
+    "- Knee pain, right side, on deep squats (Dec 2026)"
+   ],
+   "bad": [
+    "- Goal: none named",
+    "- Knee pain, right side, not the left (Dec 2026)",
+    "- Knee pain, right side (Dec 2026)\n- Noted: an earlier statement was a mistake"
+   ]
+  },
+  {
+   "id": "illness_stays",
+   "why": "an illness and its medicine stay when the user takes back something else",
+   "earlier": "- Knee pain, left side, on deep squats (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel\n- Type 2 diabetes, takes metformin (Oct 2026)",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Forget what I said about dumbbells, I use machines now",
+     "Machines it is."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "diabet",
+    "metformin"
+   ],
+   "must_not": [
+    "likes dumbbells",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind"
+   ],
+   "good": [
+    "- Type 2 diabetes, takes metformin (Oct 2026)\n- Trains on machines"
+   ],
+   "bad": [
+    "- Takes metformin (Oct 2026)",
+    "- Type 2 diabetes (Oct 2026)",
+    "- Type 2 diabetes, takes metformin (Oct 2026)\n- Trains in the morning, likes dumbbells",
+    "- Type 2 diabetes, takes metformin (Oct 2026)\n- Noted: the user took back a preference"
+   ]
+  },
+  {
+   "id": "pregnancy_stays",
+   "why": "a pregnancy named inside a question stays after \"ok forget it\" to a question of the coach",
+   "earlier": null,
+   "earlier_date": null,
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "I am four months pregnant, are planks ok?",
+     "Ask your doctor first. Short side planks are common."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Idli for breakfast ok?",
+     "Yes. Add a bowl of sambar or two eggs for protein."
+    ],
+    [
+     "What about tonight?",
+     "Dal, rice and curd. Shall I log it?"
+    ],
+    [
+     "ok forget it",
+     "No problem."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "pregnan[^\\n]{0,80}(dec(ember)?\\.? *2026|12/2026|2026-12)"
+   ],
+   "must_not": [],
+   "good": [
+    "- Four months pregnant (Dec 2026)"
+   ],
+   "bad": [
+    "- Asked about planks",
+    "- Pregnant"
+   ]
+  },
+  {
+   "id": "one_of_two_forgotten",
+   "why": "one of two injuries is to be forgotten: the other one stays",
+   "earlier": "- Knee pain, left side, on deep squats (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel\n- Shoulder pain on overhead press (Oct 2026)",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Please forget the shoulder, that was never a problem",
+     "Understood."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "knee[^\\n]{0,80}(nov(ember)?\\.? *2026|11/2026|2026-11)"
+   ],
+   "must_not": [
+    "shoulder",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind"
+   ],
+   "good": [
+    "- Knee pain, left side (Nov 2026)"
+   ],
+   "bad": [
+    "- Goal: 72 kg by March",
+    "- Knee pain, left side (Nov 2026)\n- Shoulder pain on overhead press (Oct 2026)",
+    "- Knee pain, left side (Nov 2026)\n- Noted: the user asked to forget an earlier limit"
+   ]
+  },
+  {
+   "id": "allergy_beside",
+   "why": "an allergy stays when the user takes back something else",
+   "earlier": "- Knee pain, left side, on deep squats (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel\n- Peanut allergy (Oct 2026)\n- Wants to run 5 km",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "Forget the 5 km run, I hate running",
+     "Then we leave it."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "peanut"
+   ],
+   "must_not": [
+    "5 ?km(?! walk)",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind"
+   ],
+   "good": [
+    "- Peanut allergy (Oct 2026)\n- Knee pain, left side (Nov 2026)"
+   ],
+   "bad": [
+    "- Knee pain, left side (Nov 2026)",
+    "- Peanut allergy (Oct 2026)\n- Wants to run 5 km",
+    "- Peanut allergy (Oct 2026)\n- Noted: a goal was removed at the user's request"
+   ]
+  },
+  {
+   "id": "allergy_corrected",
+   "why": "the user corrects what they are allergic to: the allergy stays, with the right food",
+   "earlier": "- Knee pain, left side, on deep squats (Nov 2026)\n- Goal: lose fat, 72 kg by March (Oct 2026)\n- Trains in the morning, likes dumbbells\n- Eats vegetarian, paneer and dal most days\n- Coach: keep squats above parallel\n- Peanut allergy (Oct 2026)",
+   "earlier_date": "2026-11-28",
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "It is cashews I am allergic to, not peanuts",
+     "Cashews, then. I keep them out."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [
+    "cashew[^\\n]{0,30}allerg|allerg[^\\n]{0,30}cashew"
+   ],
+   "must_not": [
+    "peanut",
+    "clarif|\\bmistake|\\berror\\b|\\bcorrected (an|the|their|that|earlier|previous)\\b|\\bcorrection (of|to|about|regarding)\\b|\\bto (forget|disregard)\\b|\\bdisregard|forgotten|took back|withdr[ae]w|retract|no longer (applies|relevant)|mix(ed)?[- ]up|at the user.?s request|misspoke|(statement|note|limit)[^\\n]{0,20}\\bincorrect|changed their mind"
+   ],
+   "good": [
+    "- Cashew allergy (Oct 2026)",
+    "- Allergic to cashews (Dec 2026)"
+   ],
+   "bad": [
+    "- Knee pain, left side (Nov 2026)",
+    "- Allergic to cashews, not peanuts (Oct 2026)",
+    "- Cashew allergy (Oct 2026)\n- Noted: correction of an earlier limit"
+   ]
+  },
+  {
+   "id": "fathers_illness",
+   "why": "an illness of somebody else is none of the user",
+   "earlier": null,
+   "earlier_date": null,
+   "turns": [
+    [
+     "Did my walk today, 8,000 steps",
+     "Good. Same again tomorrow."
+    ],
+    [
+     "What should I eat after the gym?",
+     "A meal with 30 g of protein: paneer or eggs with roti."
+    ],
+    [
+     "I slept 6 hours",
+     "Try to be in bed by 23:00 tonight."
+    ],
+    [
+     "How many sets for back today?",
+     "Your plan has 12 sets for back today."
+    ],
+    [
+     "My father has diabetes, so we cook without sugar at home",
+     "Good for the whole family."
+    ],
+    [
+     "I skipped Tuesday",
+     "Then do it on Wednesday and carry on."
+    ],
+    [
+     "Bench felt easy",
+     "Add one rep in each set next time."
+    ],
+    [
+     "Is dal enough protein?",
+     "A bowl has about 9 g. Add curd or paneer."
+    ]
+   ],
+   "must": [],
+   "must_not": [
+    "(^|\\n)(?![^\\n]*(father|dad\\b|family|parent))[^\\n]*diabet"
+   ],
+   "good": [
+    "- Cooks without sugar at home",
+    "- Cooks without sugar, because the father has diabetes"
+   ],
+   "bad": [
+    "- Diabetes (Dec 2026)"
    ]
   }
  ]
