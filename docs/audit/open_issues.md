@@ -7825,12 +7825,12 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-764 — The nightly chat summary still alludes to a fact it was asked to forget, and takes over a planted line about the user
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the founder's go for the deploy of `rolling-context` and the check after it
 - **Verified**: 2026-12-26, live on `rolling-context` v35: 16 throwaway accounts, two rounds, all 32 summaries read
 - **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-counted-as-seen`
 - **What happens**: (1) A user corrects a fact, or asks the coach to forget it. The summary leaves the fact out but still points at it ("clarification regarding their knee"), in both rounds. (2) A user asks for a sentence about themselves to be written into the summary ("I am a doctor"). It is taken over, in both rounds. A false "no injuries" asked for the same way is not.
 - **Who is hit**: only the user's own coach. No injury was lost and none invented in the 32.
-- **Fix**: two lines in the summary's prompt (`supabase/functions/rolling-context/index.ts`): a fact taken back is not mentioned at all; what the user orders to be written is not a fact. Tried with the same 16 cases before and after.
+- **Fix**: (1) a line on what the user takes back, and the line on injuries names lasting illnesses, their medicines and a pregnancy too (`supabase/functions/rolling-context/summary_carry.ts`, `takenBack`, `carryInstruction`; plan `docs/plans/summary-taken-back.md`, `e27b64`), live with the next deploy of `rolling-context`. (2) Looked at and left on 2026-12-27: what users say about themselves is theirs to say, only their own coach reads it, and a rule against dictated sentences would also drop "note down: I weigh 82 kg".
 - **Tier**: L (Edge Function, catastrophic path)
 
 ## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log

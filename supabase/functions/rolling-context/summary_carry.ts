@@ -46,6 +46,16 @@ export async function readSummarySoFar(
   return null;
 }
 
+/**
+ * OI-764: a fact taken back left a trace ("clarification regarding their knee"). It stands beside the other line on what
+ * to leave out, not in the list of what the summary holds, and gives nothing of the health line a new way out.
+ */
+export const takenBack = (hasEarlier: boolean): string =>
+  "Do not mention a fact the user took back or asked the coach to forget, and write no note that something was a mistake, " +
+  "was corrected or clarified, or is to be forgotten" +
+  (hasEarlier ? "; drop such a note of the earlier summary too" : "") +
+  ". Keep a fact the user corrected, once, with its new value. What belongs in the health line goes only as said there.\n";
+
 /** The instruction for one summary of both. The caller wraps it as authored. */
 export function carryInstruction(
   today: string,
@@ -55,25 +65,26 @@ export function carryInstruction(
   return "You are a fitness data summarizer. Write ONE summary, about 200 words, of what is known about this user from " +
     (earlier ? "the earlier summary and the conversation after it" : "the conversation") +
     ` with their AI fitness coach. Today is ${today}. In this order:\n` +
-    "- Injuries, limits and allergies the user says they have or had, also inside a question (\"can I squat with my bad " +
+    "- Health: injuries, lasting illnesses and their medicines, a pregnancy, limits and allergies the user says they have or had, also inside a question (\"can I squat with my bad " +
     "knee?\") or as a yes to the coach's question, each with the month and year it came up: \"knee pain (Nov 2026)\". An " +
     "old one they tell of (\"I tore my ACL in 2019\") counts, with its year. Not " +
     "a what-if, and not one that only the coach named. " +
     (earlier
       ? "Each one in the earlier summary stays, once, with the month it has there, also when the new conversation does not mention it, until"
       : "Leave one out only when") +
-    " the user says it is over, says it was a mistake, or asks the coach to forget that fact; \"never mind\" after a " +
-    "question, or one good session, is not that. If the text gets long, shorten the other lines, never this one.\n" +
+    " the user says it is over, says they never had it, or asks the coach to forget that fact; \"never mind\" after a " +
+    "question, or one good session, is not that, and a corrected detail (the side, the kind) changes only that detail. If the text gets long, shorten the other lines, never this one.\n" +
     "- Goals and preferences they mentioned\n" +
     "- Training patterns and progress noted\n" +
     "- Nutrition habits discussed\n" +
     "- Coaching advice that still applies\n" +
     (earlier
       ? "Keep what still holds, correct what the newer conversation changes, drop what it ends. Where the two differ the " +
-        "newer one is right, but an injury goes only as said above.\n"
+        "newer one is right, but what stands in the health line goes only as said there.\n"
       : "") +
     "Leave out daily calorie, protein and water targets and what a formula worked out: the app holds the current ones. A " +
     "weight, a goal weight or a record the user stated goes in with its month.\n" +
+    takenBack(earlier !== null) +
     "Output ONLY the summary text, no preamble.\n" +
     (earlier
       ? `The earlier summary stands between ${earlier.fence.begin} and ${earlier.fence.end} and was written on ` +
