@@ -124,6 +124,13 @@ void main() {
       f.r.commitAll('one file twice');
       _expect(f.judge(), BindingWord.refused, 'must name its own file under docs/audit/');
     });
+    test('a folder named instead of a file does not count', () {
+      final sha = f.strict();
+      f.accept(sha);
+      f.r.write(_record, File('${f.r.dir}/$_record').readAsStringSync().replaceFirst(_bpass, 'docs/reviews/'));
+      f.r.commitAll('folder');
+      _expect(f.judge(), BindingWord.refused, 'the code review docs/reviews/ is not in the branch');
+    });
     test('the record of another branch does not count', () {
       f.accept(f.strict());
       f.r.write(_record, File('${f.r.dir}/$_record').readAsStringSync().replaceFirst('branch: feat', 'branch: other'));

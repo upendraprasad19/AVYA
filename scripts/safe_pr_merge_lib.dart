@@ -328,6 +328,11 @@ const Set<String> judgeScripts = <String>{
   'scripts/merge_scope_lib.dart',
   'scripts/safe_merge.sh',
   'scripts/safe_push.sh',
+  // Run or sourced by the wrappers above.
+  'scripts/_dart_bin.sh',
+  'scripts/dart_race_retry_lib.dart',
+  'scripts/sync_with_main.sh',
+  'scripts/sync_with_main.dart',
 };
 
 /// Judges the changed-file list. [files] null (unreadable) refuses.

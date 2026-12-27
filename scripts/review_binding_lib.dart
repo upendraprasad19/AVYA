@@ -167,8 +167,9 @@ class _Git {
   /// The text of the regular file [path] at [treeish]; null when it is absent or not a regular file.
   String? file(String treeish, String path) {
     final ls = utf8.decode(bytes(['ls-tree', '-z', '--full-tree', treeish, '--', path], 'ls-tree $path'), allowMalformed: true);
-    final m = RegExp(r'^(\d{6}) blob ([0-9a-f]+)\t').firstMatch(ls);
-    if (m == null || !_regularOrAbsent.contains(m.group(1))) return null;
+    // The name must come back unchanged: `docs/reviews/` would list the folder and answer with its first file.
+    final m = RegExp(r'^(\d{6}) blob ([0-9a-f]+)\t([^\u0000]*)\u0000$').firstMatch(ls);
+    if (m == null || m.group(3) != path || !_regularOrAbsent.contains(m.group(1))) return null;
     return utf8.decode(bytes(['cat-file', 'blob', m.group(2)!], 'reading $path'), allowMalformed: true);
   }
 }

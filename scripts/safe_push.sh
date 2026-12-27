@@ -219,18 +219,12 @@ _write_push_result() {
   return 0
 }
 
-# STARTED, written BEFORE the push and carrying this process's pid.
-#
-# Without this the record cannot answer the incident that motivated OI-172: the
-# push was still RUNNING, so no terminal verdict existed yet and a
-# terminal-only record would have been absent at exactly the moment it was
-# wanted. Note this deliberately OVERWRITES any prior record the instant a new
-# attempt begins, so a reader can never mistake a previous push's verdict for
-# this one's.
 # A PUSH TO main OR develop (docs/plans/strict-tier-ci-first.md). A fast-forward, a cherry-pick or a local merge runs no
 # commit hook, so this is where unreviewed STRICT code is stopped. Either branch may be a destination only as the plain
 # branch argument, checked out; every other spelling is refused. The range is judged by the gate CI runs on main, in its
-# strict-only mode: lower tiers push as before. Whatever cannot be judged is refused.
+# strict-only mode: lower tiers push as before. Whatever cannot be judged is refused. A refusal writes no record: nothing
+# was pushed, so the record of the push before it stays. A merge of main into develop that carries strict code is refused
+# too (the gate knows only main's own syncs); develop does not exist on origin today.
 _refuse_push() {
   echo "[safe_push] REFUSED: $1" >&2
   exit 1
@@ -239,10 +233,20 @@ _is_protected() {
   case "${1#+}" in main|develop|heads/main|heads/develop|refs/heads/main|refs/heads/develop) return 0 ;; esac
   return 1
 }
+# Everything after the branch must be one of these options: any bare word is one more refspec (`HEAD`, `@` and
+# `refs/heads/m*` all reached main from a checkout of main), and so are --all, --mirror and --branches.
+case "$REMOTE" in -*) _refuse_push "'$REMOTE' is an option, not a remote" ;; esac
 case "$BRANCH" in *:*|+*) _refuse_push "'$BRANCH' is a refspec; name the branch" ;; esac
+_VALUE_NEXT=0
 for _arg in "$@"; do
-  case "$_arg" in *:*|--all|--mirror|--branches) _refuse_push "'$_arg' can reach other branches; push one named branch" ;; esac
-  if _is_protected "$_arg"; then _refuse_push "'$_arg' must be the branch argument, not an extra one"; fi
+  if [ "$_VALUE_NEXT" = 1 ]; then _VALUE_NEXT=0; continue; fi
+  case "$_arg" in
+    -o|--push-option) _VALUE_NEXT=1 ;;
+    --push-option=*|--force-with-lease|--force-with-lease=*|--force-if-includes|-f|--force) ;;
+    -u|--set-upstream|--tags|--follow-tags|--atomic|-d|--delete|-n|--dry-run) ;;
+    -q|--quiet|-v|--verbose|--progress|--porcelain|--no-verify) ;;
+    *) _refuse_push "'$_arg' is not an option this wrapper passes on; push one named branch" ;;
+  esac
 done
 if _is_protected "$BRANCH" || _is_protected "$REF"; then
   _DEST="${REF##*/}"
@@ -272,6 +276,14 @@ if _is_protected "$BRANCH" || _is_protected "$REF"; then
   fi
 fi
 
+# STARTED, written BEFORE the push and carrying this process's pid.
+#
+# Without this the record cannot answer the incident that motivated OI-172: the
+# push was still RUNNING, so no terminal verdict existed yet and a
+# terminal-only record would have been absent at exactly the moment it was
+# wanted. Note this deliberately OVERWRITES any prior record the instant a new
+# attempt begins, so a reader can never mistake a previous push's verdict for
+# this one's.
 _write_push_result STARTED "-" "" ""
 
 LOG="$(mktemp 2>/dev/null || echo "/tmp/safe_push_$$.log")"

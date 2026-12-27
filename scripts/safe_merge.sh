@@ -330,7 +330,8 @@ fi
 
 # STRICT CHANGES (docs/plans/strict-tier-ci-first.md) -- BLOCKING, unlike the two prechecks above. A catastrophic branch
 # merges only when its accepted code review and Hermes report cover its exact code; what cannot be judged is refused. The
-# revision judged is the one merged below. A strict branch that conflicts with main is synced in its own worktree first.
+# branch is judged as git would merge it; extra arguments (-s, -X) can make another merge, and safe_push.sh judges the
+# merge commit itself before it leaves this machine. A strict branch that conflicts with main is synced in its own worktree first.
 _BIND_DART="dart"
 if [ -r "$REPO_ROOT/scripts/_dart_bin.sh" ] && sh -n "$REPO_ROOT/scripts/_dart_bin.sh" 2>/dev/null; then
   . "$REPO_ROOT/scripts/_dart_bin.sh" || true

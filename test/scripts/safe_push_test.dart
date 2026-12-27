@@ -234,6 +234,34 @@ void main() {
       }
     });
 
+    // The code review of PR 708: from a checkout of main these reached main while the branch argument was another one.
+    test('from main itself: a second refspec or an option in place of the remote never reaches main', () {
+      final before = remoteTip('main');
+      _run('git', ['branch', 'feat'], repo.primary);
+      commit(strictPath, 'unreviewed\n');
+      for (final args in [
+        ['origin', 'feat', 'HEAD'], ['origin', 'feat', '@'], ['origin', 'feat', 'refs/heads/m*'], ['origin', 'feat', 'heads/main'],
+        ['origin', 'feat', '--branches'], ['origin', 'feat', '-fu', 'HEAD'], ['origin', 'feat', '--repo=origin', 'HEAD'],
+        ['--mirror', 'origin'], ['--all', 'origin'],
+      ]) {
+        final r = push(args);
+        expect(r.exitCode, 1, reason: '$args: ${r.stdout}${r.stderr}');
+        expect(remoteTip('main'), before, reason: '$args');
+      }
+    });
+
+    test('the usual options still pass on a feature branch, also with a value that holds a colon', () {
+      _run('git', ['config', 'receive.advertisePushOptions', 'true'], repo.remote);
+      _run('git', ['checkout', '-q', '-b', 'feat'], repo.primary);
+      commit('notes.txt', '1\n');
+      expect(push(['origin', 'feat', '-u']).exitCode, 0);
+      final old = remoteTip('feat');
+      _run('git', ['commit', '-q', '--amend', '-m', 'rewritten'], repo.primary);
+      final lease = push(['origin', 'feat', '--force-with-lease=feat:$old', '-o', 'note:main']);
+      expect(lease.exitCode, 0, reason: '${lease.stdout}${lease.stderr}');
+      expect(remoteTip('feat'), sha('feat'));
+    });
+
     test('an account change on main still pushes', () {
       commit('lib/core/services/x.dart', 'x\n');
       final r = push(['origin', 'main']);
@@ -308,12 +336,12 @@ void main() {
         reason: 'setup: the first push must genuinely land');
 
     // Now force `git push` itself to fail while the remote ref is ALREADY at
-    // our local tip -- an unknown flag makes git exit non-zero without moving
+    // our local tip -- a push option this remote does not take makes git exit non-zero without moving
     // anything. That is the shape of the founding incident: git reports
     // failure, yet the work is provably on the remote.
     final r = _run(
         'sh',
-        ['scripts/safe_push.sh', 'origin', 'main', '--no-such-flag-xyz'],
+        ['scripts/safe_push.sh', 'origin', 'main', '-o', 'x'],
         repo.primary);
 
     expect(r.exitCode, 0,
@@ -324,7 +352,7 @@ void main() {
 
     // Ground truth: git push really did fail, so this is not passing because
     // the push quietly succeeded.
-    final direct = _run('git', ['push', 'origin', 'main', '--no-such-flag-xyz'],
+    final direct = _run('git', ['push', 'origin', 'main', '-o', 'x'],
         repo.primary);
     expect(direct.exitCode, isNot(0),
         reason: 'the flag must genuinely make git push fail, or this test '

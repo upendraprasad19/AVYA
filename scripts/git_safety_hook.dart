@@ -126,6 +126,14 @@ void main() async {
     final envAllowsNoVerify = env['FOUNDER_APPROVED_NO_VERIFY'] == '1';
     final envAllowsRawGit = env['ALLOW_RAW_GIT'] == '1';
 
+    // 0. raw `gh pr merge`. First, because an approved hatch below ends the hook. No hatch of its own: the wrapper
+    // does every merge. A reminder for the plain spelling, not a wall: `bash -c`, a subshell or a loop is not seen.
+    if (commandInvokesGhPrMerge(command)) {
+      _deny('[git-safety] BLOCKED: raw `gh pr merge` skips the CI and review checks (CLAUDE.md §4.3). Use:\n'
+          '    sh scripts/land_pr.sh <pr>         (your own branch)\n'
+          '    sh scripts/safe_pr_merge.sh <pr>');
+    }
+
     // 1. --no-verify: no general escape hatch.
     if (commandHasNoVerifyFlag(command)) {
       final offending = envAllowsNoVerify
@@ -187,13 +195,6 @@ void main() async {
         '    sh scripts/safe_push.sh [remote] [branch]\n'
         'Escape hatch for a case this hook mis-detects: ALLOW_RAW_GIT=1 git push ...',
       );
-    }
-
-    // 4. raw `gh pr merge`: no escape hatch, the wrapper covers every case.
-    if (commandInvokesGhPrMerge(command)) {
-      _deny('[git-safety] BLOCKED: raw `gh pr merge` skips the CI and review checks (CLAUDE.md §4.3). Use:\n'
-          '    sh scripts/land_pr.sh <pr>         (your own branch)\n'
-          '    sh scripts/safe_pr_merge.sh <pr>');
     }
 
     // Local re-run of the plan-review-record gate, for ANY push-shaped
