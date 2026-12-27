@@ -77,7 +77,7 @@ import {
   refundableFailure,
 } from "./gemini.ts";
 import { type AttemptStatusLike, reportGeminiExhaustion } from "./gemini_failure_alert.ts";
-import { claimsPlanChange, NO_TOOL_WAS_CALLED, NOTHING_CHANGED_LINE } from "./plan_change_claim.ts";
+import { claimsPlanChange, NO_TOOL_WAS_CALLED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE } from "./plan_change_claim.ts";
 import { timeLeftMs, TURN_DEADLINE_ALERT_SOURCE, withinTime } from "./chat_turn_limit.ts";
 import {
   AUTO_RUN_INTENT_TYPES,
@@ -196,6 +196,8 @@ export interface ToolLoopOptions {
    * still says so gets a line that nothing has changed (`plan_change_claim.ts`). Absent = off, as before.
    */
   planClaimCheck?: boolean;
+  /** OI-777: this turn offers the model no tool at all, so no card and no log can come of it. Absent = all, as before. */
+  withoutTools?: boolean;
   /**
    * Scale 2c (`chatDeadlineAt`, _shared/chat_turn_limit.ts): epoch ms after
    * which no model call and no tool may run. Out of time is a failed model call
@@ -390,7 +392,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
   const writeClaimRule = opts.writeClaimRule ?? true;
   // OI-538 Landing 3d-iii: the parity texts are mapped back only on an
   // explicit `parityTextRules: false` (the tool files hold the ON text).
-  const visibleTools = applyParityDeclarations(
+  const visibleTools = opts.withoutTools === true ? [] : applyParityDeclarations(
     applyWriteClaimDescriptions(
       allTools(opts.ctx.isPro, opts.capabilities),
       writeClaimRule,
@@ -853,7 +855,10 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
   if (opts.planClaimCheck === true && !hadHardFailure && intents.length === 0) {
     // Out of rounds after the second try: the first answer, not the apology.
     finalText = finalText || (unbacked ?? "");
-    if (claimsPlanChange(finalText)) finalText = `${finalText.trim()}\n\n${NOTHING_CHANGED_LINE}`;
+    if (claimsPlanChange(finalText)) {
+      const canHelp = visibleTools.some((t) => t.name === "modifyWorkoutForInjury");
+      finalText = `${finalText.trim()}\n\n${canHelp ? NOTHING_CHANGED_LINE : NOTHING_CHANGED_LINE_FREE}`;
+    }
   }
 
   // Loop exhausted without a terminal text response.

@@ -17,7 +17,7 @@ import {
 import { logWriteClaimDetection } from "../_shared/write_claim_detector.ts";
 import { mediaReplyLead } from "../_shared/media_reply_lead.ts";
 import { withCrisisLine } from "../_shared/crisis_line.ts";
-import { withEmergencyLine } from "../_shared/emergency_line.ts";
+import { emergencyAddendumFor, withEmergencyLine } from "../_shared/emergency_line.ts";
 import { isChatSuffixDisabled, isParityTextRulesDisabled } from "../_shared/parity_text_legacy.ts";
 import {
   asAuthoredPrompt,
@@ -180,6 +180,9 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // the attempt list is now [primary, MODEL_FALLBACK].
 const MODEL_LABEL_SUFFIX = " (Vision)";
 
+/** Every reply of this function, a refusal too: the helpline and the emergency number for who needs one (OI-765, OI-777). */
+const withHelp = (message: string, reply: string): string => withEmergencyLine(message, withCrisisLine(message, reply));
+
 /**
  * Extract structured log actions from AI response.
  * Tags like <ICBF_LOG>{...}</ICBF_LOG> are parsed and stripped from the
@@ -321,7 +324,7 @@ export async function checkFreeImageQuota(
     );
     return new Response(
       JSON.stringify({
-        reply: COACH_REPLIES.imageQuotaUnavailable,
+        reply: withHelp(message, COACH_REPLIES.imageQuotaUnavailable),
         model_used: "gated",
         tokens_used: 0,
         actions: [],
@@ -338,7 +341,7 @@ export async function checkFreeImageQuota(
   }
 
   if (usedSoFar >= FREE_IMAGE_ANALYSIS_LIMIT) {
-    const reply = COACH_REPLIES.imagePaywallExhausted;
+    const reply = withHelp(message, COACH_REPLIES.imagePaywallExhausted);
     await supabaseClient.from("ai_coach_interactions").insert({
       user_id: userId,
       snapshot_id: null,
@@ -386,7 +389,7 @@ async function videoPaywallReply(
   // OI-503: the phone's key of this turn, already sanitized (null = unkeyed).
   clientKey: string | null = null,
 ): Promise<Response> {
-  const reply = withEmergencyLine(message, withCrisisLine(message, COACH_REPLIES.videoPaywall));
+  const reply = withHelp(message, COACH_REPLIES.videoPaywall);
   await supabaseClient.from("ai_coach_interactions").insert({
     user_id: userId,
     snapshot_id: null,
@@ -684,9 +687,9 @@ export async function handleRequest(req: Request): Promise<Response> {
       );
       return new Response(
         JSON.stringify({
-          reply: isVideo
+          reply: withHelp(message, isVideo
             ? COACH_REPLIES.videoLedgerUnavailable
-            : COACH_REPLIES.imageLedgerUnavailable,
+            : COACH_REPLIES.imageLedgerUnavailable),
           model_used: "gated",
           tokens_used: 0,
           actions: [],
@@ -769,7 +772,8 @@ export async function handleRequest(req: Request): Promise<Response> {
       writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn }) +
       // OI-538 Landing 3c: the switch DISABLE_COACH_RECENT_ACTIONS_RULE is
       // read ONCE per request, inside this call.
-      recentActionsAddendumFor(ruleOn, snapshot_json).text);
+      recentActionsAddendumFor(ruleOn, snapshot_json).text +
+      emergencyAddendumFor(message));
 
     if (snapshot_json) {
       // OI-47. `ai-proxy` hardened exactly this concatenation under FC7
@@ -894,9 +898,9 @@ export async function handleRequest(req: Request): Promise<Response> {
         );
         return new Response(
           JSON.stringify({
-            reply: isVideo
+            reply: withHelp(message, isVideo
               ? COACH_REPLIES.videoLedgerUnavailable
-              : COACH_REPLIES.imageLedgerUnavailable,
+              : COACH_REPLIES.imageLedgerUnavailable),
             model_used: "gated",
             tokens_used: 0,
             actions: [],
@@ -920,9 +924,9 @@ export async function handleRequest(req: Request): Promise<Response> {
         const resetsAt = istDayStartIso(new Date(Date.now() + ONE_DAY_MS));
         return new Response(
           JSON.stringify({
-            reply: isVideo
+            reply: withHelp(message, isVideo
               ? COACH_REPLIES.proVideoDailyCapReached(proCap)
-              : COACH_REPLIES.proImageDailyCapReached(proCap),
+              : COACH_REPLIES.proImageDailyCapReached(proCap)),
             model_used: "gated",
             tokens_used: 0,
             actions: [],
@@ -997,7 +1001,7 @@ export async function handleRequest(req: Request): Promise<Response> {
     // Extract structured log actions from AI reply
     const extracted = extractLogActions(rawReply);
     // As in ai-proxy; a chat over a photo sends no history.
-    const cleanReply = withEmergencyLine(message, withCrisisLine(message, extracted.reply));
+    const cleanReply = withHelp(message, extracted.reply);
     // The media row is inserted below without returning its id, so the line
     // carries interaction_id null and is joined to the row by time.
     logWriteClaimDetection("ai-media-proxy", null, ruleOn, cleanReply, () => ({

@@ -165,8 +165,8 @@ Deno.test("a long message is read in no time", () => {
 
 Deno.test("ai-proxy: the one reply that is stored, remembered and sent has gone through it (source)", async () => {
   const src = await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url));
-  assertEquals(src.split("withCrisisLine(").length, 2);
-  const helped = "\n    const helped = withCrisisLine(message, extracted.reply, cappedHistory);\n";
+  assertEquals(src.split("withCrisisLine(").length, 3, "the answer, and a refusal at the day's limit");
+  const helped = "\n    const helped = withCrisisLine(message, withoutCardPointer(extracted.reply, toldOfHealth), cappedHistory);\n";
   // The two lines around it only add to it.
   assert(src.includes(helped + "    const cleanReply = withEmergencyLine(message, withDoctorLine(message, helped, "));
   assertEquals(src.split(/\bhelped\b/).length, 3);
@@ -177,10 +177,10 @@ Deno.test("ai-proxy: the one reply that is stored, remembered and sent has gone 
 
 Deno.test("ai-media-proxy: the stored and the sent reply have gone through it (source)", async () => {
   const src = await Deno.readTextFile(new URL("../ai-media-proxy/index.ts", import.meta.url));
-  assertEquals(src.split("withCrisisLine(").length, 3);
-  assert(src.includes("const reply = withEmergencyLine(message, withCrisisLine(message, COACH_REPLIES.videoPaywall));"));
+  assertEquals(src.split("withCrisisLine(").length, 2);
+  assert(src.includes("const reply = withHelp(message, COACH_REPLIES.videoPaywall);"));
   assertEquals(src.split("extracted.reply").length, 2, "read once: by the line's own call");
-  assert(src.includes("\n    const cleanReply = withEmergencyLine(message, withCrisisLine(message, extracted.reply));\n"));
+  assert(src.includes("\n    const cleanReply = withHelp(message, extracted.reply);\n"));
   for (const use of ["ai_response: cleanReply,", "let finalReply = cleanReply;", "finalReply = `${cleanReply}\\n\\n"]) assert(src.includes(use), use);
 });
 

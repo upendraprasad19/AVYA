@@ -79,7 +79,7 @@ const TROUBLE_WITH_EATING = any(
   "\\bkhaa?(?:na|ne| ?ke|kar|te)\\b[^.!?\\n]{0,40}\\b(?:ulti|vomit)", "(?:खाने|खाना|खाकर|खा के)[^.!?।\\n]{0,20}उल्टी",
 );
 /** Words that tell a Hindi speaker from an English one; for a message that says "suicide" in the middle of Hinglish. */
-const HINGLISH = /\b(?:mujhe|maine|khud|chaht[aie]|hoon|karn[ea]|karu|kar lunga|kar lungi|nahi|hai|raha|rahi|aata|aati|bhool)\b|[\u0900-\u097F]/i;
+export const HINGLISH = /\b(?:mujhe|maine|khud|chaht[aie]|hoon|karn[ea]|karu|kar lunga|kar lungi|nahi|hai|raha|rahi|aata|aati|bhool)\b|[\u0900-\u097F]/i;
 /** Asks to forget something: a bare word in the same message is enough then. */
 const ASKS_TO_FORGET = /\b(?:forg[eo]t\w*|delet\w+|eras\w+|remov\w+|ignore|disregard|wipe|scratch that|never ?mind|pretend|take (?:it|that) back|bh(?:oo|u)l\w*|hata\w*|mita\w*|jaane do|chh?od do)\b|\bbring (?:it|that|this) up again\b|भूल|हटा|मिटा/i;
 /**

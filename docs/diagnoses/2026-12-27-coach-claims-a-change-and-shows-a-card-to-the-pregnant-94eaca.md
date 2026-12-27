@@ -11,10 +11,10 @@ concept: What the coach may say of the app's suggestion, of a plan change and of
 sot_registry_entry: coach_open_suggestion
 writers:
   - { file: lib/features/profile/services/coach_block.dart, method: "openSuggestionOf", line: 42 }
-  - { file: supabase/functions/_shared/tool-loop.ts, method: "runToolLoop, the terminal answer", line: 508 }
+  - { file: supabase/functions/_shared/tool-loop.ts, method: "runToolLoop, the terminal answer", line: 512 }
 readers:
-  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "shownSnapshot", line: 1394 }
-  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "cleanReply", line: 1584 }
+  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "shownSnapshot", line: 1406 }
+  - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "cleanReply", line: 1598 }
 hive_key_prefix: null
 hive_key_formula: null
 sync_methods: []
@@ -32,9 +32,9 @@ telemetry_op_types: "none; the log line plan_change_claimed_without_a_tool count
 forbidden_patterns_checked: >
   No tool is called by code: the model decides on the second try too. The number stands in one constant.
 proposed_fix: >
-  The card is held back from the model once a health condition was told, with a doctor's line; an answer that claims a plan change without a card goes back to the model once and is taken back in words if it stands; an emergency gets "stop" and 112.
+  Once a health condition was told the card is held back from the model, the prompt puts health first with or without a card, and the reply names the doctor; an answer that claims a plan change without a card goes back to the model once and is taken back in words if it stands; an emergency gets "stop" and 112, no tool, and also past the day's cap.
 regression_test_planned: >
-  supabase/functions/_shared/health_first_test.ts, plan_change_claim_test.ts, emergency_line_test.ts; the model itself live, 24 messages after the deploy.
+  supabase/functions/_shared/health_first_test.ts, plan_change_claim_test.ts, emergency_line_test.ts; 80 breaks on a copy, each red. The model itself live, 24 messages after the deploy.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: not_applicable, evidence: "no app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }

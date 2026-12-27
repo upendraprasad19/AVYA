@@ -70,7 +70,7 @@ Deno.test("ai-proxy appends both once, last, before the size log; no other funct
   assertEquals(src.split("captainsLogAddendumFor(").length - 1, 1);
   const at = src.indexOf(call);
   assert(at > src.indexOf("systemPrompt += recentActions.text;"));
-  const next = "systemPrompt += openSuggestionAddendumFor(shownSnapshot);";
+  const next = "systemPrompt += healthAddendumFor(toldOfHealth) || openSuggestionAddendumFor(shownSnapshot);";
   assertEquals(src.split("openSuggestionAddendumFor(").length - 1, 1);
   assert(src.indexOf(next) > at, "after the log's");
   assert(src.indexOf("[ai-proxy] system_prompt_size=") > src.indexOf(next));

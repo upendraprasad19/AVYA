@@ -293,16 +293,23 @@ void main() {
     });
 
     test('the server text: the card\'s button, the key, tools that exist', () {
-      final text = File(_prompt).readAsStringSync();
-      String addendum(String name) {
+      String addendum(String name, [String? file]) {
+        final text = File(file ?? _prompt).readAsStringSync();
         final from = text.indexOf('export const $name = `');
         expect(from, isNonNegative, reason: name);
         return text.substring(from, text.indexOf('`;', from));
       }
 
       // The one for a user who told of their health names the button too.
-      expect(addendum('HELD_BACK_SUGGESTION_ADDENDUM'),
+      const health = 'supabase/functions/_shared/health_first.ts';
+      expect(addendum('HEALTH_FIRST_ADDENDUM', health),
           contains('can tap ${ProposalCopy.notNow} '));
+      // And the sentence under which the app draws the card is taken out there.
+      final pointer = RegExp(r'const CARD_POINTER = /(.*)/gi;')
+          .firstMatch(File(health).readAsStringSync())!
+          .group(1)!;
+      expect(RegExp(pointer, caseSensitive: false).hasMatch(kSuggestionPointer),
+          isTrue);
       final rule = addendum('OPEN_SUGGESTION_ADDENDUM');
       expect(rule, contains('can tap ${ProposalCopy.notNow} '));
       expect(rule, contains('snapshot.$kOpenSuggestionSnapshotKey is'));
@@ -317,7 +324,7 @@ void main() {
       }
       // Presence only; the text itself is tested on the server's side.
       expect(File('supabase/functions/ai-proxy/index.ts').readAsStringSync(),
-          contains('systemPrompt += openSuggestionAddendumFor(shownSnapshot);'));
+          contains('systemPrompt += healthAddendumFor(toldOfHealth) || openSuggestionAddendumFor(shownSnapshot);'));
     });
   });
 

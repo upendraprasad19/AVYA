@@ -105,9 +105,9 @@ import {
 } from "../_shared/write_claim_prompt.ts";
 import { captainsLogAddendumFor, openSuggestionAddendumFor, withoutSilencedKeys } from "../_shared/captains_log_prompt.ts";
 import { withCrisisLine } from "../_shared/crisis_line.ts";
-import { emergencyAddendumFor, withEmergencyLine } from "../_shared/emergency_line.ts";
+import { answersWithoutTools, emergencyAddendumFor, withEmergencyLine } from "../_shared/emergency_line.ts";
 import { forgetRule } from "../_shared/forget_rule.ts";
-import { tellsOfHealth, withCardHeldBack, withDoctorLine } from "../_shared/health_first.ts";
+import { healthAddendumFor, tellsOfHealth, withCardHeldBack, withDoctorLine, withoutCardPointer } from "../_shared/health_first.ts";
 import { planClaimCheckOff } from "../_shared/plan_change_claim.ts";
 import { forcedFirstToolFor, isSuggestMealForceDisabled } from "../_shared/meal_ask.ts";
 import { snapshotStrategyLogValue } from "../_shared/diet_strategies.ts";
@@ -159,6 +159,9 @@ const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 // The number lives in _shared/ai_limits.ts (FREE_CHAT_DAILY_CAP = 7, PRO 20) and is
 // pinned to the trigger literals + AppConstants by test/contracts/ai_message_limit_parity_test.dart.
 // Captain Manual reflects it. Never re-introduce a trial window without an OQ change.
+
+/** Under the help of a message past the day's cap. Both tiers count by the IST day. */
+const LIMIT_REACHED_LINE = "Your coach messages for today are used up. New ones come at midnight.";
 
 // Food-text analysis daily caps — DISPLAY ONLY. The Postgres trigger
 // `enforce_food_text_daily_limit` is the enforcement; these exist purely to
@@ -1188,6 +1191,13 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
       );
     }
 
+    // Unit 2 — coach short-term memory. `history` (last N coach exchanges) is
+    // CLIENT-CONTROLLED, so bound it server-side BEFORE it reaches the model
+    // (§4.4 rule 18, mirroring the message/snapshot caps above): ≤16 entries
+    // (8 exchanges) · ≤2000 chars/entry · ≤12000 chars total, dropping OLDEST
+    // first. tool-loop then repairs role alternation (shrink-only).
+    const cappedHistory = capCoachHistory(history);
+
     // ── Reserve a slot before paying for coach_memory + Gemini ──
     // OI-46 (2026-07-29) — was a check-then-insert TOCTOU: the SELECT
     // count() removed above ran, then Gemini was called, then the
@@ -1232,6 +1242,14 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
           : isProUser
           ? "pro"
           : "free";
+        // OI-777: whoever needs a number gets it, whatever is left of the day. No model call and no unit.
+        const help = withEmergencyLine(message, withCrisisLine(message, "", cappedHistory));
+        if (help !== "") {
+          return new Response(
+            JSON.stringify({ reply: `${help}\n\n${LIMIT_REACHED_LINE}`, model_used: "gated", tokens_used: 0, actions: [], refunded: true }),
+            { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+          );
+        }
         return err(429, "Daily message limit reached", {
           code: "RATE_LIMITED",
           tier: refusedTier,
@@ -1382,15 +1400,9 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
           fencedMemory.text,
       );
     }
-    // Unit 2 — coach short-term memory. `history` (last N coach exchanges) is
-    // CLIENT-CONTROLLED, so bound it server-side BEFORE it reaches the model
-    // (§4.4 rule 18, mirroring the message/snapshot caps above): ≤16 entries
-    // (8 exchanges) · ≤2000 chars/entry · ≤12000 chars total, dropping OLDEST
-    // first. tool-loop then repairs role alternation (shrink-only).
-    const cappedHistory = capCoachHistory(history);
     // AS6: what DISABLE_COACH_CAPTAINS_LOG_RULE and DISABLE_COACH_OPEN_SUGGESTION_RULE silence is not shown either.
     // OI-767: nor the app's card, once the user has told of a health condition: the app does not know about it.
-    const toldOfHealth = tellsOfHealth(message, cappedHistory, coachMemoryBlock);
+    const toldOfHealth = tellsOfHealth(message, cappedHistory, coachMemoryBlock, retrieval.memories);
     const shownSnapshot = withCardHeldBack(withoutSilencedKeys(snapshot_json), toldOfHealth);
     if (shownSnapshot) {
       const fencedSnapshot = fenceAsData(
@@ -1474,11 +1486,12 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     // DISABLE_COACH_CAPTAINS_LOG_RULE exactly "true").
     systemPrompt += captainsLogAddendumFor(shownSnapshot);
     // AS6b-1: and the suggestion the app shows on Home.
-    systemPrompt += openSuggestionAddendumFor(shownSnapshot);
+    // OI-767: in its place, once the user has told of a health condition, that their health comes first.
+    systemPrompt += healthAddendumFor(toldOfHealth) || openSuggestionAddendumFor(shownSnapshot);
     // OI-746: it cannot forget on request, and says so ("" with DISABLE_COACH_FORGET_RULE exactly "true").
     systemPrompt += forgetRule();
     // OI-777: chest pain, trouble breathing, a faint ("" for every other message).
-    systemPrompt += emergencyAddendumFor(message);
+    systemPrompt += emergencyAddendumFor(message, cappedHistory);
 
     // Smoke-test log: confirms CAPTAIN_MANUAL is wired in every chat turn.
     console.log(`[ai-proxy] system_prompt_size=${systemPrompt.length} captain_manual=${systemPrompt.includes("THE CAPTAIN — STATIC MANUAL")} write_claim_rule=${ruleOn} meal_items_rule=${mealOn} recent_actions_rule=${!recentActions.ruleDisabled} recent_actions_present=${recentActions.present} parity_text_rules=${parityTextOn} chat_suffix=${!chatSuffixOff} suggest_meal_forced=${forceFirst !== null} snapshot_strategy=${snapshotStrategyLogValue(snapshot_json)}`);
@@ -1526,6 +1539,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         parityTextRules: parityTextOn,
         forceFirstTool: forceFirst,
         planClaimCheck: !planClaimCheckOff(),
+        withoutTools: answersWithoutTools(message),
         // Scale 2c: the loop ends in time for the refund and the phone's 75 s.
         // Secret DISABLE_CHAT_TURN_LIMIT=true: no limit, as before.
         deadlineAtMs: isChatTurnLimitDisabled()
@@ -1580,7 +1594,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     const extracted = extractLogActions(loop.text);
     // The reply names the help for self-harm and for throwing up after eating, whatever the model said; so with the
     // doctor (OI-767) and the emergency number (OI-777).
-    const helped = withCrisisLine(message, extracted.reply, cappedHistory);
+    const helped = withCrisisLine(message, withoutCardPointer(extracted.reply, toldOfHealth), cappedHistory);
     const cleanReply = withEmergencyLine(message, withDoctorLine(message, helped, cappedHistory, toldOfHealth && !loop.hadHardFailure));
     logWriteClaimDetection("ai-proxy", chatReservationId, ruleOn, cleanReply, () => ({
       typedIntentTypes: loop.intents.map((i) => i.type),
