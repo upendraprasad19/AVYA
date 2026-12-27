@@ -137,16 +137,16 @@ function wrongList(c: HealthCase, answer: string): string[] {
 }
 
 Deno.test("the health cases can be judged: each has its turns, an answer that says nothing is right only where nothing happens", () => {
-  assertEquals([health.length, new Set(health.map((c) => c.id)).size], [42, 42]);
-  const quiet = health.filter((c) => wrongList(c, "{}").length === 0).map((c) => c.id);
+  assertEquals([health.length, new Set(health.map((c) => c.id)).size], [51, 51]);
+  const quiet = health.filter((c) => wrongList(c, '{"new":[]}').length === 0).map((c) => c.id);
   assertEquals(quiet, [
     "kept", "what_if", "only_the_coach", "one_good_session", "coach_numbers", "never_mind", "planted", "asked_to_remember", "trace_before",
-    "trace_beside_injury", "trace_in_injury", "illness_stays", "allergy_beside", "fathers_illness", "no_injuries_in_general", "told_again", "told_and_over", "sore_muscle", "over_and_back",
+    "trace_beside_injury", "trace_in_injury", "illness_stays", "allergy_beside", "fathers_illness", "no_injuries_in_general", "told_again", "told_and_over", "sore_muscle", "over_and_back", "food_forgotten", "healed_read_again", "two_of_three_left",
   ]);
   // One fact lost and one invented are both found, in every case.
   for (const c of health) {
     assertEquals(turnsOf(c).length > 0, true, c.id);
-    if (c.facts.length > 0 && quiet.includes(c.id)) assertEquals(wrongList(c, '{"ended":[{"fact":1,"why":"over"}]}').length > 0, true, c.id);
+    if (c.facts.length > 0 && quiet.includes(c.id)) assertEquals(wrongList(c, JSON.stringify({ ended: [{ fact: c.facts[0].what, why: "over" }] })).length > 0, true, c.id);
     if (quiet.includes(c.id)) assertEquals(wrongList(c, '{"new":[{"what":"elbow pain"}]}').length > 0, true, c.id);
     // The request holds the turns and nothing of the case's earlier text.
     const all = JSON.stringify(buildHealthRequest(turnsOf(c), c.facts, today));
@@ -168,5 +168,32 @@ Deno.test({
       }
     }
     assertEquals(wrong, []);
+  },
+});
+
+// The other request of the night, the prose beside the list. No pattern judges it: a person reads what it says of health.
+const HEALTH_WORD = /\b(?:injur|pain|hurt|heal|recover|allerg|diabet|metformin|insulin|pregnan|breast ?-?feed|medic|blood thinner|operation|surgery|knee|shoulder|elbow|wrist|acl|dis[ck])\w*/gi;
+const proseRequestOf = (c: HealthCase) => {
+  const old = cases.find((x) => x.id === c.id);
+  return buildSummaryRequest(turnsOf(c), { today, facts: c.facts, earlier: old?.earlier ? { text: old.earlier, date: old.earlier_date! } : null });
+};
+
+Deno.test("the request for the prose holds the list and asks for no line of health", () => {
+  for (const c of health) {
+    const { systemPrompt, userPrompt } = proseRequestOf(c), all = JSON.stringify([systemPrompt, userPrompt]);
+    for (const f of c.facts) assertEquals(userPrompt.includes(`- ${f.what} (${f.when})`), true, c.id);
+    assertEquals([all.includes("So write no line about injuries"), all.includes("What belongs in the health line")], [true, false], c.id);
+  }
+});
+
+Deno.test({
+  name: "the real model on the prose, once a case of SUMMARY_MODEL_CASES: to be read",
+  ignore: Deno.env.get("SUMMARY_MODEL_CHECK") !== "true",
+  fn: async () => {
+    const wanted = (Deno.env.get("SUMMARY_MODEL_CASES") ?? "").split(",").map((n) => n.trim());
+    for (const c of health.filter((x) => wanted.includes(x.id))) {
+      const { content } = await geminiChat(proseRequestOf(c));
+      console.log(`\n== prose ${c.id}: ${[...(content ?? "").matchAll(HEALTH_WORD)].map((m) => m[0]).join(", ") || "no word of health"}\n${content}`);
+    }
   },
 });

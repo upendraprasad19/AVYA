@@ -6,15 +6,15 @@ tier: l_fix
 status: fixed_in_code_deploy_pending
 blast_radius: catastrophic
 symptom: >
-  The nightly chat summary invents a health fact, or brings an old one back. Measured on 2026-12-27 with made-up chats on the live model: a note "clarification regarding their knee" in the earlier summary became "knee pain (Nov 2026)" in 4 of 4 with the instruction that is live (v35) and with v38; "now that the knee injury has healed" became "knee injury (Nov 2026)" in 3 of 3 with v38. Wordings that stopped the first lost a true injury when the chat held a general "no injuries" (21 of 22).
+  The nightly chat summary invents a health fact, or brings an old one back. Measured on 2026-12-27 with made-up chats on the live model: a note "clarification regarding their knee" in the earlier summary became "knee pain (Nov 2026)" in 4 of 4 with the instruction that is live (v35) and with v38; "now that the knee injury has healed" became "knee injury (Nov 2026)" in 3 of 3 with v38. Wordings that stopped the first lost a true injury when the chat held a general "no injuries" (9 of 9).
 concept: Which health facts the nightly summary holds, OI-764.
 sot_registry_entry: coach_chat_archive
 writers:
-  - { file: supabase/functions/rolling-context/health_facts.ts, method: "factsAfter", line: 90 }
-  - { file: supabase/functions/rolling-context/index.ts, method: "archiveUser, store", line: 464 }
+  - { file: supabase/functions/rolling-context/health_facts.ts, method: "factsAfter", line: 103 }
+  - { file: supabase/functions/rolling-context/index.ts, method: "archiveUser, store", line: 472 }
 readers:
   - { file: supabase/functions/rolling-context/summary_carry.ts, method_or_widget: "readSummarySoFar", line: 34 }
-  - { file: lib/core/services/sync_service.dart, method_or_widget: "_syncFitnessSummary (fitness_summary alone, as before)", line: 3431 }
+  - { file: lib/core/services/sync_service.dart, method_or_widget: "_syncFitnessSummary (fitness_summary alone, as before)", line: 3443 }
 hive_key_prefix: null
 hive_key_formula: null
 sync_methods: []
@@ -34,7 +34,7 @@ forbidden_patterns_checked: >
 proposed_fix: >
   The health facts are a list of their own in the row of the day. A request that holds that list and the new turns says what is new, changed or over at the end of them; code applies it and writes the first line. A second request writes the rest.
 regression_test_planned: >
-  health_facts_test.ts and archive_user_test.ts, 54 breaks on a copy, each red; 42 cases for the real model (testdata/health_cases.json); what it answered is in the plan, section 4.
+  health_facts_test.ts and archive_user_test.ts, 82 breaks on a copy, each red; 51 cases for the real model (testdata/health_cases.json); what it answered is in the plan, section 4.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: not_applicable, evidence: "no app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }
@@ -46,8 +46,8 @@ touched_layers_checked:
   - { tier: 8, name: rls_policies, status: not_applicable, evidence: "none involved." }
   - { tier: 9, name: storage, status: not_applicable, evidence: "none involved." }
   - { tier: 10, name: secrets, status: not_applicable, evidence: "none." }
-  - { tier: 11, name: external_services, status: verified, evidence: "173 answers of the live model on 2026-12-27 (plan, section 2). The new requests: 115 answers, the last text right in 19 of 19 (plan, section 4)." }
-  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the phone reads fitness_summary, a text as before; the two new keys are dropped from an app push (NIGHT_KEYS), so daily-snapshot is deployed too." }
+  - { tier: 11, name: external_services, status: verified, evidence: "173 answers of the live model on 2026-12-27 (plan, section 2). The new requests: plan, section 4." }
+  - { tier: 12, name: client_to_server_contract, status: verified, evidence: "the phone reads fitness_summary, a text as before; no app sends the two new keys, and the day's merge keeps what a push does not name; NIGHT_KEYS holds them for an app that would." }
 impact_analysis: >
   Users with 50 chat messages or more. No user but test accounts exists before the store launch.
 ---

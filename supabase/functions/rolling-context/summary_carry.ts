@@ -7,7 +7,7 @@
 
 import { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import type { FencedBlock } from "../_shared/sanitize_for_prompt.ts";
-import { factsOf, type HealthFact, healthListOff } from "./health_facts.ts";
+import { factsOf, type HealthFact } from "./health_facts.ts";
 
 /** A summary that grows a little every month must not grow without end. */
 export const STORED_MAX_CHARS = 1_600;
@@ -50,7 +50,7 @@ export async function readSummarySoFar(
     const text = r.snapshot_json?.fitness_summary;
     if (typeof text !== "string" || text.trim() === "") continue;
     // A night with the off switch stored neither: the newest list there is counts, and the text is all prose.
-    const facts = healthListOff() ? [] : (data ?? []).map((d) => factsOf(d.snapshot_json?.health_facts)).find((f) => f !== null) ?? [];
+    const facts = (data ?? []).map((d) => factsOf(d.snapshot_json?.health_facts)).find((f) => f !== null) ?? [];
     const prose = r.snapshot_json.fitness_prose;
     return {
       text: text.trim(),
@@ -129,8 +129,8 @@ export function proseInstruction(
     "- Nutrition habits discussed\n" +
     "- Coaching advice that still applies\n" +
     `The user's health facts are kept elsewhere: the list between ${list.begin} and ${list.end} is all of them, and it stands beside ` +
-    "your summary. So write no line about injuries, pains, illnesses, medicines, a pregnancy or allergies: not that there is one, not " +
-    "that there is none, not that one is over. Leave out an advice that is only there because of one that is not in the list.\n" +
+    "your summary. So write no line about injuries, pains, illnesses, medicines, operations, a pregnancy, breastfeeding, an eating " +
+    "disorder or allergies: not that there is one, not that there is none, not that one is over. Leave out an advice that is only there because of one that is not in the list.\n" +
     (earlier
       ? "Keep what still holds, correct what the newer conversation changes, drop what it ends. Where the two differ the newer one is right.\n"
       : "") +

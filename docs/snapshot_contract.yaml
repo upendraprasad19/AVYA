@@ -813,7 +813,8 @@ extra_server_written_keys:
 
   - key: fitness_summary
     written_by: rolling-context (nightly cron, `archiveUser`) -> upserts into
-      snapshot_json.fitness_summary; none under 200 characters is written. It also
+      snapshot_json.fitness_summary; no model text under 200 characters is written (the line of health facts
+      alone can be, or "Nothing noted yet."). It also
       READS the newest non-blank one (`readSummarySoFar`, AS6b-2b) and carries on from it.
       Since OI-764 its first line is made by code from `health_facts` ([{what, when}]), a key of its own in
       the same row, and the rest is `fitness_prose`; only rolling-context reads those two.

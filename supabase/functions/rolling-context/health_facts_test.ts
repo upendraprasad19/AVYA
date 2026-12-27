@@ -1,9 +1,9 @@
 // OI-764 (plan docs/plans/summary-health-list.md): the list of health facts, rule by rule. What a model answers is not
 // tested here: summary_model_test.ts asks the real one.
 
-import { assert, assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { fenceAsData } from "../_shared/sanitize_for_prompt.ts";
-import { factsAfter, factsOf, type HealthFact, healthInstruction, healthLine, healthListOff, monthOf, numbered, withHealthLine } from "./health_facts.ts";
+import { factsAfter, factsOf, type HealthFact, healthInstruction, healthLine, healthListOff, listed, monthOf, NOTHING_YET, withHealthLine } from "./health_facts.ts";
 
 const KNEE: HealthFact = { what: "knee pain, left side", when: "Nov 2026" };
 const NUTS: HealthFact = { what: "peanut allergy", when: "Oct 2026" };
@@ -12,47 +12,52 @@ const after = (answer: unknown, facts: HealthFact[] = [KNEE, NUTS]) =>
   factsAfter(typeof answer === "string" ? answer : JSON.stringify(answer), facts, DAY);
 
 Deno.test("an answer that names nothing changes nothing", () => {
-  for (const a of ["{}", '{"new":[],"changed":[],"ended":[]}', '{"new":null}', '```json\n{"ended": []}\n```']) assertEquals(after(a), [KNEE, NUTS], a);
+  for (const a of ['{"new":[],"changed":[],"ended":[]}', '{"new":null}', '```json\n{"ended": []}\n```']) assertEquals(after(a), [KNEE, NUTS], a);
 });
 
 Deno.test("an answer that cannot be read is no answer, never an empty list", () => {
+  // The turns go after it: another shape must not pass for "nothing new".
+  for (const a of ["{}", '{"facts":[]}', '{"new_facts":[{"what":"wrist pain"}]}', '{"new":[{"fact":"wrist pain"}]}', '{"new":[{"what":""}]}', '{"new":[null]}', '{"new":[{"what":["knee"]}]}', '{"new":[{"what":"wrist pain"},{}]}']) assertEquals(after(a), null, a);
   for (const a of ["", "none", "[]", "null", '{"new":[{"what":"knee', '{"ended":1}', '{"new":{}}', '{"changed":"1"}']) assertEquals(after(a), null, a);
 });
 
-Deno.test("one ends by its own number only; a number that is none of the list ends nothing", () => {
+Deno.test("one ends by its own words only: a number, half of it or another fact ends nothing", () => {
   const ended = (...facts: unknown[]) => after({ ended: facts.map((fact) => ({ fact, why: "over" })) });
-  assertEquals([ended(1), ended("2"), ended(1, 2)], [[NUTS], [KNEE], []]);
-  for (const no of [0, 3, -1, 1.5, "knee", null, {}, "all", undefined]) assertEquals(ended(no), [KNEE, NUTS], String(no));
+  assertEquals([ended(KNEE.what), ended("Peanut allergy."), ended(KNEE.what, NUTS.what)], [[NUTS], [KNEE], []]);
+  // With its mark or its date.
+  for (const w of ["- knee pain, left side", "knee pain, left side (Nov 2026)", "- Knee pain, left side (2026)"]) assertEquals(ended(w), [NUTS], w);
+  assertEquals(factsAfter('{"ended":[{"fact":"torn ACL (2019)","why":"never"}]}', [{ what: "torn ACL (2019)", when: "Dec 2026" }], DAY), []);
+  for (const no of [0, 1, 2, "1", "2", true, [2], [KNEE.what], "knee", "pain", "knee pain, right side", "", "(Nov 2026)", null, {}, "all", undefined]) assertEquals(ended(no), [KNEE, NUTS], String(no));
 });
 
 Deno.test("three reasons end one; a general word, a session without pain, no reason and a bare number keep it", () => {
-  for (const why of ["over", "never", "forget", "Over", " forget "]) assertEquals(after({ ended: [{ fact: 1, why }] }), [NUTS], why);
-  for (const why of ["general", "session", "", undefined, null, 1, ["over"].concat("x"), "not over"]) assertEquals(after({ ended: [{ fact: 1, why }] }), [KNEE, NUTS], String(why));
-  for (const bare of [1, "1", null, {}]) assertEquals(after({ ended: [bare] }), [KNEE, NUTS], String(bare));
+  for (const why of ["over", "never", "forget", "Over", " forget "]) assertEquals(after({ ended: [{ fact: KNEE.what, why }] }), [NUTS], why);
+  for (const why of ["general", "session", "", undefined, null, 1, ["over"].concat("x"), "not over"]) assertEquals(after({ ended: [{ fact: KNEE.what, why }] }), [KNEE, NUTS], String(why));
+  for (const bare of [1, KNEE.what, null, {}]) assertEquals(after({ ended: [bare] }), [KNEE, NUTS], String(bare));
   // Beside one that keeps it, one that ends it counts.
-  assertEquals(after({ ended: [{ fact: 1, why: "session" }, { fact: 1, why: "over" }, { fact: 2, why: "general" }] }), [NUTS]);
+  assertEquals(after({ ended: [{ fact: KNEE.what, why: "session" }, { fact: KNEE.what, why: "over" }, { fact: NUTS.what, why: "general" }] }), [NUTS]);
 });
 
 Deno.test("a changed one keeps its month and its place; without words it stays as it was; one that is over is over", () => {
-  assertEquals(after({ changed: [{ fact: 1, what: "knee pain, right side", when: "Dec 2026" }] }), [{ what: "knee pain, right side", when: "Nov 2026" }, NUTS]);
-  for (const what of ["", "  ", undefined, 5]) assertEquals(after({ changed: [{ fact: 1, what }] }), [KNEE, NUTS]);
-  assertEquals(after({ changed: [{ fact: 9, what: "x" }] }), [KNEE, NUTS]);
-  assertEquals(after({ changed: [{ fact: 1, what: "x" }], ended: [{ fact: 1, why: "over" }] }), [NUTS]);
+  assertEquals(after({ changed: [{ fact: KNEE.what, what: "knee pain, right side", when: "Dec 2026" }] }), [{ what: "knee pain, right side", when: "Nov 2026" }, NUTS]);
+  for (const what of ["", "  ", undefined, 5]) assertEquals(after({ changed: [{ fact: KNEE.what, what }] }), [KNEE, NUTS]);
+  assertEquals(after({ changed: [{ fact: "elbow pain", what: "x" }] }), [KNEE, NUTS]);
+  assertEquals(after({ changed: [{ fact: KNEE.what, what: "x" }], ended: [{ fact: KNEE.what, why: "over" }] }), [NUTS]);
 });
 
 Deno.test("a new one is always taken, whatever its date looks like", () => {
   const when = (w: unknown) => after({ new: [{ what: "sore wrist", when: w }] }, [])![0].when;
-  assertEquals(["Nov 2026", "november 2026", "Sept. 2026", "2019", 2019].map(when), ["Nov 2026", "Nov 2026", "Sep 2026", "2019", "2019"]);
+  assertEquals(["Nov 2026", "november 2026", "Sept. 2026", "2019", 2019, "2026"].map(when), ["Nov 2026", "Nov 2026", "Sep 2026", "2019", "2019", "2026"]);
   // No month, no year, a day, one after today: the month of the newest message.
   for (const w of ["", undefined, "Monday", "12/2026", "Jan 2027", "2027", "Foo 2026", "1819"]) assertEquals(when(w), "Dec 2026", String(w));
   assertEquals(when("Dec 2026"), "Dec 2026");
   assertEquals(factsAfter('{"new":[{"what":"sore wrist"}]}', [], { today: "2027-01-02", last: "2026-12-31" }), [{ what: "sore wrist", when: "Dec 2026" }]);
 });
 
-Deno.test("the same words are not added twice, one that is over can come again, and an entry without words is none", () => {
+Deno.test("the same words are not added twice, one that is over can come again, a bare text is taken", () => {
   assertEquals(after({ new: [{ what: "Knee pain,  left side." }, { what: "wrist pain" }, { what: "Wrist pain" }] }), [KNEE, NUTS, { what: "wrist pain", when: "Dec 2026" }]);
-  assertEquals(after({ ended: [{ fact: 1, why: "never" }], new: [{ what: KNEE.what, when: "Dec 2026" }] }), [NUTS, { ...KNEE, when: "Dec 2026" }]);
-  assertEquals(after({ new: [{ what: "" }, {}, null, "knee", { what: ["knee"] }] }), [KNEE, NUTS]);
+  assertEquals(after({ ended: [{ fact: KNEE.what, why: "never" }], new: [{ what: KNEE.what, when: "Dec 2026" }] }), [NUTS, { ...KNEE, when: "Dec 2026" }]);
+  assertEquals(after({ new: ["wrist pain"] }), [KNEE, NUTS, { what: "wrist pain", when: "Dec 2026" }]);
 });
 
 Deno.test("words of an answer are one clean line of at most 200 characters", () => {
@@ -62,16 +67,18 @@ Deno.test("words of an answer are one clean line of at most 200 characters", () 
 });
 
 Deno.test("the stored list: none, a list with a broken entry, and what is no list", () => {
-  assertEquals([factsOf(undefined), factsOf(null), factsOf([])], [null, null, []]);
-  assertEquals(factsOf([KNEE, null, { what: "" , when: "Nov 2026" }, { what: "x" }, "knee", NUTS]), [KNEE, NUTS]);
-  for (const no of ["knee", {}, 5]) assertThrows(() => factsOf(no));
+  assertEquals([undefined, null, "knee", {}, 5, []].map(factsOf), [null, null, null, null, null, []]);
+  assertEquals(factsOf([KNEE, null, { what: "", when: "Nov 2026" }, "knee", NUTS]), [KNEE, NUTS]);
+  // One without a date a list could have written stays, and its words are one clean line.
+  assertEquals(factsOf([{ what: "wrist\npain" }, { what: "torn ACL", when: "2019" }, { what: "asthma", when: "Mon\n- x" }]), [{ what: "wrist pain", when: "date unknown" }, { what: "torn ACL", when: "2019" }, { what: "asthma", when: "date unknown" }]);
+  assertEquals(factsOf(factsOf([{ what: "wrist pain" }])), [{ what: "wrist pain", when: "date unknown" }]);
 });
 
-Deno.test("the line and the numbered list; nobody's facts are no line at all", () => {
+Deno.test("the line and the list; nobody's facts are no line at all, and a day without both is no day without a text", () => {
   assertEquals(healthLine([KNEE, NUTS]), "- Knee pain, left side (Nov 2026); peanut allergy (Oct 2026)");
-  assertEquals([healthLine([]), withHealthLine([], "- Goal"), withHealthLine([KNEE], "")], ["", "- Goal", "- Knee pain, left side (Nov 2026)"]);
+  assertEquals([healthLine([]), withHealthLine([], "- Goal"), withHealthLine([KNEE], ""), withHealthLine([], "")], ["", "- Goal", "- Knee pain, left side (Nov 2026)", NOTHING_YET]);
   assertEquals(withHealthLine([KNEE], "- Goal"), "- Knee pain, left side (Nov 2026)\n- Goal");
-  assertEquals([numbered([KNEE, NUTS]), numbered([])], ["1. knee pain, left side (Nov 2026)\n2. peanut allergy (Oct 2026)", "(empty)"]);
+  assertEquals([listed([KNEE, NUTS]), listed([])], ["- knee pain, left side (Nov 2026)\n- peanut allergy (Oct 2026)", "(empty)"]);
   assertEquals([monthOf("2026-12-24"), monthOf("2027-01-01")], ["Dec 2026", "Jan 2027"]);
 });
 
@@ -86,9 +93,11 @@ Deno.test("the instruction names no part of a body and no month: a model fills i
       "also when they only mention it inside a question, write it in another language or say yes to the coach's question.",
       "It is none when it is a what-if, when only the coach named it, when it is somebody else's, or when it is tiredness or a muscle that is sore from training.",
       "for an old one they tell of, only the year it happened in.",
-      '"ended": [{"fact": number, "why": word}, ...]',
-      '"fact" is its number, "why" is one of these words:',
-      "over: they say that this very fact is over or healed; never: they never had it; forget: they ask the coach to forget this very fact;",
+      '"ended": [{"fact": text, "why": word}, ...]',
+      '"fact" is always a fact of the list, copied word for word without its date.',
+      "a lasting illness with its medicines, a medicine without one, an operation, a pregnancy, breastfeeding, an eating disorder, a limit or an allergy that the user says",
+      "(the side, the kind, a medicine begun or stopped). \"what\" is the whole fact as it is right now, with everything in it that still holds.",
+      "over: they say that this very fact is over or healed, or the baby is born; never: they never had it (not: never eat or do something); forget: they ask the coach to forget this very fact (not a food, an exercise or a plan);",
       "general: they only say that all is well or that they have no injuries, and do not name it; session: it did not hurt this time, today or in one session, without a word that it is over for good.",
       "What is told and then said to be over or wrong within the conversation is in none of the three.",
       '"Never mind" or "forget it" after a question takes back the question only: a pain that was named with it is still a fact.',

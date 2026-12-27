@@ -16,7 +16,7 @@ import {
   carryInstruction, cutAtSentence, type EarlierSummary, lostTheEarlier, type NightsBefore, proseInstruction, readSummarySoFar,
   refusesToSummarise
 } from "./summary_carry.ts";
-import { factsAfter, type HealthFact, healthInstruction, healthListOff, numbered, withHealthLine } from "./health_facts.ts";
+import { factsAfter, type HealthFact, healthInstruction, healthListOff, listed, withHealthLine } from "./health_facts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -158,7 +158,7 @@ function conversationOf(messages: Turns) {
   );
 }
 
-const listOf = (facts: HealthFact[]) => fenceAsData(sanitizeBlock(numbered(facts), { maxLen: 8000 }), "HEALTH_FACTS");
+const listOf = (facts: HealthFact[]) => fenceAsData(sanitizeBlock(listed(facts), { maxLen: 8000 }), "HEALTH_FACTS");
 
 /**
  * OI-764: the request for the health facts. It holds the list and the turns and nothing of an earlier summary: what an
@@ -172,7 +172,8 @@ export function buildHealthRequest(messages: Turns, facts: HealthFact[], today: 
     userPrompt: `The list:\n\n${list.text}\n\nThe conversation:\n\n${conversation.text}`,
     // A record, not a chat: 0.7 is the default.
     temperature: 0.2,
-    maxTokens: 1_500,
+    // An answer that is cut cannot be read, tonight and every night.
+    maxTokens: 4_000,
     timeoutMs: 15_000,
     jsonMode: true,
     retries: 1,
@@ -220,7 +221,7 @@ export function buildSummaryRequest(
     // SAME shared quota ai-proxy's live user-facing chat depends on, and
     // heaviest exactly when Gemini is already degraded (every pass failing
     // is what triggers the next one). Halved to 1 retry (4 calls/user worst
-    // case) — still one extra pass beyond the immediate Lite fallback for a
+    // case; with the health facts, OI-764, 8, and 12 when their first answer cannot be read) — still one extra pass beyond the immediate Lite fallback for a
     // genuine transient blip, without doubling this cron's contribution to
     // quota pressure during a real outage.
     retries: 1,
@@ -436,8 +437,10 @@ export async function archiveUser(
         .in("id", idsToDelete.slice(i, i + batchSize));
       if (deleteError) {
         // Their turns are kept; the next run meets the rows again.
+        // Nor are the later ones deleted: "it hurts" would stay without "it healed".
         console.error("[rolling-context] delete batch failed:", brief(deleteError));
         result.deleteFailed++;
+        return;
       }
     }
   };
@@ -447,16 +450,21 @@ export async function archiveUser(
   if (!healthListOff()) {
     facts = earlier?.facts ?? [];
     before = earlier !== null && earlier.prose !== "" ? { text: earlier.prose, date: earlier.date } : null;
-    const said = await ask(buildHealthRequest(forMemory, facts, snapshotDate), supabaseClient, deps.chat);
-    if (said === "none") return end("no_answer");
-    if (said === "blocked") result.healthBlocked = true;
-    else {
-      const after = factsAfter(said.text, facts, {
-        today: snapshotDate,
-        last: istDateStr(new Date(forMemory[forMemory.length - 1].created_at)),
-      });
-      if (after === null) return end("health_unread");
-      facts = after;
+    const last = istDateStr(new Date(forMemory[forMemory.length - 1].created_at));
+    // Asked twice for an answer that can be read: the same turns every night would be a chat that grows for ever.
+    for (let i = 0, read = false; !read; i++) {
+      if (i === 2) return end("health_unread");
+      const said = await ask(buildHealthRequest(forMemory, facts, snapshotDate), supabaseClient, deps.chat);
+      if (said === "none") return end("no_answer");
+      if (said === "blocked") {
+        // Nobody has read what they say of health, so they stay, unless the batch is full (as below).
+        result.healthBlocked = true;
+        if (toSummarize.length === toArchive.length) return end("answer_blocked");
+        break;
+      }
+      const after = factsAfter(said.text, facts, { today: snapshotDate, last });
+      if (after !== null) facts = after;
+      read = after !== null;
     }
   }
 
@@ -550,9 +558,12 @@ export async function archiveAll(
   return results;
 }
 
-/** The database refused something for every user of the night. What the model says or does not say is no fault of it. */
+/**
+ * The database refused something for every user of the night, or nobody's health facts could be read: the shape of the
+ * answers is another one. What the model says or does not say is no fault of it.
+ */
 export function isFailedNight(results: ArchiveResult[]): boolean {
-  const faults: ArchiveState[] = ["read_failed", "earlier_read_failed", "store_failed", "threw"];
+  const faults: ArchiveState[] = ["read_failed", "earlier_read_failed", "health_unread", "store_failed", "threw"];
   return results.length > 0 && results.every((r) => faults.includes(r.state) || r.deleteFailed > 0);
 }
 

@@ -3,7 +3,7 @@ branch: summary-health-list
 date: 2026-12-27
 plan: docs/plans/summary-health-list.md
 blast_radius: catastrophic
-review_rounds: 2
+review_rounds: 3
 ground_truth_verified: false
 verdict: pending
 bpass: pending
@@ -20,18 +20,18 @@ The first draft asked for everything in one answer and trusted an entry that quo
 
 | Finding | Answer |
 |---|---|
-| 1 (P1): a quote does not stop a wrong end | The quote is gone. What ends a fact is the instruction's to say, and it is measured: a general "no injuries" and "forget the dumbbells" are cases now, nine runs each. |
+| 1 (P1): a quote does not stop a wrong end | The quote is gone. What ends a fact is the instruction's to say, and it is measured: a general "no injuries" and "forget the dumbbells" are cases now (how often each was asked: plan, section 4). |
 | 2 (P1): a refused new fact is lost for good | No new fact is refused (rule 2). |
 | 3 (P1): what a quote wrongly refuses | No quote. A wrong turn number costs a new fact nothing. |
 | 4 (P1): "as a refused summary today" is wrong for a full batch | Said for A and for B apart; A has a second try and a state of its own. A short answer of its own cannot be cut off by the prose. |
 | 5 (P1): a batch twice, an old end against a newer fact | `health_read_to`, `said_at` and rule 4. Another wording of the same injury months later can still stand twice: both are true, and one end may leave the other. Measured only by reading. |
 | 6 (P1): the first night's rule fits no form | Gone: the list starts empty. |
-| 7 (P2): the prose is unguarded | It is told the list and may name nothing else, and A never reads it, so what slips in stays prose for one night's reader and makes no fact. A filter by words was not taken: "no pain in the last session" and "back day" would go with it. |
+| 7 (P2): the prose is unguarded | It is told the list and may name nothing else, and A never reads it, so what slips in makes no fact of the list. (Not "for one night": round 2, finding 2.) A filter by words was not taken: "no pain in the last session" and "back day" would go with it. |
 | 8 (P2): checks and lengths | Each check reads the prose; the health line stands outside the limit. |
 | 9 (P2): the log | Counts and state names only. |
-| 10 (P2): `NIGHT_KEYS` | Right: the keys join it, `daily-snapshot` goes with the deploy; a value that is no list counts as empty; the prose has its own key; the switch clears them. |
+| 10 (P2): `NIGHT_KEYS` | Right: the keys join it, a value that is no list is passed over (round 3); the prose has its own key; the switch leaves them in the row (round 2, finding 6). |
 | 11 (P2): other carriers | Said in section 3; OI-746. |
-| 12 (P2): the bars | Numbers now; the eight worst cases nine times. |
+| 12 (P2): the bars | Numbers now (plan, section 4). |
 | 13 (P3): sentences | Corrected. |
 
 ## Round 2 (2026-12-27, a context-blind seat on the rewritten plan at ea79f4ed9): needs-changes, 2 P1, 6 P2, 4 P3
@@ -45,7 +45,7 @@ The answer to the first group is to leave the bookkeeping out: A says what holds
 | 3 (P2): an outage of A must not delete | It does not, on a full batch either; tested. |
 | 4 (P2): a fact told and corrected in the first batch | A answers for the end of the turns; cases `side_corrected_first`, `told_and_over`, `over_and_back`. |
 | 5 (P2): the bars | Rewritten: the cases are named, the numbers are counted, temperature 0.2. The fallback model is not measured, and the plan does not claim it. |
-| 6 (P2): switched off and on, the list is lost | It stays in its row; a value that is no list stops the night. |
+| 6 (P2): switched off and on, the list is lost | It stays in its row. (A value that is no list stopped the night until round 3.) |
 | 7 (P2): doubles, the cut, cleaning, the length | 200 characters, cleaned; doubles in other words are named as not solved; the line has no limit, on purpose. |
 | 8 (P3): B fails on a batch that is not full, A's list is lost | Asked again the next night from the same turns. |
 | 9 (P3): a second try with the same answer | Gone. Limits of both requests stand in the golden file. |
@@ -56,3 +56,24 @@ The answer to the first group is to leave the bookkeeping out: A says what holds
 ## After round 2: what the model said (2026-12-27)
 
 The bar was missed: a general "no injuries" ended a true fact 5 times of 5. The design is the same; the model now names the reason and the code decides (plan, sections 3 and 4). Round 3 reads that text with the code.
+
+## Round 3 (2026-12-27, on the code at cef369b50, all checks of GitHub green): needs-changes, 7 P2, 6 P3
+
+Read together with the code review (9 findings) and two Hermes seats (8 and 15) of the same commit. What two or more of them found:
+
+| Finding | Answer |
+|---|---|
+| Another shape of answer passes for "nothing new", and the turns are deleted (all four) | It cannot be read now; asked twice, then nothing is stored or deleted. |
+| A refused by every model, B answers, the turns go unread (all four) | The turns stay, B is not asked. A full batch goes on, as it would be refused every night. |
+| The last fact ends in a full batch without a summary: the day has no text, and the fact comes back (three) | The day has a text. |
+| A day whose list is none stops the user's night for ever (three) | It is passed over. |
+| A number can end another fact, and no code sees it; no case with three facts (three) | The words are copied instead; cases `first_of_three_over`, `two_of_three_left`. |
+| An answer that can never be read: a full batch for ever (three) | Asked twice, with more room for the answer; a night in which it happens to everybody is failed. It stays: losing the facts is worse. |
+| Medicine alone, operation, breastfeeding in neither request; a medicine stopped; the baby born; a food that is "forgotten" (one Hermes seat) | In both instructions; seven cases. |
+| A batch read twice makes a new fact of "it is healed" (round 3) | Case `healed_read_again`; the delete stops at the first failure. |
+| Five breaks stayed green (code review) | A test for each. |
+| No limit on the list, words of the user inside a fact, the switch off and on | Said in the plan, with what happens. |
+| B's request has no repeatable check; no raw answers in the repo | `summary_model_test.ts` asks B too; the answers of the next measuring are kept beside the cases. |
+| Documents (all) | Corrected: plan, this record, diagnosis, snapshot contract, register, OI-764. `daily-snapshot` need not be deployed. |
+
+The coach's own look for health (`healthSaidBefore`) reads the memories of 270 days, not this list; an injury is no part of it. Left as it is.

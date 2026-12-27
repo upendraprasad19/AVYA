@@ -10,6 +10,7 @@
 //   deno test --no-check --allow-all --node-modules-dir=none supabase/functions/rolling-context/
 
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { NOTHING_YET } from "./health_facts.ts";
 import { STORED_MAX_CHARS } from "./summary_carry.ts";
 
 Deno.env.set("SUPABASE_URL", "https://example.supabase.co");
@@ -167,7 +168,7 @@ async function night(
     /** No model will read the chat; "last": the first one was busy, and only the one after it refused. */
     blocked?: true | "last";
     /** What the model says of the health facts; null: no model answers. */
-    health?: string | null | "blocked";
+    health?: string | null | "blocked" | string[];
     embed?: (t: string) => number[] | null;
   } = {},
 ): Promise<Night> {
@@ -195,7 +196,7 @@ async function night(
         const ofHealth = a.jsonMode === true, blocked = o.blocked ?? (ofHealth && o.health === "blocked" ? true : undefined);
         db.log.push(ofHealth ? "health" : "chat");
         (ofHealth ? asked : prompts).push(a);
-        const content = blocked ? null : ofHealth ? (o.health === undefined ? "{}" : o.health) : o.summary === undefined ? GOOD : o.summary;
+        const content = blocked ? null : ofHealth ? (o.health === undefined ? '{"new":[]}' : Array.isArray(o.health) ? o.health[asked.length - 1] : o.health) : o.summary === undefined ? GOOD : o.summary;
         const lastError = content
           ? null
           : blocked
@@ -505,11 +506,11 @@ Deno.test("the turns cannot be read: nothing at all happens", async () => {
   assertEquals([n.embedded.length, n.prompts.length], [0, 0]);
 });
 
-Deno.test("a refused delete batch: the others go, its turns are met again and not kept twice", async () => {
+Deno.test("a refused delete batch: it and the later ones stay ('it hurts' never without 'it healed'), are met again and not kept twice", async () => {
   const n = await night(turns(260), {
     fault: (op, _t, k) => op === "delete" && k === 2 ? "lock" : null,
   });
-  assertEquals(n.left, [...ids(100, 200), ...ids(250, 260)]);
+  assertEquals(n.left, ids(100, 260));
   assertEquals(n.result, { state: "archived", embedFailed: 0, deleteFailed: 1 });
   const again = await night(n.db.tables.ai_coach_interactions, { memories: n.db.tables.memory_embeddings });
   assertEquals([again.embedded.length, again.left], [0, ids(250, 260)]);
@@ -566,7 +567,8 @@ Deno.test("one model busy and the other one refusing is an outage: a full batch 
 
 Deno.test("a refused chat that is all there is waits: nothing is stored and nothing goes", async () => {
   const n = await night(turns(60), { blocked: true });
-  assertEquals([n.result.state, n.prompts.length], ["answer_blocked", 1]);
+  // The request for the health facts is refused first; the other one is not even asked.
+  assertEquals([n.result.state, n.result.healthBlocked, n.asked.length, n.prompts.length], ["answer_blocked", true, 1, 0]);
   nothingHappened(n, 60);
 });
 
@@ -590,7 +592,7 @@ Deno.test("an outage raises the alert, by its own source and with what the model
 Deno.test("a night is failed when the database refused everybody; one who was served, or what the model did, is none", () => {
   // deno-lint-ignore no-explicit-any
   const of = (...states: string[]) => isFailedNight(states.map((state) => ({ state, embedFailed: 1, deleteFailed: 0 })) as any);
-  const faults = ["read_failed", "earlier_read_failed", "store_failed", "threw"];
+  const faults = ["read_failed", "earlier_read_failed", "health_unread", "store_failed", "threw"];
   for (const s of faults) assertEquals([of(s), of(s, s), of(s, "archived"), of("skipped", s)], [true, true, false, false], s);
   assertEquals(of(...faults), true);
   for (const s of ["archived", "skipped", "no_answer", "answer_blocked", "summary_refused"]) assertEquals(of(s), false, s);
@@ -826,7 +828,7 @@ Deno.test("the list: the request for it holds the facts and the turns and no wor
     const n = await night(turns(60), { snapshots: [row] });
     const all = JSON.stringify(n.asked[0]);
     assertEquals([all.includes("elbow"), all.includes("75 kg"), all.includes("question 0"), all.includes("answer 49")], [false, false, true, true]);
-    assertEquals(all.includes("1. knee pain, left side (Nov 2026)"), row.snapshot_json.health_facts !== undefined);
+    assertEquals(all.includes("- knee pain, left side (Nov 2026)"), row.snapshot_json.health_facts !== undefined);
     // The other request holds last night's prose, without the line that code made.
     assert(n.prompts[0].userPrompt.includes(note), "the prose goes on");
     assertEquals(n.prompts[0].userPrompt.includes("- Knee pain, left side (Nov 2026)\n"), false);
@@ -835,10 +837,10 @@ Deno.test("the list: the request for it holds the facts and the turns and no wor
 
 Deno.test("the list: a night adds, ends and keeps; the line stands before the prose and the prose is checked alone", async () => {
   const answers: [string, unknown[]][] = [
-    ["{}", [FACT]],
+    ['{"new":[]}', [FACT]],
     ['{"new":[{"what":"wrist pain","when":"Dec 2026"}]}', [FACT, { what: "wrist pain", when: "Dec 2026" }]],
-    ['{"ended":[{"fact":1,"why":"over"}]}', []],
-    ['{"ended":[{"fact":1,"why":"general"}]}', [FACT]],
+    ['{"ended":[{"fact":"knee pain, left side","why":"over"}]}', []],
+    ['{"ended":[{"fact":"knee pain, left side","why":"general"}]}', [FACT]],
   ];
   for (const [health, facts] of answers) {
     const n = await night(turns(60), { snapshots: [listed("2026-11-14")], health, summary: PROSE });
@@ -878,10 +880,29 @@ Deno.test("the list: an answer that cannot be read, or no model at all: nothing 
   }
 });
 
-Deno.test("the list: no model will read the turns for it: it stays, the night goes on, and the log says so", async () => {
-  const n = await night(turns(60), { snapshots: [listed("2026-11-14")], health: "blocked", summary: PROSE });
-  assertEquals([n.result.state, n.result.healthBlocked, stored(n).health_facts, n.left.length], ["archived", true, [FACT], 10]);
-  assertEquals(troubleOf([n.result]), "health_blocked 1 (1 users)");
+Deno.test("the list: turns that no model will read for it stay; a full batch goes on without them, and the log says so", async () => {
+  const n = await night(turns(60), { snapshots: [listed("2026-12-23")], health: "blocked", summary: PROSE });
+  assertEquals([n.result.state, n.result.healthBlocked, n.prompts.length], ["answer_blocked", true, 0]);
+  nothingHappened(n, 60);
+  assertEquals(troubleOf([n.result]), "answer_blocked 1, health_blocked 1 (1 users)");
+  // It would be the same one every night.
+  const all = await night(full(), { snapshots: [listed("2026-12-23")], health: "blocked", summary: PROSE });
+  assertEquals([all.result.state, all.result.healthBlocked, stored(all).health_facts, all.left.length < 90], ["archived", true, [FACT], true]);
+});
+
+Deno.test("the list: an answer that cannot be read is asked for once more, and the second one counts", async () => {
+  const n = await night(turns(60), { snapshots: [listed("2026-12-23")], health: ['{"facts":[]}', '{"new":[{"what":"wrist pain","when":"Dec 2026"}]}'], summary: PROSE });
+  assertEquals([n.result.state, n.asked.length, stored(n).health_facts], ["archived", 2, [FACT, { what: "wrist pain", when: "Dec 2026" }]]);
+  assertEquals((await night(turns(60), { health: "no idea" })).asked.length, 2);
+  assertEquals((await night(turns(60), { health: null })).asked.length, 1);
+});
+
+Deno.test("the list: the last fact ends in a full batch without a summary: the day has a text, and the fact does not come back", async () => {
+  const before = listed("2026-12-22", [FACT], "");
+  const n = await night(full(), { snapshots: [before], health: '{"ended":[{"fact":"knee pain, left side","why":"over"}]}', summary: "Small talk." });
+  assertEquals(stored(n), { fitness_summary: NOTHING_YET, health_facts: [], fitness_prose: "" });
+  const next = await night(turns(60), { snapshots: n.db.tables.user_daily_snapshots, summary: PROSE });
+  assertEquals([next.asked[0].userPrompt.includes("(empty)"), next.prompts[0].userPrompt.includes("arlier"), stored(next).fitness_summary], [true, false, PROSE]);
 });
 
 Deno.test("the list: a full batch whose summary is refused goes, and what it says of health is stored first, beside the prose of before", async () => {
@@ -894,7 +915,7 @@ Deno.test("the list: a full batch whose summary is refused goes, and what it say
   const first = await night(full(), { health, summary: "Small talk." });
   assertEquals(stored(first), { fitness_summary: "- Wrist pain (Dec 2026)", health_facts: [both[1]], fitness_prose: "" });
   const next = await night(turns(60), { snapshots: first.db.tables.user_daily_snapshots, summary: PROSE });
-  assertEquals([next.asked[0].userPrompt.includes("1. wrist pain (Dec 2026)"), next.prompts[0].userPrompt.includes("arlier")], [true, false]);
+  assertEquals([next.asked[0].userPrompt.includes("- wrist pain (Dec 2026)"), next.prompts[0].userPrompt.includes("arlier")], [true, false]);
   assertEquals(stored(next).fitness_summary, `- Wrist pain (Dec 2026)\n${PROSE}`);
   // Not stored, not deleted.
   const refused = await night(full(), { snapshots: [listed("2026-12-23")], health, summary: "Small talk.", fault: (op) => op === "upsert" ? "disk full" : null });
@@ -908,7 +929,7 @@ Deno.test("the list: a full batch whose summary is refused goes, and what it say
 Deno.test("the list: a night with the switch off loses nothing of it, and its text is prose for the next one", async () => {
   const off = day("2026-12-20", GOOD);
   const n = await night(turns(60), { snapshots: [listed("2026-11-14"), off], summary: PROSE });
-  assert(n.asked[0].userPrompt.includes("1. knee pain, left side (Nov 2026)"));
+  assert(n.asked[0].userPrompt.includes("- knee pain, left side (Nov 2026)"));
   assert(n.prompts[0].userPrompt.startsWith("The earlier summary, written on 2026-12-20:") && n.prompts[0].userPrompt.includes(GOOD));
   // Switched off, the list is not even looked at.
   const broken = await withoutTheList(() => night(turns(60), { snapshots: [listed("2026-12-20", "no list")], summary: PROSE }));
@@ -919,10 +940,20 @@ Deno.test("the list: a night with the switch off loses nothing of it, and its te
   assert((await night(turns(60), { snapshots: [mixed], summary: PROSE })).prompts[0].userPrompt.includes(GOOD));
 });
 
-Deno.test("the list: a stored one that is no list stops the night of this user and forgets nothing", async () => {
-  const n = await night(turns(60), { snapshots: [listed("2026-12-23", "knee")] });
-  assertEquals([n.result.state, n.asked.length], ["earlier_read_failed", 0]);
-  nothingHappened(n, 60);
+Deno.test("the list: a fact without a date gets the IST month of the newest turn; a first night without one stores no empty day; a long list is shown whole", async () => {
+  // 1 December in India, 30 November in UTC.
+  const rows = turns(60, (i) => ({ created_at: i < 49 ? "2026-10-05T10:00:00Z" : "2026-11-30T20:00:00Z" }));
+  const n = await night(rows, { health: '{"new":[{"what":"wrist pain"}]}', summary: PROSE });
+  assertEquals(stored(n).health_facts, [{ what: "wrist pain", when: "Dec 2026" }]);
+  const quiet = await night(full(), { summary: "Small talk." });
+  assertEquals([quiet.result.state, quiet.day], ["summary_refused", undefined]);
+  const many = Array.from({ length: 60 }, (_, i) => ({ what: `fact ${i} ` + "y".repeat(100), when: "Nov 2026" }));
+  assert((await night(turns(60), { snapshots: [listed("2026-12-23", many)] })).asked[0].userPrompt.includes("- fact 59 "));
+});
+
+Deno.test("the list: a day whose list is none is passed over: the older list counts, and no night stops for it", async () => {
+  const n = await night(turns(60), { snapshots: [listed("2026-12-20"), listed("2026-12-23", "knee")], summary: PROSE });
+  assertEquals([n.result.state, stored(n).health_facts], ["archived", [FACT]]);
 });
 
 Deno.test("the list: no log line holds a word of the user or of the model", async () => {
