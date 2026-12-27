@@ -12,10 +12,10 @@ set -euo pipefail
 out="$(mktemp)"
 rc=0
 # Never `dart run`: it would resolve packages, and the script needs none.
-dart scripts/review_binding.dart --base "$BASE" --head "$HEAD_SHA" --branch "$BRANCH" > "$out" || rc=$?
+dart scripts/review_binding.dart --base "$BASE" --head "$HEAD_SHA" --branch "$BRANCH" > "$out" 2> "$out.err" || rc=$?
 
 # Names in a pull request can start with `::`, which the runner reads as a command: no line starts with their text.
-tr -d '\r' < "$out" | sed 's/^/| /'
+cat "$out" "$out.err" | tr -d '\r' | sed 's/^/| /'
 
 case "$rc:$(tail -n 1 "$out")" in
   "0:binding: not-strict"|"0:binding: ok") run=true ;;

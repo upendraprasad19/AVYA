@@ -51,7 +51,8 @@ void main() {
   test('the decision: a named feature branch and exactly one `false`', () {
     bool may(String? ref, List<String> v) => mayCommitBeforeReview(headRef: ref, reviewFirst: v);
     expect(may('refs/heads/feat', ['false']), isTrue);
-    for (final ref in [null, '', 'refs/heads/', 'refs/heads/main', 'refs/heads/develop', 'refs/tags/x', 'feat', 'HEAD']) {
+    for (final ref in [null, '', 'refs/heads/', 'refs/heads/main', 'refs/heads/develop', 'refs/heads/Main', 'refs/heads/DEVELOP', 'refs/tags/a-longer-name', 'refs/remotes/origin/feat',
+        'feat', 'HEAD']) {
       expect(may(ref, ['false']), isFalse, reason: '$ref');
     }
     for (final v in [<String>[], [''], ['true'], ['False'], ['no'], ['0'], [' false'], ['false', 'false'], ['true', 'false']]) {

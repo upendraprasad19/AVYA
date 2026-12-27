@@ -163,7 +163,8 @@ String? featureBranchOf(String? headRef) {
   const prefix = 'refs/heads/';
   if (headRef == null || !headRef.startsWith(prefix)) return null;
   final name = headRef.substring(prefix.length);
-  return name.isEmpty || name == 'main' || name == 'develop' ? null : name;
+  // Any case: on a case-insensitive disk `Main` is the same branch file as `main`.
+  return name.isEmpty || const {'main', 'develop'}.contains(name.toLowerCase()) ? null : name;
 }
 
 /// The lines git answers; empty when it fails or its answer is not UTF-8.

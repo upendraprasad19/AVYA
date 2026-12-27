@@ -62,7 +62,12 @@ void main() {
   test('text from the pull request cannot become a command of the runner', () {
     final r = decide(r'printf "::error::x\n  - a\r::set-output name=run::true\nbinding: refused\n"; exit 1');
     expect(r.output, 'run=false\n');
-    expect(r.log.split(RegExp(r'[\r\n]')).where((l) => l.trimLeft().startsWith('::')), isEmpty);
+    void harmless(String log) => expect(log.split(RegExp(r'[\r\n]')).where((l) => l.trimLeft().startsWith('::')), isEmpty);
+    harmless(r.log);
+    final crash = decide(r'printf "Unhandled exception:\n::error::x\n" >&2; exit 255');
+    expect((crash.code, crash.output), (1, ''));
+    expect(crash.log, contains('| ::error::x'), reason: 'the reason of a crash stays readable');
+    harmless(crash.log);
   });
 
   test('with the real check: a strict draft waits, its accepted reviews start the run, later code stops it again', () {

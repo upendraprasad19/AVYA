@@ -83,6 +83,8 @@ List<String> decideJobProblems(String workflow) {
     if (!'$job\n'.contains('        run: bash scripts/ci/live_run_decision.sh\n') || 'run: '.allMatches(job).length != 2) '[run]',
     if (!job.contains('    outputs:\n      run: \${{ steps.decide.outputs.run }}\n') || !job.contains('        id: decide\n')) '[output]',
     if (job.contains('continue-on-error')) '[soft]',
+    if (job.contains('permissions:') || RegExp(r'uses: (\S+)').allMatches(job).map((m) => m.group(1)).join(' ') !=
+        'actions/checkout@v7 subosito/flutter-action@v2') '[steps]',
   ];
 }
 
@@ -320,6 +322,8 @@ check.finish("all well")
       '[run]': ('run: bash scripts/ci/live_run_decision.sh\n', 'run: bash scripts/ci/live_run_decision.sh || true\n'),
       '[run] ': ('run: bash scripts/ci/live_run_decision.sh\n', 'run: BRANCH="\${{ github.head_ref }}" bash scripts/ci/live_run_decision.sh\n'),
       '[output]': ('      run: \${{ steps.decide.outputs.run }}\n', "      run: 'true'\n"),
+      '[steps]': ('    timeout-minutes: 10\n', '    timeout-minutes: 10\n    permissions: write-all\n'),
+      '[steps] ': ('      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n', '      - uses: someone/else@v1\n      - uses: actions/checkout@v7\n        with:\n          fetch-depth: 0\n'),
       '[soft]': ('        id: decide\n', '        id: decide\n        continue-on-error: true\n'),
     };
     broken.forEach((token, change) {
