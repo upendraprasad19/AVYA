@@ -15,6 +15,7 @@ import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/target_history_service.dart';
 import 'package:icanbefitter/core/services/usage_counter_service.dart';
+import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/shared/services/pro_phase_advance.dart';
 
@@ -64,6 +65,7 @@ class DayRolloverObserver with WidgetsBindingObserver {
     if (!_attached) {
       WidgetsBinding.instance.addObserver(this);
       _attached = true;
+      UnfinishedWorkoutStore.onHeldDayReleased = _onHeldDayReleased;
       _scheduleMidnightTimer();
       _settleTick?.cancel();
       _settleTick = Timer.periodic(
@@ -82,13 +84,66 @@ class DayRolloverObserver with WidgetsBindingObserver {
     _midnightTimer = null;
     _settleTick?.cancel();
     _settleTick = null;
+    _unfinishedTimer?.cancel();
+    _unfinishedTimer = null;
+    UnfinishedWorkoutStore.onHeldDayReleased = null;
     _ref = null;
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      final ref = _ref;
+      if (ref != null) checkUnfinishedWorkout(ref);
       _checkAndRollover();
+    }
+  }
+
+  // ── The unfinished workout (`UnfinishedWorkoutStore`) ──────────
+
+  Timer? _unfinishedTimer;
+
+  /// Ends an unfinished workout that ran out, brings a stored one back, and
+  /// comes again when a workout of an earlier day runs out. Called by every
+  /// rollover, every return to the app, and Home's slot after its first frame.
+  void checkUnfinishedWorkout(WidgetRef ref) {
+    if (HiveUserSession.currentOwnerFullId == null) return;
+    try {
+      final workout = ref.read(activeWorkoutProvider.notifier);
+      workout.dropIfOver();
+      // While a save runs its draft may be a day old; the save removes it.
+      if (!workout.isCompleting) UnfinishedWorkoutStore.sweep();
+      workout.restoreDraft();
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'unfinished_workout_check'));
+    }
+    _unfinishedTimer?.cancel();
+    final end = UnfinishedWorkoutStore.endsAt();
+    if (end == null || !_attached) return;
+    _unfinishedTimer = Timer(end.difference(nowWall()), () {
+      final root = _ref;
+      if (root != null) checkUnfinishedWorkout(root);
+    });
+  }
+
+  /// A day that waited for its workout is decided: now judge it, give Monday's
+  /// freeze, and repaint.
+  void _onHeldDayReleased() {
+    if (HiveUserSession.currentOwnerFullId == null) return;
+    try {
+      StreakProgressService.instance.refillIfNewWeek();
+      WorkoutRepository.instance.reckonStreakDecayAndPersist();
+      final ref = _ref;
+      if (ref == null) return;
+      ref.invalidate(currentPlanProvider);
+      ref.invalidate(todayWorkoutProvider);
+      ref.invalidate(calendarWeekProvider);
+      ref.invalidate(streakProvider);
+      ref.invalidate(streakFreezeProvider);
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'held_day_release'));
     }
   }
 
@@ -306,6 +361,8 @@ class DayRolloverObserver with WidgetsBindingObserver {
     // first await. Nothing is stored on a skip, so the next sign-in's
     // cold-launch rollover still runs.
     if (HiveUserSession.currentOwnerFullId == null) return;
+    // First: whether yesterday is judged below depends on it.
+    checkUnfinishedWorkout(ref);
     // 1. Reset usage counters (AI text logs, scan meal, etc.)
     await UsageCounterService.instance.checkAndResetCounters();
 

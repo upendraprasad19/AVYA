@@ -8,6 +8,7 @@ paths:
   - "widgets/home_phase_slot_card.dart"
   - "widgets/phase_repeat_nudge_banner.dart"
   - "widgets/today_workout_card.dart"
+  - "widgets/unfinished_workout_slot.dart"
   - "widgets/weekly_calendar.dart"
 ---
 
