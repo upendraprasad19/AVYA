@@ -72,3 +72,7 @@ auth session that was never refreshed and no event later than 3 minutes after si
 so no sweep was reached at all. Same cause, no second one.
 
 ## Breaks
+
+18 deliberate breaks (`sh scripts/remote_mutants.sh`, on `e590a7fea`): 17 turned a test red. The survivor, the "no
+session, ask nothing" check, was proven by a test that could not reach it (an expired token is refused by the library
+itself). The test now runs with no session at all; with the check removed it fails (the plan was sent), on a copy.

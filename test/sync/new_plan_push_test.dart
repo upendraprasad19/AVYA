@@ -334,15 +334,10 @@ void main() {
       expect(events, contains('plan_sent_no_cloud_row'));
     });
 
-    test('a session that cannot be refreshed: nothing is asked', () async {
+    test('no session behind the account: nothing is asked', () async {
       await seedPlan();
-      final expired = DateTime.now().subtract(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000;
-      h.server.authTokenResponder = null;
-      try {
-        await client.auth.setInitialSession(jsonEncode(_sessionMap(kTestUserId, expired)));
-      } catch (_) {
-        // The stub refuses the refresh.
-      }
+      // A client nobody signed in on: a read would go out with no user token.
+      SupabaseService.clientOverrideForTest = h.server.client();
       HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
       debugAuthUidResolverForTests = () => kTestUserId;
       h.server.clear();
