@@ -20,6 +20,7 @@ Future<void> _pump(
   double protein = 35,
   double proteinTarget = 140,
   int steps = 0,
+  String? stepsNote,
   double width = 324, // a 360 dp phone minus the 18 dp screen padding
   bool isRestDay = false,
   VoidCallback? onNutritionTap,
@@ -41,6 +42,7 @@ Future<void> _pump(
               proteinCurrent: protein,
               proteinTarget: proteinTarget,
               steps: steps,
+              stepsNote: stepsNote,
               onNutritionTap: onNutritionTap,
               onStepsTap: onStepsTap,
             ),
@@ -192,6 +194,40 @@ void main() {
     expect(_plain(tester, 'fuel'), '545/2123');
     expect(_plain(tester, 'protein'), '35/140');
     expect(_plain(tester, 'steps'), '0/10k');
+  });
+
+  // OI-776: after a new install step sync is off, and the row said "0/10k".
+  test('without step sync the row says so, never a day without a step', () {
+    expect(stepsTileNote(steps: 0, syncOn: false, web: false), 'CONNECT');
+    expect(stepsTileNote(steps: 0, syncOn: false, web: true), 'APP ONLY');
+    expect(stepsTileNote(steps: 0, syncOn: true, web: false), isNull);
+    expect(stepsTileNote(steps: 812, syncOn: false, web: true), isNull,
+        reason: 'steps the phone sent are shown in the browser too');
+  });
+
+  testWidgets('the note stands in place of the count, inside its slot', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    var taps = 0;
+    await _pump(tester, stepsNote: 'CONNECT', onStepsTap: () => taps++);
+    expect(_plain(tester, 'steps'), 'CONNECT');
+    expect(_bar(tester, 'steps').value, 0);
+    expect(tester.getSemantics(_row('steps')).getSemanticsData().label,
+        'Steps, not connected');
+    expect(tester.getTopRight(_numberText('steps')).dx,
+        closeTo(tester.getTopRight(_numberText('fuel')).dx, 0.5));
+    await tester.tap(_row('steps'));
+    expect(taps, 1);
+    handle.dispose();
+  });
+
+  test('Home asks for the note on each of its three cards', () {
+    final home =
+        File('lib/features/home/screens/home_screen.dart').readAsStringSync();
+    expect('stepsNote: stepsNote,'.allMatches(home).length,
+        'TodayWorkoutCard('.allMatches(home).length);
+    expect(home, contains('biometricProvider.select((b) => b.isSyncEnabled)'));
   });
 
   testWidgets('every bar is 6 px', (tester) async {

@@ -476,6 +476,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/home/providers/device_pr_flags_provider.dart': 1,
   'lib/features/home/providers/home_provider.dart': 19,
   'lib/features/home/providers/pr_series_provider.dart': 1,
+  'lib/features/home/widgets/health_reconnect_slot.dart': 3,
   'lib/features/home/widgets/home_weight_trend_card.dart': 1,
   'lib/features/nutrition/providers/diet_plan_provider.dart': 2,
   'lib/features/nutrition/providers/diet_serving_view_provider.dart': 1,
@@ -521,7 +522,8 @@ const _kTokenWatchSites = <String, int>{
   // Two providers, no box read (nothing to serve stale): no `_cases()` entry.
   'lib/features/profile/services/progress_photo_bytes.dart': 2,
   'lib/features/profile/providers/profile_completeness_provider.dart': 1,
-  'lib/features/profile/providers/profile_provider.dart': 6,
+  // The seventh is the owner of an "off" of the health sync (OI-776).
+  'lib/features/profile/providers/profile_provider.dart': 7,
   'lib/features/profile/providers/promotion_history_provider.dart': 1,
   'lib/features/profile/providers/referral_eligibility_provider.dart': 1,
   'lib/features/profile/providers/referral_summary_provider.dart': 6,

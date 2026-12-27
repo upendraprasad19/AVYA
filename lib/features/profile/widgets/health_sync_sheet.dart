@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
@@ -15,8 +18,12 @@ import 'package:icanbefitter/features/profile/widgets/biometric_sync_card.dart';
 /// callbacks outlive whichever screen opened the sheet, so they go through the
 /// app's [ProviderContainer] (captured here, before any await), never a
 /// widget's `ref`, which throws once that widget is gone.
-void showHealthSyncSheet(BuildContext context) {
+///
+/// [lapsed]: opened by the app itself after a new install (OI-776). Opening it
+/// reads the phone again.
+void showHealthSyncSheet(BuildContext context, {bool lapsed = false}) {
   final container = ProviderScope.containerOf(context, listen: false);
+  unawaited(readHealthAgain(container));
   showModalBottomSheet<void>(
     context: context,
     backgroundColor: Colors.transparent,
@@ -47,18 +54,20 @@ void showHealthSyncSheet(BuildContext context) {
               child: BiometricSyncCard(
                 stepsToday: b.stepsToday,
                 sleepHours: b.sleepHours,
+                phoneWeightKg: b.phoneWeightKg,
+                phoneWeightOn: b.phoneWeightOn,
+                readAt: b.readAt,
                 isSyncEnabled: b.isSyncEnabled,
-                onToggleSync: () async {
-                  final newValue = !b.isSyncEnabled;
+                lapsed: lapsed,
+                onToggleSync: (on) async {
                   // AWAIT so the permission result + invalidateSelf settle; the
                   // watched provider then rebuilds the card to its true
                   // connected state in-place (Obs 5).
-                  await container
+                  final result = await container
                       .read(biometricProvider.notifier)
-                      .toggleSync(newValue);
-                  if (newValue) {
-                    container.invalidate(todayStepsProvider);
-                  }
+                      .toggleSync(on);
+                  if (on) container.invalidate(todayStepsProvider);
+                  return result;
                 },
                 onLogSleep: (hours, quality) {
                   container.read(biometricProvider.notifier).logSleep(
@@ -73,4 +82,12 @@ void showHealthSyncSheet(BuildContext context) {
       },
     ),
   );
+}
+
+/// Reads steps, sleep and weight from the phone again and shows what came
+/// (OI-776): when the user comes back to the app, and when this sheet opens.
+Future<void> readHealthAgain(ProviderContainer container) async {
+  if (!await HealthSyncService.instance.readAgain()) return;
+  container.invalidate(biometricProvider);
+  container.invalidate(todayStepsProvider);
 }

@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
+import 'package:icanbefitter/core/utils/today_steps.dart';
 import 'package:icanbefitter/shared/widgets/tap_scale.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_whole_words.dart';
 
@@ -34,6 +36,9 @@ class TodayWorkoutCard extends StatelessWidget {
   final double proteinTarget;
   final int steps;
   final int stepsGoal;
+
+  /// Stands in the STEPS row instead of the count; see [stepsTileNote].
+  final String? stepsNote;
 
   final bool isRestDay;
 
@@ -71,6 +76,7 @@ class TodayWorkoutCard extends StatelessWidget {
     this.proteinTarget = 184,
     this.steps = 0,
     this.stepsGoal = AppConstants.defaultDailyStepGoal,
+    this.stepsNote,
     this.isRestDay = false,
     this.nextSession,
     this.isDone = false,
@@ -127,6 +133,7 @@ class TodayWorkoutCard extends StatelessWidget {
               proteinTarget: proteinTarget.round(),
               stepsCurrent: steps,
               stepsTarget: stepsGoal,
+              stepsNote: stepsNote,
               onNutritionTap: onNutritionTap,
               onStepsTap: onStepsTap,
             ),
@@ -619,6 +626,7 @@ class _MacroColumn extends StatelessWidget {
     required this.proteinTarget,
     required this.stepsCurrent,
     required this.stepsTarget,
+    this.stepsNote,
     this.onNutritionTap,
     this.onStepsTap,
   });
@@ -631,6 +639,7 @@ class _MacroColumn extends StatelessWidget {
   final int proteinTarget;
   final int stepsCurrent;
   final int stepsTarget;
+  final String? stepsNote;
 
   @override
   Widget build(BuildContext context) {
@@ -694,12 +703,17 @@ class _MacroColumn extends StatelessWidget {
           Expanded(
             child: _MacroRow(
               rowKey: const ValueKey('macro_row_steps'),
-              semanticLabel: 'Steps, $stepsCurrent of $stepsTarget',
+              semanticLabel: stepsNote == null
+                  ? 'Steps, $stepsCurrent of $stepsTarget'
+                  : 'Steps, not connected',
               semanticHint: 'Opens health sync settings',
               bullet: '▲', // ▲
               label: 'STEPS',
-              currentLabel: TodayWorkoutCard._abbreviateK(stepsCurrent),
-              targetLabel: '/${TodayWorkoutCard._abbreviateK(stepsTarget)}',
+              currentLabel: stepsNote == null
+                  ? TodayWorkoutCard._abbreviateK(stepsCurrent)
+                  : '',
+              targetLabel: stepsNote ??
+                  '/${TodayWorkoutCard._abbreviateK(stepsTarget)}',
               progress: safePct(stepsCurrent, stepsTarget),
               onTap: onStepsTap,
             ),
@@ -863,6 +877,17 @@ class _MacroRow extends StatelessWidget {
     );
   }
 }
+
+/// OI-776: what the STEPS row says while no steps can come, instead of "0/10k",
+/// or null for the count. Step sync is a switch of the phone, off after every
+/// new install, and the row read as a day without a step. The words are those of
+/// the button in the sheet that the row opens (`BiometricSyncCard`). Steps that
+/// came another way (a restore) are shown.
+String? stepsTileNote(
+        {required int steps, required bool syncOn, bool web = kIsWeb}) =>
+    stepsAreKnown(steps: steps, syncOn: syncOn)
+        ? null
+        : (web ? 'APP ONLY' : 'CONNECT');
 
 /// Test seam for [_DoneLabel.viewCardFits] (the 0.8 floor), so a test pins the
 /// boundary without building a widget.
