@@ -209,6 +209,20 @@ class TargetHistoryService {
     return (entry: entries.first, assumed: true);
   }
 
+  /// Whether the calorie target moved by [kcal] or more after [day]: from the
+  /// entry in force on it (a first one after it stands for no earlier day), or
+  /// between later ones.
+  static bool movedAfter(String day, List<TargetEntry> entries,
+      {required int kcal}) {
+    final held = targetFor(day, entries);
+    final seen = [
+      if (held != null && !held.assumed) held.entry.calories,
+      for (final e in entries)
+        if (e.from.compareTo(day) > 0) e.calories,
+    ]..sort();
+    return seen.isNotEmpty && seen.last - seen.first >= kcal;
+  }
+
   /// The pure step: [entries] after recording [today]'s targets. Returns the
   /// SAME list instance when nothing changes.
   ///

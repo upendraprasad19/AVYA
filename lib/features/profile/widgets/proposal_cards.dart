@@ -9,9 +9,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart' show nowWall;
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_address.dart';
 import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.dart'
@@ -36,6 +38,7 @@ import '../providers/proposal_decisions_provider.dart';
 import '../providers/proposals_provider.dart';
 import '../services/burn_correction.dart' show BurnCorrectionWrite;
 import '../services/burn_correction_accepts.dart';
+import '../services/pace_proposal.dart';
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_engine.dart';
 import 'proposal_card.dart';
@@ -110,8 +113,10 @@ class ProposalCards extends ConsumerWidget {
                   // A no changes nothing and is never gated.
                   if (kind != ProposalDecisionKind.accepted) return record();
                   FutureOr<bool> accept() => switch (code) {
-                        ProposalCode.n2 || ProposalCode.n5 =>
-                          _setCalories(context, p, payload, record),
+                        ProposalCode.n2 || ProposalCode.n5 => _oneTarget(
+                            () => _setCalories(context, p, payload, record)),
+                        ProposalCode.n7 =>
+                          _oneTarget(() => _slowDown(context, p, record)),
                         ProposalCode.n6 => _recordAndSay(
                             context, record, ProposalCopy.n6Done),
                         ProposalCode.t1 => _moveDays(context, p, record),
@@ -240,6 +245,62 @@ Future<bool> _setUsualTime(
       notSaved: ProposalCopy.r1NotSaved);
   if (done && context.mounted) {
     showProposalLine(context, ProposalCopy.r1Done(clockWords(to)));
+  }
+  return done;
+}
+
+bool _targetMoving = false;
+
+/// Two cards may ask for another target at once, and the answer to one rests
+/// the other: a tap on the second while the first is being stored does nothing.
+Future<bool> _oneTarget(Future<bool> Function() change) async {
+  if (_targetMoving) return false;
+  _targetMoving = true;
+  try {
+    return await change();
+  } finally {
+    _targetMoving = false;
+  }
+}
+
+/// N7: the slower pace and the targets it gives, worked out again on the stored
+/// profile. Nothing happens, and that is said, when the pace is another one by
+/// now.
+Future<bool> _slowDown(
+    BuildContext context, Proposal p, bool Function() record) async {
+  final container = ProviderScope.containerOf(context, listen: false);
+  final owner = HiveUserSession.currentOwnerFullId;
+  PaceProposal? step;
+  var changed = false;
+  final done = await _changeProfile(context, p, record, change: (profile) {
+    final now = slowerPace(profile,
+        now: nowWall(),
+        bodyFatCalcDisabled:
+            HiveService.instance.configBox.get('disable_bodyfat_calc') == true);
+    if (now == null ||
+        now.from != p.payload[kWasPaceKey] ||
+        now.to != p.payload[kProposalValueKey]) {
+      changed = true;
+      return null;
+    }
+    step = now;
+    return now.patch;
+  }, notSaved: ProposalCopy.n7NotSaved);
+  if (changed && context.mounted) {
+    showProposalLine(context, ProposalCopy.calorieChanged);
+  }
+  // Stored, though its record may not have followed: the screens and the user
+  // are told all the same, and the target's history rests the card.
+  final set = step;
+  if (set == null ||
+      HiveUserSession.currentOwnerFullId != owner ||
+      container.read(userProfileProvider)[kPaceKey] != set.to) {
+    return done;
+  }
+  invalidateProfileDerivedSurfaces(container.invalidate, source: 'slower_pace');
+  if (context.mounted) {
+    showProposalLine(
+        context, ProposalCopy.n7Done(paceNameOf(set.to), set.caloriesAfter));
   }
   return done;
 }
