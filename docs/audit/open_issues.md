@@ -7896,3 +7896,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: `SyncFlags.newPlanPushEnabled` guards `sendPlanIfCloudHasNone` (CLAUDE.md §4.6).
 - **Fix**: when a fresh sign-up on a phone shows its `user_workout_plan` row, remove the switch and its two test cases.
 - **Tier**: S
+
+## OI-779 — Remove the disable_open_day_record switch once the open-day record is confirmed on phones (diagnose 7d1a04)
+
+- **Status**: OPEN
+- **Blocked on**: the founder's apply go for the migration, then a phone check
+- **Verified**: 2026-12-27, in the code of branch `user-open-days`
+- **Identified**: 2026-12-27 · filed via mint_oi.sh from branch `user-open-days`
+- **What happens**: `SyncFlags.openDayRecordEnabled` guards `OpenDayRecorder` (CLAUDE.md §4.6).
+- **Fix**: when phones show rows in `user_open_days` as expected, remove the switch and its test.
+- **Tier**: S

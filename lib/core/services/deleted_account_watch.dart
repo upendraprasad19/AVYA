@@ -66,6 +66,8 @@ class DeletedAccountWatch {
 
   static void ownDeletionStarted() => _ownDeletionRunning = true;
 
+  static bool get ownDeletionRunning => _ownDeletionRunning;
+
   /// [accountGone]: the screen has cleared the phone. Otherwise a session that
   /// was refused meanwhile is looked at now: nothing else would come back to it.
   static void ownDeletionEnded({required bool accountGone}) {

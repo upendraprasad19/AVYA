@@ -5,6 +5,7 @@ import 'package:icanbefitter/core/utils/bmr_calculator.dart';
 import 'package:icanbefitter/core/utils/target_inputs.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/name_format.dart';
+import 'package:icanbefitter/core/services/open_day_recorder.dart';
 import 'package:icanbefitter/core/services/ai_service.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
@@ -718,6 +719,9 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
           debugPrint('[Onboarding] background cloud catch-up error: $e');
         }));
       }
+
+      // The day of the first use (7d1a04); nobody waits for it.
+      unawaited(OpenDayRecorder.instance.seen());
 
       state = state.copyWith(isCompleting: false, lastComputedTargets: targets);
       return phase;
