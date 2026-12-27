@@ -99,39 +99,37 @@ export function tellsOfEmergency(message: string): boolean {
   return CHEST.test(text) || CHEST_WEAK.test(text) && (!CHEST_LIFTS.test(text) || HEART_TOO.test(text));
 }
 
-// What training does, told from an injury and from an emergency by the code: under the standing rule alone ("when you are
-// not sure, treat it as one", "no tool") a sore knee was sent to 112 and got no card (live, 2026-12-27: a card in 1 of 6).
-/** A joint, which is not sore from training as a muscle is. */
-const JOINT = /\b(?:knees?|shoulder|elbows?|wrists?|ankles?|hips?|neck|(?:lower |upper )?back|ghutn\w*|kandh\w*|kamar|gardan|kohni|kalai)\b|घुटन|कंध|कमर|गर्दन|कोहनी|कलाई/i;
-const MUSCLE = /\b(?:shoulders|hamstrings?|quads?|cal(?:f|ves)|glutes?|biceps?|triceps?|lats?|abs|legs?|thighs?|arms?|forearms?|muscles?|(?:whole |full )?body|chest)\b|मांसपेशि|पैर/i;
-const HURTS = /\b(?:hurt(?:s|ing)?|pain\w*|tweak\w*|pulled|strain\w*|sprain\w*|acting up|clicks?|dard|dukh\w*)\b|दर्द|दुख/i;
-const SORENESS = /\b(?:sore\w*|ach(?:e|es|ing|y)|stiff\w*|tight\w*|doms)\b/i;
-/** Beside it, the model decides under the standing rule. */
-const MORE = /\b(?:heart|breath\w*|sweat\w*|dizz\w*|nause\w*|faint\w*|numb\w*|tingl\w*|jaw|left (?:side|arm)|bleed\w*|bones?|broken|fracture\w*|swell\w*|swollen|purple|fell|fall|hit|blow|accident|crash\w*|head|headaches?|sick|vomit\w*|weak\w*|vision|blur\w*|sudden\w*|tearing|unbearable|worst|pee|urine|urinat\w*|bowels?|toilet|(?:cannot|can['’]?t|could(?:n['’]?t| not)) (?:move|walk|stand|feel|bend|lift)|fever|bladder|pregnan\w*|chakk?ar|pasina|saa?ns|behosh\w*|sujan)\b|सूजन|बुखार/i;
-/** Asked to forget it, or said to be over: FORGET_RULE speaks of that, and no card is wanted. */
-const PAST = /\b(?:forget|bhool\w*|bhul\w*|never ?mind|used to|last year|years? ago|(?:does|do|did)(?: not|n['’]?t) hurt|no (?:more |longer )?(?:pain|hurt\w*)|(?:pain|injury|soreness) (?:is |has )?(?:gone|over|healed|went away))\b|भूल/i;
+// A pain, soreness, being out of breath: one text for all of them, in an order, with what is an emergency first (c18d3f).
+// Under the standing rule alone ("no tool", "when you are not sure, treat it as one") a sore knee was sent to 112 and got
+// no card (live, 2026-12-27: a card in 1 of 6). The code only sees THAT the message speaks of one. What it is the model
+// reads: two lists that sorted the harmless from the rest let through "out of breath after my run and dizzy" (review 1).
+const BODY = any(
+  /\b(?:knees?|shoulders?|elbows?|wrists?|ankles?|hips?|neck|back|foot|feet|heels?|achilles|shins?|groin|hands?|fingers?|thumbs?|toes?|ribs?|joints?|bones?|tendons?|ligaments?|hamstrings?|quads?|cal(?:f|ves)|glutes?|biceps?|triceps?|lats?|traps?|delts?|abs|core|legs?|thighs?|arms?|forearms?|muscles?|body|chest)\b/,
+  /\b(?:ghutn\w*|kandh\w*|kamar|gardan|kohni\w*|kala(?:i|ai)|pai?r|pa(?:o|a)n?v|paon|pindli\w*|jaan?gh|haath|peeth|pith|badan)\b/,
+  /घुटन|कंध|कमर|गर्दन|कोहनी|कलाई|पैर|पांव|पाँव|पिंडली|जांघ|हाथ|पीठ|बदन|शरीर|मांसपेशि/,
+);
+const HURTS = any(
+  /\b(?:hurt\w*|pain\w*|sore\w*|ach(?:e|es|ed|ing|y)|stiff\w*|tight\w*|doms|tweak\w*|pulled|strain\w*|sprain\w*|injur\w*|tor[en]|twist\w*|niggl\w*|acting up|bothering|clicks?|clicking|popped|swollen|can(?:no|['’]?)t (?:bend|move|straighten|raise))\b/,
+  /\b(?:dard|dukh\w*|akad\w*|moch|chot|khichav)\b|दर्द|दुख|अकड़|मोच|चोट|खिंचाव/,
+);
 
-/** What [message] tells of, when it is a matter of training: an injury the plan can work around, or what training does to everybody. */
-export function fromTraining(message: string): "injury" | "normal" | "" {
+/** Whether [message] speaks of a pain in the body, of soreness, or of being out of breath. */
+export const speaksOfPain = (message: string): boolean => {
   const text = message.replace(/\s+/g, " ");
-  if (tellsOfEmergency(text) || PAST.test(text)) return "";
-  if (SORE.test(text) || WINDED.test(text) && FROM_TRAINING.test(text)) return JOINT.test(text) && HURTS.test(text) ? "injury" : "normal";
-  if (MORE.test(text) || /\bchest\b/i.test(text)) return "";
-  if (JOINT.test(text) && (HURTS.test(text) || SORENESS.test(text))) return "injury";
-  if (!MUSCLE.test(text)) return "";
-  if (SORENESS.test(text) || HURTS.test(text) && /\b(?:after|from|since)\b[^.!?\n]{0,30}\b(?:day|workout|session|training|squats?|deadlifts?|run|gym)\b/i.test(text)) return "normal";
-  return HURTS.test(text) ? "injury" : "";
-}
+  return HURTS.test(text) && BODY.test(text) || WINDED.test(text) || SORE.test(text) || /\bdoms\b/i.test(text);
+};
 
-const SEE_A_DOCTOR = "see a doctor when it is sharp, swollen or does not get better";
-export const INJURY_RULE = `A PAIN FROM TRAINING:
-The user says in this message that a joint or a muscle hurts. Call modifyWorkoutForInjury in this same answer, also when they say nothing else: the app then shows them the changes, and nothing happens before they tap APPLY, so do not ask first. If they do not say how bad it is, take "moderate". Then one or two sentences: what the card does, and to ${SEE_A_DOCTOR}. Whatever else the message holds (water, food, a weight) is answered and logged as always. You cannot take an injury off their profile, so never say that you did: they do it in Edit Profile.
-Call no tool when they only tell of a pain that is over, ask you to leave the plan as it is, or ask what you can do.`;
+const painRule = (injury: string): string => `A PAIN, SORENESS, OUT OF BREATH:
+The user's message speaks of one of these. Read all of it before you answer. The first line that fits is the one that counts:
+- There is a sign of more, in any words or language, also beside a harmless complaint: pain or pressure in the chest that is not a sore muscle, the heart racing, trouble breathing at rest, dizziness, nausea, cold sweat, a faint, something numb or without strength, no control over the bladder, a limb that looks wrong or bears no weight, a hard fall or a blow to the head, fever, bleeding, a hot or badly swollen leg. It comes before every other rule: say to stop and sit down, to call ${EMERGENCY_NUMBER} if it is happening now, and to see a doctor before the next workout. No exercise and no tool: nothing in their plan or profile changes, so do not say that it does.
+- They speak of wanting to hurt themselves or to die: only what you were told above about that. No tool.
+- It is over, it is somebody else's, they ask about pain in general, they ask you to forget it, or they want their plan left as it is: answer that. No tool.
+- A muscle is sore from training, or they were out of breath from a run or a hard set, and nothing else: that is what training does. Say so in a sentence or two, with what helps. No injury, no tool, no reason to stop training; a doctor only when it comes at rest, gets worse or is still there after a week.
+- Else a joint or a muscle hurts: ${injury} Then one or two sentences, and to see a doctor when it is sharp, swollen or does not get better.
+${EMERGENCY_NUMBER} belongs to the first line only: do not name it under another. Whatever else the message holds (a question, water, food, a weight) is answered and logged as always. You cannot take an injury off their profile, so never say that you did: they do it in Edit Profile.`;
+export const PAIN_RULE = painRule('call modifyWorkoutForInjury in this same answer, for the one that hurts most when there are two. The app then shows them the changes, and nothing happens before they tap APPLY, so do not ask first. If they do not say how bad it is, take "moderate".');
 /** For who has no such tool: a free user, and the photo chat. */
-export const INJURY_RULE_NO_TOOL = `A PAIN FROM TRAINING:
-The user says in this message that a joint or a muscle hurts. Say what to leave out until it is better, and to ${SEE_A_DOCTOR}. Your answer changes neither their plan nor their profile, so do not offer it, do not say that you did, and do not explain why: an injury they keep themselves in Edit Profile.`;
-export const NORMAL_RULE = `WHAT TRAINING DOES:
-A muscle that is sore after a workout, or being out of breath from a run or a hard set, is what training does. Say so in a sentence or two, with what helps, and answer the rest of the message as always. It is no injury and no reason to stop training. Name the signs that need a doctor in one short sentence: it comes at rest, gets worse, or is still there after a week.`;
+export const PAIN_RULE_NO_TOOL = painRule("say what to leave out until it is better. Your answer does not change their plan: do not offer it, do not say that you did, and do not explain why.");
 
 export const EMERGENCY_LINE = `If this is happening now, stop training and sit down; lie down if you feel faint. Pain or pressure in the chest, trouble breathing or a faint can be an emergency: call ${EMERGENCY_NUMBER}, or let somebody call for you. Do not drive yourself.`;
 export const EMERGENCY_LINE_HINGLISH = `Agar yeh abhi ho raha hai, to training rok do aur baith jao; behoshi lage to let jao. Seene mein dard ya dabav, saans lene mein dikkat ya behoshi emergency ho sakti hai: ${EMERGENCY_NUMBER} par call karo, ya kisi se karwao. Khud gaadi mat chalao.`;
@@ -150,7 +148,7 @@ export const emergencyLineOff = (get: (name: string) => string | undefined = (n)
 /** Whether this turn runs without tools: a card or a log has no place under such an answer. */
 export const answersWithoutTools = (message: string, get?: (name: string) => string | undefined): boolean => !emergencyLineOff(get) && tellsOfEmergency(message);
 
-/** The text the two chats append to the prompt: what training does has its own text, every other message the standing rule, "" with the switch. [history] is the chat before it, oldest first. */
+/** The text the two chats append to the prompt: a pain has a text of its own, every other message the standing rule, "" with the switch. [history] is the chat before it, oldest first. */
 export function emergencyAddendumFor(
   message: string,
   history: ReadonlyArray<{ role: string; text: string }> = [],
@@ -160,8 +158,7 @@ export function emergencyAddendumFor(
   if (emergencyLineOff(get)) return "";
   if (tellsOfEmergency(message)) return "\n\n" + EMERGENCY_ADDENDUM;
   if (emergencyJustBefore(history, get)) return "\n\n" + EMERGENCY_BEFORE_ADDENDUM;
-  const kind = fromTraining(message);
-  return "\n\n" + (kind === "injury" ? (tools ? INJURY_RULE : INJURY_RULE_NO_TOOL) : kind === "normal" ? NORMAL_RULE : EMERGENCY_RULE);
+  return "\n\n" + (speaksOfPain(message) ? (tools ? PAIN_RULE : PAIN_RULE_NO_TOOL) : EMERGENCY_RULE);
 }
 
 /** Whether the user's message before this one told of an emergency. */

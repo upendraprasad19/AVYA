@@ -45,7 +45,7 @@ Deno.test("ai-proxy appends it once, last of the texts of every message, so that
   assert(src.includes(before) && at > 0);
   assertEquals(between.split("\n").filter((l) => l !== "" && !/^ {4}\/\/ /.test(l)), []);
   assert(at < src.indexOf("[ai-proxy] system_prompt_size="));
-  // Only the paragraph for an emergency, "" for every other message, stands after it (OI-777).
+  // Only the paragraph about an emergency or a pain, one for every message, stands after it (OI-777, c18d3f).
   assertEquals(src.lastIndexOf("systemPrompt +="), src.indexOf("systemPrompt += emergencyAddendumFor(message, cappedHistory, undefined, { tools: isProUser });"));
   assertEquals(src.slice(at + line.length).split("systemPrompt +=").length, 2);
 });

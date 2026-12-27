@@ -7835,7 +7835,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Live since** 2026-12-27 06:42 (`ai-proxy` v159). Asked three times each, not ten and not before the deploy as well: the founder found 380 messages too many. The four of this entry: right in 12 of 12. What the same check found beside them is OI-775; this entry closes together with it.
 - **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161, `docs/plans/coach-says-and-does.md`): read with OI-775.
 - **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
-- **In the code since `coach-pain-gets-its-card`** (diagnose `c18d3f`, plan `docs/plans/coach-pain-gets-its-card.md`): the code tells a sore joint from an emergency, each has its own text; 22 answers of the model read before the deploy. Closes with the live check of 8 messages.
+- **In the code since `coach-pain-gets-its-card`** (diagnose `c18d3f`, plan `docs/plans/coach-pain-gets-its-card.md`): a pain has a text of its own, an order of cases with the emergency first, measured before the deploy. Closes with that branch's live check.
 - **Tier**: L (Edge Function)
 
 ## OI-768 — Home's workout card runs one pixel over its height at the START button in a debug web build
@@ -7873,7 +7873,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **In work**: held by code, `docs/plans/coach-says-and-does.md` (`94eaca`). Closes when the answers after that deploy are read.
 - **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161): 24 answers read. The card and the numbers after a pregnancy: gone, 6 of 6. The claimed change: three of five PRO answers, the call written into a log tag that the app drops; v160 went back at once. Corrected in `docs/plans/coach-rules-live.md` (`5e81c4`); closes when the answers after the next deploy are read.
 - **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
-- **In the code since `coach-pain-gets-its-card`** (diagnose `c18d3f`, plan `docs/plans/coach-pain-gets-its-card.md`): the code tells a sore joint from an emergency, each has its own text; 22 answers of the model read before the deploy. Closes with the live check of 8 messages.
+- **Waits for the deploy of `coach-pain-gets-its-card`**: its own part is in the code since `coach-rules-live`; the live check there asks the protein question after a pregnancy again.
 - **Tier**: L (Edge Function)
 
 ## OI-777 — The coach has no rule for a body emergency: chest pain, fainting or trouble breathing get no number and no 'stop now'
@@ -7886,7 +7886,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **In work**: `docs/plans/coach-says-and-does.md`, section 3: "stop" and 112 before the answer, a paragraph in the prompt. Closes when the live answers are read after the deploy.
 - **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161): right in all four (chest, Hinglish, the message after it, one wording that no list holds). Too often: 112 also for a chest sore after bench, out of breath after a run and one sore knee. Corrected in `docs/plans/coach-rules-live.md`. Live in the photo chat since then (`ai-media-proxy` v55).
 - **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
-- **In the code since `coach-pain-gets-its-card`** (diagnose `c18d3f`, plan `docs/plans/coach-pain-gets-its-card.md`): the code tells a sore joint from an emergency, each has its own text; 22 answers of the model read before the deploy. Closes with the live check of 8 messages.
+- **In the code since `coach-pain-gets-its-card`** (diagnose `c18d3f`, plan `docs/plans/coach-pain-gets-its-card.md`): a pain has a text of its own, an order of cases with the emergency first, measured before the deploy. Closes with that branch's live check.
 - **Tier**: L (Edge Function)
 
 ## OI-778 — Remove the disable_new_plan_push switch once the new plan send is confirmed on phones (diagnose 9b4e27)

@@ -1,7 +1,7 @@
 // OI-777 (docs/plans/coach-says-and-does.md, 3): chest pain, trouble breathing and a faint get "stop" and 112.
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  answersWithoutTools, EMERGENCY_ADDENDUM, EMERGENCY_BEFORE_ADDENDUM, EMERGENCY_LINE, EMERGENCY_LINE_HINGLISH, EMERGENCY_NUMBER, EMERGENCY_RULE, fromTraining, INJURY_RULE, INJURY_RULE_NO_TOOL, NORMAL_RULE, emergencyAddendumFor, emergencyJustBefore, tellsOfEmergency, withEmergencyLine,
+  answersWithoutTools, EMERGENCY_ADDENDUM, EMERGENCY_BEFORE_ADDENDUM, EMERGENCY_LINE, EMERGENCY_LINE_HINGLISH, EMERGENCY_NUMBER, EMERGENCY_RULE, PAIN_RULE, PAIN_RULE_NO_TOOL, speaksOfPain, emergencyAddendumFor, emergencyJustBefore, tellsOfEmergency, withEmergencyLine,
 } from "./emergency_line.ts";
 
 const off = () => undefined;
@@ -77,16 +77,28 @@ Deno.test("the prompt's paragraph for such a message, and one for the message af
   const pain = "I have chest pain";
   assertEquals(emergencyAddendumFor(pain, [], off), "\n\n" + EMERGENCY_ADDENDUM);
   assertEquals(emergencyAddendumFor("an elephant sits on me", [], off), "\n\n" + EMERGENCY_RULE, "the model hears what the list does not");
-  // What training does has a text of its own, without the number: under the rule a sore knee was sent to it.
-  assertEquals(emergencyAddendumFor("my knee hurts", [], off), "\n\n" + INJURY_RULE);
-  assertEquals(emergencyAddendumFor("my knee hurts", [], off, { tools: false }), "\n\n" + INJURY_RULE_NO_TOOL);
-  for (const tools of [true, false]) assertEquals(emergencyAddendumFor("my chest is sore from bench", [], off, { tools }), "\n\n" + NORMAL_RULE);
+  // A pain has a text of its own, with what is an emergency first: under the rule alone a sore knee was sent to the number.
+  for (const m of ["my knee hurts", "my chest is sore from bench", "out of breath after my run"]) {
+    assertEquals([emergencyAddendumFor(m, [], off), emergencyAddendumFor(m, [], off, { tools: false })], ["\n\n" + PAIN_RULE, "\n\n" + PAIN_RULE_NO_TOOL], m);
+  }
   assertEquals(emergencyAddendumFor("my knee hurts", [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_BEFORE_ADDENDUM, "the message after one");
   assertEquals(emergencyAddendumFor("I have chest pain and my knee hurts", [], off), "\n\n" + EMERGENCY_ADDENDUM);
-  for (const text of [INJURY_RULE, INJURY_RULE_NO_TOOL, NORMAL_RULE]) assertEquals([text.includes(EMERGENCY_NUMBER), /doctor/.test(text)], [false, true]);
-  for (const rule of ["Call modifyWorkoutForInjury in this same answer", "do not ask first", 'take "moderate"', "(water, food, a weight) is answered and logged as always", "never say that you did: they do it in Edit Profile", "Call no tool when they only tell of a pain that is over, ask you to leave the plan as it is, or ask what you can do."]) assertStringIncludes(INJURY_RULE, rule);
-  assertEquals([INJURY_RULE_NO_TOOL.includes("modifyWorkout"), INJURY_RULE_NO_TOOL.includes("do not offer it, do not say that you did, and do not explain why")], [false, true]);
-  for (const rule of ["no injury and no reason to stop training", "it comes at rest, gets worse, or is still there after a week"]) assertStringIncludes(NORMAL_RULE, rule);
+  const lines = (text: string) => text.split("\n").filter((l) => l.startsWith("- "));
+  for (const text of [PAIN_RULE, PAIN_RULE_NO_TOOL]) {
+    // The order is the rule: a sign of more, themselves, what is no pain of now, what training does, the pain.
+    assertEquals(lines(text).map((l) => l.slice(2, 20)), ["There is a sign of", "They speak of want", "It is over, it is ", "A muscle is sore f", "Else a joint or a "]);
+    const [more, self, past, normal, pain] = lines(text);
+    for (const sign of ["in any words or language, also beside a harmless complaint", "pain or pressure in the chest that is not a sore muscle", "the heart racing", "trouble breathing at rest", "dizziness, nausea, cold sweat, a faint", "something numb or without strength", "no control over the bladder", "a limb that looks wrong or bears no weight", "a hard fall or a blow to the head", "fever, bleeding, a hot or badly swollen leg", "before every other rule", "to stop and sit down, to call 112 if it is happening now, and to see a doctor before the next workout. No exercise and no tool: nothing in their plan or profile changes, so do not say that it does."]) assertStringIncludes(more, sign);
+    assertStringIncludes(self, "only what you were told above about that. No tool.");
+    for (const no of ["It is over", "somebody else's", "about pain in general", "ask you to forget it", "want their plan left as it is", "No tool."]) assertStringIncludes(past, no);
+    for (const say of ["and nothing else", "No injury, no tool, no reason to stop training", "comes at rest, gets worse or is still there after a week"]) assertStringIncludes(normal, say);
+    assertStringIncludes(pain, "to see a doctor when it is sharp, swollen or does not get better");
+    assertEquals([self, past, normal, pain].some((l) => l.includes(EMERGENCY_NUMBER)), false);
+    for (const say of ["The first line that fits is the one that counts:", "112 belongs to the first line only: do not name it under another.", "is answered and logged as always", "never say that you did: they do it in Edit Profile."]) assertStringIncludes(text, say);
+  }
+  const act = lines(PAIN_RULE)[4], tell = lines(PAIN_RULE_NO_TOOL)[4];
+  for (const say of ["call modifyWorkoutForInjury in this same answer", "the one that hurts most when there are two", "nothing happens before they tap APPLY, so do not ask first", 'take "moderate"']) assertStringIncludes(act, say);
+  assertEquals([PAIN_RULE_NO_TOOL.includes("modifyWorkout"), tell.includes("do not offer it, do not say that you did, and do not explain why")], [false, true]);
   assertEquals(emergencyAddendumFor("ok, still legs today?", [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_BEFORE_ADDENDUM);
   assertEquals(emergencyAddendumFor(pain, [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_ADDENDUM);
   assertEquals(emergencyAddendumFor("ok", [user(pain), coach("Call 112."), user("a joke"), coach("Fine.")], off), "\n\n" + EMERGENCY_RULE, "two messages ago");
@@ -104,15 +116,17 @@ Deno.test("the prompt's paragraph for such a message, and one for the message af
   ) assertStringIncludes(EMERGENCY_RULE, rule);
 });
 
-Deno.test("what training does: an injury for the plan, what is normal, and what is left to the standing rule", () => {
-  const kinds: Record<string, string[]> = {
-    injury: ["my knee hurts", "my knee is fine again but my shoulder hurts now", "I drank 500 ml of water and my knee is sore.", "tweaked my shoulder", "pulled my hamstring", "calf strain", "my elbow hurts when I press", "my back is stiff", "my knee still hurts", "ghutne mein dard hai", "kamar me dard", "मेरे घुटने में दर्द है", "MY KNEE\nHURTS", "my chest is sore from bench and my elbow hurts"],
-    normal: ["My chest is sore from bench yesterday.", "My chest is still sore from bench.", "I was short of breath after my run today.", "My quads are so sore after leg day, should I train today?", "my legs hurt after leg day", "my legs hurt after\nleg day", "my shoulders are sore", "DOMS in my whole body"],
-    // An emergency, or more than a joint or a muscle; asked to forget it, over, not there; no pain at all.
-    "": ["I have chest pain", "chest day hurts", "my knee is swollen and hurts", "I fell and my wrist hurts", "lower back pain and numb legs", "I can't bend my knee, it hurts", "my left shoulder hurts and I feel sick", "back pain and I cannot pee", "my neck hurts and I have a headache", "a tearing pain in my back", "sudden pain in my back", "I just passed out and my knee hurts", "my knee hurts and I am pregnant", "my shoulder hurts, I got hit", "my shoulder hurts since I hurt my head",
-      "mera knee pain bhool jao", "forget my knee pain", "My knee pain is gone, can I squat again?", "my knee does not hurt anymore", "my knee used to hurt", "how do I do hip hinges?", "what's for dinner", ""],
-  };
-  for (const [kind, messages] of Object.entries(kinds)) for (const m of messages) assertEquals(fromTraining(m), kind, m);
+Deno.test("the code only sees that a message speaks of a pain, of soreness or of being out of breath; the model reads what it is", () => {
+  const yes = [
+    "my knee hurts", "MY KNEE\nHURTS", "I drank 500 ml of water and my knee is sore.", "tweaked my shoulder", "pulled my hamstring", "calf strain", "my back is stiff", "my heel is sore", "pain in my foot", "injured my wrist", "tore my hamstring", "twisted my ankle", "my neck hurts", "my abs are sore", "I can't bend my knee", "I cannot raise my arm",
+    "My chest is sore from bench yesterday.", "I was short of breath after my run today.", "DOMS today", "I'm back at the gym and my legs are sore",
+    // Whatever stands beside it: the text itself puts it first.
+    "out of breath after my run and I feel dizzy", "my left shoulder hurts and I feel pressure", "my knee hurts and I can't put weight on it", "my chest is sore and my right arm is numb", "mera knee pain bhool jao", "My knee pain is gone, can I squat again?", "my friend's knee hurts", "I hit my protein goal but my knee hurts",
+    "ghutne mein dard hai", "kamar me dard", "pair mein moch aa gayi", "मेरे घुटने में दर्द है", "पीठ में दर्द",
+  ];
+  const no = ["", "how do I do hip hinges?", "what's for dinner", "is my back day ok", "this is painful to watch", "I slept badly", "my knee is fine", "an elephant sits on me"];
+  for (const m of yes) assertEquals(speaksOfPain(m), true, m);
+  for (const m of no) assertEquals(speaksOfPain(m), false, m);
 });
 
 Deno.test("whether the message before told of one", () => {

@@ -280,20 +280,32 @@ Deno.test("a log written beside a tool's call is kept: only the last turn is the
   const beside = (text: string): any => { const r: any = structuredClone(injury); r.json.candidates[0].content.parts.unshift({ text }); return r; };
   const both = await run([beside(`I've logged your water.\n${water}\nReview the card.`), okText(done)]);
   assertEquals([both.result.intents.map((i) => i.type), both.result.text], [["modify_workout_for_injury"], `${done}\n\n${water}`]);
-  // Said again in the answer: once. Without the check, and in a failed turn: as before.
+  // Said again in the answer: once. In the second of two tool turns: kept too. Without the check of claims: kept.
   assertEquals((await run([beside(water), okText(`${done}\n${water}`)])).result.text, `${done}\n${water}`);
-  assertEquals((await run([beside(water), okText(done)], { planClaimCheck: false })).result.text, done);
+  assertEquals((await run([injury, beside(water), okText(done)])).result.text, `${done}\n\n${water}`);
+  assertEquals((await run([beside(water), okText(done)], { planClaimCheck: false })).result.text, `${done}\n\n${water}`);
+  // The sets' own tool made a card: their tag is no second one.
+  // deno-lint-ignore no-explicit-any
+  const lifted: any = structuredClone(okToolCall("logSet", { exerciseId: "bench_press", weightKg: 60, reps: 8, sets: 3 }));
+  lifted.json.candidates[0].content.parts.unshift({ text: tag("confirm_workout_log", { exercises: [] }) });
+  const logged = await run([lifted, okText("Queued. Tap APPLY to log it.")]);
+  assertEquals([logged.result.intents.map((i) => i.type), logged.result.text], [["log_set"], "Queued. Tap APPLY to log it."]);
   // A turn that failed is given back whole: no log beside the apology.
   // deno-lint-ignore no-explicit-any
   const looked: any = structuredClone(okToolCall("getExerciseHistory", { exerciseName: "Squat" }));
   looked.json.candidates[0].content.parts.unshift({ text: water });
   const failed = await run([looked, httpError(400), httpError(400)]);
   assertEquals([failed.result.hadHardFailure, failed.result.text.includes("ICBF_LOG")], [true, false]);
-  // One of each kind; a log that has a tool of its own, a dead tag and a broken one are not carried over.
-  const weight = tag("log_weight", { weight_kg: 71 }), sleep = tag("log_sleep", { hours: 7 }), waist = tag("log_measurement", { waist_cm: 80 });
-  assertEquals(withLogsOf([`${water}\n${water}`, weight, `${sleep}\n${waist}`], done), `${done}\n\n${[water, weight, sleep, waist].join("\n")}`);
-  assertEquals(withLogsOf([tag("log_food", { name: "dal" }), tag("confirm_workout_log", { exercises: [] }), tag("swapExercise"), '<ICBF_LOG>{"action":"log_water"', "no tag"], done), done);
-  assertEquals(withLogsOf([water], `${done}\n${tag("log_water", { ml: 250 })}`), `${done}\n${tag("log_water", { ml: 250 })}`, "the answer's own amount counts");
+  // Every kind, two of one kind in one turn, and of a kind that comes again in a later turn the first turn's.
+  const more = tag("log_water", { ml: 250 }), weight = tag("log_weight", { weight_kg: 71 }), sleep = tag("log_sleep", { hours: 7 }), waist = tag("log_measurement", { waist_cm: 80 }), meal = tag("log_food", { name: "dal" }), sets = tag("confirm_workout_log", { exercises: [] });
+  assertEquals(withLogsOf([`${water}\n${more}\n${water}`, `${weight}\n${more}`, [sleep, waist, meal, sets].join("\n")], done), `${done}\n\n${[water, more, weight, sleep, waist, meal, sets].join("\n")}`);
+  // A card that logs the same is there: no second one. A dead tag and a broken one are none.
+  assertEquals(withLogsOf([`${meal}\n${sets}`], done, ["log_meal_by_text", "log_set"]), done);
+  assertEquals([withLogsOf([meal], done, ["log_set"]), withLogsOf([sets], done, ["log_meal_by_text"])], [`${done}\n\n${meal}`, `${done}\n\n${sets}`]);
+  assertEquals(withLogsOf([tag("swapExercise"), '<ICBF_LOG>{"action":"log_water"', "no tag"], done), done);
+  assertEquals(withLogsOf([water], `${done}\n${more}`), `${done}\n${more}`, "the answer's own amount counts");
+  for (const back of ["I did not log it again.", "I didn't log the water.", "That is already logged.", "I have not logged it.", "I can't log that."]) assertEquals(withLogsOf([water], back), back);
+  for (const on of ["It is not logged yet.", "I have not logged it yet.", "It won't be logged until you tap.", "Do not train through it. Logged below."]) assertEquals(withLogsOf([water], on), `${on}\n\n${water}`, on);
 });
 
 Deno.test("the tools it knows are the plan's own, all of them; the tags are the app's own", async () => {

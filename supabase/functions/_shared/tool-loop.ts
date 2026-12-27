@@ -917,7 +917,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
   }
 
   return {
-    text: opts.planClaimCheck === true && !hadHardFailure ? withLogsOf(saidBeside, finalText) : finalText,
+    text: hadHardFailure ? finalText : withLogsOf(saidBeside, finalText, intents.map((i) => i.type)),
     intents,
     toolCallsLog,
     tokensUsed,
