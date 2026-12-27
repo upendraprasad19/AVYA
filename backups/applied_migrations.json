@@ -1835,5 +1835,14 @@
     "diagnose": "a61f0c",
     "slug": "reseed_exercise_library",
     "note": "Library v33 (OI-766, founder go in chat 2026-12-26, \"Ok\" to the question that names the migration, the seven texts and the table): re-seed UPSERT of the 872 active exercise_library rows; default_reps of seven rows changes, no row is added or removed. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 176, 183 and 191). Rehearsed on a local table filled by 191: seven rows change, the seven rollback lines bring it back. Live read right before: three checksums over the 19 written columns of the 872 rows equal to that local table (no drift). Live read after: equal to the local table filled by 226; the checksum over all 936 rows without default_reps is unchanged (978cc883fd7af76a4f8ea9af4fe282b6). Applied before the merge, because the contract tests compare the library with the newest seed. Rollback: the seven inline UPDATEs in the file."
+  },
+  {
+    "migration": "227",
+    "applied_at": "2026-12-27T20:43:41+05:30",
+    "hash": "sha256:85a7b1d438414c316efe0cf12a216a6fa22844894b637282d52f3e0dfe402a10",
+    "applier": "claude-via-node-api",
+    "diagnose": "7d1a04",
+    "slug": "user_open_days",
+    "note": "New table public.user_open_days and function record_open_day (founder go in chat 2026-12-27, \"Merge and apply migration\"). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226). Rehearsed on a local database first (0 failures). Live read after: RLS on, policies select-own and insert-own for authenticated, table grant SELECT only (INSERT by column), anon no execute, SECURITY INVOKER, 0 rows. Rollback: the two DROPs commented at the end of the file."
   }
 ]

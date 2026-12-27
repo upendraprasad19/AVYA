@@ -41,7 +41,10 @@ void main() {
         code.replaceAll(RegExp(r'\s+'), ' '),
         contains('busy: () => ref.read(activeWorkoutProvider).hasInProgressSession && '
             '!ref.read(activeWorkoutProvider.notifier).isPaused,'));
-    expect(code, contains('onResume: () => unawaited(RestoreHealth.instance.onResumed())'));
+    expect(
+        code,
+        matches(RegExp(r'AppLifecycleListener\(onResume: \(\) \{\s*'
+            r'unawaited\(RestoreHealth\.instance\.onResumed\(\)\);')));
     expect(code, contains('_resumeListener?.dispose()'));
   });
 

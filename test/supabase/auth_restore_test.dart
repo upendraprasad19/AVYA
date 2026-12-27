@@ -56,7 +56,7 @@ void main() {
         'email': SupabaseTestHelper.testEmail,
         'full_name': 'QA Tester',
         'onboarding_completed': true,
-        'last_active_at': DateTime.now().toIso8601String(),
+        'last_active_at': DateTime.now().toUtc().toIso8601String(),
       });
 
       await client.from('user_profile').upsert({

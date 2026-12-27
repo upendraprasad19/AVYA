@@ -2643,3 +2643,10 @@ added, false of the flip being performed.
 - **Root-cause shape:** a performance change delays a whole sweep; one `_syncX` inside it has no other caller on that path, so its data waits for a launch that may never come.
 - **Fix pattern:** before delaying or skipping a pass, list what ONLY that pass sends and give each a sender of its own. A send that repairs a gap reads first and pushes only after a successful "no row".
 - **Test:** the real end-of-flow against the stub server, the row read on the wire: `test/sync/new_plan_push_test.dart`.
+
+### 2.216 One request with no time limit stops a one-at-a-time worker for the rest of the process (NEW 2026-12-27, diagnose `7d1a04`, plan `docs/plans/user-open-days.md`; caught by the code review before merge)
+
+- **Telltale:** a background job that stops doing anything until the app is restarted, after a network switch.
+- **Root-cause shape:** a "one run at a time, rerun flag" worker awaits a request nobody bounded. `RequestGate` gives a time limit to background requests only, so a foreground write can wait for ever and every later call just sets the flag.
+- **Fix pattern:** bound every await inside the run (`.timeout`), and let a time-out take the same path as no signal.
+- **Test:** hold the stub's reply, call again, and expect the run to end: `test/contracts/user_open_days_writer_to_reader_test.dart` ("no answer").

@@ -15,6 +15,7 @@ import 'function_call_timeout.dart';
 import 'auth_session_epoch.dart';
 import 'cross_tab_sign_out.dart';
 import 'deleted_account_watch.dart';
+import 'open_day_recorder.dart';
 import 'error_telemetry.dart';
 import 'progress_photo_files/progress_photo_file_sweep.dart';
 
@@ -127,6 +128,18 @@ class SupabaseService {
     _attachCrossTabSignOutReload();
     _attachAuthSessionEpoch();
     _attachProgressPhotoFileSweep();
+    _attachOpenDayRecorder();
+  }
+
+  /// The days AVYA was opened (7d1a04): the saved session of a cold start.
+  void _attachOpenDayRecorder() {
+    try {
+      attachOpenDayRecorder(Supabase.instance.client.auth.onAuthStateChange);
+    } catch (e, st) {
+      debugPrint('[SupabaseService] open-day record attach failed: $e');
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'open_day_attach'));
+    }
   }
 
   /// Weight photo timeline, slice 1b: on-device progress-photo files exist

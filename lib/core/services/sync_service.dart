@@ -1117,6 +1117,9 @@ class SyncService {
     return 'Bearer ${s.accessToken}';
   }
 
+  /// [_ownerBearerFor] for a caller outside this library (the open-day record).
+  Future<String?> ownerBearerFor(String userId) => _ownerBearerFor(userId);
+
   /// OI-564 — the least life a token must have left to be pinned: gotrue's
   /// 30 s `expiryMargin` (inside it the SDK refreshes on every send) + the
   /// ~20 s cold-start backoff of `SupabaseService.callFunction` + slack.
