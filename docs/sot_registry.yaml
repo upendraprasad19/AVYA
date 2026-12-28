@@ -27585,7 +27585,7 @@ concepts:
     behavioral_test_path_plan: test/nutrition/usual_foods_plan_test.dart  # share, targets, caps, places, over 30 user and strategy pairs
     description: |
       AS4b-2 (plan docs/plans/athlete-state-as4b2-usual-foods.md): new diet plans hold more of the foods the user
-      often eats, once they accepted the N4 suggestion. Two sources, each read when a plan is built and never copied:
+      often eats, once they accepted the N4 suggestion. Two sources, each read when a plan is built (and when the screen marks the foods of a plan, OI-783) and never copied:
       the food logs of the 28 days before today (TopFoods.favourites, all meals) and the latest N4 answer in the
       decision log. The legacy generator reads neither: with it, with no accept, or with nothing that fits, the set is
       empty and every plan is byte-identical.
@@ -27606,12 +27606,12 @@ concepts:
     readers:
       - file: lib/features/nutrition/services/usual_foods_for_plan.dart
         line_range: 1-9999
-        method: usualFoodsFor / usualFoodsOn / usualFoodsForPlan / usualFoodsInPlan
+        method: usualFoodsFor / usualFoodsOn / usualFoodsForPlan
         semantic: catalog-ids-of-the-usual-foods
         fields_read: [date, meal_type, items, code, kind]
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
         line_range: 1-9999
-        method: _generateFreshPlan
+        method: _generateFreshPlan / _buildMealCard (the star) / the ids given to UsualFoodsLine
         semantic: pass-through
         notes: a saved plan is loaded as before and is never changed or hidden.
       - file: lib/features/nutrition/providers/usual_plan_foods_provider.dart

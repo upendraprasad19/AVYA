@@ -6,6 +6,8 @@ Name: **usual foods**, the Captain's Log's word. "Own foods" already means the f
 Overlap the design asked to check: OI-651 (the diet strategy's own wording) and OI-508 (the legacy generator) are untouched; the legacy generator gets nothing.
 **A departure from the design's row:** it names the saved plan as the mark of an accept. Here the mark is the decision log, as for T3 and T4. The accept builds and saves nothing, so a plan the user saved is never replaced or hidden. N3 will be the card that saves one.
 
+> **Since 2026-12-28 (OI-783, `docs/plans/my-foods.md`):** mixed vegetables match Mixed Sabzi and Mixed Veg Curry, the screen marks the usual foods with a star, and the line counts them.
+
 ## What exists (read 2026-12-23)
 - `CuratedDietPlanGenerator.generatePlan(DietPlanInputs)`: samples 40 days (200 for a food type with slot needs) from a catalog of 179 foods (150 for a Balanced non-veg plan, 48 for Keto), each place filled by a uniform `rng.nextInt` pick among what fits, sizes the portions exhaustively, keeps the best day by calories, protein, fibre and carbs. Same seed, same plan; goldens pin it byte for byte. `_normalised` copies the inputs field by field.
 - `topFoods(rows, fromDay, toDay)` with its `favourites` (logged on 3 or more days, most days first) and `favouriteFoodsConfidence`. A food of a known family carries the family's name (`Egg`, `Chicken`, `Dal`, `Curd`), any other its most used spelling. The Captain's Log shows them per meal.

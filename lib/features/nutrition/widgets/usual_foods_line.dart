@@ -15,7 +15,6 @@ import 'package:icanbefitter/features/profile/widgets/stopped_proposals.dart'
 
 import '../providers/usual_plan_foods_provider.dart';
 import '../services/diet_plan_flags.dart';
-import '../services/diet_plan_shake.dart';
 import '../services/usual_foods_for_plan.dart';
 
 /// Nothing while the usual foods are off. How many of the plan's foods they are,
@@ -45,8 +44,7 @@ class UsualFoodsLine extends ConsumerWidget {
     final here = foodIds.where(usual.contains).length;
     return _PlanMemoryRow(
       name: 'usual_foods',
-      // The shake alone is no food a new plan can be made of.
-      line: usual.every(isSupplementShake)
+      line: usual.isEmpty
           ? ProposalCopy.usualFoodsNone
           : here == 0
               ? ProposalCopy.usualFoodsLine

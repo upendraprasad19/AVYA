@@ -160,7 +160,8 @@ void main() {
     for (final n in [
       'Mixed Veg Soup', 'Mix veg pakora', 'Mixed veg paratha', //
       'Mixed veg fried rice', 'Mix veg momos', 'Mixed veg dosa', 'Mixed Nuts',
-      'Mixed vegetable salad', 'Frozen vegetables',
+      'Mixed vegetable salad', 'Frozen vegetables', 'Mixed veg rice',
+      'Mixed veg masala', 'Mix veg pulao',
     ]) {
       expect(match(n), isNot(contains('Mixed Sabzi')), reason: n);
       expect(match(n), isNot(contains('Mixed Veg Curry')), reason: n);

@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -32,7 +33,7 @@ import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_gener
 import 'package:icanbefitter/features/nutrition/services/diet_plan_address.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_flags.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_generator.dart';
-import 'package:icanbefitter/features/nutrition/services/diet_plan_shake.dart';
+import 'package:icanbefitter/features/nutrition/providers/usual_plan_foods_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.dart';
 import 'package:icanbefitter/features/nutrition/widgets/diet_plan_food_row.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
@@ -420,23 +421,28 @@ void main() {
       expect(now(), isEmpty);
     });
 
-    test('the shake is marked for who logs whey, and is no food a '
-        'plan is made of', () async {
-      await eatFor(7, [...staples, 'QNT Nitra Whey']);
+    test('the stars of a Low carb plan come from the Low carb foods, and a '
+        'second look reads the log again', () async {
+      await setProfile({'diet_strategy': 'low_carb'});
+      await eatFor(7, [...staples, 'Paneer']);
       onDay(7);
-      Set<String> marked(FoodType t) => usualFoodsInPlan(t, _balanced);
-      expect(marked(FoodType.nonVeg), isEmpty, reason: 'never asked');
       await answer(ProposalDecisionKind.accepted);
-      final plan = usualFoodsForPlan(FoodType.nonVeg, _balanced);
-      expect(plan, isNot(contains(kShakeWheyFoodId)));
-      expect(marked(FoodType.nonVeg), {...plan, kShakeWheyFoodId});
-      expect(card(), isNull);
-      // A vegan's shake is another powder.
-      expect(marked(FoodType.vegan), isNot(contains(kShakePlantFoodId)));
-      expect(marked(FoodType.vegan), isNot(contains(kShakeWheyFoodId)));
-      await eatFor(7, ['Plant protein']);
-      expect(marked(FoodType.vegan), contains(kShakePlantFoodId));
-      expect(marked(FoodType.vegan), isNot(contains(kShakeWheyFoodId)));
+      Set<String> stars() {
+        final sub = c.listen(usualPlanFoodsProvider, (_, _) {});
+        addTearDown(sub.close);
+        final got = sub.read();
+        sub.close();
+        return got;
+      }
+
+      final request = c.read(dietPlanRequestProvider).request;
+      expect(request.strategy, DietStrategy.lowCarb);
+      final first = stars();
+      expect(first, usualFoodsFor(FoodType.nonVeg, request).ids);
+      expect(first, isNot(usualFoodsFor(FoodType.nonVeg, _balanced).ids));
+      await pumpEventQueue();
+      await eatFor(7, ['Egg']);
+      expect(stars().length, greaterThan(first.length));
     });
 
     testWidgets('a food without alternatives has no swap button',
@@ -482,7 +488,29 @@ void main() {
         ),
       ));
       expect(tester.takeException(), isNull);
+      final name = find.textContaining('Low Fat Paneer');
+      expect(tester.getSize(name).height, lessThan(60), reason: 'one line');
+      expect(tester.renderObject<RenderParagraph>(find.descendant(
+              of: name, matching: find.byType(RichText))).didExceedMaxLines,
+          isTrue);
       expect(find.byIcon(Icons.star), findsOneWidget);
+    });
+
+    testWidgets('the star stands right after a short name', (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Material(
+          child: DietPlanFoodRow(
+            name: 'Curd',
+            detail: '100 g',
+            calories: 60,
+            usual: true,
+            onSwap: null,
+          ),
+        ),
+      ));
+      final star = tester.getTopLeft(find.byIcon(Icons.star)).dx;
+      expect(star - tester.getTopRight(find.text('Curd')).dx, 4);
+      expect(star, lessThan(100), reason: 'not at the far end of the row');
     });
 
     // ── The tap, the screen and the way back ──
@@ -667,6 +695,10 @@ void main() {
         '${usual.length} in this one, marked with a star.',
       );
       expect(
+        find.bySemanticsLabel('TURN OFF: New plans use foods you eat often.'),
+        findsOneWidget,
+      );
+      expect(
         jsonEncode(UserRepository.instance.getSavedDietPlan()),
         contains('My Old Khichdi'),
       );
@@ -790,14 +822,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(line).data, ProposalCopy.usualFoodsLine);
       expect(find.byIcon(Icons.star), findsNothing);
-      // Whey alone gives a new plan nothing to use.
-      await tester.runAsync(() async {
-        await HiveService.instance.nutritionBox.clear();
-        await eatFor(7, ['QNT Nitra Whey']);
-      });
-      tick.value++;
-      await tester.pumpAndSettle();
-      expect(tester.widget<Text>(line).data, ProposalCopy.usualFoodsNone);
       await settle(tester);
     });
   });
@@ -816,11 +840,8 @@ void main() {
       '$services/usual_foods_for_plan.dart',
     ]);
     expect(naming('usualFoodsForPlan('), [
-      'lib/features/nutrition/screens/diet_plan_screen.dart',
-      '$services/usual_foods_for_plan.dart',
-    ]);
-    expect(naming('usualFoodsInPlan('), [
       'lib/features/nutrition/providers/usual_plan_foods_provider.dart',
+      'lib/features/nutrition/screens/diet_plan_screen.dart',
       '$services/usual_foods_for_plan.dart',
     ]);
     // The app opens the screen through its address only.
