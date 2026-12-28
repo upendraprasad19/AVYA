@@ -15,8 +15,8 @@ class _Series extends WeeklyReportDataNotifier {
   @override
   WeeklyReportSeries build() => const WeeklyReportSeries(
         weight: [80.5, 80.4, 80.2, 80.3, 80.1, 80.0, 79.9],
-        calories: [2100, 2300, 2200, 2400, 2250, 2100, 12345],
-        protein: [140, 150, 130, 160, 155, 145, 150],
+        calories: [12345, 0, 0, 0, 0, 0, 0],
+        protein: [140, 0, 0, 0, 0, 0, 0],
         workouts: [1, 0, 1, 1, 0, 1, 0],
       );
 }
@@ -44,11 +44,13 @@ void main() {
         ),
       ));
       await tester.pump();
+      await tester.tap(find.text('Weekly Report'));
+      await tester.pump();
     });
     final mine = reportsIn(reports, ['weekly_report_card.dart']);
     expect(mine, isEmpty, reason: mine.join('\n'));
     final number = find.text('12345');
-    final unit = find.text('KCAL');
+    final unit = find.text('KCAL PER DAY');
     expect(number, findsOneWidget, reason: 'the number is still there');
     expect(unit, findsOneWidget, reason: 'the unit is still there');
     expect(tester.getBottomRight(unit).dx, lessThanOrEqualTo(320));

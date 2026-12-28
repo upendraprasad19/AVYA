@@ -133,7 +133,7 @@ void main() {
       expect(predictionsRowIndex, greaterThan(-1));
       expect(weeklyReportIndex, lessThan(predictionsRowIndex),
           reason:
-              'WeeklyReportCard must appear BEFORE Predictions row inside REPORTS '
+              'WeeklyReportCard must appear BEFORE the Predictions row inside REPORTS '
               '(APK Test #7 ordering: Weekly Report card → 3-row card [Predictions / '
               'Progress Comparison / Photos])');
     });

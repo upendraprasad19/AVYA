@@ -19,7 +19,6 @@ import 'package:icanbefitter/features/auth/services/unsent_before_sign_out.dart'
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
-import 'package:icanbefitter/core/copy/progress_review_copy.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/constants/fitness_goals.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';

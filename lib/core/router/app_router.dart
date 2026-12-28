@@ -564,25 +564,27 @@ class AppRouter {
                         const ProgressComparisonScreen(),
                   ),
                   GoRoute(
-                    // AS6e-1d (OI-300).
-                    path: 'progress-review',
-                    name: 'progressReview',
-                    builder: (context, state) => const ProgressReviewScreen(),
-                    routes: [
-                      GoRoute(
-                        // AS6e-2a (OI-300).
-                        path: 'all',
-                        name: 'progressReviewList',
-                        builder: (context, state) =>
-                            const ProgressReviewListScreen(),
-                      ),
-                    ],
-                  ),
-                  GoRoute(
                     // AS2b1 (OI-299).
                     path: 'captains-log',
                     name: 'captainsLog',
                     builder: (context, state) => const CaptainsLogScreen(),
+                    routes: [
+                      GoRoute(
+                        // AS6e-1d (OI-300); a part of the log since 2026-12-28.
+                        path: 'progress-review',
+                        name: 'progressReview',
+                        builder: (context, state) => const ProgressReviewScreen(),
+                        routes: [
+                          GoRoute(
+                            // AS6e-2a (OI-300).
+                            path: 'all',
+                            name: 'progressReviewList',
+                            builder: (context, state) =>
+                                const ProgressReviewListScreen(),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                   // audit-2026-05-16 E.8 — legacy `/profile/my-submissions`
                   // route + `MySubmissionsScreen` widget deleted. The

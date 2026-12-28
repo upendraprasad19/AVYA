@@ -23,7 +23,7 @@ paths:
 
 | Concept | Writer | Reader |
 |---|---|---|
-| `weight_logs` | `health_write_service.dart` (via Profile → Edit Weight or chat) | `weeklyReportDataProvider` (forward-fill), home `WeightTrendChart`. ⚠ **Bug b1bfea (2026-09-28):** `weeklyReportDataProvider` had ZERO invalidation anywhere before this date — fixed for the day-rollover leg only (`DayRolloverObserver._doRolloverWithRef`); the write-time leg (a new weight/meal/workout log should refresh the sparkline same-day) is still open, filed as **OI-267**. |
+| `weight_logs` | `health_write_service.dart` (via Profile → Edit Weight or chat) | `weeklyReportDataProvider` (forward-fill), home `WeightTrendChart`. ⚠ **Bug b1bfea (2026-09-28):** `weeklyReportDataProvider` had ZERO invalidation anywhere before this date — fixed for the day-rollover leg only (`DayRolloverObserver._doRolloverWithRef`); since OI-267 (`ed1410`) `WeeklyReportCard`, a closed row since 2026-12-28, asks it anew when it is opened and when the screen comes back with it open. A new reader of this provider must do the same. |
 
 ## Common pitfalls
 
@@ -35,3 +35,4 @@ paths:
 ## Tests pinning the rules here
 
 - `test/contracts/weekly_report_video_and_refresh_issue78_test.dart` (issue #78 / `d7b2e5`: BEHAVIORAL once-per-IST-day policy incl. the IST-midnight boundary and the real no-Z stamp, the `WeeklyReportCallGate` (second call skipped, throw/timeout clear, listeners told), and the NOT_PRO helper; source pins, presence only, for the removed video/regenerate, the gated `_refreshOnOpen`, the gate wiring and the copy)
+- `test/profile/weekly_report_row_opens_test.dart` (the row: closed at first, the tiles and the way to the full report, read anew at each opening and on the way back, the free first report; calories and protein are `perLoggedDay`, the mean of the days with food logged)

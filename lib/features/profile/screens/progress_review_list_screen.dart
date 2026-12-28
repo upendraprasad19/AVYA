@@ -60,7 +60,7 @@ class _ProgressReviewListScreenState
           key: const Key('progress_review_list_back'),
           tooltip: 'Back',
           icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => context.go('/profile/progress-review'),
+          onPressed: () => context.go('/profile/captains-log/progress-review'),
         ),
         title: Text(
           ProgressReviewCopy.listTitle,

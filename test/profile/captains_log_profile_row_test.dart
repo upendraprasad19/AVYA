@@ -1,6 +1,6 @@
 // AS2b1 (OI-299), T5: the REAL Profile screen on real Hive with the REAL
-// `captains-log` route object of the app's router: the row is the last of the
-// Photos card, computes nothing, and opens the screen.
+// `captains-log` route object of the app's router: the row is the first of the
+// REPORTS card, computes nothing, and opens the screen.
 // Plan docs/plans/athlete-state-as2b-captains-log-screen.md, D7, D8.
 @Timeout(Duration(minutes: 5))
 library;
@@ -36,8 +36,8 @@ void main() {
   final rig = RealScreenBoot('captains_log_profile_');
   rig.install();
 
-  testWidgets('the last row opens the screen, and computes nothing before; the '
-      'Progress Review stands above it', (tester) async {
+  testWidgets('the first row opens the screen, and computes nothing before; the '
+      'Weekly Report stands below it, closed', (tester) async {
     final profile = _routesNamed(
         AppRouter.router.configuration.routes, 'profile').single;
     final route = _routesNamed(profile.routes, 'captainsLog').single;
@@ -49,7 +49,6 @@ void main() {
         builder: (_, _) => const ProfileScreen(),
         routes: [
           route,
-          _routesNamed(profile.routes, 'progressReview').single,
         ],
       ),
     ]);
@@ -63,7 +62,7 @@ void main() {
     final ProviderContainer c =
         rig.containerOf(tester, find.byType(ProfileScreen));
 
-    /// Title and bottom border of the rows in the Photos card.
+    /// Title and bottom border of the rows in the REPORTS card.
     List<(String, bool)> rows() {
       final column = find
           .ancestor(of: find.text('Photos'), matching: find.byType(Column))
@@ -81,11 +80,11 @@ void main() {
     }
 
     expect(rows(), const [
+      ("Captain's Log", true),
+      ('Weekly Report', true),
       ('Predictions', true),
       ('Progress Comparison', true),
-      ('Photos', true),
-      ('Progress Review', true),
-      ("Captain's Log", false),
+      ('Photos', false),
     ]);
     expect(
         [
@@ -93,7 +92,8 @@ void main() {
               in tester.widgetList<ProfileRow>(find.byType(ProfileRow)))
             if (r.title == 'Progress Review') r.subtitle,
         ],
-        ['What your last weeks add up to']);
+        isEmpty,
+        reason: 'the review is a row of the log, not of REPORTS');
     expect(
         [
           c.exists(captainsLogProvider),
@@ -112,10 +112,8 @@ void main() {
     expect(c.exists(goalForecastProvider), isTrue,
         reason: 'the weight entry reads the trend it carries');
 
-    // ═══ AS6e-1d: the Progress Review's row ═══
-    router.go('/profile');
-    await rig.settle(tester);
-    // The screen that is leaving has the same words in its bar.
+    // ═══ AS6e-1d: the Progress Review's row, in the log since 2026-12-28 ═══
+    expect(find.text('Your last four weeks, written up'), findsOneWidget);
     final row = find.descendant(
         of: find.byType(ProfileRow), matching: find.text('Progress Review'));
     await tester.pump(const Duration(seconds: 1));
@@ -124,6 +122,15 @@ void main() {
     await tester.tap(row);
     await rig.settle(tester);
     expect(find.byType(ProgressReviewScreen), findsOneWidget);
+    await tester.tap(find.byKey(const Key('progress_review_back')));
+    await rig.settle(tester);
+    await tester.pump(const Duration(seconds: 1)); // the page that leaves
+    expect(find.byType(ProgressReviewScreen), findsNothing);
+    expect(find.byType(CaptainsLogScreen), findsOneWidget);
+    await tester.tap(find.byKey(const Key('captains_log_back')));
+    await rig.settle(tester);
+    await tester.pump(const Duration(seconds: 1)); // the page that leaves
+    expect(find.byType(CaptainsLogScreen), findsNothing);
   });
 
   test('no trace of the retired switches in lib/, and the only forecast reader '

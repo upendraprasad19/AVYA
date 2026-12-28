@@ -5,7 +5,7 @@ class ProgressReviewCopy {
   ProgressReviewCopy._();
 
   static const String title = 'Progress Review';
-  static const String rowSubtitle = 'What your last weeks add up to';
+  static const String rowSubtitle = 'Your last four weeks, written up';
 
   // ── Home's notice ──
   static const String newsTitle = 'PROGRESS REVIEW';

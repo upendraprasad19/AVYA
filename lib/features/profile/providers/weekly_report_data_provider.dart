@@ -29,6 +29,18 @@ class WeeklyReportSeries {
     required this.workouts,
   });
 
+  /// The mean of [series] ([calories] or [protein]) over the days of the
+  /// window with food logged; 0 when there is none.
+  double perLoggedDay(List<double> series) {
+    var sum = 0.0, days = 0;
+    for (var i = 0; i < series.length; i++) {
+      if (calories[i] <= 0 && protein[i] <= 0) continue;
+      sum += series[i];
+      days++;
+    }
+    return days == 0 ? 0 : sum / days;
+  }
+
   /// True when every series is effectively empty (no data at all for
   /// the window). Card renders a "no data yet" empty state in this case.
   bool get isEmpty =>
