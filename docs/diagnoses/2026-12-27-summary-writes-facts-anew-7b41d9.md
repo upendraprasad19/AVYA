@@ -30,11 +30,11 @@ cross_account_guard: "not touched: one user's chat, one user's summary."
 provider_invalidations: none.
 telemetry_op_types: "no client event; cron_call_log counts health_unread, health_blocked and health_guessed."
 forbidden_patterns_checked: >
-  No health fact is made from an earlier summary: the request that decides on them does not hold one, and a test says so. No list of words judges a user: they write in three languages.
+  No health fact is made from an earlier summary: the request that decides on them does not hold one, and a test says so. No list of words ends a fact: they write in three languages. One list only keeps an allergy that the user does not name.
 proposed_fix: >
   The health facts are a list of their own in the row of the day. A request that holds that list and the new turns says what is new, changed or over at the end of them; code applies it and writes the first line. A second request writes the rest.
 regression_test_planned: >
-  health_facts_test.ts and archive_user_test.ts, 121 breaks on a copy, each red; 52 cases for the real model (testdata/health_cases.json); what it answered is in the plan, section 4.
+  health_facts_test.ts and archive_user_test.ts, 129 breaks on a copy, each red; 52 cases for the real model (testdata/health_cases.json); what it answered is in the plan, section 4.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: not_applicable, evidence: "no app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }

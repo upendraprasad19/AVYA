@@ -96,12 +96,13 @@ export function healthInstruction(today: string, list: FencedBlock, conversation
 
 // "Forget the peanut chutney, I never eat it anyway" ended the allergy in 1 of 2 answers, with the reason "other" on offer
 // (live model, 2026-12-28). A lost allergy can hurt somebody and one kept too long cannot, so here the code reads too.
-const ALLERGY = /all?erg|elerg|intoleran|sensitiv|coeliac|celiac|anaphyla|[एऐ]लर्ज|अलर्ज/i;
-/** Whether the user speaks of an allergy in [turns] (oldest first), or answers a question of the coach that does. */
-export const speaksOfAllergy = (turns: ReadonlyArray<{ user_message?: string | null; ai_response?: string | null }>): boolean =>
-  turns.some((t, i) =>
-    ALLERGY.test(t.user_message ?? "") || (turns[i - 1]?.ai_response?.match(/[^.!?\n]+\?/g) ?? []).some((q) => ALLERGY.test(q))
-  );
+const ALLERGY = /all?er[gj]|all?eji|eler[gj]|intoleran|sensitiv(?:e to|ity)|coeliac|celiac|anaphyla|[एऐअ]ले?र्ज/i;
+/**
+ * Whether the user names an allergy in [turns] in their own words. What the coach said does not count: "with your peanut
+ * allergy, shall I leave the chutney out?" is answered with "forget the chutney".
+ */
+export const speaksOfAllergy = (turns: ReadonlyArray<{ user_message?: string | null }>): boolean =>
+  turns.some((t) => ALLERGY.test(t.user_message ?? ""));
 
 const listIn = (v: unknown): unknown[] | null => v === undefined || v === null ? [] : Array.isArray(v) ? v : null;
 

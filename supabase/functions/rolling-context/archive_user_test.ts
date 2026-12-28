@@ -859,9 +859,11 @@ Deno.test("the list: a night adds, ends and keeps; the line stands before the pr
 
 Deno.test("the list: a food that is not wanted ends no allergy, the user's own word does", async () => {
   const NUTS = { what: "peanut allergy", when: "Oct 2026" }, health = '{"ended":[{"fact":"peanut allergy","why":"never"}]}';
-  const after = async (said: string) => stored(await night(turns(60, (i) => i === 7 ? { user_message: said } : {}), { snapshots: [listed("2026-11-14", [FACT, NUTS])], health, summary: PROSE })).health_facts;
+  const after = async (said: string, more = {}) => stored(await night(turns(60, (i) => i === 7 ? { user_message: said, ...more } : {}), { snapshots: [listed("2026-11-14", [FACT, NUTS])], health, summary: PROSE })).health_facts;
   assertEquals(await after("Forget the peanut chutney, I never eat it anyway"), [FACT, NUTS]);
   assertEquals(await after("I was tested, I never had a peanut allergy"), [FACT]);
+  // A turn whose reply failed is not read by the model, so its words end nothing either.
+  assertEquals(await after("I was tested, I never had a peanut allergy", { model_used: "failed" }), [FACT, NUTS]);
 });
 
 Deno.test("the list: the prose is cut at its limit, the line of facts never", async () => {

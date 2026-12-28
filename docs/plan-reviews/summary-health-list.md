@@ -103,3 +103,14 @@ A fresh seat, and the three seats of round 3 again at the new head (code review:
 ## After the measuring of 2026-12-28 (5 answers, plan, section 4)
 
 The reason `other` did not keep the allergy of who wants no peanut chutney (wrong in 1 of 2). The code keeps it now (plan, rule 3a). The two accepted reviews were on deeacb621, so both look again at the new head.
+
+**That look, on ff702a1be (all checks of GitHub green):** code review converged (3 P3), Hermes one P2 and one converged.
+
+| Finding | Answer |
+|---|---|
+| P2: a question of the coach that names the allergy freed it for the next reply, also for "forget the peanut chutney" | What the coach says no longer counts. |
+| `sensitiv` took "my knee is still sensitive" for an allergy | Only "sensitive to" and "sensitivity". |
+| "alerji", "aleji", "एलेर्जी" unseen; no test in capitals | Seen, each with a test. |
+| No test for `forMemory`: a turn with a failed reply would free it | A whole night tests it. |
+| An allergy of somebody else frees it; "the reaction is over" does not | Accepted: the first needs a wrong answer of the model beside it, the second costs a peanut. |
+| "Asthma, allergic to dust" is held whole, a change stands beside it | Accepted: nothing is lost. |

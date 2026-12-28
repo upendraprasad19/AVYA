@@ -55,20 +55,21 @@ Deno.test("an allergy goes or changes only when the user speaks of one; every ot
   }
 });
 
-Deno.test("who speaks of an allergy: the user in their own words, or in the answer to the coach's question", () => {
+Deno.test("who speaks of an allergy: the user in their own words, never the coach", () => {
   const says = (...turns: [string | null, string | null][]) => speaksOfAllergy(turns.map(([user_message, ai_response]) => ({ user_message, ai_response })));
-  for (const w of ["It is cashews I am allergic to, not peanuts", "Meri peanut allergy theek ho gayi", "my alergy is gone", "mujhe elergy nahi hai", "मुझे एलर्जी नहीं है", "I am not lactose intolerant after all"]) assertEquals(says([w, null]), true, w);
-  assertEquals(says(["hi", "Do you still have the peanut allergy?"], ["No, that was wrong", "Noted."]), true);
-  assertEquals(says(["hi", "I keep nuts out. Is the allergy still there? Tell me."], ["no", null]), true);
+  for (const w of ["It is cashews I am allergic to, not peanuts", "Meri peanut allergy theek ho gayi", "my alergy is gone", "mujhe elergy nahi hai", "मुझे एलर्जी नहीं है", "I am not lactose intolerant after all",
+    "NO ALLERGY ANY MORE", "alerji nahi hai", "Alleji gone", "elerji theek hai", "एलेर्जी नहीं है", "अलर्जी नहीं है", "I am not sensitive to nuts", "The gluten sensitivity is over"]) assertEquals(says([w, null]), true, w);
   assertEquals(
     [
       says(["Forget the peanut chutney, I never eat it anyway", "Sambar it is."]),
-      // The coach names it, but asks about something else; or its question has no answer yet.
+      // The coach names it, also in a question: a lost allergy can hurt, one kept too long costs a peanut.
       says(["hi", "With your peanut allergy I leave it out. Sambar?"], ["Yes, forget the chutney", "Good."]),
-      says(["hi", "Do you still have the peanut allergy?"]),
+      says(["hi", "Since you have a peanut allergy, shall I leave the chutney out?"], ["Forget the peanut chutney, I never eat it anyway", "ok"]),
+      says(["hi", "Do you still have the peanut allergy?"], ["No", "Noted."]),
+      says(["My knee is still sensitive", null]),
       says([null, null]), says(),
     ],
-    [false, false, false, false, false],
+    [false, false, false, false, false, false, false],
   );
 });
 
