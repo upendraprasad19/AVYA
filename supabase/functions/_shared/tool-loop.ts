@@ -77,7 +77,7 @@ import {
   refundableFailure,
 } from "./gemini.ts";
 import { type AttemptStatusLike, reportGeminiExhaustion } from "./gemini_failure_alert.ts";
-import { claimsPlanChange, hasLogTag, LOG_CARDS, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP, NOTHING_ELSE_LINE, planCallWritten, sendsForHelp, withoutDeadTags, withoutWrittenCalls, withLogsOf } from "./plan_change_claim.ts";
+import { claimsPlanChange, hasLogTag, LOG_CARDS, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP, NOTHING_ELSE_LINE, planCallWritten, sendsForHelp, withoutDeadTags, withoutWrittenCalls, withLogsOf, YOUR_LOG_STANDS } from "./plan_change_claim.ts";
 import { timeLeftMs, TURN_DEADLINE_ALERT_SOURCE, withinTime } from "./chat_turn_limit.ts";
 import {
   AUTO_RUN_INTENT_TYPES,
@@ -519,18 +519,21 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
 
     // No tool calls → terminal response. We're done.
     if (resp.functionCalls.length === 0) {
-      // A log's tag in the answer would be lost with it, and so would "call 112": those are put right after the loop.
+      // "Call 112" would be lost with the answer: that is put right after the loop. A log's tag is kept (saidBeside).
       const claims: boolean = opts.planClaimCheck === true && round < maxRounds - 1 && intents.length === 0 && !tileRequested &&
-        !hasLogTag(resp.text) && !sendsForHelp(resp.text) && claimsPlanChange(resp.text);
+        !sendsForHelp(resp.text) && claimsPlanChange(resp.text);
       const written: string | null = claims && opts.mayForceWrittenCall !== false ? planCallWritten(resp.text) : null;
       const named: string | undefined = !namedAsked && written !== null && visibleTools.some((t) => t.name === written) ? written : undefined;
       if (claims && (unbacked === null || named !== undefined)) {
         console.log(`[tool-loop] plan_change_claimed_without_a_tool named=${named ?? "none"} request_id=${opts.ctx.requestId}`);
         unbacked = resp.text;
+        // OI-780: "I drank 500 ml of water and my knee is sore" was logged, claimed a change and got no card (live, 2026-12-28).
+        const logged = hasLogTag(resp.text);
+        if (logged) saidBeside.push(resp.text);
         forcedNext = named;
         namedAsked ||= named !== undefined;
         messages.push({ role: "model", parts: resp.parts });
-        messages.push({ role: "user", parts: [{ text: NO_TOOL_WAS_CALLED }] });
+        messages.push({ role: "user", parts: [{ text: logged ? `${NO_TOOL_WAS_CALLED} ${YOUR_LOG_STANDS}` : NO_TOOL_WAS_CALLED }] });
         continue;
       }
       finalText = resp.text;
@@ -873,7 +876,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
     finalText = finalText || (unbacked ?? "");
     if (claimsPlanChange(finalText)) {
       const canHelp = visibleTools.some((t) => t.name === "modifyWorkoutForInjury");
-      const line = sendsForHelp(finalText) ? NOTHING_CHANGED_LINE_HELP : hasLogTag(finalText) ? NOTHING_CHANGED : canHelp ? NOTHING_CHANGED_LINE : NOTHING_CHANGED_LINE_FREE;
+      const line = sendsForHelp(finalText) ? NOTHING_CHANGED_LINE_HELP : [finalText, ...saidBeside].some(hasLogTag) ? NOTHING_CHANGED : canHelp ? NOTHING_CHANGED_LINE : NOTHING_CHANGED_LINE_FREE;
       finalText = `${withoutWrittenCalls(withoutDeadTags(finalText))}\n\n${line}`.trim();
     }
   } else if (opts.planClaimCheck === true && intents.length > 0 && intents.every((i) => LOG_CARDS.has(i.type)) && claimsPlanChange(finalText, true)) {

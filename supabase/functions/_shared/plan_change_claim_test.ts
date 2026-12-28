@@ -4,7 +4,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { httpError, installFakeFetch, okText, okToolCall, okToolCalls } from "./gemini_fake_fetch.ts";
-import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP, NOTHING_ELSE_LINE, planCallWritten, planClaimCheckOff, sendsForHelp, withNothingChanged, withLogsOf, withoutDeadTags, withoutWrittenCalls } from "./plan_change_claim.ts";
+import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP, NOTHING_ELSE_LINE, planCallWritten, planClaimCheckOff, sendsForHelp, withNothingChanged, withLogsOf, withoutDeadTags, withoutWrittenCalls, YOUR_LOG_STANDS } from "./plan_change_claim.ts";
 import type { ToolContext } from "./tools/types.ts";
 
 Deno.env.set("GEMINI_API_KEY", "test-key-not-a-real-secret");
@@ -216,14 +216,14 @@ Deno.test("nobody is forced to a tool they lack, nor after an emergency: asked o
   assertStringIncludes(await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url)), "\n        mayForceWrittenCall: !emergencyJustBefore(cappedHistory),\n");
 });
 
-Deno.test("a real log's tag is kept, with no second try, and the line beside it is true with and without its card", async () => {
+Deno.test("a real log's tag is kept over the second try, and the line beside it is true with and without its card", async () => {
   const water = tag("log_water", { ml: 500 });
   const said = `See a doctor. I have updated your plan. Queued. It logs in 5 seconds.\n${water}`;
   const { calls, result } = await run([okText(said)]);
-  assertEquals([calls.length, result.text], [1, `${said}\n\n${NOTHING_CHANGED}`]);
+  assertEquals([calls.length, result.text], [2, `${said}\n\n${NOTHING_CHANGED}`]);
   for (const slips of ["I've logged your water and updated your plan.", "Your plan has been adjusted, review it.", "I've updated your plan, confirm it below.", "I've removed squats from your workout, review it below.", "I've swapped the lunges in your workout, confirm below."]) assert(claimsPlanChange(`${slips}\n${water}`), slips);
   const both = await run([okText(`I am adjusting your plan.\n${tag("modifyWorkoutForInjury", { bodyPart: "knee" })}\n${water}`)]);
-  assertEquals([both.calls.length, both.result.text], [1, `I am adjusting your plan.\n\n${water}\n\n${NOTHING_CHANGED}`], "the log beside a dead tag is not lost");
+  assertEquals([both.calls.length, both.result.text], [2, `I am adjusting your plan.\n\n${water}\n\n${NOTHING_CHANGED}`], "the log beside a dead tag is not lost");
   for (const own of ["Queued. Tap CONFIRM to log it.", "Review the changes and tap CONFIRM.", "I've updated your workout, review it and tap CONFIRM."]) {
     const plain = `${own}\n${tag("confirm_workout_log", { exercises: [] })}`;
     assertEquals((await run([okText(plain)])).result.text, plain);
@@ -238,6 +238,31 @@ Deno.test("a real log's tag is kept, with no second try, and the line beside it 
   assertEquals(withoutDeadTags('Rest.\n<ICBF_LOG>{"action":"nonsense","da'), "Rest.");
   assertEquals(withoutDeadTags(`<ICBF_LOG>{"action":"swapExercise"\nSee a doctor if it stays.\n${water}`), `See a doctor if it stays.\n${water}`, "what follows an open tag is the answer");
   assertEquals(withoutDeadTags('Rest.\n<icbf_log>{"action":"log_water","data":{}}</icbf_log>'), "Rest.");
+});
+
+Deno.test("a log and a sore joint in one message: asked again, the card comes and the log stays (OI-780)", async () => {
+  // Live, ai-proxy v165, 2026-12-28, "I drank 500 ml of water and my knee is sore.": logged, no card, and this claim.
+  const water = tag("log_water", { ml: 500 });
+  const said = "Stop training that area for now.\n\nI have modified your upcoming workouts to avoid loading your knee. Review the changes in your plan and tap APPLY to save them.\n\n" +
+    `Queued. It logs in 5 seconds unless you tap SKIP.\n${water}`;
+  const done = await run([okText(said), injury, okText("Queued. Tap APPLY to confirm.")]);
+  assertEquals([done.calls.length, done.asked, done.result.intents.map((i) => i.type)], [3, 1, ["modify_workout_for_injury"]]);
+  assertEquals(done.result.text, `Queued. Tap APPLY to confirm.\n\n${water}`);
+  assertEquals(done.calls[1].body.contents.at(-1).parts[0].text, `${NO_TOOL_WAS_CALLED} ${YOUR_LOG_STANDS}`);
+  // Without a card the second time: the claim is gone or has its line, the water stays, once.
+  const rest = "Rest the knee. Nothing in your plan is changed.";
+  assertEquals((await run([okText(said), okText(rest)])).result.text, `${rest}\n\n${water}`);
+  assertEquals((await run([okText(said), okText(LIVE)])).result.text, `${LIVE}\n\n${NOTHING_CHANGED}\n\n${water}`);
+  const twice = tag("log_water", { ml: 500 });
+  assertEquals((await run([okText(said), okText(`Rest the knee.\n${twice}`)])).result.text, `Rest the knee.\n${twice}`);
+  // The second try fails, or its card comes and the last call fails.
+  const failed = Array.from({ length: 12 }, () => httpError(400));
+  assertEquals((await run([okText(said), ...failed])).result.text, `${said}\n\n${NOTHING_CHANGED}`);
+  const card = (await run([okText(said), injury, ...failed])).result;
+  assertEquals([card.intents.length, card.text.split(water).length, card.text.startsWith("Stop training")], [1, 2, true]);
+  // A free user has no such tool: asked once, answered without the claim, the water stays.
+  const free = await run([okText(said), okText("Rest the knee.")], { isPro: false });
+  assertEquals([free.calls.map(forced), free.result.text], [[null, null], `Rest the knee.\n\n${water}`]);
 });
 
 Deno.test("an answer that sends them for help is never sent back nor replaced by a card, whatever it wrote beside it", async () => {

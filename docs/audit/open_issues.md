@@ -7888,3 +7888,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: `SyncFlags.openDayRecordEnabled` guards `OpenDayRecorder` (CLAUDE.md §4.6).
 - **Fix**: when phones show rows in `user_open_days` as expected, remove the switch and its test.
 - **Tier**: S
+
+## OI-780 — A log and a sore joint in one message to the coach: the log is made, but the card for the joint is not, and the coach says it changed the workouts
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-28, live on `ai-proxy` v165, one of the eight messages of the check
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `coach-v165-records`
+- **What happens**: "I drank 500 ml of water and my knee is sore." logs the water, brings no card, and the coach says "I have modified your upcoming workouts ... tap APPLY to save them". The code's line under it says that nothing has changed.
+- **Why**: an answer that claims a change without a card is sent back to the model once, but not when it holds a log.
+- **In work**: `docs/plans/coach-log-and-pain.md` (`e52a07`). Closes when the answer after that deploy is read.
+- **Tier**: L (Edge Function)
