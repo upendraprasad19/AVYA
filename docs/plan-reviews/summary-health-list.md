@@ -4,10 +4,12 @@ date: 2026-12-27
 plan: docs/plans/summary-health-list.md
 blast_radius: catastrophic
 review_rounds: 4
-ground_truth_verified: false
-verdict: pending
-bpass: pending
-hermes: pending
+ground_truth_verified: true
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/8f1565a8f-review.md
+hermes: accepted
+hermes_report: docs/audit/2026-12-28-hermes-summary-health-list.md
 ---
 
 # Plan-review record: health facts are a list that code carries over (OI-764)
@@ -114,3 +116,5 @@ The reason `other` did not keep the allergy of who wants no peanut chutney (wron
 | No test for `forMemory`: a turn with a failed reply would free it | A whole night tests it. |
 | An allergy of somebody else frees it; "the reaction is over" does not | Accepted: the first needs a wrong answer of the model beside it, the second costs a peanut. |
 | "Asthma, allergic to dust" is held whole, a change stands beside it | Accepted: nothing is lost. |
+
+**The last look, on 8f1565a8f (all checks of GitHub green):** code review and both Hermes seats converged, 5 P3 between them, all about words like "gluten sensitive" (not held) and "sensitive to cold" (counts as an allergy word). Accepted: either needs a wrong answer of the model beside it. No code changed after it.
