@@ -7,22 +7,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
-import 'package:icanbefitter/features/home/providers/home_provider.dart'
-    show restoreCompletedTickProvider;
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
 import 'package:icanbefitter/features/profile/widgets/stopped_proposals.dart'
     show showProposalLine;
 
-import '../providers/diet_plan_provider.dart';
+import '../providers/usual_plan_foods_provider.dart';
 import '../services/diet_plan_flags.dart';
 import '../services/usual_foods_for_plan.dart';
 
-/// Nothing while the usual foods are off. It speaks of new plans only: the one
-/// on screen may be older than the accept.
+/// Nothing while the usual foods are off. How many of the plan's foods they are,
+/// the ones with a star; a plan without any may be older than the accept.
 class UsualFoodsLine extends ConsumerWidget {
-  const UsualFoodsLine({super.key});
+  const UsualFoodsLine({super.key, this.foodIds = const []});
+
+  /// The foods of the plan on the screen.
+  final List<String> foodIds;
 
   /// Off at once, and the card may come back after its days. Not a "stop": the
   /// user turned the foods off, not the suggestion.
@@ -39,14 +40,16 @@ class UsualFoodsLine extends ConsumerWidget {
     if (!usualFoodsOn(ref.watch(proposalDecisionsProvider))) {
       return const SizedBox.shrink();
     }
-    // The food type or the strategy may leave none of them, and a restore
-    // brings the log back.
-    final plan = ref.watch(dietPlanRequestProvider);
-    ref.watch(restoreCompletedTickProvider);
-    final some = usualFoodsForPlan(plan.foodType, plan.request).isNotEmpty;
+    final usual = ref.watch(usualPlanFoodsProvider);
+    final here = foodIds.where(usual.contains).length;
     return _PlanMemoryRow(
       name: 'usual_foods',
-      line: some ? ProposalCopy.usualFoodsLine : ProposalCopy.usualFoodsNone,
+      line: usual.isEmpty
+          ? ProposalCopy.usualFoodsNone
+          : here == 0
+              ? ProposalCopy.usualFoodsLine
+              : ProposalCopy.usualFoodsHere(here, foodIds.length),
+      memory: ProposalCopy.usualFoodsLine,
       onTurnOff: () => _turnOff(context, ref),
     );
   }
@@ -79,6 +82,7 @@ class ProteinMealLine extends ConsumerWidget {
     return _PlanMemoryRow(
       name: 'protein_meal',
       line: ProposalCopy.proteinMealLine(slot),
+      memory: ProposalCopy.proteinMealLine(slot),
       onTurnOff: () => _turnOff(context, ref, slot),
     );
   }
@@ -88,11 +92,15 @@ class _PlanMemoryRow extends StatelessWidget {
   const _PlanMemoryRow({
     required this.name,
     required this.line,
+    required this.memory,
     required this.onTurnOff,
   });
 
   final String name;
   final String line;
+
+  /// What TURN OFF turns off, for a screen reader.
+  final String memory;
   final VoidCallback onTurnOff;
 
   @override
@@ -114,7 +122,7 @@ class _PlanMemoryRow extends StatelessWidget {
               style: TextButton.styleFrom(minimumSize: const Size(44, 44)),
               child: Text(ProposalCopy.turnOff,
                   // Two of these rows can stand together.
-                  semanticsLabel: '${ProposalCopy.turnOff}: $line',
+                  semanticsLabel: '${ProposalCopy.turnOff}: $memory',
                   style: AppTypography.bodySm.copyWith(
                       fontWeight: FontWeight.w700, color: AppColors.accent)),
             ),

@@ -175,6 +175,12 @@ class ProposalCopy {
 
   // The line on the Diet Plan screen while they are on.
   static const String usualFoodsLine = 'New plans use foods you eat often.';
+
+  /// What the star at a food says to a screen reader.
+  static const String usualFoodMark = 'You often eat this';
+  static String usualFoodsHere(int usual, int all) =>
+      '$usual of the $all foods in this plan '
+      '${usual == 1 ? 'is one' : 'are ones'} you eat often, marked with a star.';
   static const String usualFoodsNone =
       'New plans will use foods you eat often once your log shows some.';
   static const String turnOff = 'TURN OFF';

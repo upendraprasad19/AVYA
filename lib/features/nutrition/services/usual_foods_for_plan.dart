@@ -19,6 +19,7 @@ import 'curated_diet_plan_generator.dart';
 import 'diet_plan_catalog.dart';
 import 'diet_plan_strategy_state.dart';
 import 'diet_plan_flags.dart';
+import 'diet_plan_shake.dart';
 import 'nutrition_history.dart';
 import 'protein_meal.dart';
 import 'usual_foods.dart';
@@ -42,8 +43,14 @@ const int _maxNames = 20;
 
 /// [names]: the usual foods a plan of this kind can hold, the most frequent
 /// first. [ids]: the catalog foods they stand for, those of the plan's pool.
-/// [enough]: whether enough days with foods stand behind them.
-typedef UsualFoods = ({List<String> names, Set<String> ids, bool enough});
+/// [enough]: whether enough days with foods stand behind them. [shake]: whether
+/// the protein shake is one of them; it is no food of the pool.
+typedef UsualFoods = ({
+  List<String> names,
+  Set<String> ids,
+  bool enough,
+  bool shake,
+});
 
 /// Whether the latest answer to the card is an accept.
 bool usualFoodsOn(List<ProposalDecision> decisions) =>
@@ -54,7 +61,9 @@ bool usualFoodsOn(List<ProposalDecision> decisions) =>
 /// favourites of the Captain's Log's days (the 28 before today), all meals.
 UsualFoods usualFoodsFor(FoodType foodType, DietPlanRequest request) {
   final today = parseDayKey(istTodayStr());
-  if (today == null) return (names: const [], ids: const {}, enough: false);
+  if (today == null) {
+    return (names: const [], ids: const {}, enough: false, shake: false);
+  }
   final foods = topFoods(
     NutritionRepository.instance.loadHistoryInputs().rows,
     fromDay:
@@ -72,8 +81,16 @@ UsualFoods usualFoodsFor(FoodType foodType, DietPlanRequest request) {
           case final String name)
         e.foodId: name,
   };
+  final shakeId = shakeFoodIdFor(foodType);
+  final shakeRow = {
+    if (FoodRepository.instance.getById(shakeId)?['name']
+        case final String name)
+      shakeId: name,
+  };
   final names = <String>[], ids = <String>{};
+  var shake = false;
   for (final f in foods.favourites) {
+    if (usualCatalogFoods(f.name, shakeRow).isNotEmpty) shake = true;
     final found = usualCatalogFoods(f.name, catalog).intersection(pool);
     if (found.isEmpty) continue;
     names.add(f.name);
@@ -83,21 +100,35 @@ UsualFoods usualFoodsFor(FoodType foodType, DietPlanRequest request) {
     names: names,
     ids: ids,
     enough: favouriteFoodsConfidence(foods).usable,
+    shake: shake,
   );
 }
 
 /// What a new diet plan is built with: the usual foods while they are on, else
 /// none (as with the legacy generator, which knows none). Never throws.
-Set<String> usualFoodsForPlan(FoodType foodType, DietPlanRequest request) {
-  if (!DietPlanFlags.curatedEnabled) return const {};
+Set<String> usualFoodsForPlan(FoodType foodType, DietPlanRequest request) =>
+    _whileOn(foodType, request)?.ids ?? const {};
+
+/// The same with the protein shake, when the user often has one: the foods a
+/// plan on the screen marks as the user's own (OI-783). Never throws.
+Set<String> usualFoodsInPlan(FoodType foodType, DietPlanRequest request) {
+  final usual = _whileOn(foodType, request);
+  return {
+    ...?usual?.ids,
+    if (usual?.shake ?? false) shakeFoodIdFor(foodType),
+  };
+}
+
+UsualFoods? _whileOn(FoodType foodType, DietPlanRequest request) {
+  if (!DietPlanFlags.curatedEnabled) return null;
   try {
-    if (!usualFoodsOn(ProposalDecisionStore.ordered())) return const {};
-    return usualFoodsFor(foodType, request).ids;
+    if (!usualFoodsOn(ProposalDecisionStore.ordered())) return null;
+    return usualFoodsFor(foodType, request);
   } catch (e, st) {
     debugPrint('[usualFoodsForPlan] $e');
     unawaited(ErrorTelemetry.recordNonFatal(e, st,
         reason: 'usual_foods_for_plan'));
-    return const {};
+    return null;
   }
 }
 

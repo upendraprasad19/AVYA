@@ -32,7 +32,9 @@ import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_gener
 import 'package:icanbefitter/features/nutrition/services/diet_plan_address.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_flags.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_generator.dart';
+import 'package:icanbefitter/features/nutrition/services/diet_plan_shake.dart';
 import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.dart';
+import 'package:icanbefitter/features/nutrition/widgets/diet_plan_food_row.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
@@ -418,6 +420,45 @@ void main() {
       expect(now(), isEmpty);
     });
 
+    test('the shake is marked for who logs protein powder, and is no food a '
+        'plan is made of', () async {
+      await eatFor(7, [...staples, 'QNT Nitra Whey']);
+      onDay(7);
+      Set<String> marked(FoodType t) => usualFoodsInPlan(t, _balanced);
+      expect(marked(FoodType.nonVeg), isEmpty, reason: 'never asked');
+      await answer(ProposalDecisionKind.accepted);
+      final plan = usualFoodsForPlan(FoodType.nonVeg, _balanced);
+      expect(plan, isNot(contains(kShakeWheyFoodId)));
+      expect(marked(FoodType.nonVeg), {...plan, kShakeWheyFoodId});
+      expect(card(), isNull);
+      // A vegan's shake is another powder.
+      expect(marked(FoodType.vegan), isNot(contains(kShakePlantFoodId)));
+      expect(marked(FoodType.vegan), isNot(contains(kShakeWheyFoodId)));
+      await eatFor(7, ['Plant protein']);
+      expect(marked(FoodType.vegan), contains(kShakePlantFoodId));
+      expect(marked(FoodType.vegan), isNot(contains(kShakeWheyFoodId)));
+    });
+
+    testWidgets('a food without alternatives has no swap button',
+        (tester) async {
+      for (final onSwap in [null, () {}]) {
+        await tester.pumpWidget(MaterialApp(
+          home: Material(
+            child: DietPlanFoodRow(
+              name: 'Whey',
+              detail: '1 scoop',
+              calories: 120,
+              usual: true,
+              onSwap: onSwap,
+            ),
+          ),
+        ));
+        expect(find.byIcon(Icons.swap_horiz),
+            onSwap == null ? findsNothing : findsOneWidget);
+        expect(find.byIcon(Icons.star), findsOneWidget);
+      }
+    });
+
     // ── The tap, the screen and the way back ──
 
     List<String> planned({required bool usual, int seed = 11}) => [
@@ -574,7 +615,31 @@ void main() {
       expect(usual, isNot(planned(usual: false)));
       expectPlan(usual);
       expect(find.text(ProposalCopy.n4Done), findsOneWidget);
-      expect(find.text('New plans use foods you eat often.'), findsOneWidget);
+      // Each of the user's own foods has its star, and the line counts them.
+      final own = usualFoodsFor(FoodType.nonVeg, _balanced).ids;
+      final rows = tester.widgetList<DietPlanFoodRow>(
+        find.byType(DietPlanFoodRow),
+      );
+      expect([for (final r in rows) r.name], usual);
+      final starred = [
+        for (final r in rows)
+          if (r.usual) r.name,
+      ];
+      expect(starred, [
+        for (final n in usual)
+          if (own.any((id) => foods[id]!['name'] == n)) n,
+      ]);
+      expect(starred.length, greaterThan(2));
+      expect(starred.length, lessThan(usual.length));
+      expect(
+        find.bySemanticsLabel(RegExp('You often eat this')),
+        findsNWidgets(starred.length),
+      );
+      expect(
+        tester.widget<Text>(line).data,
+        '${starred.length} of the ${usual.length} foods in this plan are ones '
+        'you eat often, marked with a star.',
+      );
       expect(
         jsonEncode(UserRepository.instance.getSavedDietPlan()),
         contains('My Old Khichdi'),
@@ -630,6 +695,7 @@ void main() {
       expect(log().last.kind, ProposalDecisionKind.notNow);
       expect(c.read(stoppedProposalsProvider), isEmpty);
       expectPlan(before); // the plan on screen is not swapped
+      expect(find.byIcon(Icons.star), findsNothing);
       await tester.tap(find.byIcon(Icons.refresh));
       await settle(tester);
       expectPlan(planned(usual: false, seed: 11 + 7919));
@@ -665,7 +731,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(line).data,
-        'New plans use foods you eat often.',
+        ProposalCopy.usualFoodsHere(1, 1),
+        reason: 'the saved plan is one bowl of rice, and they often eat rice',
       );
       await tester.runAsync(() async {
         await HiveService.instance.nutritionBox.clear();
@@ -686,8 +753,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(line).data,
-        'New plans use foods you eat often.',
+        ProposalCopy.usualFoodsHere(1, 1),
       );
+      // A plan without any of them speaks of new plans.
+      await tester.runAsync(() async {
+        await HiveService.instance.nutritionBox.clear();
+        await eatFor(7, ['Curd', 'Toor Dal (cooked)']);
+      });
+      tick.value++;
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(line).data, ProposalCopy.usualFoodsLine);
+      expect(find.byIcon(Icons.star), findsNothing);
       await settle(tester);
     });
   });
@@ -708,7 +784,10 @@ void main() {
     expect(naming('usualFoodsForPlan('), [
       'lib/features/nutrition/screens/diet_plan_screen.dart',
       '$services/usual_foods_for_plan.dart',
-      'lib/features/nutrition/widgets/usual_foods_line.dart',
+    ]);
+    expect(naming('usualFoodsInPlan('), [
+      'lib/features/nutrition/providers/usual_plan_foods_provider.dart',
+      '$services/usual_foods_for_plan.dart',
     ]);
     // The app opens the screen through its address only.
     expect(naming('DietPlanScreen('), [
@@ -734,6 +813,13 @@ void main() {
     for (final bad in [null, '', 'x', '1.5']) {
       expect(opensNewDietPlan(bad, now), isFalse, reason: '$bad');
     }
+  });
+
+  test('the words for the foods with a star', () {
+    expect(ProposalCopy.usualFoodsHere(1, 12),
+        '1 of the 12 foods in this plan is one you eat often, marked with a star.');
+    expect(ProposalCopy.usualFoodsHere(8, 13),
+        '8 of the 13 foods in this plan are ones you eat often, marked with a star.');
   });
 
   test('the words for one, two and three foods', () {

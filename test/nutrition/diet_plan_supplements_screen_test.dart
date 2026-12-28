@@ -20,6 +20,7 @@ import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/core/constants/food_types.dart';
+import 'package:icanbefitter/features/nutrition/widgets/diet_plan_food_row.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_supplements_active_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/screens/diet_plan_screen.dart';
@@ -262,7 +263,7 @@ void main() {
     /// The swap icon beside the item named [name] (null when it has none).
     Finder swapIconIn(String name) => find.descendant(
         of: find.ancestor(
-            of: find.text(name), matching: find.byType(Row)).first,
+            of: find.text(name), matching: find.byType(DietPlanFoodRow)),
         matching: find.byIcon(Icons.swap_horiz));
 
     testWidgets('active: one scoop of whey in the plan, no swap icon on it, '
