@@ -37,8 +37,8 @@ forbidden_patterns_checked:
   - { pattern: "Hive\\.box\\(", absent: true }
 proposed_fix: >-
   A star at each food of the shown plan that the user often eats, and a line that
-  counts them; a food family for mixed vegetables; the shake counts for who logs
-  protein powder. The generator is unchanged.
+  counts them; mixed vegetables match in any spelling; the shake counts for who
+  logs whey. The generator's code is unchanged.
 regression_test_planned:
   - test/contracts/usual_foods_in_diet_plan_writer_to_reader_test.dart
   - test/nutrition/usual_foods_test.dart
@@ -48,7 +48,7 @@ recurrence: |
   Not a recurrence. The miss of "mixed veg" was named in the code review of the
   card (docs/reviews/84201721f-review.md, P3-3) and left as it was.
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "diet_plan_food_row.dart, usual_plan_foods_provider.dart (new), usual_foods_for_plan.dart, usual_foods_line.dart, nutrition_history.dart kFoodFamilies, proposal_copy.dart" }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "diet_plan_food_row.dart, usual_plan_foods_provider.dart (new), usual_foods_for_plan.dart, usual_foods_line.dart, usual_foods.dart _isMixedVegetables, proposal_copy.dart" }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "reads the food log and the decision log, writes nothing new; the tests run on real boxes" }
   - { tier: 3, name: postgres_schema, status: not_applicable, evidence: "none" }
   - { tier: 4, name: postgres_data, status: verified, evidence: "read only: the accept of 2026-12-28 13:07 IST is stored; 28 days of food names of that account" }
@@ -61,8 +61,8 @@ touched_layers_checked:
   - { tier: 11, name: external_services, status: not_applicable, evidence: "none" }
   - { tier: 12, name: client_server_contract, status: not_applicable, evidence: "nothing new is sent" }
 impact_analysis: >-
-  PRO users who accepted the card see stars and a count. Everyone's Captain's Log
-  and history screen show mix veg, mixed vegetables and mixed sabzi as one food.
+  PRO users who accepted the card see stars and a count, and who logs mixed
+  vegetables gets them into new plans. Nobody else sees a change.
 ---
 
 # The Diet Plan does not show which foods are the user's own
@@ -70,4 +70,4 @@ impact_analysis: >-
 Measurements, what changes and what was tried and left: `docs/plans/my-foods.md`.
 
 ## Mutation proof (CLAUDE.md 4.4 rule 21)
-20 breaks in a copy of the tree, each applied and run: all red. The match (3), the shake (4), what the provider follows (3), the line (4), the row (3), the screen (2), the words (1). A first run left two green: the shake of a vegan has a case now, and "no swap button at the shake". The second one showed an older test gone blind through this change: `diet_plan_supplements_screen_test.dart` looked for the button in the nearest `Row` of the name, which is now the row of the name and its star. It looks in the whole `DietPlanFoodRow` again; with the button always drawn, two of its tests are red.
+28 breaks in a copy of the tree, each applied and run: all red. The match of mixed vegetables (8), the shake (4), what the provider follows (3), the line (6), the row (4), the screen (2), the shake alone (1). A first run left two green: the shake of a vegan has a case now, and "no swap button at the shake". The second one showed an older test gone blind through this change: `diet_plan_supplements_screen_test.dart` looked for the button in the nearest `Row` of the name, which is now the row of the name and its star. It looks in the whole `DietPlanFoodRow` again; with the button always drawn, two of its tests are red. In the second version one break stayed green: a condition of the line that decided nothing. It is gone.

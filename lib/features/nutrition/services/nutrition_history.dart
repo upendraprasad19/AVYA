@@ -838,15 +838,6 @@ const List<(String?, List<String>)> kFoodFamilies = [
   ('Cheese', ['cheese']),
   ('Peanut', ['peanut', 'peanuts']),
   ('Almond', ['almond', 'almonds']),
-  // A dish made with mixed vegetables is not a helping of them.
-  (null, [
-    'pakora', 'soup', 'pulao', 'biryani', 'khichdi', 'paratha', 'sandwich', //
-    'raita', 'juice', 'cutlet', 'upma', 'poha', 'maggi', 'noodles',
-  ]),
-  ('Mixed vegetables', [
-    'mix veg', 'mixed veg', 'mix vegetable', 'mixed vegetable', //
-    'mix vegetables', 'mixed vegetables', 'mix sabzi', 'mixed sabzi',
-  ]),
 ];
 
 final _nonLetters = RegExp(r'[^a-z]+');

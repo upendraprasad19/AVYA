@@ -6,7 +6,7 @@ import '../../../core/theme/typography.dart';
 
 /// One food of a meal on the Diet Plan screen: name, amount and macros,
 /// calories, and the swap button ([onSwap] null: a food without alternatives).
-/// [usual]: a star says the user often eats it (OI-783).
+/// [usual]: a star says it matches a food the user often eats (OI-783).
 class DietPlanFoodRow extends StatelessWidget {
   const DietPlanFoodRow({
     super.key,

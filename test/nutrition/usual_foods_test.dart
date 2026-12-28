@@ -152,17 +152,25 @@ void main() {
       'curry; a dish made with them is not', () {
     for (final n in [
       'Mix Veg', 'Mixed vegetables', 'mixed veg sabzi', 'Mix vegetable', //
-      'Mixed Sabzi (homemade)',
+      'Mixed Sabzi (homemade)', 'Mixed veggies', 'veg mix', 'mixed sabji',
+      'Mix Vegetable Subzi', 'Frozen mixed vegetables', 'Mixed Veg Curry',
     ]) {
-      expect(foodFamilyOf(n), (true, 'Mixed vegetables'), reason: n);
       expect(match(n), {'Mixed Sabzi', 'Mixed Veg Curry'}, reason: n);
     }
-    for (final n in ['Mixed Veg Soup', 'Mix veg pakora', 'Mixed veg paratha']) {
-      expect(foodFamilyOf(n).$2, isNull, reason: n);
-      expect(match(n), isEmpty, reason: n);
+    for (final n in [
+      'Mixed Veg Soup', 'Mix veg pakora', 'Mixed veg paratha', //
+      'Mixed veg fried rice', 'Mix veg momos', 'Mixed veg dosa', 'Mixed Nuts',
+      'Mixed vegetable salad', 'Frozen vegetables',
+    ]) {
+      expect(match(n), isNot(contains('Mixed Sabzi')), reason: n);
+      expect(match(n), isNot(contains('Mixed Veg Curry')), reason: n);
     }
-    expect(foodFamilyOf('Paneer mixed veg').$2, 'Paneer');
-    expect(foodFamilyOf('Mixed Nut Butter').$2, isNull);
+    // Its other food, and the wider names, as before.
+    expect(match('Mixed veg omelette'), match('omelette'));
+    expect(match('Paneer mixed veg'), match('paneer'));
+    expect(match('Veg curry'), {'Mixed Veg Curry'});
+    expect(match('Mixed curry'), {'Mixed Veg Curry'});
+    expect(match('Sabzi'), contains('Mixed Sabzi'));
   });
 
   test('every catalog food finds itself', () {

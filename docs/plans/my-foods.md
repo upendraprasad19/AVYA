@@ -20,22 +20,24 @@ So the plan did change, but:
 3. The main dish of lunch and dinner is none of theirs: this tester logs eggs, curd and whey, and a plan holds one egg dish a day.
 
 ## 2. What changes
-- **A star** after the name of every food of the plan that the user often eats, for a screen reader "You often eat this". **The line** above the meals counts them: "7 of the 12 foods in this plan are ones you eat often, marked with a star." A plan with none of them keeps the old words ("New plans use foods you eat often."). Only while the card is on, for a new plan and a saved one, and after a swap. TURN OFF takes the stars away at once; the plan stays.
-- **Mixed vegetables** are a food family of the log (`kFoodFamilies`), last in the list: a name with a second food of the list keeps that one, and a dish made with them (soup, pakora, pulao, paratha …) has none. The Captain's Log and the history screen therefore show "Mix Veg" and "Mixed vegetables" as one food.
-- **The shake:** who logs protein powder often sees a star at the shake of the plan too. It is no food the generator picks, so it stays out of the generator's list and of the card.
+- **A star** after the name of every food of the plan that matches one the user often eats, for a screen reader "Matches a food you eat often": the match is the one the plans are made with, so who logs toor dal sees a star at Dal Tadka too. "Often" is the Captain's Log's favourite, 3 of the last 28 days. **The line** above the meals counts them: "New plans use foods you eat often: 7 of the 12 in this one, marked with a star." A plan with none of them keeps the old words ("New plans use foods you eat often."). Only while the card is on, for a new plan and a saved one, and after a swap. TURN OFF takes the stars away at once; the plan stays.
+- **Mixed vegetables**, in any spelling, stand for Mixed Sabzi and Mixed Veg Curry: a name that holds nothing but the words for it (`_isMixedVegetables`, `usual_foods.dart`). The rule only adds foods: "mixed veg omelette" stays an egg dish, "veg curry" and "sabzi" match what they matched. The first version made it a food family with a list of exceptions; both reviewers found dishes the list did not know, and names that lost a match.
+- **The shake:** who logs whey (a vegan: plant protein) often sees a star at the shake of the plan too. It is no food the generator picks, so it stays out of the generator's list and of the card.
 
-The generator is unchanged. Of the 18 made-up users of its tests only the one who logs mixed vegetables gets other plans (proven: without that name the recorded plans of all of them are the old ones); this user's foods now fill 10 instead of 8 places of a Balanced day and 8 instead of 7 of a Low carb day.
+The generator's code is unchanged. Of the 18 made-up users of its tests only the one who logs mixed vegetables gets other plans (proven: without that name the recorded plans of all of them are the old ones); this user's foods now fill 10 instead of 8 places of a Balanced day and 8 instead of 7 of a Low carb day.
 
 ## 3. Measured and not done
-- **A second egg dish a day** for who eats eggs often: the main dish of lunch is then theirs on 27 of 60 days, but 48 (Low carb) and 59 (Balanced) of 60 days hold two egg dishes, about four eggs. The American Heart Association's advisory of 2020 allows a healthy adult about one whole egg a day, so a plan should not ask for four.
-- **The day's egg dish at lunch**, where this tester eats eggs, instead of at breakfast: the whole day stays at 59% (Low carb) or falls from 46 to 41% (Balanced), breakfast falls from 93 to 67%, protein from 1.03 to 0.98.
+- **A second egg dish a day** for who eats eggs often: the main dish of lunch is then theirs on 27 of 60 days, but 48 (Low carb) and 59 (Balanced) of 60 days hold two egg dishes, about four eggs. The American Heart Association's advisory of 2020 allows a healthy adult up to one whole egg a day as part of a healthy diet, with less for some, so a plan should not ask for four.
+- **The day's egg dish at lunch**, where this tester eats eggs, instead of at breakfast: the whole day stays at 59% (Low carb) or, for the same user on Balanced, falls from 46 to 41%, breakfast falls from 93 to 67%, protein from 1.03 to 0.98.
+A saved plan made for another food type or strategy may hold a usual food without a star: the stars follow the foods the current one can use.
+
 So the main dishes stay the plan's own choice; the star and the count say honestly how much is the user's.
 
 ## 4. Tests
-`test/contracts/usual_foods_in_diet_plan_writer_to_reader_test.dart`: the stars are exactly the usual foods of the plan on the real screen, the count, a saved plan, TURN OFF, a plan without any, the shake for who logs whey and not for a vegan. `test/nutrition/usual_foods_test.dart`: ways to write mixed vegetables, dishes made with them, a second food.
+`test/contracts/usual_foods_in_diet_plan_writer_to_reader_test.dart`: the stars are exactly the usual foods of the plan on the real screen, the count, a saved plan, TURN OFF, a plan without any, a long name at large text, the shake for who logs whey and not for a vegan. `test/nutrition/usual_foods_test.dart`: ways to write mixed vegetables, dishes made with them, a second food.
 
 ## 5. What a user sees
-Without the card: the plan as before. PRO, card accepted: stars and the count at once, also on a plan saved earlier. A user who turned PRO off keeps what is on, as before.
+Without the card: the plan as before. The Captain's Log and the history are untouched. PRO, card accepted: stars and the count at once, also on a plan saved earlier. A user who turned PRO off keeps what is on, as before.
 
 ## 6. Execution, tier, way back
-Inline, one worktree. Two plan reviews and a code review. Way back: a revert; nothing is stored, no server part.
+Inline, one worktree. Account tier. Two plan reviews and a code review. Way back: a revert; nothing is stored, no server part.

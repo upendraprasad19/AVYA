@@ -420,7 +420,7 @@ void main() {
       expect(now(), isEmpty);
     });
 
-    test('the shake is marked for who logs protein powder, and is no food a '
+    test('the shake is marked for who logs whey, and is no food a '
         'plan is made of', () async {
       await eatFor(7, [...staples, 'QNT Nitra Whey']);
       onDay(7);
@@ -457,6 +457,32 @@ void main() {
             onSwap == null ? findsNothing : findsOneWidget);
         expect(find.byIcon(Icons.star), findsOneWidget);
       }
+    });
+
+    testWidgets('a long name gives way to the star, at large text too',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Material(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 320,
+                child: DietPlanFoodRow(
+                  name: 'Low Fat Paneer Bhurji with Capsicum and Onion',
+                  detail: '150 g',
+                  calories: 320,
+                  usual: true,
+                  onSwap: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull);
+      expect(find.byIcon(Icons.star), findsOneWidget);
     });
 
     // ── The tap, the screen and the way back ──
@@ -632,13 +658,13 @@ void main() {
       expect(starred.length, greaterThan(2));
       expect(starred.length, lessThan(usual.length));
       expect(
-        find.bySemanticsLabel(RegExp('You often eat this')),
+        find.bySemanticsLabel(RegExp('Matches a food you eat often')),
         findsNWidgets(starred.length),
       );
       expect(
         tester.widget<Text>(line).data,
-        '${starred.length} of the ${usual.length} foods in this plan are ones '
-        'you eat often, marked with a star.',
+        'New plans use foods you eat often: ${starred.length} of the '
+        '${usual.length} in this one, marked with a star.',
       );
       expect(
         jsonEncode(UserRepository.instance.getSavedDietPlan()),
@@ -764,6 +790,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.widget<Text>(line).data, ProposalCopy.usualFoodsLine);
       expect(find.byIcon(Icons.star), findsNothing);
+      // Whey alone gives a new plan nothing to use.
+      await tester.runAsync(() async {
+        await HiveService.instance.nutritionBox.clear();
+        await eatFor(7, ['QNT Nitra Whey']);
+      });
+      tick.value++;
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(line).data, ProposalCopy.usualFoodsNone);
       await settle(tester);
     });
   });
@@ -816,10 +850,8 @@ void main() {
   });
 
   test('the words for the foods with a star', () {
-    expect(ProposalCopy.usualFoodsHere(1, 12),
-        '1 of the 12 foods in this plan is one you eat often, marked with a star.');
     expect(ProposalCopy.usualFoodsHere(8, 13),
-        '8 of the 13 foods in this plan are ones you eat often, marked with a star.');
+        'New plans use foods you eat often: 8 of the 13 in this one, marked with a star.');
   });
 
   test('the words for one, two and three foods', () {
