@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart'
+    show WeekOnTarget, weekOnTargetProvider;
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/weekly_report_data_provider.dart';
@@ -17,9 +19,9 @@ import 'profile_row.dart';
 /// First report is free (after Week 1 of usage).
 /// Ongoing weekly reports require PRO (`weekly_ai_report`).
 ///
-/// The tiles read [weeklyReportDataProvider], which aggregates Hive boxes
-/// directly (no network) and is told of no log: opening the row, and coming back
-/// to it open from another tab or screen, asks it anew (OI-267).
+/// The tiles draw [weeklyReportDataProvider] (Hive, no network). The numbers of
+/// Calories and Protein are the averages of [weekOnTargetProvider], the same as
+/// in the full report behind the button.
 class WeeklyReportCard extends ConsumerStatefulWidget {
   final bool isPro;
   final int usageWeeks;
@@ -42,22 +44,6 @@ class WeeklyReportCard extends ConsumerStatefulWidget {
 
 class _WeeklyReportCardState extends ConsumerState<WeeklyReportCard> {
   bool _open = false;
-
-  /// Called when this screen is covered and when it comes back: tickers stop
-  /// while another tab or screen covers it.
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (!TickerMode.valuesOf(context).enabled) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ref.invalidate(weeklyReportDataProvider);
-    });
-  }
-
-  void _toggle() {
-    if (!_open) ref.invalidate(weeklyReportDataProvider);
-    setState(() => _open = !_open);
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -87,7 +73,7 @@ class _WeeklyReportCardState extends ConsumerState<WeeklyReportCard> {
                     size: 18, color: AppColors.textMute)
                 : null,
             showBorder: !_open,
-            onTap: ready ? _toggle : null,
+            onTap: ready ? () => setState(() => _open = !_open) : null,
           ),
         ),
         if (_open) _content(needsPaywall),
@@ -97,6 +83,8 @@ class _WeeklyReportCardState extends ConsumerState<WeeklyReportCard> {
 
   Widget _content(bool needsPaywall) {
     final series = ref.watch(weeklyReportDataProvider);
+    final week = ref.watch(weekOnTargetProvider);
+    final fullDays = week?.completeDays ?? 0;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
       decoration: const BoxDecoration(
@@ -113,8 +101,16 @@ class _WeeklyReportCardState extends ConsumerState<WeeklyReportCard> {
                 style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
               ),
             )
-          else
-            _SparkGrid(series: series),
+          else ...[
+            _SparkGrid(series: series, week: week),
+            const SizedBox(height: 10),
+            Text(
+              fullDays == 0
+                  ? 'Calories and protein show an average after your first full day of logging.'
+                  : 'Calories and protein: average of $fullDays full ${fullDays == 1 ? 'day' : 'days'}. Today counts once it is over.',
+              style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
+            ),
+          ],
           const SizedBox(height: 12),
           // Sharp 2-px CTA slab
           WardButton(
@@ -136,8 +132,9 @@ class _WeeklyReportCardState extends ConsumerState<WeeklyReportCard> {
 
 /// 2×2 tile grid: Weight · Calories / Protein · Workouts.
 class _SparkGrid extends StatelessWidget {
-  const _SparkGrid({required this.series});
+  const _SparkGrid({required this.series, required this.week});
   final WeeklyReportSeries series;
+  final WeekOnTarget? week;
 
   @override
   Widget build(BuildContext context) {
@@ -160,7 +157,7 @@ class _SparkGrid extends StatelessWidget {
                 label: 'CALORIES',
                 unit: 'KCAL PER DAY',
                 series: series.calories,
-                latest: series.perLoggedDay(series.calories),
+                latest: week?.avgCalories,
                 decimals: 0,
               ),
             ),
@@ -174,7 +171,7 @@ class _SparkGrid extends StatelessWidget {
                 label: 'PROTEIN',
                 unit: 'G PER DAY',
                 series: series.protein,
-                latest: series.perLoggedDay(series.protein),
+                latest: week?.avgProtein,
                 decimals: 0,
               ),
             ),
@@ -210,7 +207,8 @@ class _SparkTile extends StatelessWidget {
   final String label;
   final String unit;
   final List<double> series;
-  final double latest;
+  /// Null: no number yet, a dash.
+  final double? latest;
   final int decimals;
 
   @override
@@ -244,7 +242,7 @@ class _SparkTile extends StatelessWidget {
               textBaseline: TextBaseline.alphabetic,
               children: [
                 Text(
-                  hasData ? latest.toStringAsFixed(decimals) : '—',
+                  hasData ? latest?.toStringAsFixed(decimals) ?? '—' : '—',
                   style: AppTypography.h3.copyWith(
                     color: AppColors.textPrimary,
                     fontFeatures: const [FontFeature.tabularFigures()],

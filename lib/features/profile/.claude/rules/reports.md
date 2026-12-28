@@ -23,7 +23,7 @@ paths:
 
 | Concept | Writer | Reader |
 |---|---|---|
-| `weight_logs` | `health_write_service.dart` (via Profile → Edit Weight or chat) | `weeklyReportDataProvider` (forward-fill), home `WeightTrendChart`. ⚠ **Bug b1bfea (2026-09-28):** `weeklyReportDataProvider` had ZERO invalidation anywhere before this date — fixed for the day-rollover leg only (`DayRolloverObserver._doRolloverWithRef`); since OI-267 (`ed1410`) `WeeklyReportCard`, a closed row since 2026-12-28, asks it anew when it is opened and when the screen comes back with it open. A new reader of this provider must do the same. |
+| `weight_logs` | `health_write_service.dart` (via Profile → Edit Weight or chat) | `weeklyReportDataProvider` (forward-fill), home `WeightTrendChart`. ⚠ **Bug b1bfea (2026-09-28):** `weeklyReportDataProvider` had ZERO invalidation anywhere before this date — fixed for the day-rollover leg only (`DayRolloverObserver._doRolloverWithRef`); since OI-267 (`ed1410`) the provider listens to the three boxes it reads (`box.watch()`): any write, by whomever, and the next look works it out anew. The big numbers of CALORIES and PROTEIN are the averages of `weekOnTargetProvider` (complete days only, as in the weekly AI report), never a sum or mean of this series. |
 
 ## Common pitfalls
 
@@ -35,4 +35,6 @@ paths:
 ## Tests pinning the rules here
 
 - `test/contracts/weekly_report_video_and_refresh_issue78_test.dart` (issue #78 / `d7b2e5`: BEHAVIORAL once-per-IST-day policy incl. the IST-midnight boundary and the real no-Z stamp, the `WeeklyReportCallGate` (second call skipped, throw/timeout clear, listeners told), and the NOT_PRO helper; source pins, presence only, for the removed video/regenerate, the gated `_refreshOnOpen`, the gate wiring and the copy)
-- `test/profile/weekly_report_row_opens_test.dart` (the row: closed at first, the tiles and the way to the full report, read anew at each opening and on the way back, the free first report; calories and protein are `perLoggedDay`, the mean of the days with food logged)
+- `test/profile/weekly_report_row_opens_test.dart` (the row: closed at first, the tiles and the way to the full report, the average of the full days with their number, the free first report)
+- `test/profile/weekly_report_row_on_profile_test.dart` (the same row on the real screen: the free report is remembered, the next tap asks for PRO)
+- `test/contracts/weekly_report_data_behavioral_test.dart` (every write to the three boxes reaches an open row)

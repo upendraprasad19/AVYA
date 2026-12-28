@@ -78,6 +78,9 @@ void main() {
       expect(w.judged, 4);
       expect(w.onTarget, 2);
       expect(w.hasTarget, isTrue);
+      // The averages are over the same four days, as the weekly AI report's.
+      expect(w.avgCalories, (2000 + 2100 + 2300 + 1900) / 4);
+      expect(w.avgProtein, (150 + 120 + 150 + 140) / 4);
     });
 
     test('each day is judged against the target in force on that day', () {
@@ -124,6 +127,7 @@ void main() {
     test('an unreadable today key reads nothing', () {
       final w = weekOnTarget(_inputs([_meal('2026-11-27', 2000, 150)], const []), 'x');
       expect((w.daysLogged, w.judged), (0, 0));
+      expect((w.avgCalories, w.avgProtein), (null, null));
     });
 
     test('dayTargetFor: the History screen and the Reports card share it', () {

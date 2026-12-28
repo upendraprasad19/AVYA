@@ -488,10 +488,8 @@ class DayRolloverObserver with WidgetsBindingObserver {
     // which already had write-time invalidation and was only missing this
     // rollover leg, this provider was missing invalidation entirely — once
     // built, its 7-day window (dates AND values) never advances for the rest
-    // of the app session. The write-time leg (invalidate on a new weight/meal/
-    // workout log, matching the provider's own doc comment's stated intent)
-    // is a separable, larger fix spanning 3 domains' call sites and is filed
-    // as OI-267, not silently expanded into this batch or silently dropped.
+    // of the app session. New logs reach it by themselves since OI-267
+    // (ed1410): it listens to the boxes it reads. A new day writes nothing.
     ref.invalidate(weeklyReportDataProvider);
 
     // Plan-review round 2 finding — two more day/week-boundary providers

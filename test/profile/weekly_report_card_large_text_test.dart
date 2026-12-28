@@ -6,6 +6,8 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart'
+    show weekOnTargetProvider;
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
 import 'package:icanbefitter/features/profile/widgets/weekly_report_card.dart';
 
@@ -28,7 +30,18 @@ void main() {
     useLargeTextPhone(tester, textScale: 1.3);
     final reports = await collectOverflows(() async {
       await tester.pumpWidget(ProviderScope(
-        overrides: [weeklyReportDataProvider.overrideWith(_Series.new)],
+        overrides: [
+          weeklyReportDataProvider.overrideWith(_Series.new),
+          weekOnTargetProvider.overrideWithValue((
+            daysLogged: 1,
+            completeDays: 1,
+            onTarget: 0,
+            judged: 0,
+            hasTarget: false,
+            avgCalories: 12345,
+            avgProtein: 140,
+          )),
+        ],
         child: MaterialApp(
           home: Scaffold(
             body: SingleChildScrollView(

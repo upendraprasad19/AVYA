@@ -331,6 +331,14 @@ void _screen() {
     ]);
     expect(news.reads, greaterThan(0), reason: "Home's notice has done its work");
     await tap(tester, button('open_log'));
+    // Up to the log, not a second log on top of the review.
+    expect(router.state.uri.path, '/profile/captains-log');
+    expect(router.canPop(), isTrue);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('PROFILE'), findsOneWidget);
+    router.go('/profile/captains-log');
+    await tester.pumpAndSettle();
     await tap(tester, find.text('THE LOG')); // and back
     expect(button('open_log'), findsOneWidget);
   });

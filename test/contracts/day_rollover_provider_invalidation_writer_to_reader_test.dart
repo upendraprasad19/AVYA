@@ -73,8 +73,7 @@ void main() {
 
     // Bug b1bfea (2026-09-28, found by plan-review round 1) — this provider
     // had NO invalidation anywhere in the app (not just here) before this
-    // fix; see docs/audit/open_issues.md OI-267 for the still-open
-    // write-time invalidation gap this fix does not cover.
+    // fix. New logs reach it by themselves since OI-267 (ed1410).
     // L2b Landing B: "due" depends on the clock, so the measurements history is
     // refreshed by the rollover (the prompt follows through its watch). The
     // exact statement, not the bare name: a comment or an unrelated mention must

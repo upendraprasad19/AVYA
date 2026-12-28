@@ -820,7 +820,7 @@ concepts:
         fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber, date]
         notes: Single-pass O(N) bucketing over last 7 days; zero-fills gaps.
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 139-146
+        line_range: 132-139
         method: weeklyReportDataProvider (cal+protein series)
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -2748,7 +2748,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 50-83
+        line_range: 37-76
         method: WeeklyReportDataNotifier.build
         semantic: historical-series
         fields_read: [date, weight_kg, total_calories, total_protein, is_saved_meal]
@@ -2758,18 +2758,17 @@ concepts:
           known weigh-in; calories/protein/workouts zero-filled.
           Skips saved-meal templates via is_saved_meal flag.
       - file: lib/features/profile/widgets/weekly_report_card.dart
-        line_range: 98-134
+        line_range: 84-130
         method: _content (sole consumer of series)
         semantic: display-only
         fields_read: [weight, calories, protein, workouts]
         notes: |
           ONE display surface. Renders 4-up sparkline grid; "no data
           yet" empty state when series.isEmpty.
-          No log tells the provider of itself. Two things ask it anew:
-          DayRolloverObserver at each day rollover (b1bfea) and this
-          widget, when its row is opened and when the screen comes back
-          with the row open (OI-267, ed1410;
-          test/profile/weekly_report_row_opens_test.dart).
+          The numbers of CALORIES and PROTEIN are avgCalories/avgProtein
+          of weekOnTargetProvider (the complete days of the window, as in
+          the weekly AI report), not of this series
+          (test/profile/weekly_report_row_opens_test.dart).
       - file: lib/core/services/badge_service.dart
         line_range: 176-179
         method: BadgeService weight-log counter
@@ -2795,8 +2794,9 @@ concepts:
     class_constraints: |
       Weight series is forward-filled from last known weigh-in.
       Calories/protein/workouts are zero-filled (genuinely no activity
-      = 0). Provider is not watched elsewhere — invalidate manually
-      after mutation if real-time refresh is needed.
+      = 0). Not watched elsewhere. The provider listens to the three
+      boxes it reads and works anew after any write (OI-267, ed1410);
+      DayRolloverObserver moves its window at midnight (b1bfea).
 
   - concept: day_rollover_provider_invalidation
     domain: rollover
@@ -2817,7 +2817,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 330-531
+        line_range: 330-529
         method: _doRolloverWithRef (self-contained)
         semantic: pass-through
         fields_read: [<provider invalidation only — no Hive read>]
@@ -3366,7 +3366,7 @@ concepts:
           Per-item items[] rows projected into nutrition_log_items in
           the same transaction as the parent nutrition_logs row.
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 139-146
+        line_range: 132-139
         method: weeklyReportDataProvider
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -7117,7 +7117,7 @@ concepts:
         semantic: flag-check
         fields_read: [is_saved_meal]
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 106-112
+        line_range: 99-105
         method: weeklyReportDataProvider (skip is_saved_meal)
         semantic: flag-check
         fields_read: [is_saved_meal]
@@ -7228,7 +7228,7 @@ concepts:
           getWeightHistory is deleted (its last caller). Behavioral test
           test/contracts/snapshot_weight_trend_test.dart.
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 79-96
+        line_range: 72-89
         method: WeeklyReportDataNotifier weight series
         semantic: historical-series
         fields_read: [date, weight_kg]

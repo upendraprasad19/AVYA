@@ -13,9 +13,8 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 ///   * `calories` / `protein` / `workouts` — 0 so the gap reads as a
 ///     valley, which matches the visual intent of "no activity".
 ///
-/// Pure Hive read — no network, no Supabase. Safe to rebuild on every
-/// profile screen rebuild; invalidate when the user logs a workout or
-/// meal if you want the sparkline to refresh without an app restart.
+/// Pure Hive read — no network, no Supabase. Worked out anew after any write to
+/// the three boxes it reads (OI-267), so no logger has to know of it.
 class WeeklyReportSeries {
   final List<double> weight;
   final List<double> calories;
@@ -28,18 +27,6 @@ class WeeklyReportSeries {
     required this.protein,
     required this.workouts,
   });
-
-  /// The mean of [series] ([calories] or [protein]) over the days of the
-  /// window with food logged; 0 when there is none.
-  double perLoggedDay(List<double> series) {
-    var sum = 0.0, days = 0;
-    for (var i = 0; i < series.length; i++) {
-      if (calories[i] <= 0 && protein[i] <= 0) continue;
-      sum += series[i];
-      days++;
-    }
-    return days == 0 ? 0 : sum / days;
-  }
 
   /// True when every series is effectively empty (no data at all for
   /// the window). Card renders a "no data yet" empty state in this case.
@@ -66,6 +53,12 @@ class WeeklyReportDataNotifier extends Notifier<WeeklyReportSeries> {
       );
     }
     final hive = HiveService.instance;
+    // The first write ends these; the next build, once somebody looks, starts
+    // them again. A restore of a thousand rows is one build, not a thousand.
+    for (final box in [hive.healthBox, hive.nutritionBox, hive.workoutBox]) {
+      final writes = box.watch().listen((_) => ref.invalidateSelf());
+      ref.onDispose(writes.cancel);
+    }
     final today = DateTime.now();
 
     // Generate 7 date strings (oldest → newest).

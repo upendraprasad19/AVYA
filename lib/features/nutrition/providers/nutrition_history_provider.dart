@@ -85,12 +85,16 @@ DayTarget? dayTargetFor(String day, List<TargetEntry> entries) {
 /// judged days). [judged] counts complete days that have a target (today and
 /// a partial day are never judged); [hasTarget] says whether any day of the
 /// window has one, so the card can tell "no target" from "nothing judged yet".
+/// [avgCalories] and [avgProtein] are over the [completeDays], as in the weekly
+/// AI report (`completeDayAverages`); null without one.
 typedef WeekOnTarget = ({
   int daysLogged,
   int completeDays,
   int onTarget,
   int judged,
   bool hasTarget,
+  double? avgCalories,
+  double? avgProtein,
 });
 
 WeekOnTarget weekOnTarget(NutritionHistoryInputs inputs, String todayKey) {
@@ -102,6 +106,8 @@ WeekOnTarget weekOnTarget(NutritionHistoryInputs inputs, String todayKey) {
       onTarget: 0,
       judged: 0,
       hasTarget: false,
+      avgCalories: null,
+      avgProtein: null,
     );
   }
   final fromDay = dayKeyOf(today.subtract(const Duration(days: 6)));
@@ -116,6 +122,8 @@ WeekOnTarget weekOnTarget(NutritionHistoryInputs inputs, String todayKey) {
     onTarget: judged.where((j) => j.status == DayStatus.onTarget).length,
     judged: judged.length,
     hasTarget: days.any((j) => j.target != null),
+    avgCalories: averageOf(days, NutritionMetric.calories, todayKey).avg,
+    avgProtein: averageOf(days, NutritionMetric.protein, todayKey).avg,
   );
 }
 

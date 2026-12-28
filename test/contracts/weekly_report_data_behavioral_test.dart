@@ -196,4 +196,45 @@ void main() {
               'in the workouts series');
     });
   });
+
+  // OI-267 (ed1410): the open tiles kept the numbers of their first reading.
+  test('every log reaches a series somebody is looking at, whoever wrote it', () async {
+    final hive = HiveService.instance;
+    final today = istDateStr(DateTime.now());
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    var builds = 0;
+    container.listen(weeklyReportDataProvider, (_, _) => builds++,
+        fireImmediately: true);
+    WeeklyReportSeries now() => container.read(weeklyReportDataProvider);
+    expect(now().isEmpty, isTrue);
+
+    await hive.nutritionBox.put('nlog_$today-1',
+        {'date': today, 'total_calories': 640, 'total_protein': 42});
+    await pumpEventQueue();
+    expect((now().calories.last, now().protein.last), (640, 42));
+
+    await hive.healthBox.put('weight_$today', {'date': today, 'weight_kg': 71.5});
+    await pumpEventQueue();
+    expect(now().weight.last, 71.5);
+
+    await hive.workoutBox.put('wlog_$today', {'date': today});
+    await pumpEventQueue();
+    expect(now().workouts.last, 1);
+
+    // A restore writes many rows at once: one build, not one a row.
+    builds = 0;
+    await hive.nutritionBox.putAll({
+      for (var i = 0; i < 50; i++)
+        'nlog_$today-r$i': {'date': today, 'total_calories': 10, 'total_protein': 1},
+    });
+    await pumpEventQueue();
+    expect(now().calories.last, 1140);
+    expect(builds, lessThan(3));
+
+    // A deleted meal leaves too.
+    await hive.nutritionBox.delete('nlog_$today-1');
+    await pumpEventQueue();
+    expect(now().calories.last, 500);
+  });
 }

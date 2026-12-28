@@ -1,28 +1,39 @@
 // The Weekly Report under Profile, REPORTS: a closed row; a tap opens the four
-// tiles and the way to the full report (the founder's word of 2026-12-28), read
-// anew each time (OI-267: no log tells the tiles' provider of itself).
+// tiles and the way to the full report (the founder's word of 2026-12-28). The
+// numbers of the food tiles are the averages of `weekOnTarget`. That the series
+// follows every log: test/contracts/weekly_report_data_behavioral_test.dart.
 @Timeout(Duration(minutes: 2))
 library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart'
+    show WeekOnTarget, weekOnTargetProvider;
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
 import 'package:icanbefitter/features/profile/widgets/weekly_report_card.dart';
 
-/// What the phone holds today; a test changes it as a logged meal would.
-double _today = 0;
 int _reads = 0;
+
+WeekOnTarget _week(int fullDays, double? kcal, double? protein) => (
+      daysLogged: fullDays + 1,
+      completeDays: fullDays,
+      onTarget: 0,
+      judged: 0,
+      hasTarget: false,
+      avgCalories: kcal,
+      avgProtein: protein,
+    );
 
 class _Series extends WeeklyReportDataNotifier {
   @override
   WeeklyReportSeries build() {
     _reads++;
-    return WeeklyReportSeries(
-      weight: const [80, 80, 80, 80, 80, 80, 80],
-      calories: [2100, 0, 0, 0, 0, 0, _today],
-      protein: const [140, 0, 0, 0, 0, 0, 0],
-      workouts: const [1, 0, 0, 0, 0, 0, 0],
+    return const WeeklyReportSeries(
+      weight: [80, 80, 80, 80, 80, 80, 80],
+      calories: [2100, 0, 0, 0, 0, 0, 300],
+      protein: [140, 0, 0, 0, 0, 0, 0],
+      workouts: [1, 0, 0, 0, 0, 0, 0],
     );
   }
 }
@@ -32,26 +43,23 @@ void main() {
 
   Future<void> show(WidgetTester tester,
       {bool isPro = true, int weeks = 3, bool hadFirst = true,
-      ValueNotifier<bool>? onScreen}) async {
-    _today = 0;
+      WeekOnTarget? week}) async {
     _reads = 0;
     taps.clear();
     await tester.pumpWidget(ProviderScope(
-      overrides: [weeklyReportDataProvider.overrideWith(_Series.new)],
+      overrides: [
+        weeklyReportDataProvider.overrideWith(_Series.new),
+        weekOnTargetProvider.overrideWith((ref) => week),
+      ],
       child: MaterialApp(
         home: Scaffold(
           body: SingleChildScrollView(
-            // As the app's tabs and covered routes do it.
-            child: ValueListenableBuilder(
-              valueListenable: onScreen ?? ValueNotifier(true),
-              builder: (_, on, child) => TickerMode(enabled: on, child: child!),
-              child: WeeklyReportCard(
-                isPro: isPro,
-                usageWeeks: weeks,
-                hasFirstReport: hadFirst,
-                onViewReport: () => taps.add('report'),
-                onUpgradeTap: () => taps.add('upgrade'),
-              ),
+            child: WeeklyReportCard(
+              isPro: isPro,
+              usageWeeks: weeks,
+              hasFirstReport: hadFirst,
+              onViewReport: () => taps.add('report'),
+              onUpgradeTap: () => taps.add('upgrade'),
             ),
           ),
         ),
@@ -87,69 +95,35 @@ void main() {
     expect(full, findsNothing);
   });
 
-  testWidgets('opened again it shows what was logged in between', (tester) async {
-    await show(tester);
-    await tapRow(tester);
-    // The mean of the days with food, not of seven and not today's.
-    expect(find.text('2100'), findsOneWidget);
-    expect(find.text('140'), findsOneWidget);
-    expect([find.text('KCAL PER DAY'), find.text('G PER DAY')], everyElement(findsOneWidget));
-    await tapRow(tester);
-    _today = 1850;
-    await tapRow(tester);
-    expect(find.text('1975'), findsOneWidget);
-    expect(find.text('70'), findsOneWidget, reason: 'a day with food and no protein counts');
-  });
-
-  testWidgets('left open for another tab, it is read anew on the way back',
+  testWidgets('the food tiles show the average of the full days and say how many',
       (tester) async {
-    final onScreen = ValueNotifier(true);
-    addTearDown(onScreen.dispose);
-    await show(tester, onScreen: onScreen);
+    await show(tester, week: _week(5, 1974.6, 93.4));
     await tapRow(tester);
-    expect(_reads, 1);
-    onScreen.value = false;
-    await tester.pump();
-    _today = 1850;
-    onScreen.value = true;
-    await tester.pump();
-    // Riverpod wakes a paused listener on a timer.
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump();
-    expect(_reads, 2);
     expect(find.text('1975'), findsOneWidget);
-    // Awake for good: a second trip reads anew too.
-    onScreen.value = false;
-    await tester.pump();
-    _today = 1900;
-    onScreen.value = true;
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pump();
-    expect(find.text('2000'), findsOneWidget);
+    expect(find.text('93'), findsOneWidget);
+    expect([find.text('KCAL PER DAY'), find.text('G PER DAY')],
+        everyElement(findsOneWidget));
+    expect(
+        find.text('Calories and protein: average of 5 full days. Today counts once it is over.'),
+        findsOneWidget);
+    expect(find.text('300'), findsNothing, reason: "not today's number");
 
-    // A closed row reads nothing on the way back.
+    await tester.pumpWidget(const SizedBox());
+    await show(tester, week: _week(1, 1800, 90));
     await tapRow(tester);
-    onScreen.value = false;
-    await tester.pump();
-    onScreen.value = true;
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 1));
-    expect(_reads, 3);
+    expect(find.textContaining('average of 1 full day.'), findsOneWidget);
   });
 
-  test('per day counts the days with food, whichever of the two was logged', () {
-    WeeklyReportSeries week(List<double> kcal, List<double> protein) =>
-        WeeklyReportSeries(
-            weight: const [0, 0, 0],
-            calories: kcal,
-            protein: protein,
-            workouts: const [0, 0, 0]);
-    final shake = week([0, 900, 0], [30, 60, 0]);
-    expect(shake.perLoggedDay(shake.protein), 45);
-    expect(shake.perLoggedDay(shake.calories), 450);
-    final none = week([0, 0, 0], [0, 0, 0]);
-    expect(none.perLoggedDay(none.calories), 0);
+  testWidgets('without a full day the food tiles show a dash and say what is missing',
+      (tester) async {
+    for (final week in [null, _week(0, null, null)]) {
+      await tester.pumpWidget(const SizedBox());
+      await show(tester, week: week);
+      await tapRow(tester);
+      expect(find.text('—'), findsNWidgets(2));
+      expect(find.textContaining('after your first full day'), findsOneWidget);
+      expect(find.text('80.0'), findsOneWidget, reason: 'the weight stands');
+    }
   });
 
   testWidgets('before the first week the row has nothing to open', (tester) async {
