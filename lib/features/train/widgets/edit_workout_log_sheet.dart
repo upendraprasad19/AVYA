@@ -78,7 +78,8 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
         WorkoutRepository.instance.getExerciseLogsForDate(widget.date);
     return logs
         .where((log) => log['id'] is String)
-        .map((log) => EditLogExerciseRow.fromLog(log['id'] as String, log))
+        .map((log) => EditLogExerciseRow.fromLog(log['id'] as String, log)
+          ..setsWhenRead = WorkoutReadService.aggregateSetCount(log))
         .toList();
   }
 
@@ -129,6 +130,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
           logKey: row.logId,
           updates: updates,
           source: WriteSource.editSheet,
+          setsWhenRead: row.setsWhenRead,
         );
         if (!result.success) {
           debugPrint(
@@ -140,6 +142,9 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
               raw: result.errorMessage);
         } else {
           savedCount++;
+          // The sheet may stay open for another row and save this one again.
+          row.setsWhenRead =
+              (updates['sets_completed'] as num?)?.toInt() ?? row.setsWhenRead;
         }
       }
     } finally {
@@ -868,6 +873,10 @@ class EditLogExerciseRow {
   final String exerciseName;
   final String loggingType;
   final bool hasPerSetData;
+
+  /// The sets the log had when the sheet read it ([WorkoutWriteService.editLog]
+  /// refuses when others came in since).
+  int? setsWhenRead;
 
   /// Whether the source row carried ANY set-count signal at all
   /// (`set_number`, `sets_completed`, or a per-set array).

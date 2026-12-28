@@ -25,20 +25,22 @@ cloud_table: workout_log_exercises
 cloud_columns: [set_number, reps, weight_kg, completed_at, deleted_at]
 contract_test_path: test/contracts/new_log_adds_to_the_clouds_writer_to_reader_test.dart
 ist_handling: []
-provider_invalidations: [restoreCompletedTickProvider]
+provider_invalidations: [workoutSurfaceProviders]
 telemetry_op_types:
   success: [exlog_cloud_sets_added]
   failure: [upsert_exercise_log]
-cross_account_guard: true  # ownerChangedSince after every read and every write
+cross_account_guard: true  # ownerChangedSince at the entry, after the reads and after the writes; nothing is awaited between that check and the puts
 forbidden_patterns_checked:
   - { pattern: "\\?\\? DateTime\\.now\\(\\)", absent: true }
   - { pattern: "Hive\\.box\\(", absent: true }
 proposed_fix: >-
   A log this device made carries cloud_unread. Before its first push the cloud's
   day is read and its sets are added. Until that worked it is not pushed. Deleting
-  or moving away a marked log queues no delete in the cloud.
+  or moving away a marked log queues no delete in the cloud. An edit made from an
+  older list of sets is refused (editLog setsWhenRead).
 regression_test_planned:
   - test/contracts/new_log_adds_to_the_clouds_writer_to_reader_test.dart
+  - test/features/train/edit_sheet_sets_came_in_test.dart
 related_bugs:
   - c7d18e  # the restore's half of the same loss; named this one as what stays
   - 4b5c38  # migration 155: the trigger that deletes the sets above the count
@@ -68,6 +70,6 @@ impact_analysis: >-
 Rule, what stays and what was rejected: `docs/plans/second-device.md`.
 
 ## Mutation proof (CLAUDE.md 4.4 rule 21)
-29 breaks in a copy of the tree, each applied and run against the 18 tests of this file: all red. The rule (5), the switch (1), the writer's mark, its carrying on and the queued deletes (6), the joining (7), the read, its deletes, its failure and its place (10). First runs left six green: four cases are tested now, the retry's name too, and one guard did nothing (the writer starts a push of its own) and is gone.
+42 breaks in a copy of the tree, each applied and run against the 23 tests of this file or the 3 of `edit_sheet_sets_came_in_test.dart`: all red. First runs left some green: the missing cases are tested now, and two guards that did nothing (a follow-up pass, a lock) are gone.
 
 Switched off, the same tests show the loss: `set_number` 1 is sent where the cloud holds two sets.

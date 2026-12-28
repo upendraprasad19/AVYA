@@ -148,11 +148,14 @@ List<Map<String, dynamic>>? cloudSetsToAdd(
   if (cloud == null) return const [];
   final writtenMs = _instant(cloud['completed_at']) ~/ 1000;
   if (lacksItsSets(cloud, setRows.length) &&
-      now.millisecondsSinceEpoch - writtenMs < Duration.millisecondsPerDay) {
+      (now.millisecondsSinceEpoch - writtenMs).abs() <
+          Duration.millisecondsPerDay) {
     return null;
   }
-  // A summary of one set needs no set row: it is that set.
-  final rows = setRows.isEmpty && _count(cloud) <= 1
+  // A summary of one set needs no set row: it is that set, if it says anything.
+  final says = ['weight_kg', 'reps', 'duration_seconds', 'distance_km']
+      .any((k) => ((cloud[k] as num?) ?? 0) > 0);
+  final rows = setRows.isEmpty && _count(cloud) <= 1 && says
       ? [
           {...cloud, 'duration_secs': cloud['duration_seconds']}
         ]
@@ -165,7 +168,9 @@ List<Map<String, dynamic>>? cloudSetsToAdd(
         if (((r['duration_secs'] as num?) ?? 0) > 0)
           'duration_sec': r['duration_secs'],
         if (r['distance_km'] != null) 'distance_km': r['distance_km'],
-        'logged_at_ms': writtenMs,
+        // Well before the write, or `logExercise` takes an equal set logged here
+        // within the minute for a double tap.
+        'logged_at_ms': writtenMs - 2 * Duration.millisecondsPerMinute,
       }
   ];
 }

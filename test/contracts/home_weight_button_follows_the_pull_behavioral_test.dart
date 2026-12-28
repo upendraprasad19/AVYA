@@ -37,5 +37,9 @@ void main() {
     expect(seen, [false, true, false]);
     sub.close();
     c.dispose();
+    // The listener goes with the provider: a late write reaches nobody.
+    await HiveService.instance.healthBox.put('weight_$today', {'weight_kg': 75});
+    await pumpEventQueue();
+    expect(seen, hasLength(3));
   });
 }

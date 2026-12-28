@@ -329,6 +329,7 @@ extension SyncServiceWorkout on SyncService {
   /// sets are added to the log. A log whose day could not be read, or whose sets
   /// are still on their way, keeps the mark and waits for the next pass.
   Future<void> _addCloudSetsToNewLogs(String userId) async {
+    if (ownerChangedSince(userId)) return;
     final box = _hive.workoutBox;
     final byDay = <String, Map<String, String>>{};
     for (final e in WorkoutReadService.keyedExlogRows(box)) {
@@ -344,20 +345,21 @@ extension SyncServiceWorkout on SyncService {
         var summaries = const <dynamic>[];
         var setRows = const <dynamic>[];
         if (enabled) {
+          // The sets FIRST: one that another device adds between the two reads
+          // is then missing under a larger count, which waits, instead of being
+          // overwritten.
+          setRows = await _supabase.client
+              .from('workout_log_sets')
+              .select()
+              .eq('user_id', userId)
+              .eq('workout_log_id', logId)
+              .limit(1000);
           summaries = await _supabase.client
               .from('workout_log_exercises')
               .select()
               .eq('user_id', userId)
               .eq('workout_log_id', logId)
               .limit(1000);
-          setRows = summaries.isEmpty
-              ? const []
-              : await _supabase.client
-                  .from('workout_log_sets')
-                  .select()
-                  .eq('user_id', userId)
-                  .eq('workout_log_id', logId)
-                  .limit(1000);
           if (ownerChangedSince(userId)) return;
         }
         // A delete the cloud has not got yet: what it is about is gone.
@@ -369,6 +371,7 @@ extension SyncServiceWorkout on SyncService {
         final live = {
           for (final s in selectLiveSummaries(summaries)) s['exercise_id']: s,
         };
+        final writes = <Future<bool>>[];
         for (final MapEntry(:key, value: name) in names.entries) {
           var cloud = live[name];
           final written = DateTime.tryParse('${cloud?['completed_at']}');
@@ -386,12 +389,13 @@ extension SyncServiceWorkout on SyncService {
                     Map<String, dynamic>.from(r),
               ],
               now: DateTime.now());
-          if (sets != null &&
-              await WorkoutWriteService.instance.addCloudSets(key, sets)) {
-            added++;
+          // Not awaited one by one: the account was checked above.
+          if (sets != null) {
+            writes.add(WorkoutWriteService.instance.addCloudSets(key, sets));
           }
-          if (ownerChangedSince(userId)) return;
         }
+        added += (await Future.wait(writes)).where((came) => came).length;
+        if (ownerChangedSince(userId)) return;
       } catch (e, st) {
         debugPrint('[SyncService._addCloudSetsToNewLogs] $day: $e');
         unawaited(ErrorTelemetry.recordNonFatal(e, st,
@@ -405,8 +409,7 @@ extension SyncServiceWorkout on SyncService {
     if (added > 0) {
       unawaited(ErrorTelemetry.logEvent('exlog_cloud_sets_added',
           message: 'logs=$added'));
-      // The screens show the log with the sets that came in.
-      bumpRestoreCompleted();
+      WorkoutWriteService.onCloudSetsAdded?.call();
     }
   }
 
@@ -672,7 +675,7 @@ extension SyncServiceWorkout on SyncService {
     var loopDone = false;
     try {
     await _drainPendingExlogDeletes(userId);
-    if (!t.restoreActive) await _addCloudSetsToNewLogs(userId);
+    await _addCloudSetsToNewLogs(userId);
     if (ownerChangedSince(userId)) return;
 
     final workoutBox = _hive.workoutBox;
@@ -758,8 +761,13 @@ extension SyncServiceWorkout on SyncService {
       if (!workoutBox.containsKey(key)) continue;
       final log = snapshot[key]!;
       // OI-393: not pushed before the cloud's day was read. A log made since
-      // that read has a push of its own coming (its writer started it).
-      if (log[kExlogCloudUnread] == true) continue;
+      // that read has a push of its own coming (its writer started it). The pass
+      // did not send everything: a sign-out has to say so, and the next flush
+      // tries again.
+      if (log[kExlogCloudUnread] == true) {
+        _passGaps++;
+        continue;
+      }
 
       var attempted = false;
       try {

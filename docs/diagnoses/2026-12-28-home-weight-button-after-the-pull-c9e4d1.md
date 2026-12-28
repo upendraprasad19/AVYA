@@ -61,4 +61,4 @@ impact_analysis: >-
 `docs/plans/second-device.md`, section 3.
 
 ## Mutation proof (CLAUDE.md 4.4 rule 21)
-1 break in a copy of the tree (the provider no longer re-reads on a write to its key): red.
+2 breaks in a copy of the tree (the provider no longer re-reads on a write to its key; the listener stays when the provider goes): both red.

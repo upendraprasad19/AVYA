@@ -8,9 +8,12 @@ library;
 // sets. Real writer, real push, the stub server. The stub has no trigger: the
 // tests read the `set_number` of every summary sent, above which it deletes.
 
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/pending_exlog_deletes.dart';
 import 'package:icanbefitter/core/services/sync/exlog_push_tracker.dart';
 import 'package:icanbefitter/core/services/sync/exlog_restore_rules.dart';
@@ -79,6 +82,8 @@ void main() {
   });
   tearDown(() async {
     ErrorTelemetry.debugOnLogEventForTests = null;
+    WorkoutWriteService.onCloudSetsAdded = null;
+    HiveUserSession.debugCurrentUidResolverForTests = () => kTestUserId;
     await h.tearDown();
   });
 
@@ -182,6 +187,10 @@ void main() {
     await log(50, 12);
     await settle();
     expect(sentCounts(), isEmpty);
+    expect(await SyncService.instance.flushForSignOut(), isFalse, reason: 'the sign-out says that a log is unsent');
+    SyncService.instance.stayedSignedIn();
+    expect(SyncService.instance.hasUnsentPushes, isTrue);
+    await settle();
     h.server.clear();
     await SyncService.instance.pushExerciseLogsForSyncDomain();
     await ExlogPushState.debugAwaitExlogFollowUpsIfCreated(timeout: const Duration(seconds: 10));
@@ -231,7 +240,9 @@ void main() {
         (r) => r.method == 'PATCH' ? {'message': 'no', 'code': 'XX000'} : null;
     await WorkoutWriteService.instance.deleteLog(logKey: key, source: WriteSource.editSheet);
     expect(PendingExlogDeletes.read(), isNotEmpty);
-    cloud([(50, 12)]);
+    // Written in the very millisecond of the delete: the drain takes it, too.
+    final at = PendingExlogDeletes.read().single['deleted_at_ms'] as int;
+    cloud([(50, 12)], at: DateTime.fromMillisecondsSinceEpoch(at, isUtc: true).toIso8601String());
     await log(40, 15);
     await settle();
     expect(held(), [(40, 15)]);
@@ -306,12 +317,13 @@ void main() {
     ErrorTelemetry.debugOnLogEventForTests = (op, {message}) {
       if (op == 'exlog_cloud_sets_added') said.add('$message');
     };
-    final ticks = SyncService.instance.restoreCompletedTick.value;
+    var told = 0;
+    WorkoutWriteService.onCloudSetsAdded = () => told++;
     await settle();
     expect(held(), [(60, 10), (65, 8), (50, 12)]);
     expect(held(WorkoutWriteService.exlogKey(_date, 'Barbell Curl')), [(20, 15), (22.5, 12)]);
     expect(h.server.requests.where((r) => r.method == 'GET' && r.table == _wls), hasLength(1));
-    expect(SyncService.instance.restoreCompletedTick.value, greaterThan(ticks), reason: 'the screens are told');
+    expect(told, 1, reason: 'the screens are told, once');
     expect(said, ['logs=2']);
   });
 
@@ -364,7 +376,88 @@ void main() {
     await log(50, 12);
     await settle();
     expect(sentCounts().toSet(), {1});
+    // A log marked before the switch was set is pushed too.
+    await box().put(key, {...row(), 'cloud_unread': true, 'updated_at_ms': 1});
+    await settle();
     expect(row().containsKey('cloud_unread'), isFalse);
+    h.server.clear();
+    await log(50, 12, name: 'Barbell Curl');
+    final curl = WorkoutWriteService.exlogKey(_date, 'Barbell Curl');
+    expect(row(curl).containsKey('cloud_unread'), isFalse);
+    await WorkoutWriteService.instance.deleteLog(logKey: curl, source: WriteSource.editSheet);
+    expect(PendingExlogDeletes.read(), hasLength(1), reason: 'the queue as before');
+    await WorkoutWriteService.instance.moveExerciseLogs(fromDate: _day, toDate: '2026-09-04');
+    expect(row(WorkoutWriteService.exlogKey(DateTime.utc(2026, 9, 4), _name)).containsKey('cloud_unread'), isFalse);
+  });
+
+  test('a set the other device adds between the two reads is waited for', () async {
+    cloud([(60, 10), (65, 8)]);
+    h.server.readReplies[_wle] = const StubReadReply(500, {'message': 'down'});
+    await log(50, 12);
+    await settle();
+    h.server.readReplies.clear();
+    final hold = h.server.hold(_wls, method: 'GET');
+    final pass = SyncService.instance.pushExerciseLogsForSyncDomain();
+    await hold.arrived; // two sets were read
+    final now = DateTime.now().toUtc().toIso8601String();
+    cloud([(60, 10), (65, 8), (70, 6)], at: now);
+    hold.release();
+    await pass;
+    expect(held(), [(50, 12)]);
+    await settle();
+    expect(held(), [(60, 10), (65, 8), (70, 6), (50, 12)]);
+    expect(sentCounts().toSet(), {4});
+  });
+
+  test('another account signs in while the day is read: nothing is written', () async {
+    cloud([(60, 10)]);
+    h.server.readReplies[_wle] = const StubReadReply(500, {'message': 'down'});
+    await log(50, 12);
+    await settle();
+    h.server.readReplies.clear();
+    final hold = h.server.hold(_wle, method: 'GET');
+    final pass = SyncService.instance.pushExerciseLogsForSyncDomain();
+    await hold.arrived;
+    HiveUserSession.debugCurrentUidResolverForTests = () => '00000000-0000-4000-8000-00000000beef';
+    hold.release();
+    await pass;
+    expect(held(), [(50, 12)]);
+    expect(row()['cloud_unread'], isTrue);
+  });
+
+  test('a move never shows the log on both days', () async {
+    await log(50, 12);
+    final to = WorkoutWriteService.exlogKey(DateTime.utc(2026, 9, 4), _name);
+    final both = <bool>[];
+    final sub = box().watch(key: to).listen((_) => both.add(box().containsKey(key)));
+    await WorkoutWriteService.instance.moveExerciseLogs(fromDate: _day, toDate: '2026-09-04');
+    await pumpEventQueue();
+    await sub.cancel();
+    expect(both, isNotEmpty);
+    expect(both, everyElement(isFalse));
+  });
+
+  test('an edit of a list read before the sets came in is refused', () async {
+    cloud([(60, 10), (65, 8)]);
+    await log(50, 12);
+    await settle();
+    final r = await WorkoutWriteService.instance.editLog(
+        logKey: key,
+        source: WriteSource.editSheet,
+        setsWhenRead: 1,
+        updates: {
+          'sets_detail': [
+            {'set_number': 1, 'weight_kg': 52.5, 'reps': 11},
+          ],
+        });
+    expect((r.success, r.code), (false, 'sets_changed'));
+    expect(held(), [(60, 10), (65, 8), (50, 12)]);
+  });
+
+  test('the app tells the workout screens, and takes the callback back (source)', () {
+    final app = File('lib/app.dart').readAsStringSync();
+    expect(app, contains("invalidateWorkoutSurfaces(ref.invalidate, source: 'cloud_sets');"));
+    expect(app, contains('WorkoutWriteService.onCloudSetsAdded = null;'));
   });
 
   test('cloudSetsToAdd: the rule by itself', () {
@@ -374,7 +467,11 @@ void main() {
     expect(cloudSetsToAdd(s, _sets([(60, 10)]), now: now), isNull, reason: 'one set is still to come');
     final all = cloudSetsToAdd(s, _sets([(65, 8), (60, 10), (99, 1)]), now: now)!;
     expect(all.length, 2, reason: 'the summary says two');
-    expect(all.first['logged_at_ms'], DateTime.utc(2026, 9, 2, 5).millisecondsSinceEpoch,
-        reason: 'the time of the cloud, or an equal set logged now counts as a double');
+    expect(all.first['logged_at_ms'], lessThan(DateTime.utc(2026, 9, 2, 5).millisecondsSinceEpoch - 60000),
+        reason: 'or an equal set logged here within the minute counts as a double tap');
+    expect(cloudSetsToAdd({...s, 'completed_at': '2026-09-20T05:00:00Z'}, const [], now: now), isEmpty,
+        reason: 'a clock far ahead is not waited for');
+    final nothing = {...s, 'set_number': 0, 'reps': null, 'weight_kg': null};
+    expect(cloudSetsToAdd(nothing, const [], now: now), isEmpty, reason: 'no made-up set of 0 x 0');
   });
 }
