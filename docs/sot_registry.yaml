@@ -24344,7 +24344,7 @@ concepts:
         line_range: 1-9999
         method: isOwnWeightAsSet (b3c95e)
         semantic: which-call-is-no-set
-        notes: Asked by runToolLoop; a body weight the user named is no logSet, the model is sent to the log_weight tag.
+        notes: Asked by runToolLoop; a body weight the user named is no logSet, the model is sent to the log_weight tag. Test: supabase/functions/_shared/own_weight_test.ts.
     regression_test: test/contracts/coach_write_claim_wiring_test.dart
 
   - concept: coach_meal_ask_forced_tool

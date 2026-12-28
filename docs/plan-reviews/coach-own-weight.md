@@ -22,9 +22,22 @@ The version they read put a note behind every refused single set with a weight.
 | Finding | Answer |
 |---|---|
 | P1, and P2 of the code review: "deadlifted 140 today" gets the way to a body weight; the app takes 20 to 300 kg | The design is another one: the user's own words and their number decide (plan, section 2). The set tool is as it was. |
-| P2: a repetition made up to get past the refusal logs the 75 kg as a lift | One repetition counts as none when the number is what they weigh. |
+| P2: a repetition made up to get past the refusal logs the 75 kg as a lift | Repetitions nobody named do not make a lift of what they weigh. |
 | P2: a line in the tool's description would prevent the call | Not taken: a description is read in every message and does not hold (this batch's lesson); the code sees the case. |
 | P2: the live check is thin and nobody reads it | Two messages, one of them the lift; the next change of the coach takes them into its plan. Few on purpose. |
-| P2, P3: breaks that stay green | That code is gone; 57 breaks of the new one, each red. |
+| P2, P3: breaks that stay green | That code is gone; 110 breaks of the new one, each red. |
 | P3: the note names the tag in other words than the prompt | `ICBF_LOG`, as in the prompt. |
 | P3: documents | The bound of 20 to 300 kg, the unknown name of the exercise, the register, what blocks OI-781: said. |
+
+## Round 2 (2b9d1dc56, all checks of GitHub green): needs-changes, 3 P2, 5 P3; the code review's second look at the same head: converged, 3 P3
+
+| Finding | Answer |
+|---|---|
+| P2: a walk or a hold with the body weight in it is stopped and lost | A call with a duration or a distance is never stopped. |
+| P2: "my weight is 60 on lat pulldown" is the load | Nothing is stopped when the message tells of a set or names the exercise; after "my weight" one word of it is enough. |
+| P2: a second try with 5 repetitions is queued as a lift | Stopped when their weight is the only number of the message and no word of the exercise is in it. |
+| P3: pounds and stones are seen | Not any more. |
+| P3 (both seats): breaks that stay green | Each has a test; 110 breaks, each red. |
+| P3: the live check | Two messages as before (few on purpose); the stored arguments are read, and what the plan says if the weight in them is 0. |
+| P3: "earlier 90, now 75", "two months back" | Neither is seen; the plan lists what is not. |
+| P3 (both seats): register, counts, the diagnosis's concept, the kept status | Corrected. |
