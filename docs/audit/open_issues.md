@@ -5488,6 +5488,7 @@ To plan (full diagnose template, recurrence class): keep `durationSec` for `card
 - **Verified**: never
 - **Identified**: 2026-10-22 · filed via mint_oi.sh from branch `cardio-duration-distance`
 - **Notes**: Split out of OI-389 Batch 1a under §4.12.1 (plan rev 6). Today `logExercise` rebuilds the entry from the merged sets, so a restore-shaped row's top-level aggregates reset; the move merge's mixed shape (restore-shaped side with km beside a per-set side with km) loses the restore-shaped side's km; restored per-set entries get `logged_at_ms = now` on first rewrite. 0 live restore-shaped rows (2026-10-22).
+- **Update 2026-12-28** (`c7d18e`, OI-782): the restore no longer stores a row of several sets without them, so a new restore-shaped row has one set at most. What is left weighs more than a reset of totals: since migration 155 the server deletes the sets above the pushed `set_number`. A device that does not hold today's log of an exercise yet (failed restore, or another device wrote it a moment ago) and logs one more set of it sends 1, and the sets in the cloud are gone. A fix has to read the cloud's row before the first push of such a log, or to add sets on the server.
 
 ## OI-394 — Exlog type heal is dead on disk rows: fix the cast in _healMismatchedExerciseLogs behind kill switch disable_exlog_type_heal, with aggregate recompute, sets_detail, updated_at_ms
 

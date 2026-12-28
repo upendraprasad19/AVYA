@@ -4,7 +4,8 @@ library;
 // OI-782 (docs/plans/lost-sets.md, diagnose c7d18e). On 2026-12-12 a restore
 // brought the summaries of the workouts without their sets. The migrator that
 // runs right after it made ONE set out of each total ("70 kg x 20"), the next
-// push sent that as the truth, and the server deleted the real sets.
+// push sent that as the truth, and the server deleted the real sets. A log is
+// restored with all its sets now, or not at all.
 // restore -> ExlogKeyMigrator -> push, on the real SyncService.
 
 import 'package:flutter_test/flutter_test.dart';
@@ -22,7 +23,6 @@ import '../sync/sync_domain_skip_harness.dart';
 
 const _day = '2026-09-01';
 const _lift = 'Lat Pulldown';
-const _cloudId = '0a1b2c3d-0000-5000-8000-000000000abc';
 const _down = StubReadReply(500, {'message': 'stub', 'code': 'XX000'});
 
 Map<String, dynamic> _summary({int sets = 3, int reps = 20, num kg = 70}) => {
@@ -66,6 +66,7 @@ void main() {
   });
   tearDown(() async {
     ErrorTelemetry.debugOnRecordNonFatalForTests = null;
+    ErrorTelemetry.debugOnLogEventForTests = null;
     await h.tearDown();
   });
 
@@ -96,16 +97,22 @@ void main() {
       ];
   int setWrites() => h.server.writesTo('workout_log_sets').length;
 
-  /// What an older build left: the row with one set made out of the totals.
-  Future<void> collapse() async {
-    final config = HiveService.instance.configBox;
-    await config.put('disable_exlog_keep_sets', true);
-    cloud(sets: []);
-    await restore();
-    await ExlogKeyMigrator.runIfNeeded();
-    await config.delete('disable_exlog_keep_sets');
-    expect(reps(), [20], reason: 'precondition: one set of all the reps');
-  }
+  Map<String, dynamic> other([String name = 'Face Pull', int hour = 9]) => {
+        ..._summary(sets: 1, reps: 5, kg: 40),
+        'id': '00000000-0000-4000-8000-00000000300$hour',
+        'exercise_id': name,
+        'exercise_name': name,
+        'completed_at': '${_day}T0$hour:00:00+00:00',
+      };
+  bool has(String name) => HiveService.instance.workoutBox
+      .containsKey(WorkoutWriteService.exlogKey(DateTime.parse(_day), name));
+
+  late List<String> failed;
+  setUp(() {
+    failed = [];
+    ErrorTelemetry.debugOnRecordNonFatalForTests =
+        (e, st, {required reason, extra}) => failed.add(reason);
+  });
 
   for (final (what, arrange) in [
     ('the read of the sets fails',
@@ -113,189 +120,131 @@ void main() {
     ('the read of the sets comes back empty',
         () => h.server.pagedTables['workout_log_sets'] = []),
   ]) {
-    test('$what: the totals stay totals and no single set is sent', () async {
+    test('$what: nothing is stored or sent, it counts as failed, and the next '
+        'restore brings the log whole', () async {
       cloud();
       arrange();
       await restore();
+      expect(has(_lift), isFalse);
+      expect(failed, contains('restore_exercise_logs'));
       await ExlogKeyMigrator.runIfNeeded();
-      expect(row().containsKey('sets'), isFalse);
-      expect(row()['set_number'], 3);
-      expect(row()['reps_completed'], 20);
-
-      // Even when it is pushed (a changed row), it says what it is.
-      await HiveService.instance.workoutBox
-          .put(key, {...row(), 'has_warmup_sets': true});
       h.server.clear();
       await push();
-      expect(counts(), [3]);
+      expect(counts(), isEmpty);
+      expect(setWrites(), 0);
+
+      h.server.readReplies.remove('workout_log_sets');
+      cloud();
+      failed.clear();
+      await restore();
+      expect(failed, isEmpty);
+      expect(reps(), [8, 6, 6]);
+      await push();
+      expect(counts(), isEmpty);
       expect(setWrites(), 0);
     });
   }
 
-  test('the next restore puts the sets back, and nothing is sent', () async {
-    cloud();
-    h.server.readReplies['workout_log_sets'] = _down;
-    await restore();
-    await ExlogKeyMigrator.runIfNeeded();
-    h.server.readReplies.remove('workout_log_sets');
+  test('sets of one log missing: only that one waits, and it is reported',
+      () async {
+    final said = <String>[];
+    ErrorTelemetry.debugOnLogEventForTests = (op, {message}) {
+      if (op == 'exlog_left_without_sets') said.add('$message');
+    };
+    cloud(sets: [8, 6]); // the third did not come
+    // One restored before it and one after.
+    final logs = h.server.pagedTables['workout_log_exercises']!;
+    h.server.pagedTables['workout_log_exercises'] = [
+      other('Curl', 8),
+      ...logs,
+      other(),
+    ];
     h.server.clear();
     await restore();
-    expect(reps(), [8, 6, 6]);
+    expect(has(_lift), isFalse);
+    expect((has('Curl'), has('Face Pull')), (true, true));
+    expect(failed, isEmpty);
+    expect(said, ['logs=1']);
+    await ExlogKeyMigrator.runIfNeeded();
     await push();
-    expect(counts(), isEmpty);
-    expect(setWrites(), 0);
-  });
-
-  test('a row an older build made one set of gets its sets back', () async {
-    await collapse();
+    expect(
+      [
+        for (final w in h.server.writesTo('workout_log_exercises'))
+          if ('${w.body}'.contains(_lift)) w,
+      ],
+      isEmpty,
+      reason: 'the server would delete the set that did not come',
+    );
     cloud();
     await restore();
     expect(reps(), [8, 6, 6]);
-    expect(row()['set_number'], 3);
+    expect(said, ['logs=1']);
   });
 
-  test('sets that came only in part replace nothing', () async {
-    await collapse();
-    cloud(sets: [8, 6]);
+  test('a log of one set needs none to come, and an account without a log of '
+      'several sets has no failure', () async {
+    h.server.pagedTables['workout_log_exercises'] = [other()];
+    h.server.pagedTables['workout_log_sets'] = [];
     await restore();
-    expect(reps(), [20]);
+    expect(has('Face Pull'), isTrue);
+    expect(failed, isEmpty);
   });
 
-  test('what the user changed or logged here wins', () async {
-    final box = HiveService.instance.workoutBox;
-    await collapse();
-    cloud();
-    final collapsed = Map<String, dynamic>.from(row());
-    for (final mine in [
-      {...collapsed, 'reps_completed': 12},
-      {...collapsed, 'weight_kg': 72.5},
-      {...collapsed, 'workout_log_id': 'wlog_$_day'},
-      {...collapsed, 'set_number': 2}..remove('sets'),
-      {
-        ...collapsed,
-        'sets': [
-          {'weight_kg': 70.0, 'reps': 20, 'set_number': 1},
-        ],
-      },
-      {
-        ...collapsed,
-        'sets': [
-          {'weight_kg': 70.0, 'reps': 10},
-          {'weight_kg': 70.0, 'reps': 10},
-        ],
-      },
-    ]) {
-      await box.put(key, mine);
+  test('a deleted log of several sets is no failure', () async {
+    h.server.pagedTables['workout_log_exercises'] = [
+      {..._summary(), 'deleted_at': '${_day}T11:00:00+00:00'},
+    ];
+    h.server.pagedTables['workout_log_sets'] = [];
+    for (final older in [false, true]) {
+      await HiveService.instance.configBox
+          .put('disable_exlog_restore_dedupe', older);
       await restore();
-      expect(row(), mine);
+      expect(failed, isEmpty);
+      expect(has(_lift), isFalse);
     }
   });
 
-  test('a log of one set is left alone, however often it is restored',
+  test('a log of this device is not touched when its sets do not come',
       () async {
-    final box = HiveService.instance.workoutBox;
-    h.server.pagedTables['workout_log_exercises'] = [_summary(sets: 1)];
-    h.server.pagedTables['workout_log_sets'] = _sets([20]);
+    cloud();
     await restore();
-    final mine = {
-      ...row(),
-      'sets': [
-        {'weight_kg': 70.0, 'reps': 20, 'logged_at_ms': 1},
-      ],
-    };
-    await box.put(key, mine);
+    final before = Map<String, dynamic>.from(row());
+    cloud(sets: [8]);
     await restore();
-    expect(row(), mine);
-  });
-
-  test('under an old key: moved to its own key, unchanged', () async {
-    final box = HiveService.instance.workoutBox;
-    cloud(sets: []);
-    await restore();
-    final whole = Map<String, dynamic>.from(row());
-    await box.delete(key);
-    await box.put('exlog_${_day}_999999', whole);
-    await ExlogKeyMigrator.runIfNeeded();
-    expect(box.containsKey('exlog_${_day}_999999'), isFalse);
-    expect(row(), whole);
-  });
-
-  test('beside another row of the same lift: both are left as they are',
-      () async {
-    final box = HiveService.instance.workoutBox;
-    cloud(sets: []);
-    await restore();
-    // The other row is the older one, so it comes first in its group.
-    final whole = {...row(), 'updated_at_ms': 5};
-    await box.put(key, whole);
-    final other = {
-      ...whole,
-      'updated_at_ms': 1,
-      'sets': [
-        {'weight_kg': 60.0, 'reps': 5},
-      ],
-      'set_number': 1,
-      'reps_completed': 5,
-    };
-    await box.put('exlog_${_day}_999999', other);
-    await ExlogKeyMigrator.runIfNeeded();
-    expect(row(), whole);
-    expect(row('exlog_${_day}_999999'), other);
+    expect(row(), before);
   });
 
   test('switched off: one set made out of the totals, as before', () async {
     await HiveService.instance.configBox.put('disable_exlog_keep_sets', true);
-    cloud(sets: []);
-    await restore();
-    await ExlogKeyMigrator.runIfNeeded();
-    expect(reps(), [20]);
-    h.server.clear();
-    await push();
-    expect(counts(), [1], reason: 'the loss of 2026-12-12');
-    cloud();
-    await restore();
-    expect(reps(), [20], reason: 'and it stays');
-  });
-
-  test('a restored row without its sets, and what is none', () {
-    final r = {'workout_log_id': _cloudId, 'set_number': 3};
-    expect(isRestoredWithoutItsSets(r), isTrue);
-    expect(isRestoredWithoutItsSets({...r, 'sets': []}), isTrue);
-    for (final no in [
-      {...r, 'set_number': 1},
-      {...r, 'workout_log_id': 'wlog_$_day'},
-      {...r, 'workout_log_id': ''},
-      {...r, 'workout_log_id': 'x$_cloudId'},
-      {...r, 'workout_log_id': '${_cloudId}0'},
-      {'set_number': 3},
-      {...r, 'sets': [{}]},
-      {...r, 'sets_detail': [{}]},
+    final said = <String>[];
+    ErrorTelemetry.debugOnLogEventForTests = (op, {message}) => said.add(op);
+    for (final arrange in [
+      () => h.server.pagedTables['workout_log_sets'] = [],
+      () => h.server.readReplies['workout_log_sets'] = _down,
     ]) {
-      expect(isRestoredWithoutItsSets(no), isFalse, reason: '$no');
+      await HiveService.instance.workoutBox.clear();
+      await HiveService.instance.configBox.delete('exlog_key_migration_v8');
+      cloud();
+      arrange();
+      failed.clear();
+      await restore();
+      expect(failed, isNot(contains('restore_exercise_logs')));
+      await ExlogKeyMigrator.runIfNeeded();
+      expect(reps(), [20]);
+      h.server.clear();
+      await push();
+      expect(counts(), [1], reason: 'the loss of 2026-12-12');
     }
+    expect(said, isNot(contains('exlog_left_without_sets')));
   });
 
-  test('a timed lift: the made-up set held no seconds, a real one does', () {
-    final cloudRow = {
-      'workout_log_id': _cloudId,
-      'set_number': 2,
-      'reps': 0,
-      'weight_kg': null,
-    };
-    Map local(Map set) => {
-          'workout_log_id': _cloudId,
-          'set_number': 1,
-          'reps_completed': 0,
-          'weight_kg': 0.0,
-          'sets': [
-            {'weight_kg': 0.0, 'reps': 0, ...set},
-          ],
-        };
-    bool back(Map set) => cloudHasItsSets(
-        local: local(set), cloud: cloudRow, restoredSets: const [{}, {}]);
-    expect(back(const {}), isTrue);
-    expect(back(const {'duration_sec': 40}), isFalse);
-    expect(back(const {'duration_seconds': 40}), isFalse);
-    expect(back(const {'distance_km': 1.2}), isFalse);
+  test('which summaries lack their sets', () {
+    for (final (count, came, want) in [
+      (3, 0, true), (3, 2, true), (3, 3, false), (3, 4, false), //
+      (2, 1, true), (1, 0, false), (0, 0, false), (null, 0, false),
+    ]) {
+      expect(lacksItsSets({'set_number': count}, came), want,
+          reason: '$came of $count');
+    }
   });
 }

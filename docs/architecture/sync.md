@@ -452,8 +452,7 @@ opt-out kill switch (live by default; the OI that deletes them follows the runti
    push sends `completed_at = max(resolved, updated_at_ms)` and `completed_at` is part of the
    fingerprint, so the old unconditional rewrite (`updated_at_ms = now`) made every restored row
    look edited. A single canonical-keyed row whose recomputed aggregates already equal the stored
-   row (`SyncFingerprint.canonicalJson`) is skipped; `PendingExlogDeletes.cancelFor` still runs. A
-   restored row with several sets that came without them is only moved to its key (OI-782). Other rows
+   row (`SyncFingerprint.canonicalJson`) is skipped; `PendingExlogDeletes.cancelFor` still runs. Rows
    with no `sets`, with differing aggregates or under a rogue key are rewritten as before; a
    comparison that throws (NaN / Infinity) falls back to the rewrite and reports once as
    `sync_exlog_migrator_compare`. The kill switch only matters before a device's first migrator run:

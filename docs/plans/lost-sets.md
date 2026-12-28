@@ -8,25 +8,30 @@ A tester's web app, 2026-12-12. The database answered slowly (many timeouts of 1
 **Not known:** why the set rows did not come. A failed read is reported (`restore_exercise_log_sets_fetch`) and no such report exists; the report may have been lost when the page was loaded again at 19:18, or the read came back empty. So the fix does not depend on the reason.
 
 ## 2. The rule
-A log the restore wrote that says it has several sets and holds none is **totals, not a set**. Nobody makes a set out of it, and the next restore that has the sets puts them in.
+**A log is restored with all its sets, or not at all.**
 
-- `isRestoredWithoutItsSets(row)` (`sync/exlog_restore_rules.dart`): `set_number` > 1, neither `sets` nor `sets_detail`, and a `workout_log_id` that is the cloud's UUID (one logged on the device carries `wlog_<date>`; old rows with one row per set, where `set_number` is the set's ordinal, are therefore not meant).
-- **Migrator:** such a row is moved to its key if it has an old one, otherwise untouched, without a new time stamp. Beside another row of the same exercise and day the whole group stays as it is. Everything else is migrated as before, a summary of ONE set too.
-- **Push:** no change. For a row without sets it already sends the row's own `set_number` and no set rows, so the server deletes nothing.
-- **Restore:** local still wins, with one exception, `cloudHasItsSets(local, cloud, restoredSets)`: the local row is the same log (same `workout_log_id`, reps, top weight), all sets of the summary came, and the local one either has none or has the one set an older build made out of the totals (no number of its own, no seconds, no distance). Then the cloud's row is written over it and its fingerprint recorded, as for a row that was absent.
-- One event, `exlog_restored_without_sets`, from both places (how many came without, how many got them back): the next time the reason can be found.
-- **Switch** `configBox['disable_exlog_keep_sets']`: both paths as before (CLAUDE.md 4.6). On by default: before the launch every account is a testing account, and the old path destroys data.
+- **None of the sets came** (the read failed, or it came back empty while a summary says more than one set): the restore of the exercise logs fails as a part, `restore_exercise_logs`, as it does when the summaries cannot be read. Nothing is stored; the parts that hang on "the user's own logs are back" stay closed.
+- **Some logs lack sets** (`lacksItsSets`: the summary's `set_number` is above 1 and fewer set rows came): those logs are left out, the others are stored. One event says how many, `exlog_left_without_sets`. No failure: another device may just be sending them (it sends the summary first), and a summary whose sets never come must not make every restore fail.
+- The next restore brings what is missing: a log that is absent on the device is written as always. The app starts a restore at every cold start and every sign-in.
+- A log of one set needs no set row, and one with `set_number` 0 or null says nothing about sets: both as before.
+- **Migrator and push: no change.** A row that does not exist cannot be misread by them, by the edit sheet, or by any other writer.
+- **Switch** `configBox['disable_exlog_keep_sets']`: everything as before (CLAUDE.md 4.6). On by default: before the launch every account is a testing account, and the old path destroys data. It is a key of the device, so for users the way back is a revert.
 
 ## 3. Considered and not done
-- *The restore of the logs fails when the sets did not come* (first idea; OI-279 asks it of a later resume pull). It covers a failed read and not an empty one, it hides a history the user could see as totals, and a summary whose sets were never uploaded would fail every restore for good.
+- *Store the totals, keep every writer from reading them as a set, and fill the sets in later.* This was the first version (e3e8f6ac8). The reviewers found two more writers that shrink such a row (`logExercise`, a join with some of the sets) and two ways in which the filling-in took back a user's own edit. Each needs its own guard; without the row none does.
 - *The server refuses to shrink.* A user may delete sets; the server cannot tell the two apart.
-- *Logging a set on top of such a row on the same day* still starts from that set alone: OI-393, open, unchanged by this.
+- **What stays:** a device that does not hold today's log yet, because the restore failed or another device just wrote it, and on which the user logs the same exercise again: its first push says one set, and the server deletes the others. That was so before, for every failed restore; it is written down in OI-393.
 
 ## 4. Bringing back what was lost
-Not part of this change. The device that logged the workouts may still hold the sets; whether it does is asked. The tombstones hold count, total and top weight, not the single sets. Any repair of stored data needs the founder's own go. With this change, a device with the collapsed rows takes the sets over once the cloud has them again.
+Not part of this change. The tester's phone shows the collapsed rows too and the oldest daily backup of the database is from after the loss, so the single sets are gone. The tombstones hold the count, the total and the top weight of all 264. A repair from them (sets split evenly, as an estimate) gets its own plan and its own go. A device that holds the collapsed rows keeps them (local wins) until its next sign-in after such a repair.
 
-## 5. Tests
-`test/contracts/restored_log_keeps_its_sets_writer_to_reader_test.dart`, on the real restore, migrator and push against the stub server: a failed and an empty read of the sets; the next restore; a row an older build collapsed; sets that came in part; six rows that are not that log any more, or the user's own change; a log of one set; an old key; beside another row; switched off (reproduces the loss, `set_number` 1 is sent); the two rules by themselves. The existing pins of the migrator (`exlog_migrator_keeps_restored_fingerprints_test.dart`, summaries of one set) stay as they are.
+## 5. What a user sees
+Normally nothing. When the sets do not come: the history of exercises is empty or lacks some, as when any part of a restore fails, until the next opening of the app. Before: a complete history with wrong sets, and the loss.
 
-## 6. Execution, tier, way back
-Inline, one worktree. Platform tier (sync): two plan reviews, a code review, all checks of GitHub. `reviewFirst` false: no open security weakness. Way back: the switch, or a revert; no server part, no migration.
+## 6. Tests
+`test/contracts/restored_log_keeps_its_sets_writer_to_reader_test.dart`, on the real restore, migrator and push against the stub server: a failed and an empty read, each with the next restore; one log without all its sets beside a whole one; a log of one set; deleted logs, under both restore rules; a log this device holds; switched off (reproduces the loss, `set_number` 1 is sent); the rule by itself.
+
+The parity tests of the server's record and plateau rules (`server_pr_value_parity_test.dart`, `server_plateau_scan_parity_test.dart`) hold made-up logs with totals and too few set rows. They compare values, not the restore, and run with the rule off. `exlog_restore_u2_behavioral_test.dart` now gives its summaries their set rows. While such a log is left out on a device, the server still counts it by its totals; the live data has none.
+
+## 7. Execution, tier
+Inline, one worktree. Platform tier (sync): two plan reviews, a code review, all checks of GitHub. `reviewFirst` false: no open security weakness. No server part, no migration.

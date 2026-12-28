@@ -6,7 +6,6 @@ import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'pending_exlog_deletes.dart';
-import 'sync/exlog_restore_rules.dart';
 import 'sync/sync_skip_index.dart';
 import 'sync_flags.dart';
 import 'sync_service.dart';
@@ -44,11 +43,6 @@ import 'write_result.dart';
 /// and `completed_at` is part of that fingerprint, so a blind rewrite made the
 /// next push re-upload every restored exercise. Kill switch
 /// `disable_exlog_migrator_skip_unchanged` restores the unconditional rewrite.
-///
-/// OI-782 — a restored log whose sets did not come ([isRestoredWithoutItsSets])
-/// is never rewritten: one set made out of its totals would be pushed as the
-/// truth and delete the real sets in the cloud. It is only moved to its key;
-/// the next restore brings the sets. Kill switch `disable_exlog_keep_sets`.
 class ExlogKeyMigrator {
   ExlogKeyMigrator._();
   static const _migrationKey = 'exlog_key_migration_v8';
@@ -69,8 +63,6 @@ class ExlogKeyMigrator {
     int rewritten = 0;
     final skipUnchanged = SyncFlags.exlogMigratorSkipUnchangedEnabled;
     var compareErrorReported = false;
-    final keepSets = SyncFlags.exlogKeepSetsEnabled;
-    var withoutSets = 0;
 
     // Group existing entries by their NEW key.
     final byNewKey = <String, List<MapEntry<String, Map<String, dynamic>>>>{};
@@ -103,17 +95,6 @@ class ExlogKeyMigrator {
         final bt = (b.value['updated_at_ms'] as num?)?.toInt() ?? 0;
         return at.compareTo(bt);
       });
-
-      if (keepSets && group.any((e) => isRestoredWithoutItsSets(e.value))) {
-        withoutSets++;
-        // Beside another row nothing here is safe to add up: left as it is.
-        if (group.length == 1 && group.first.key != newKey) {
-          await box.put(newKey, group.first.value);
-          await box.delete(group.first.key);
-          rekeyed++;
-        }
-        continue;
-      }
 
       // Concat sets[] in updated_at_ms order.
       final List<Map> mergedSets = [];
@@ -224,11 +205,6 @@ class ExlogKeyMigrator {
           if (group.length > 1) merged++;
         }
       }
-    }
-
-    if (withoutSets > 0) {
-      unawaited(ErrorTelemetry.logEvent('exlog_restored_without_sets',
-          message: 'at=migrator logs=$withoutSets'));
     }
 
     // Rebuild exercise_log_index_<date> from current state

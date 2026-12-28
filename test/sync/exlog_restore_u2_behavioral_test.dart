@@ -93,9 +93,44 @@ void main() {
     await h.tearDown();
   });
 
-  Future<void> restore() => SyncService.instance
-      .restoreExerciseLogsForSyncDomain(since: '2020-01-01T00:00:00Z')
-      .timeout(const Duration(minutes: 2));
+  /// A test that names no set rows gets those its live summaries speak of, as the cloud holds them: a summary
+  /// without its sets is left out by the restore (OI-782).
+  void addMissingSetRows() {
+    if (h.server.pagedTables['workout_log_sets']!.isNotEmpty) return;
+    final counts = <String, int>{};
+    final rows = <String, Map<String, dynamic>>{};
+    for (final r in h.server.pagedTables['workout_log_exercises']!) {
+      if (r['deleted_at'] != null) continue;
+      final key = '${r['workout_log_id']}|${r['exercise_id']}';
+      final n = r['set_number'] as int;
+      if (n <= (counts[key] ?? 0)) continue;
+      counts[key] = n;
+      rows[key] = r;
+    }
+    var id = 0;
+    h.server.pagedTables['workout_log_sets'] = [
+      for (final e in rows.entries)
+        for (var i = 1; i <= counts[e.key]!; i++)
+          {
+            'id': _id(5000 + id++),
+            'user_id': kTestUserId,
+            'workout_log_id': e.value['workout_log_id'],
+            'exercise_id': e.value['exercise_id'],
+            'set_number': i,
+            'weight_kg': e.value['weight_kg'],
+            'reps': 8,
+            'completed_at': e.value['completed_at'],
+            'created_at': e.value['created_at'],
+          },
+    ];
+  }
+
+  Future<void> restore() {
+    addMissingSetRows();
+    return SyncService.instance
+        .restoreExerciseLogsForSyncDomain(since: '2020-01-01T00:00:00Z')
+        .timeout(const Duration(minutes: 2));
+  }
 
   Map<String, dynamic>? localLog(String day, String name) {
     final raw = HiveService.instance.workoutBox

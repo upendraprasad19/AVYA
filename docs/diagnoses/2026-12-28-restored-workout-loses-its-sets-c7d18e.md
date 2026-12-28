@@ -10,7 +10,7 @@ symptom: >-
   of all sets of the day together. In the cloud 264 of the account's exercises,
   logged as 2 to 8 sets each, are one set.
 concept: restored_log_keeps_its_sets
-sot_registry_entry: exercise_logs_read_path
+sot_registry_entry: restored_log_keeps_its_sets
 writers:
   - { file: lib/core/services/exlog_key_migrator.dart, method: "ExlogKeyMigrator.runIfNeeded (made one set out of weight_kg + reps_completed of a row without sets, set_number 1, updated_at_ms now)", line: 125 }
   - { file: lib/core/services/sync/sync_workout.dart, method: "_restoreExerciseLogs (writes the summary without sets when none came; local wins ever after)", line: 1082 }
@@ -31,17 +31,15 @@ ist_handling: []
 provider_invalidations: []
 telemetry_op_types:
   success: []
-  failure: [exlog_restored_without_sets]
-cross_account_guard: true
+  failure: [restore_exercise_logs, exlog_left_without_sets]
+cross_account_guard: true  # the restore's own (ownerChangedSince, unchanged); nothing new reads another account
 forbidden_patterns_checked:
   - { pattern: "\\?\\? DateTime\\.now\\(\\)", absent: true }
   - { pattern: "Hive\\.box\\(", absent: true }
 proposed_fix: >-
-  A restored row that says it has several sets and holds none is totals, not a
-  set (isRestoredWithoutItsSets). The migrator only moves it to its key. The next
-  restore that brings all its sets writes them in (cloudHasItsSets), also over
-  the one set an older build made out of the same totals. Switch
-  disable_exlog_keep_sets.
+  A log is restored with all its sets or not at all. None of the sets came: the
+  part fails and is restored at the next start. Some logs lack sets
+  (lacksItsSets): those are left out and reported. Switch disable_exlog_keep_sets.
 regression_test_planned:
   - test/contracts/restored_log_keeps_its_sets_writer_to_reader_test.dart
 related_bugs:
@@ -57,8 +55,8 @@ recurrence: |
   since migration 155 the server deletes the sets above the pushed count, so the
   extra upload is a loss. Not seen before as a loss of data.
 touched_layers_checked:
-  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "exlog_restore_rules.dart (two pure rules), exlog_key_migrator.dart, sync_workout.dart _restoreExerciseLogs, sync_flags.dart" }
-  - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "restore, migrator and push on real boxes in the new test; the row is untouched until its sets come" }
+  - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "sync_workout.dart _restoreExerciseLogs, exlog_restore_rules.dart lacksItsSets, sync_flags.dart" }
+  - { tier: 2, name: hive_local_state, status: fixed_in_this_batch, evidence: "restore, migrator and push on real boxes in the new test; an incomplete log is never stored" }
   - { tier: 3, name: postgres_schema, status: verified, evidence: "read: trigger workout_log_exercises_single_live (migration 155) tombstones live siblings of another set_number and deletes sets above it. Unchanged." }
   - { tier: 4, name: postgres_data, status: verified, evidence: "read only: 264 live rows of one account with one identical completed_at 2026-12-12 19:16:16 IST and set_number 1; 71 live summaries with several sets, 0 without set rows. Nothing repaired: that needs its own go." }
   - { tier: 5, name: migrations_applied, status: not_applicable, evidence: "no migration" }
@@ -68,11 +66,11 @@ touched_layers_checked:
   - { tier: 9, name: storage_buckets, status: not_applicable, evidence: "none" }
   - { tier: 10, name: secrets_api_keys, status: not_applicable, evidence: "none" }
   - { tier: 11, name: external_services, status: not_applicable, evidence: "none" }
-  - { tier: 12, name: client_server_contract, status: verified, evidence: "real restore, migrator and push against the stub server: a row without its sets is pushed with set_number 3 and no set rows; switched off it is pushed with 1" }
+  - { tier: 12, name: client_server_contract, status: verified, evidence: "real restore, migrator and push against the stub server: without its sets nothing is stored and nothing sent; switched off set_number 1 is sent" }
 impact_analysis: >-
-  Every device that restores for the first time (new phone, reinstall, new
-  browser) while the read of the sets fails or comes back empty. A row that has
-  its sets, a summary of one set, a locally logged row: nothing changes.
+  Every device that restores (each cold start and sign-in) while the read of the
+  sets fails or brings less than the summaries say. A log with all its sets, a log
+  of one set, a log this device holds: nothing changes.
 ---
 
 # A restored workout loses its sets
@@ -80,6 +78,6 @@ impact_analysis: >-
 Plan, measurements and what is not known: `docs/plans/lost-sets.md`.
 
 ## Mutation proof (CLAUDE.md 4.4 rule 21)
-29 breaks in a copy of the tree, each applied and run against `restored_log_keeps_its_sets_writer_to_reader_test.dart` (12 tests): all red. In `exlog_restore_rules.dart` each condition of both rules dropped or turned (16), in the migrator the switch, the "any" of the group, the two conditions of the move, the put and the delete (7), in the restore the switch, the exception dropped and made general (3), the kill switch turned round (1), and both bounds on the number of sets (2). A first run of 30 left 6 green: two conditions were repetitions and are gone (the made-up set's own reps and weight), four got a case (a log of one set, a set count that differs, an older row first in its group).
+15 breaks in a copy of the tree, each applied and run against the 8 tests: all red. The rule's two bounds (4), the failed part with its switch, its empty test, the deleted row and the rule (5), the log left out with its switch, its place in the loop and its count (5), the kill switch turned round (1). An earlier run of 17 left two green: throwing again after a failed read was needless (nothing came, and the next check says so), and a `break` in place of the `continue` (a log is restored before and after the one left out now).
 
 Switched off, the same tests show the loss: `set_number` 1 is sent for a lift of 3 sets.
