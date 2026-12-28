@@ -235,6 +235,14 @@ class WorkoutReadService {
     return candidates.reduce((a, b) => a > b ? a : b);
   }
 
+  /// [aggregateSetCount] of the stored log [logKey]; null when it is gone.
+  static int? storedSetCount(String logKey) {
+    final log = HiveService.instance.workoutBox.get(logKey);
+    return log is Map
+        ? aggregateSetCount(Map<String, dynamic>.from(log))
+        : null;
+  }
+
   /// Whether [log] carries ANY set-count signal at all.
   ///
   /// Distinguishes "genuinely zero sets" from "every count key is

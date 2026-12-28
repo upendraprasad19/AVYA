@@ -405,11 +405,15 @@ class WorkoutWriteService {
   /// Set by the app's root.
   static void Function()? onCloudSetsAdded;
 
+  /// Logs that [moveExerciseLogs] has copied to their new day and not yet taken
+  /// off the old one: no sets come into the old copy, they would go with it.
+  final Set<String> _movingLogs = <String>{};
+
   /// OI-393: the push read what the cloud holds for the log [key], which this
   /// device made without knowing it. Puts [cloudSets] before the log's own sets
   /// and takes the mark off, in one write. Returns whether sets came in. A log
-  /// without the mark (another pass was faster, a restore, a delete) is left
-  /// alone. Not a user's write, so `updated_at_ms` stays.
+  /// without the mark (another pass was faster, a restore, a delete) and one that
+  /// is being moved are left alone. Not a user's write, so `updated_at_ms` stays.
   ///
   /// No lock: nothing is awaited between the read and the put, and a put shows
   /// at once. Keep it so; the caller's check of the account relies on it too.
@@ -417,7 +421,11 @@ class WorkoutWriteService {
       String key, List<Map<String, dynamic>> cloudSets) async {
     final box = HiveService.instance.workoutBox;
     final raw = box.get(key);
-    if (raw is! Map || raw[kExlogCloudUnread] != true) return false;
+    if (raw is! Map ||
+        raw[kExlogCloudUnread] != true ||
+        _movingLogs.contains(key)) {
+      return false;
+    }
     final row = Map<String, dynamic>.from(raw)..remove(kExlogCloudUnread);
     if (cloudSets.isNotEmpty) {
       final sets = [
@@ -1418,8 +1426,8 @@ class WorkoutWriteService {
         final name = row['exercise_name']?.toString();
         if (name == null || name.isEmpty) continue;
         final newKey = exlogKey(toDateTime, name);
+        _movingLogs.add(oldKey);
         final existing = box.get(newKey);
-        final Future<void> written;
         if (existing is Map) {
           // Collision merge — see the doc comment above.
           // OI-389: each side's list is the readers' own resolution (the
@@ -1533,7 +1541,7 @@ class WorkoutWriteService {
           }
           // Keep the existing row's workout_log_id — its session owns the
           // destination day (the moved row's source id is stale here).
-          written = box.put(newKey, merged);
+          await box.put(newKey, merged);
         } else {
           row['date'] = toDate;
           // Re-stamp the session id to the destination's canonical wlog key
@@ -1548,12 +1556,9 @@ class WorkoutWriteService {
           // row's `created_at`) are older than the move, so stamp it; the
           // exlog push sends max(resolved, updated_at_ms) as `completed_at`.
           row['updated_at_ms'] = DateTime.now().millisecondsSinceEpoch;
-          written = box.put(newKey, row);
+          await box.put(newKey, row);
         }
-        // Not awaited before the delete: nothing (a push, OI-393) may meet the
-        // log on both days. Hive writes them in this order.
         await box.delete(oldKey);
-        await written;
         // L1a-2 U4 (closes the exlog half of OI-218): the moved-out day's cloud
         // row is tombstoned -- queue the SOURCE day's key (count = the moved
         // row's local count, mirroring deleteLog) AFTER the Hive work so a
@@ -1585,6 +1590,7 @@ class WorkoutWriteService {
         await _removeFromExlogIndex(box, fromDate, oldKey);
       }
     } finally {
+      _movingLogs.clear();
       _releaseLock('exlog_move_$fromDate', c);
     }
   }
@@ -1669,12 +1675,12 @@ class WorkoutWriteService {
     final lockKey = '$dateStr::${exerciseNameKey(exerciseName)}';
     final c = await _acquireLock(lockKey);
     try {
+      // Read again under the lock: sets may have come in while it was awaited.
       final now = box.get(logKey);
+      if (now is! Map) return WriteResult.fail('logKey not found: $logKey');
+      final m = now.cast<String, dynamic>();
       if (setsWhenRead != null &&
-          now is Map &&
-          WorkoutReadService.aggregateSetCount(
-                  Map<String, dynamic>.from(now)) !=
-              setsWhenRead) {
+          WorkoutReadService.aggregateSetCount(m) != setsWhenRead) {
         return WriteResult.invalid('sets_changed', 'sets changed since read');
       }
       // APK Test #12.1 — legacy field-name normalization for callers

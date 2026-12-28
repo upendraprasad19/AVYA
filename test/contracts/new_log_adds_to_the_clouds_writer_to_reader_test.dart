@@ -130,6 +130,12 @@ void main() {
 
   test('a set logged where the log of the other device is missing adds to it', () async {
     cloud([(60, 10), (65, 8), (70, 6)]);
+    // The log's id is the day's, the same for every account.
+    h.server.pagedTables[_wls]!.insert(0, {..._sets([(999, 1)]).single, 'id': 'x', 'user_id': 'somebody-else'});
+    h.server.pagedTables[_wle]!.insert(0, {
+      ..._summary([(999, 1)], count: 9, at: DateTime.now().toUtc().toIso8601String()),
+      'user_id': 'somebody-else',
+    });
     await log(50, 12);
     await settle();
     expect(sentCounts(), isNotEmpty);
@@ -243,6 +249,9 @@ void main() {
     // Written in the very millisecond of the delete: the drain takes it, too.
     final at = PendingExlogDeletes.read().single['deleted_at_ms'] as int;
     cloud([(50, 12)], at: DateTime.fromMillisecondsSinceEpoch(at, isUtc: true).toIso8601String());
+    // An older delete of the same log queued after it does not count.
+    await PendingExlogDeletes.add(
+        workoutLogId: SyncService.workoutLogIdForDate(_day), exerciseId: _name, setNumber: 7, deletedAtMs: 1000);
     await log(40, 15);
     await settle();
     expect(held(), [(40, 15)]);
@@ -425,16 +434,64 @@ void main() {
     expect(row()['cloud_unread'], isTrue);
   });
 
-  test('a move never shows the log on both days', () async {
+  test('no sets come into a log while it is being moved', () async {
     await log(50, 12);
     final to = WorkoutWriteService.exlogKey(DateTime.utc(2026, 9, 4), _name);
-    final both = <bool>[];
-    final sub = box().watch(key: to).listen((_) => both.add(box().containsKey(key)));
+    final joins = <Future<bool>>[];
+    // Between the put on the new day and the delete on the old one.
+    final sub = box().watch(key: to).listen((_) {
+      if (box().containsKey(key)) {
+        joins.add(WorkoutWriteService.instance.addCloudSets(key, [{'weight_kg': 60, 'reps': 10}]));
+      }
+    });
     await WorkoutWriteService.instance.moveExerciseLogs(fromDate: _day, toDate: '2026-09-04');
     await pumpEventQueue();
     await sub.cancel();
-    expect(both, isNotEmpty);
-    expect(both, everyElement(isFalse));
+    expect(joins, hasLength(1), reason: 'the window exists');
+    expect(await joins.single, isFalse);
+    expect(box().containsKey(key), isFalse);
+    expect(PendingExlogDeletes.read(), isEmpty);
+    // Over: a log made there again takes sets as ever.
+    await log(50, 12);
+    expect(await WorkoutWriteService.instance.addCloudSets(key, [{'weight_kg': 60, 'reps': 10}]), isTrue);
+  });
+
+  test('a move whose put fails leaves the log on its old day', () async {
+    await log(50, 12);
+    // A value Hive cannot store: the put fails, as on a full disk.
+    row()['bad'] = Object();
+    await expectLater(
+        WorkoutWriteService.instance.moveExerciseLogs(fromDate: _day, toDate: '2026-09-04'), throwsA(anything));
+    expect(box().containsKey(WorkoutWriteService.exlogKey(DateTime.utc(2026, 9, 4), _name)), isFalse);
+    expect(box().containsKey(key), isTrue);
+  });
+
+  test('the join is one step, and an edit that waited for its turn keeps it', () async {
+    h.server.readReplies[_wle] = const StubReadReply(500, {'message': 'down'});
+    await log(50, 12);
+    final edit = WorkoutWriteService.instance
+        .editLog(logKey: key, source: WriteSource.editSheet, updates: {'notes': 'slow'});
+    final join = WorkoutWriteService.instance.addCloudSets(key, [{'weight_kg': 60, 'reps': 10}]);
+    expect(held(), [(60, 10), (50, 12)], reason: 'nothing is awaited before the put');
+    await Future.wait([edit, join]);
+    expect(held(), [(60, 10), (50, 12)]);
+    expect((row()['notes'], row().containsKey('cloud_unread')), ('slow', false));
+  });
+
+  test('one log that cannot be written: the other joins, and the screens are told', () async {
+    h.server.pagedTables[_wle] = [_summary([(60, 10)]), _summary([(20, 15)], name: 'Barbell Curl')];
+    h.server.pagedTables[_wls] = [..._sets([(60, 10)]), ..._sets([(20, 15)], name: 'Barbell Curl')];
+    h.server.readReplies[_wle] = const StubReadReply(500, {'message': 'down'});
+    await log(50, 12);
+    await log(22.5, 12, name: 'Barbell Curl');
+    await settle();
+    row()['bad'] = Object();
+    h.server.readReplies.clear();
+    var told = 0;
+    WorkoutWriteService.onCloudSetsAdded = () => told++;
+    await SyncService.instance.pushExerciseLogsForSyncDomain();
+    expect(held(WorkoutWriteService.exlogKey(_date, 'Barbell Curl')), [(20, 15), (22.5, 12)]);
+    expect(told, 1);
   });
 
   test('an edit of a list read before the sets came in is refused', () async {

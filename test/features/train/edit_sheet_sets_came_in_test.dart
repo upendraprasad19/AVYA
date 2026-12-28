@@ -66,6 +66,7 @@ void main() {
     await ensureHive(tester);
     final bench = WorkoutWriteService.exlogKey(_day, 'Bench Press');
     final squat = WorkoutWriteService.exlogKey(_day, 'Squat');
+    final run = WorkoutWriteService.exlogKey(_day, 'Treadmill Run');
     final box = HiveService.instance.workoutBox;
     await tester.runAsync(() async {
       await box.clear();
@@ -85,6 +86,18 @@ void main() {
         'weight_kg': 87.0,
       });
       await WorkoutWriteService.instance.addToExlogIndex(box, '2026-10-20', squat);
+      // Its count says more than its list: the save stores the list's.
+      await box.put(run, {
+        'id': run,
+        'exercise_name': 'Treadmill Run',
+        'date': '2026-10-20',
+        'logging_type': 'cardio',
+        'set_number': 3,
+        'sets': [
+          {'weight_kg': 0.0, 'reps': 0, 'duration_sec': 600, 'distance_km': 2.5},
+        ],
+      });
+      await WorkoutWriteService.instance.addToExlogIndex(box, '2026-10-20', run);
     });
     final c = ProviderContainer(overrides: [authUserIdTokenProvider.overrideWithValue(kTestUserId)]);
     addTearDown(c.dispose);
@@ -107,6 +120,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
       expect(find.text('Partly saved. Not saved: Bench Press. $kSetsChangedMessage'), findsOneWidget, reason: 'save $i');
       expect((box.get(squat) as Map)['set_number'], 3);
+      expect((box.get(run) as Map)['set_number'], 1);
       await tester.pump(const Duration(seconds: 6));
       await tester.pump(const Duration(seconds: 1));
     }

@@ -12,9 +12,9 @@ concept: new_log_adds_to_the_clouds
 sot_registry_entry: new_log_adds_to_the_clouds
 writers:
   - { file: lib/core/services/workout_write_service.dart, method: "logExercise (makes a log of one set, whatever the cloud holds)", line: 148 }
-  - { file: lib/core/services/workout_write_service.dart, method: "moveExerciseLogs (puts a log on a day the device may not know)", line: 1398 }
+  - { file: lib/core/services/workout_write_service.dart, method: "moveExerciseLogs (puts a log on a day the device may not know)", line: 1405 }
 readers:
-  - { file: lib/core/services/sync/sync_workout.dart, method_or_widget: "_syncExerciseLogs (pushes the log; the server trigger of migration 155 deletes the sets above set_number)", line: 656 }
+  - { file: lib/core/services/sync/sync_workout.dart, method_or_widget: "_syncExerciseLogs (pushes the log; the server trigger of migration 155 deletes the sets above set_number)", line: 663 }
 hive_key_prefix: "exlog_ (workoutBox), field cloud_unread; disable_exlog_add_to_cloud (configBox)"
 hive_key_formula: "exlog_<istdate>_<hash>, unchanged"
 sync_methods:
@@ -70,6 +70,6 @@ impact_analysis: >-
 Rule, what stays and what was rejected: `docs/plans/second-device.md`.
 
 ## Mutation proof (CLAUDE.md 4.4 rule 21)
-42 breaks in a copy of the tree, each applied and run against the 23 tests of this file or the 3 of `edit_sheet_sets_came_in_test.dart`: all red. First runs left some green: the missing cases are tested now, and two guards that did nothing (a follow-up pass, a lock) are gone.
+50 breaks in a copy of the tree, each applied and run against the 26 tests of this file or the 3 of `edit_sheet_sets_came_in_test.dart`: all red. First runs left some green: the missing cases are tested now, and two guards that did nothing (a follow-up pass, a lock) are gone.
 
 Switched off, the same tests show the loss: `set_number` 1 is sent where the cloud holds two sets.

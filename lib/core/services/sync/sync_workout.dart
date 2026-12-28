@@ -363,15 +363,17 @@ extension SyncServiceWorkout on SyncService {
           if (ownerChangedSince(userId)) return;
         }
         // A delete the cloud has not got yet: what it is about is gone.
-        final deletedAt = {
-          for (final e in PendingExlogDeletes.read())
-            if (e['workout_log_id'] == logId)
-              e['exercise_id']: _drainCutoffMs(e['deleted_at_ms'] as int?),
-        };
+        final deletedAt = <Object?, int>{};
+        for (final e in PendingExlogDeletes.read()) {
+          if (e['workout_log_id'] != logId) continue;
+          final at = _drainCutoffMs(e['deleted_at_ms'] as int?);
+          deletedAt.update(e['exercise_id'], (was) => at > was ? at : was,
+              ifAbsent: () => at);
+        }
         final live = {
           for (final s in selectLiveSummaries(summaries)) s['exercise_id']: s,
         };
-        final writes = <Future<bool>>[];
+        final writes = <Future<void>>[];
         for (final MapEntry(:key, value: name) in names.entries) {
           var cloud = live[name];
           final written = DateTime.tryParse('${cloud?['completed_at']}');
@@ -391,10 +393,12 @@ extension SyncServiceWorkout on SyncService {
               now: DateTime.now());
           // Not awaited one by one: the account was checked above.
           if (sets != null) {
-            writes.add(WorkoutWriteService.instance.addCloudSets(key, sets));
+            writes.add(WorkoutWriteService.instance
+                .addCloudSets(key, sets)
+                .then((came) => added += came ? 1 : 0));
           }
         }
-        added += (await Future.wait(writes)).where((came) => came).length;
+        await Future.wait(writes);
         if (ownerChangedSince(userId)) return;
       } catch (e, st) {
         debugPrint('[SyncService._addCloudSetsToNewLogs] $day: $e');

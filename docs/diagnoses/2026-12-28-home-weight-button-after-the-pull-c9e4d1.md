@@ -12,7 +12,7 @@ sot_registry_entry: weight_entries
 writers:
   - { file: lib/core/services/sync_service.dart, method: "_pullWeightLogs (writes weight_<date>, tells no provider)", line: 3540 }
 readers:
-  - { file: lib/features/home/providers/home_provider.dart, method_or_widget: "TodayWeightLoggedNotifier.build (read once)", line: 970 }
+  - { file: lib/features/home/providers/home_provider.dart, method_or_widget: "TodayWeightLoggedNotifier.build (read once)", line: 973 }
 hive_key_prefix: "weight_ (healthBox)"
 hive_key_formula: "weight_<istdate>, unchanged"
 sync_methods: []

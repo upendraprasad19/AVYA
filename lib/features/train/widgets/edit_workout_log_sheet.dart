@@ -143,8 +143,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
         } else {
           savedCount++;
           // The sheet may stay open for another row and save this one again.
-          row.setsWhenRead =
-              (updates['sets_completed'] as num?)?.toInt() ?? row.setsWhenRead;
+          row.setsWhenRead = WorkoutReadService.storedSetCount(row.logId);
         }
       }
     } finally {
