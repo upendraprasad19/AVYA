@@ -1408,6 +1408,7 @@ class WorkoutWriteService {
   }) async {
     if (fromDate == toDate) return; // nothing to move (dispatcher also guards)
     final c = await _acquireLock('exlog_move_$fromDate');
+    final moving = <String>{};
     try {
       final box = HiveService.instance.workoutBox;
       final keys = box.keys
@@ -1427,6 +1428,7 @@ class WorkoutWriteService {
         if (name == null || name.isEmpty) continue;
         final newKey = exlogKey(toDateTime, name);
         _movingLogs.add(oldKey);
+        moving.add(oldKey);
         final existing = box.get(newKey);
         if (existing is Map) {
           // Collision merge — see the doc comment above.
@@ -1590,7 +1592,7 @@ class WorkoutWriteService {
         await _removeFromExlogIndex(box, fromDate, oldKey);
       }
     } finally {
-      _movingLogs.clear();
+      _movingLogs.removeAll(moving); // another move may be under way
       _releaseLock('exlog_move_$fromDate', c);
     }
   }
@@ -1804,7 +1806,8 @@ class WorkoutWriteService {
         }
       }
 
-      return WriteResult.ok(logKey);
+      return WriteResult.ok(logKey,
+          setCount: WorkoutReadService.aggregateSetCount(updated));
     } catch (e, st) {
       // audit-2026-05-11 H-42 — telemetry pair.
       debugPrint('[WorkoutWriteService.editLog] $e\n$st');

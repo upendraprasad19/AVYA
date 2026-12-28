@@ -25,17 +25,26 @@ class WriteResult {
   /// never both see true. False for every other write and every failure.
   final bool newlyCompleted;
 
+  /// Set ONLY by `WorkoutWriteService.editLog`: the sets the log had as this
+  /// edit stored it. Sets that come in later (OI-393) are not in it.
+  final int? setCount;
+
   const WriteResult({
     required this.success,
     this.logKey,
     this.errorMessage,
     this.code,
     this.newlyCompleted = false,
+    this.setCount,
   });
 
-  factory WriteResult.ok(String logKey, {bool newlyCompleted = false}) =>
+  factory WriteResult.ok(String logKey,
+          {bool newlyCompleted = false, int? setCount}) =>
       WriteResult(
-          success: true, logKey: logKey, newlyCompleted: newlyCompleted);
+          success: true,
+          logKey: logKey,
+          newlyCompleted: newlyCompleted,
+          setCount: setCount);
 
   factory WriteResult.fail(String message) =>
       WriteResult(success: false, errorMessage: message);

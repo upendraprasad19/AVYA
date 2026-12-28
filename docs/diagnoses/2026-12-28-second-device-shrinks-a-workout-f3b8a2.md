@@ -70,6 +70,6 @@ impact_analysis: >-
 Rule, what stays and what was rejected: `docs/plans/second-device.md`.
 
 ## Mutation proof (CLAUDE.md 4.4 rule 21)
-50 breaks in a copy of the tree, each applied and run against the 26 tests of this file or the 3 of `edit_sheet_sets_came_in_test.dart`: all red. First runs left some green: the missing cases are tested now, and two guards that did nothing (a follow-up pass, a lock) are gone.
+52 breaks in a copy of the tree, each applied and run against the 28 tests of this file or the 3 of `edit_sheet_sets_came_in_test.dart`: all red. First runs left some green: the missing cases are tested now, and two guards that did nothing (a follow-up pass, a lock) are gone.
 
 Switched off, the same tests show the loss: `set_number` 1 is sent where the cloud holds two sets.

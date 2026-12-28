@@ -494,6 +494,41 @@ void main() {
     expect(told, 1);
   });
 
+  test('a move that ends does not open the logs of another one', () async {
+    await log(50, 12);
+    final to = WorkoutWriteService.exlogKey(DateTime.utc(2026, 9, 4), _name);
+    final joins = <Future<bool>>[];
+    // Between this move's put and its delete, one of a day without logs is over.
+    final sub = box().watch(key: to).listen((_) async {
+      await WorkoutWriteService.instance.moveExerciseLogs(fromDate: '2026-01-01', toDate: '2026-01-02');
+      if (box().containsKey(key)) {
+        joins.add(WorkoutWriteService.instance.addCloudSets(key, [{'weight_kg': 60, 'reps': 10}]));
+      }
+    });
+    await WorkoutWriteService.instance.moveExerciseLogs(fromDate: _day, toDate: '2026-09-04');
+    await pumpEventQueue();
+    await sub.cancel();
+    expect(joins, hasLength(1), reason: 'the window exists');
+    expect(await joins.single, isFalse);
+  });
+
+  test('an edit says how many sets IT stored, whatever came in since', () async {
+    h.server.readReplies[_wle] = const StubReadReply(500, {'message': 'down'});
+    await log(50, 12);
+    final joins = <Future<bool>>[];
+    final sub = box().watch(key: key).listen((_) {
+      if (joins.isEmpty) {
+        joins.add(WorkoutWriteService.instance.addCloudSets(key, [{'weight_kg': 60, 'reps': 10}]));
+      }
+    });
+    final r = await WorkoutWriteService.instance
+        .editLog(logKey: key, source: WriteSource.editSheet, updates: {'notes': 'slow'});
+    await pumpEventQueue();
+    await sub.cancel();
+    expect(r.setCount, 1);
+    expect(row()['set_number'], 2);
+  });
+
   test('an edit of a list read before the sets came in is refused', () async {
     cloud([(60, 10), (65, 8)]);
     await log(50, 12);

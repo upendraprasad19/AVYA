@@ -44,4 +44,6 @@ bpass_review: docs/reviews/169804e66-review.md
 | P3: a summary without a time; the last of two queued deletes instead of the newest | The first does no harm (the time only keeps two sets apart); the second fixed and tested. |
 | P3 of the code review: one failing put stops the count and the screens; `editLog` works on a row read before its lock; the restore's check is gone unsaid; the account's filter untested | Fixed and tested; said in the plan. |
 
-The answers to round 2 get one last look before the merge; what it finds is written here.
+## Last look at the answers (99f98fd2a, all checks of GitHub green, sweeps included): 2 P3
+
+Two moves at once shared the set of logs being moved, and the first to end emptied it: each takes out its own now. The edit sheet read its new number of sets from the box, where others may just have come in: `editLog` returns the number it stored. Both tested.
