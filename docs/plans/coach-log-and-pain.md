@@ -27,3 +27,5 @@ Unchanged: an answer that sends for help is never sent back; it is asked again o
 ## 4. Before and after the deploy
 
 The sentence `YOUR_LOG_STANDS` is new to the model and only read in this one case; no word the model answers with loses the log. The deploy waits for its own go and is checked with four messages from one throwaway PRO account: water and a knee (twice), a weight and a shoulder, sleep and a knee. Bar: each log is there once, and either the card comes or nothing is claimed without the code's line. Way back: `v165_6a0259b.json` with `false` for the login check.
+
+**Done 2026-12-28, 08:28 to 08:31 IST (`ai-proxy` v166):** the card in 4 of 4, the water twice and the sleep logged. The weight was not: the model gave it to `logSet`, which refused it (OI-781). No answer claimed a change, so the second try was not needed.
