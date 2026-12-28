@@ -564,26 +564,35 @@ class AppRouter {
                         const ProgressComparisonScreen(),
                   ),
                   GoRoute(
-                    // AS6e-1d (OI-300).
-                    path: 'progress-review',
-                    name: 'progressReview',
-                    builder: (context, state) => const ProgressReviewScreen(),
-                    routes: [
-                      GoRoute(
-                        // AS6e-2a (OI-300).
-                        path: 'all',
-                        name: 'progressReviewList',
-                        builder: (context, state) =>
-                            const ProgressReviewListScreen(),
-                      ),
-                    ],
-                  ),
-                  GoRoute(
                     // AS2b1 (OI-299).
                     path: 'captains-log',
                     name: 'captainsLog',
                     builder: (context, state) => const CaptainsLogScreen(),
+                    routes: [
+                      GoRoute(
+                        // AS6e-1d (OI-300); a part of the log since 2026-12-28.
+                        path: 'progress-review',
+                        name: 'progressReview',
+                        builder: (context, state) => const ProgressReviewScreen(),
+                        routes: [
+                          GoRoute(
+                            // AS6e-2a (OI-300).
+                            path: 'all',
+                            name: 'progressReviewList',
+                            builder: (context, state) =>
+                                const ProgressReviewListScreen(),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
+                  // Where the review stood until 2026-12-28; a reload or a
+                  // bookmark of the web app may still ask for it.
+                  for (final old in const ['progress-review', 'progress-review/all'])
+                    GoRoute(
+                      path: old,
+                      redirect: (context, state) => '/profile/captains-log/$old',
+                    ),
                   // audit-2026-05-16 E.8 — legacy `/profile/my-submissions`
                   // route + `MySubmissionsScreen` widget deleted. The
                   // canonical `/profile/submissions` (tabbed unified screen)

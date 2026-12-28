@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart'
+    show restoreCompletedTickProvider;
+import 'package:icanbefitter/shared/providers/after_box_writes.dart';
 
 /// Last-7-days numeric series feeding the [WeeklyReportCard]'s 4-up
 /// sparkline grid.
@@ -13,9 +16,8 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 ///   * `calories` / `protein` / `workouts` — 0 so the gap reads as a
 ///     valley, which matches the visual intent of "no activity".
 ///
-/// Pure Hive read — no network, no Supabase. Safe to rebuild on every
-/// profile screen rebuild; invalidate when the user logs a workout or
-/// meal if you want the sparkline to refresh without an app restart.
+/// Pure Hive read — no network, no Supabase. Worked out anew after any write to
+/// the three boxes it reads (OI-267), so no logger has to know of it.
 class WeeklyReportSeries {
   final List<double> weight;
   final List<double> calories;
@@ -54,6 +56,10 @@ class WeeklyReportDataNotifier extends Notifier<WeeklyReportSeries> {
       );
     }
     final hive = HiveService.instance;
+    // A restore may have closed and reopened a box: listen to the new one.
+    ref.watch(restoreCompletedTickProvider);
+    rebuildAfterWrites(
+        ref, [hive.healthBox, hive.nutritionBox, hive.workoutBox]);
     final today = DateTime.now();
 
     // Generate 7 date strings (oldest → newest).

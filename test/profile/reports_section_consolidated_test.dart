@@ -9,17 +9,13 @@ void main() {
     src = readScreenSourceStripped('profile');
   });
 
-  test('the list rows of REPORTS share one _buildCard, in order, after the '
-      'weekly report', () {
+  test('the rows of REPORTS share one _buildCard, the log first', () {
     final at = [
+      src.indexOf("SectionHeader('REPORTS')"),
+      src.indexOf('title: CaptainsLogCopy.title'),
       src.indexOf('WeeklyReportCard('),
-      for (final row in [
-        "'Progress Comparison'",
-        "'Photos'",
-        'ProgressReviewCopy.title',
-        'CaptainsLogCopy.title',
-      ])
-        src.indexOf('title: $row'),
+      src.indexOf("title: 'Progress Comparison'"),
+      src.indexOf("title: 'Photos'"),
     ];
     expect(at, everyElement(isNot(-1)));
     expect(at, [...at]..sort());

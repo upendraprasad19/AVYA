@@ -2,6 +2,7 @@
 // (plan docs/plans/nutrition-history.md 6.1). No network, no AI call.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/target_history_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -11,6 +12,7 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart'
         calendarWeekProvider,
         restoreCompletedTickProvider,
         weightHistoryProvider;
+import 'package:icanbefitter/shared/providers/after_box_writes.dart';
 
 import '../repositories/nutrition_repository.dart';
 import '../services/nutrition_history.dart';
@@ -85,12 +87,16 @@ DayTarget? dayTargetFor(String day, List<TargetEntry> entries) {
 /// judged days). [judged] counts complete days that have a target (today and
 /// a partial day are never judged); [hasTarget] says whether any day of the
 /// window has one, so the card can tell "no target" from "nothing judged yet".
+/// [avgCalories] and [avgProtein] are over the [completeDays], as in the weekly
+/// AI report (`completeDayAverages`); null without one.
 typedef WeekOnTarget = ({
   int daysLogged,
   int completeDays,
   int onTarget,
   int judged,
   bool hasTarget,
+  double? avgCalories,
+  double? avgProtein,
 });
 
 WeekOnTarget weekOnTarget(NutritionHistoryInputs inputs, String todayKey) {
@@ -102,6 +108,8 @@ WeekOnTarget weekOnTarget(NutritionHistoryInputs inputs, String todayKey) {
       onTarget: 0,
       judged: 0,
       hasTarget: false,
+      avgCalories: null,
+      avgProtein: null,
     );
   }
   final fromDay = dayKeyOf(today.subtract(const Duration(days: 6)));
@@ -116,6 +124,8 @@ WeekOnTarget weekOnTarget(NutritionHistoryInputs inputs, String todayKey) {
     onTarget: judged.where((j) => j.status == DayStatus.onTarget).length,
     judged: judged.length,
     hasTarget: days.any((j) => j.target != null),
+    avgCalories: averageOf(days, NutritionMetric.calories, todayKey).avg,
+    avgProtein: averageOf(days, NutritionMetric.protein, todayKey).avg,
   );
 }
 
@@ -133,13 +143,16 @@ List<JudgedDay> recentNutritionDays(
       series, (day) => dayTargetFor(day, inputs.targets), todayKey);
 }
 
-/// The Reports card's figures; rebuilt as the History screen's provider is.
+/// The Reports card's figures and the averages of the Weekly Report's row;
+/// rebuilt as the History screen's provider is, and after any write to the food
+/// log (a sync writes a meal without telling [dailyNutritionProvider]).
 final weekOnTargetProvider = Provider<WeekOnTarget?>((ref) {
   final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
   if (token == '<anon>') return null;
   ref.watch(restoreCompletedTickProvider);
   ref.watch(dailyNutritionProvider);
   ref.watch(macroTargetsProvider);
+  rebuildAfterWrites(ref, [HiveService.instance.nutritionBox]);
   return weekOnTarget(NutritionRepository.instance.loadHistoryInputs(),
       istTodayStr());
 });

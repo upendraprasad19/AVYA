@@ -5,22 +5,24 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart'
+    show WeekOnTarget, weekOnTargetProvider;
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/weekly_report_data_provider.dart';
+import 'profile_row.dart';
 
-/// Weekly Nutrition Report card.
+/// The Weekly Report row of Profile's REPORTS card: closed when the screen
+/// opens; a tap shows the last 7 days in four tiles and, below them, the way to
+/// the full weekly AI report.
 ///
 /// First report is free (after Week 1 of usage).
 /// Ongoing weekly reports require PRO (`weekly_ai_report`).
 ///
-/// AH.8 — the KV-row summary (Avg Calories / Protein Consistency /
-/// Best Day) is replaced with a 4-up sparkline grid showing the last
-/// 7 days of Weight / Calories / Protein / Workouts. Tiles read from
-/// [weeklyReportDataProvider], which aggregates Hive boxes directly
-/// (no network). The `View Full Report` CTA still opens the full
-/// weekly AI report view.
-class WeeklyReportCard extends ConsumerWidget {
+/// The tiles draw [weeklyReportDataProvider] (Hive, no network). The numbers of
+/// Calories and Protein are the averages of [weekOnTargetProvider], the same as
+/// in the full report behind the button.
+class WeeklyReportCard extends ConsumerStatefulWidget {
   final bool isPro;
   final int usageWeeks;
   final bool hasFirstReport;
@@ -37,92 +39,91 @@ class WeeklyReportCard extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final needsPaywall = !isPro && hasFirstReport;
-    final series = ref.watch(weeklyReportDataProvider);
+  ConsumerState<WeeklyReportCard> createState() => _WeeklyReportCardState();
+}
 
-    return WardCard(
-      variant: WardCardVariant.hero,
-      margin: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Letterhead header: eyebrow + title + optional PRO chip
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'WEEKLY REPORT',
-                      style: AppTypography.mono.copyWith(
-                        color: AppColors.accent,
-                        letterSpacing: 2.5,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      usageWeeks < 1
-                          ? 'Available after Week 1'
-                          : needsPaywall
-                              ? (showsUpgradeAffordance()
-                                  ? 'Upgrade for weekly reports'
-                                  : PurchaseCopy.weeklyReportsLocked)
-                              : 'Last 7 days at a glance',
-                      style: AppTypography.bodySm.copyWith(
-                        color: AppColors.textDim,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (needsPaywall)
-                const WardChip(label: 'PRO', tone: WardChipTone.gold),
-            ],
+class _WeeklyReportCardState extends ConsumerState<WeeklyReportCard> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final needsPaywall = !widget.isPro && widget.hasFirstReport;
+    final ready = widget.usageWeeks >= 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          button: ready,
+          expanded: ready ? _open : null,
+          child: ProfileRow(
+            icon: Icons.bar_chart_outlined,
+            title: 'Weekly Report',
+            subtitle: !ready
+                ? 'Available after Week 1'
+                : needsPaywall
+                    ? (showsUpgradeAffordance()
+                        ? 'Upgrade for weekly reports'
+                        : PurchaseCopy.weeklyReportsLocked)
+                    : 'Last 7 days at a glance',
+            titleSuffix: ready && needsPaywall
+                ? const WardChip(label: 'PRO', tone: WardChipTone.gold)
+                : null,
+            trailing: ready
+                ? Icon(_open ? Icons.expand_less : Icons.expand_more,
+                    size: 18, color: AppColors.textMute)
+                : null,
+            showBorder: !_open,
+            onTap: ready ? () => setState(() => _open = !_open) : null,
           ),
+        ),
+        if (_open) _content(needsPaywall),
+      ],
+    );
+  }
 
-          // Report content
-          if (usageWeeks >= 1) ...[
-            const SizedBox(height: 14),
-            const WardRule(gold: true, margin: EdgeInsets.zero),
-            const SizedBox(height: 12),
-
-            if (series.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  'Log a workout, meal, or weight this week to see trends.',
-                  style: AppTypography.bodySm.copyWith(
-                    color: AppColors.textDim,
-                  ),
-                ),
-              )
-            else
-              _SparkGrid(series: series),
-
-            const SizedBox(height: 12),
-
-            // Sharp 2-px CTA slab
-            WardButton(
-              label: needsPaywall
-                  ? (showsUpgradeAffordance()
-                      ? 'Upgrade for Reports'
-                      : PurchaseCopy.seeWhatProIncludes)
-                  : 'View Full Report',
-              variant: needsPaywall
-                  ? WardButtonVariant.primary
-                  : WardButtonVariant.outline,
-              onPressed: () {
-                if (isPro || !hasFirstReport) {
-                  onViewReport();
-                } else {
-                  onUpgradeTap();
-                }
-              },
+  Widget _content(bool needsPaywall) {
+    final series = ref.watch(weeklyReportDataProvider);
+    final week = ref.watch(weekOnTargetProvider);
+    final fullDays = week?.completeDays ?? 0;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: AppColors.line2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (series.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                'Log a workout, meal, or weight this week to see trends.',
+                style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
+              ),
+            )
+          else ...[
+            _SparkGrid(series: series, week: week),
+            const SizedBox(height: 10),
+            Text(
+              fullDays == 0
+                  ? 'Calories and protein show an average after your first full day of logging.'
+                  : 'Calories and protein: average of $fullDays full ${fullDays == 1 ? 'day' : 'days'}. Today counts once it is over.',
+              style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
             ),
           ],
+          const SizedBox(height: 12),
+          // Sharp 2-px CTA slab
+          WardButton(
+            label: needsPaywall
+                ? (showsUpgradeAffordance()
+                    ? 'Upgrade for Reports'
+                    : PurchaseCopy.seeWhatProIncludes)
+                : 'View Full Report',
+            variant: needsPaywall
+                ? WardButtonVariant.primary
+                : WardButtonVariant.outline,
+            onPressed: needsPaywall ? widget.onUpgradeTap : widget.onViewReport,
+          ),
         ],
       ),
     );
@@ -131,8 +132,9 @@ class WeeklyReportCard extends ConsumerWidget {
 
 /// 2×2 tile grid: Weight · Calories / Protein · Workouts.
 class _SparkGrid extends StatelessWidget {
-  const _SparkGrid({required this.series});
+  const _SparkGrid({required this.series, required this.week});
   final WeeklyReportSeries series;
+  final WeekOnTarget? week;
 
   @override
   Widget build(BuildContext context) {
@@ -152,11 +154,10 @@ class _SparkGrid extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: _SparkTile(
-                label: 'CALORIES',
+                label: 'AVG CALORIES',
                 unit: 'KCAL',
                 series: series.calories,
-                latest:
-                    series.calories.isEmpty ? 0 : series.calories.last,
+                latest: week?.avgCalories,
                 decimals: 0,
               ),
             ),
@@ -167,10 +168,10 @@ class _SparkGrid extends StatelessWidget {
           children: [
             Expanded(
               child: _SparkTile(
-                label: 'PROTEIN',
+                label: 'AVG PROTEIN',
                 unit: 'G',
                 series: series.protein,
-                latest: series.protein.isEmpty ? 0 : series.protein.last,
+                latest: week?.avgProtein,
                 decimals: 0,
               ),
             ),
@@ -206,7 +207,8 @@ class _SparkTile extends StatelessWidget {
   final String label;
   final String unit;
   final List<double> series;
-  final double latest;
+  /// Null: no number yet, a dash.
+  final double? latest;
   final int decimals;
 
   @override
@@ -222,16 +224,20 @@ class _SparkTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: AppTypography.monoXs.copyWith(
-              color: AppColors.textMute,
-              letterSpacing: 2,
-              fontWeight: FontWeight.w600,
+          // The label, and the number with its unit: a line each that shrinks to
+          // the tile.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.textMute,
+                letterSpacing: 2,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(height: 4),
-          // A number and its unit: one line that shrinks to the tile.
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(
@@ -240,7 +246,7 @@ class _SparkTile extends StatelessWidget {
               textBaseline: TextBaseline.alphabetic,
               children: [
                 Text(
-                  hasData ? latest.toStringAsFixed(decimals) : '—',
+                  hasData ? latest?.toStringAsFixed(decimals) ?? '—' : '—',
                   style: AppTypography.h3.copyWith(
                     color: AppColors.textPrimary,
                     fontFeatures: const [FontFeature.tabularFigures()],

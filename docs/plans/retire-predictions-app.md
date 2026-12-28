@@ -11,7 +11,7 @@ Programme: Captain's Log, wave 4, right after the Progress Review is on (`docs/p
 ## 1. What a user sees
 | Where | Before | After |
 |---|---|---|
-| Profile, Reports | first row "Predictions": an AI text of outcomes at 3, 6 and 12 months; PRO could renew it | no such row; the Progress Review and the Captain's Log stay |
+| Profile, Reports | row "Predictions": an AI text of outcomes at 3, 6 and 12 months; PRO could renew it | no such row; the Progress Review and the Captain's Log stay |
 | PRO's list, phase paywall | "Fresh prediction card every month" | "A written Progress Review every month" |
 | Sign-up, a goal change, every 30 days (PRO) | an AI request in the background | none |
 | A text already written, free and PRO | shown | not shown; it stays on the phone unread and goes at sign-out |

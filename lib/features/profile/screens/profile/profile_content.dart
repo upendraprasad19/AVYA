@@ -288,65 +288,57 @@ extension _ProfileContent on _ProfileScreenState {
               // Progress decision (PRO gallery / lapsed read-only / locked card)
               // lives in `ProgressPhotosScreen`, not on this row or the hub.
               //
-              // WeeklyReportCard on top, then a single card for the list rows,
-              // as SETTINGS and SHARE & GROW have it.
+              // One card, as SETTINGS and SHARE & GROW have it. The Captain's
+              // Log stands first and the Weekly Report is a row that opens in
+              // place (the founder's word of 2026-12-28).
               const SectionHeader('REPORTS'),
-              WeeklyReportCard(
-                isPro: subInfo.isPro,
-                usageWeeks: usageWeeks,
-                hasFirstReport: firstReportViewed,
-                onViewReport: () {
-                  if (!firstReportViewed) {
-                    ref.read(firstReportViewedProvider.notifier).markViewed();
-                  }
-                  context.go('/profile/reports');
-                },
-                onUpgradeTap: () {
-                  SubscriptionService.instance.gateAndVerify(
-                    AppConstants.featureWeeklyAiReport,
-                    onPro: () => context.go('/profile/reports'),
-                    onFree: () => showPaywallSheet(context, feature: 'Weekly AI Report'),
-                  );
-                },
-              ),
-              const SizedBox(height: 6),
               _buildCard([
-                  ProfileRow(
-                    icon: Icons.compare_arrows_outlined,
-                    title: 'Progress Comparison',
-                    subtitle: 'Then vs now \u2014 starting stats and milestones',
-                    trailing: const ProfileRowChevron(),
-                    showBorder: true,
-                    onTap: () => context.go('/profile/progress-comparison'),
-                  ),
-                  // One row for both photo surfaces. The hub
-                  // (UserPhotosScreen) routes to Progress (the screen decides
-                  // what each user sees) and Saved (coach-media consent, Unit 8 / OI-25).
-                  ProfileRow(
-                    icon: Icons.photo_library_outlined,
-                    title: 'Photos',
-                    subtitle: 'Progress timeline and photos saved from AI Coach',
-                    trailing: const ProfileRowChevron(),
-                    showBorder: true,
-                    onTap: () => context.go('/profile/photos'),
-                  ),
-                  ProfileRow(
-                    icon: Icons.fact_check_outlined,
-                    title: ProgressReviewCopy.title,
-                    subtitle: ProgressReviewCopy.rowSubtitle,
-                    trailing: const ProfileRowChevron(),
-                    showBorder: true,
-                    onTap: () => context.go('/profile/progress-review'),
-                  ),
-                  ProfileRow(
-                    icon: Icons.menu_book_outlined,
-                    title: CaptainsLogCopy.title,
-                    subtitle: CaptainsLogCopy.rowSubtitle,
-                    trailing: const ProfileRowChevron(),
-                    showBorder: false,
-                    onTap: () => context.go('/profile/captains-log'),
-                  ),
-                ]),
+                ProfileRow(
+                  icon: Icons.menu_book_outlined,
+                  title: CaptainsLogCopy.title,
+                  subtitle: CaptainsLogCopy.rowSubtitle,
+                  trailing: const ProfileRowChevron(),
+                  showBorder: true,
+                  onTap: () => context.go('/profile/captains-log'),
+                ),
+                WeeklyReportCard(
+                  isPro: subInfo.isPro,
+                  usageWeeks: usageWeeks,
+                  hasFirstReport: firstReportViewed,
+                  onViewReport: () {
+                    if (!firstReportViewed) {
+                      ref.read(firstReportViewedProvider.notifier).markViewed();
+                    }
+                    context.go('/profile/reports');
+                  },
+                  onUpgradeTap: () {
+                    SubscriptionService.instance.gateAndVerify(
+                      AppConstants.featureWeeklyAiReport,
+                      onPro: () => context.go('/profile/reports'),
+                      onFree: () => showPaywallSheet(context, feature: 'Weekly AI Report'),
+                    );
+                  },
+                ),
+                ProfileRow(
+                  icon: Icons.compare_arrows_outlined,
+                  title: 'Progress Comparison',
+                  subtitle: 'Then vs now \u2014 starting stats and milestones',
+                  trailing: const ProfileRowChevron(),
+                  showBorder: true,
+                  onTap: () => context.go('/profile/progress-comparison'),
+                ),
+                // One row for both photo surfaces. The hub
+                // (UserPhotosScreen) routes to Progress (the screen decides
+                // what each user sees) and Saved (coach-media consent, Unit 8 / OI-25).
+                ProfileRow(
+                  icon: Icons.photo_library_outlined,
+                  title: 'Photos',
+                  subtitle: 'Progress timeline and photos saved from AI Coach',
+                  trailing: const ProfileRowChevron(),
+                  showBorder: false,
+                  onTap: () => context.go('/profile/photos'),
+                ),
+              ]),
               const SizedBox(height: 8),
 
               // #5 Notifications (consolidated — just a row linking to settings screen)

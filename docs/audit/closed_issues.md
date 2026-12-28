@@ -9635,6 +9635,52 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **Live check 2026-12-28, 08:28 to 08:31 IST** (v166, one throwaway account, 4 messages): water and a knee twice, sleep and a knee, a weight and a shoulder. The card came in all four, the water twice and the sleep were logged. The model called the tool at once each time, so the second try itself was not needed; it is held by the tests with the live answer. The weight was not logged, that is OI-781.
 - **Tier**: L (Edge Function)
 
+## OI-267 — weeklyReportDataProvider has no write-time invalidation across weight/meal/workout logs (3 domains, 15+ raw call sites) — only day-rollover invalidation was added; the sparkline can still show a just-logged entry's absence until the next unrelated rebuild
+
+- **Status**: CLOSED
+- **Blocked on**: none — fixable any time; needs a per-domain call-site audit before pickup
+- **Verified**: never
+- **Identified**: 2026-09-28 · filed via mint_oi.sh from branch `reps-secs-invalidation-fixes`, found during plan-review round 1 of the day-rollover invalidation batch (`docs/plan-reviews/reps-secs-invalidation-fixes.md`) while independently verifying a different (false-positive) finding about `UserStatsNotifier`
+
+`WeeklyReportDataNotifier.build()` (`lib/features/profile/providers/weekly_report_data_provider.dart`)
+computes a rolling 7-day window from `DateTime.now()` directly and watches nothing except
+`authUserIdTokenProvider` — confirmed via `grep -rn weeklyReportDataProvider lib/ test/` that it has
+ZERO `ref.invalidate(weeklyReportDataProvider)` call sites anywhere in `lib/` (the day-rollover leg
+added in the same batch that filed this OI is the FIRST invalidation this provider has ever had).
+Its own doc comment already names the gap: "invalidate when the user logs a workout or meal if you
+want the sparkline to refresh without an app restart" — aspirational, never wired. Since Profile
+lives under `StatefulShellRoute.indexedStack` (never disposed on tab switch), once built this
+provider can show a stale weight/calorie/protein/workout window for the rest of the app session,
+even across new logs in all three domains it aggregates.
+
+Unlike `weeklyNutritionProvider` (bug bae4dd, same batch) — which already had write-time
+invalidation via `nutrition_provider.dart`'s `logFood` and was only missing the rollover leg — this
+provider had NO invalidation at all until this OI's sibling fix added the rollover leg. The
+write-time leg is a materially larger fix than the rollover leg: `HealthWriteService.logWeight`,
+`NutritionWriteService.logMeal` and `WorkoutWriteService.markCompleted` are plain service methods
+with no `WidgetRef`, so invalidation can't be added inside them — it has to be added at each
+Riverpod-layer CALL SITE instead, and there are many: `logWeight` alone has 5 raw call sites
+(`weight_log_sheet.dart` → `weightLogNotifierProvider.notifier.logWeight`,
+`conversational_log_handler.dart`, `onboarding_provider.dart`, `home_provider.dart`,
+`simulation_service.dart`); `logMeal` has 7 (`nutrition_provider.dart` ×2, `search_mode_body.dart`,
+`barcode_scan_sheet.dart`, `scan_meal_section.dart`, `tool_dispatcher.dart`,
+`simulation_service.dart`); `markCompleted` has 7 more. A fix needs to find EVERY Riverpod-layer
+wrapper around each (mirroring how `nutrition_provider.dart:1081` wraps `logMeal` for
+`weeklyNutritionProvider`) and add the invalidation there — or, better, audit whether a SINGLE
+lower-fan-in wrapper already exists for each domain that all UI paths route through, to avoid
+repeating the invalidation call at every one of the 15+ sites (which is itself the kind of
+easy-to-miss-one pattern this whole batch's day-rollover 27-provider list already demonstrates).
+
+**Fix, when picked up:** for each domain (weight/meal/workout), find the Riverpod-layer call site(s)
+that wrap the raw WriteService call and add `ref.invalidate(weeklyReportDataProvider)` there —
+verify with a live grep whether one narrow chokepoint exists per domain before assuming all 5-7
+raw call sites need their own edit.
+
+**Reopen when:** picked up as a dedicated fix, or resurfaced by a founder report of the Weekly
+Report sparkline not reflecting a just-logged weight/meal/workout entry.
+
+- **Closed**: 2026-12-28, branch `reports-order` (`ed1410`, `docs/plans/reports-order.md`): from the reader's side. The provider listens to the three boxes it reads (`rebuildAfterWrites`) and is worked out anew after any write, so none of the call sites above has to know of it, nor a sheet, a sync or a restore.
+
 ## OI-430 — ai-proxy prediction card: 3 per day, never refunded, re-sent after a gateway error; decide cold-start recovery versus units lost (OI-414 census)
 
 - **Status**: CLOSED

@@ -530,24 +530,16 @@ void main() {
 
     // ── Test F: weeklyReportDataProvider (bug b1bfea) ───────────────────
     //
-    // Regression test for the missing ref.invalidate(weeklyReportDataProvider)
-    // in _doRolloverWithRef. Unlike Test D/E's providers, this one had NO
-    // invalidation anywhere in the app before this fix (confirmed via
-    // `grep -rn weeklyReportDataProvider lib/` — zero ref.invalidate call
-    // sites). WeeklyReportDataNotifier.build() computes today's 7-day
-    // window from DateTime.now() directly — the bug is purely that
-    // nothing ever told the cached NotifierProvider to rebuild.
+    // Its 7-day window hangs on the clock alone. A log reaches the provider by
+    // itself (it listens to its boxes, OI-267, ed1410); a new day writes
+    // nothing, so only the rollover can move the window. Nothing is written
+    // here: a new series object is the proof that it was built again.
 
-    testWidgets(
-        'weeklyReportDataProvider rebuilds to reflect a new healthBox '
-        'weight entry after rollover', (tester) async {
+    testWidgets('weeklyReportDataProvider is built again by a rollover, without '
+        'any log', (tester) async {
       await tester.runAsync(() async {
         await HiveUserSession.openForUser(testUser);
-      });
-
-      final healthBox = HiveService.instance.healthBox;
-      await tester.runAsync(() async {
-        await healthBox.clear();
+        await HiveService.instance.healthBox.clear();
       });
 
       final refCompleter =
@@ -561,37 +553,17 @@ void main() {
       final captured = await tester.runAsync(() => refCompleter.future);
 
       final before = captured!.container.read(weeklyReportDataProvider);
-      expect(before.weight.last, 0,
-          reason: 'precondition: empty healthBox → today\'s weight slot 0');
-
-      // Write a weight entry for "today" using the SAME clock
-      // (DateTime.now(), fed through istDateStr — matching
-      // WeeklyReportDataNotifier's own `_fmt` helper) the provider uses
-      // for its 7-day window's date keys.
-      await tester.runAsync(() async {
-        await healthBox.put('weight_test_today', {
-          'date': istDateStr(DateTime.now()),
-          'weight_kg': 72.5,
-        });
-      });
-
-      final stillCached = captured.container.read(weeklyReportDataProvider);
-      expect(stillCached.weight.last, 0,
-          reason:
-              'Riverpod serves the CACHED WeeklyReportSeries until '
-              'invalidated, even though healthBox now has a row build() '
-              'would pick up on a fresh build');
+      await tester.runAsync(pumpEventQueue);
+      expect(captured.container.read(weeklyReportDataProvider), same(before),
+          reason: 'precondition: kept while nothing is written');
 
       await tester.runAsync(() async {
         await DayRolloverObserver.instance.runRolloverNow(captured.ref);
       });
 
-      final afterValue = captured.container.read(weeklyReportDataProvider);
-      expect(afterValue.weight.last, 72.5,
-          reason:
-              'runRolloverNow must invalidate weeklyReportDataProvider so it '
-              'rebuilds and picks up the 72.5kg entry written while the old '
-              'build was cached');
+      expect(captured.container.read(weeklyReportDataProvider),
+          isNot(same(before)),
+          reason: 'runRolloverNow must invalidate weeklyReportDataProvider');
     });
 
     // ── Test H: photoCheckInProvider (weight photo timeline, slice 1) ────
