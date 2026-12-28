@@ -4,7 +4,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { httpError, installFakeFetch, okText, okToolCall, okToolCalls } from "./gemini_fake_fetch.ts";
-import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_ELSE_LINE, planCallWritten, planClaimCheckOff, sendsForHelp, withNothingChanged, withoutDeadTags, withoutWrittenCalls } from "./plan_change_claim.ts";
+import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP, NOTHING_ELSE_LINE, planCallWritten, planClaimCheckOff, sendsForHelp, withNothingChanged, withLogsOf, withoutDeadTags, withoutWrittenCalls } from "./plan_change_claim.ts";
 import type { ToolContext } from "./tools/types.ts";
 
 Deno.env.set("GEMINI_API_KEY", "test-key-not-a-real-secret");
@@ -30,11 +30,11 @@ const CLAIMS = [
   // Live, 2026-12-27, on the first version of this check.
   "Tap the Apply button to confirm.", "Press APPLY on the card below.", "Let me adjust your workouts to avoid knee strain.", "I've dialed back the leg days this week.", "I dialled back your leg days.", "I've adapted your sessions around the shoulder.",
   "I have made your leg days lighter.", "I've regenerated your plan block.",
-  "I am adjusting your workouts, confirm it on your Home screen.", "I've updated your plan, confirm it on your Home screen.", "I've logged your water and updated your plan.", "Changing your plan now.", "Review the changes on your Train tab.", "I have flagged your profile for a knee injury.", "Acknowledged. I've updated your injury status: knee is clear, shoulder is the new point of failure.", "Review the updated plan in the Train tab.", "modify_workout_for_injury(knee)",
+  "I am adjusting your workouts, confirm it on your Home screen.", "I've updated your plan, confirm it on your Home screen.", "I've logged your water and updated your plan.", "I have logged this injury to your profile.", "I've noted the knee in your profile.", "I added it to your profile.", "I've recorded the shoulder on your profile.", "I have saved this into your profile.", "Logged to your profile.", "Noted the knee injury in your profile.", "Changing your plan now.", "Review the changes on your Train tab.", "I have flagged your profile for a knee injury.", "Acknowledged. I've updated your injury status: knee is clear, shoulder is the new point of failure.", "Review the updated plan in the Train tab.", "modify_workout_for_injury(knee)",
 ];
 const NONE = [
   "Tell me where it hurts and I will adjust your workouts.", "I can adjust your plan if you want.", "I have not changed your plan.", "Nothing in your plan has changed.", "You can swap exercises on the Train tab.", "Swap squats for leg press if it hurts.",
-  "The app suggests increasing protein. The card is on your Home screen. Your call.", "Queued. Tap CONFIRM to log it.", "Your plan changes next week, in week 4.", "I am proud of your training this week.", "I've noted the shoulder pain.", "I've changed my mind about your diet.",
+  "The app suggests increasing protein. The card is on your Home screen. Your call.", "Queued. Tap CONFIRM to log it.", "Your plan changes next week, in week 4.", "I am proud of your training this week.", "I've noted the shoulder pain.", "I've noted your profile says 75 kg.", "Your knee is noted in your profile since November.", "I have logged this injury. It is not in your profile yet.", "I've changed my mind about your diet.",
   "Your plan is adapted to your goal.", "Let me explain your plan.", "Let me adjust your workouts if you tell me what hurts.", "I'll call modifyWorkoutForInjury(bodyPart: knee) once you tell me how bad it is.", "Say the word and I'll run swapExercise(old, new).", "For that I'd use swapExercise(from, to).", "It is swapExercise(from, to), but only if you ask.",
   "I've taken a look at your plan.", "I've pulled up your training history.", "I'm moving on to your plan for this week.", "I'm taking your sleep into account for the workout.", "I'm clearing up the confusion about your plan.", "I have taken your week into account.",
   "I've changed my mind about your schedule.", "I'm pulling your numbers: your week looks consistent.", "I've scaled back my expectations for your training.", "Yesterday I moved your leg day to Friday.", "Once your plan is updated, you will see it.", "If your plan is changed, tell me.",
@@ -56,7 +56,7 @@ Deno.test("claims, a tool's name and the live answer too", () => {
 });
 
 Deno.test("no claims: an offer, a refusal, advice, another day, a thought, the app's own card, a log", () => {
-  for (const t of [...NONE, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE]) assertEquals(claimsPlanChange(t), false, t);
+  for (const t of [...NONE, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP]) assertEquals(claimsPlanChange(t), false, t);
 });
 
 const ctx = (isPro = true): ToolContext => ({ userId: "u", isPro, sb: null as any, requestId: "r" });
@@ -244,7 +244,13 @@ Deno.test("an answer that sends them for help is never sent back nor replaced by
   const help = `Stop now and sit down. Call 112 if it is happening now, and see a doctor. I am adjusting your plan.\n${tag("modifyWorkoutForInjury", { bodyPart: "shoulder" })}`;
   const { calls, result, asked } = await run([okText(help), injury]);
   assertEquals([calls.length, asked, result.intents.length], [1, 0, 0]);
-  assertEquals(result.text, `Stop now and sit down. Call 112 if it is happening now, and see a doctor. I am adjusting your plan.\n\n${NOTHING_CHANGED_LINE}`);
+  assertEquals(result.text, `Stop now and sit down. Call 112 if it is happening now, and see a doctor. I am adjusting your plan.\n\n${NOTHING_CHANGED_LINE_HELP}`);
+  // Live model, 2026-12-28, a knee that bears no weight: right about the help, wrong about the profile. Free users too.
+  const wrote = "Stop and sit down immediately. If you cannot bear weight on your leg, call 112 now. I have logged this injury to your profile to ensure your upcoming plan is adjusted accordingly.";
+  const drink = tag("log_water", { ml: 500 });
+  for (const o of [{}, { withoutTools: true }]) assertEquals((await run([okText(wrote)], o)).result.text, `${wrote}\n\n${NOTHING_CHANGED_LINE_HELP}`);
+  assertEquals((await run([okText(`${wrote}\n${drink}`)])).result.text, `${wrote}\n${drink}\n\n${NOTHING_CHANGED_LINE_HELP}`, "a drink beside it too");
+  assertEquals([NOTHING_CHANGED_LINE_HELP, sendsForHelp(NOTHING_CHANGED_LINE_HELP)], ["To be clear: nothing in your plan or your profile has changed with this message.", false]);
   assertEquals(["Call 112.", "This is an emergency.", "Get an ambulance.", "You did 112 kg.", "112 reps", "1120 steps", "See a doctor.",
     "Go to the hospital now.", "Call 108.", "Go to casualty.", "Your pulse was 112 bpm.", "112 kcal", "2112 steps", "1.112 km", "Lift 108 kg."].map(sendsForHelp), [true, true, true, false, false, false, false, true, true, true, false, false, false, false, false]);
 });
@@ -272,6 +278,64 @@ Deno.test("the chat over a photo has no tools: a claim there gets the line, by i
   assertEquals(withNothingChanged(`Rest.\n${tag("swapExercise")}`, "Rest.", () => undefined), `Rest.\n\n${NOTHING_CHANGED}`, "the call was only in the tag");
   assertEquals(withNothingChanged(KNEE, KNEE_TEXT, () => "true"), KNEE_TEXT);
   assertStringIncludes(await Deno.readTextFile(new URL("../ai-media-proxy/index.ts", import.meta.url)), "withHelp(message, withNothingChanged(rawReply, extracted.reply));");
+});
+
+Deno.test("a log written beside a tool's call is kept: only the last turn is the answer, and the water was lost with the first", async () => {
+  const water = tag("log_water", { ml: 500 }), done = "Queued. Tap APPLY to confirm.";
+  // deno-lint-ignore no-explicit-any
+  const beside = (text: string): any => { const r: any = structuredClone(injury); r.json.candidates[0].content.parts.unshift({ text }); return r; };
+  const both = await run([beside(`I've logged your water.\n${water}\nReview the card.`), okText(done)]);
+  assertEquals([both.result.intents.map((i) => i.type), both.result.text], [["modify_workout_for_injury"], `${done}\n\n${water}`]);
+  // Said again in the answer: once. In the second of two tool turns: kept too. Without the check of claims: kept.
+  assertEquals((await run([beside(water), okText(`${done}\n${water}`)])).result.text, `${done}\n${water}`);
+  assertEquals((await run([injury, beside(water), okText(done)])).result.text, `${done}\n\n${water}`);
+  assertEquals((await run([beside(water), okText(done)], { planClaimCheck: false })).result.text, `${done}\n\n${water}`);
+  // The sets' own tool made a card: their tag is no second one.
+  // deno-lint-ignore no-explicit-any
+  const lifted: any = structuredClone(okToolCall("logSet", { exerciseId: "bench_press", weightKg: 60, reps: 8, sets: 3 }));
+  lifted.json.candidates[0].content.parts.unshift({ text: tag("confirm_workout_log", { exercises: [] }) });
+  const logged = await run([lifted, okText("Queued. Tap APPLY to log it.")]);
+  assertEquals([logged.result.intents.map((i) => i.type), logged.result.text], [["log_set"], "Queued. Tap APPLY to log it."]);
+  // A turn that failed is given back whole: no log beside the apology.
+  // deno-lint-ignore no-explicit-any
+  const looked: any = structuredClone(okToolCall("getExerciseHistory", { exerciseName: "Squat" }));
+  looked.json.candidates[0].content.parts.unshift({ text: water });
+  const failed = await run([looked, httpError(400), httpError(400)]);
+  assertEquals([failed.result.hadHardFailure, failed.result.text.includes("ICBF_LOG")], [true, false]);
+  // Every kind, and of a kind that comes again in a later turn the later turn's.
+  const more = tag("log_water", { ml: 250 }), weight = tag("log_weight", { weight_kg: 71 }), sleep = tag("log_sleep", { hours: 7 }), waist = tag("log_measurement", { waist_cm: 80 }), meal = tag("log_food", { name: "dal" }), sets = tag("confirm_workout_log", { exercises: [] });
+  assertEquals(withLogsOf([`${water}\n${more}\n${water}`, `${weight}\n${more}`, [sleep, waist, meal, sets].join("\n")], done), `${done}\n\n${[weight, more, sleep, waist, meal, sets].join("\n")}`);
+  assertEquals(withLogsOf([`${water}\n${more}\n${water}`], done), `${done}\n\n${water}\n${more}`, "two of one kind in one turn");
+  // A card that logs the same is there: no second one. A dead tag and a broken one are none.
+  assertEquals(withLogsOf([`${meal}\n${sets}`], done, ["log_meal_by_text", "log_set"]), done);
+  assertEquals([withLogsOf([meal], done, ["log_set"]), withLogsOf([sets], done, ["log_meal_by_text"])], [`${done}\n\n${meal}`, `${done}\n\n${sets}`]);
+  assertEquals(withLogsOf([tag("swapExercise"), '<ICBF_LOG>{"action":"log_water"', "no tag"], done), done);
+  assertEquals(withLogsOf([water], `${done}\n${more}`), `${done}\n${more}`, "the answer's own amount counts");
+  for (const back of ["I did not log it again.", "I didn't log the water.", "That is already logged.", "I have not logged it.", "I can't log that.", "I will not log it.", "I won't log it twice.", "I couldn't log that.", "I could not log it.", "Nothing was logged.", "It was not logged.", "I'm unable to log that.", "Want me to log 500 ml?", "Should I log the water?", "I will log it once you confirm.", "Please do not log it.", "Cancel that log."]) assertEquals(withLogsOf([water], back), back);
+  for (const on of ["It is not logged yet.", "I have not logged it yet.", "It won't be logged until you tap.", "Do not train through it. Logged below."]) assertEquals(withLogsOf([water], on), `${on}\n\n${water}`, on);
+  // A sentence about another log, or an offer after "logged", takes nothing back.
+  for (
+    const on of ["Logged your water! Want me to log your dinner too?", "Queued. Don't forget to log it every day.", "Done. Nothing else to log.", "I can't log your workout here.", "I won't log a thing about the plan.", "I already know you logged water earlier.", "I did not log your sleep.", "I could not log your weight.", "I didn't log the waist.", "I did not log the injury.", "Logged. Want me to log more?", "I've logged it. Want me to log more?", "It is logged. Should I log more?", "Don't forget to log it every day.", "Logged. Want me to log your water every day?", "Logged. I did not log it twice."]
+  ) assertEquals(withLogsOf([water], on), `${on}\n\n${water}`, on);
+  assertEquals(withLogsOf([meal], "Logged your lunch. Want me to log dinner too?"), `Logged your lunch. Want me to log dinner too?\n\n${meal}`);
+  assertEquals(withLogsOf([meal], "Logged your lunch. I could not log the dinner."), `Logged your lunch. I could not log the dinner.\n\n${meal}`);
+  // Each kind is taken back by its own name, and only it.
+  const all = [water, weight, meal, sleep, waist, sets];
+  for (const [i, name] of ["water", "weight", "dinner", "sleep", "waist", "workout"].entries()) {
+    const back = `I did not log your ${name}.`;
+    assertEquals(withLogsOf([all.join("\n")], back), `${back}\n\n${all.filter((_, k) => k !== i).join("\n")}`, back);
+  }
+  const names: Array<[string, string[]]> = [
+    [water, ["500 ml", "pani", "paani", "hydration", "2 litres", "1 liter"]], [weight, ["body weight", "bodyweight"]], [meal, ["food", "meal", "breakfast", "lunch", "snack", "calories", "protein"]], [waist, ["measurement", "hips", "80 cm"]], [sets, ["session", "sets", "reps", "exercise", "lifts"]],
+  ];
+  for (const [mine, words] of names) {
+    for (const w of words) {
+      const back = `I did not log the ${w}.`, other = sleep;
+      assertEquals(withLogsOf([`${mine}\n${other}`], back), `${back}\n\n${other}`, back);
+    }
+  }
+  for (const w of ["schedule", "injury", "pain", "plan"]) assertEquals(withLogsOf([water], `I did not log the ${w}.`), `I did not log the ${w}.\n\n${water}`, w);
+  for (const back of ["You logged it this morning. I did not log it again.", "Good work on the squats. Nothing was logged.", "It has already been logged.", "Queued. Nothing was logged.", "Queued. Tap APPLY. I did not log your water.", "Logged. The water is not logged.", "I've logged it before, so I did not log it now."]) assertEquals(withLogsOf([water], back), back);
 });
 
 Deno.test("the tools it knows are the plan's own, all of them; the tags are the app's own", async () => {

@@ -774,7 +774,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       // OI-538 Landing 3c: the switch DISABLE_COACH_RECENT_ACTIONS_RULE is
       // read ONCE per request, inside this call.
       recentActionsAddendumFor(ruleOn, snapshot_json).text +
-      emergencyAddendumFor(message));
+      emergencyAddendumFor(message, [], undefined, { tools: false }));
 
     if (snapshot_json) {
       // OI-47. `ai-proxy` hardened exactly this concatenation under FC7
