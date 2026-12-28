@@ -1949,7 +1949,7 @@ concepts:
       restoreCompletedTickProvider (9e27c4).
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1166-1177
+        line_range: 1167-1178
         method: saveDietPlan + getSavedDietPlan
         notes: |
           Wrappers over MigratedKey.write/read for the
@@ -2776,7 +2776,7 @@ concepts:
           made TODAY without waiting for tomorrow's rollover) is still
           NOT wired — filed as OI-267, not silently dropped.
       - file: lib/core/services/badge_service.dart
-        line_range: 174-177
+        line_range: 176-179
         method: BadgeService weight-log counter
         semantic: aggregated
         fields_read: [healthBox.keys with prefix weight_]
@@ -3199,10 +3199,10 @@ concepts:
           captainsLogProvider (AS2b1) and trainingDaysCandidateProvider (AS5b-2). Tests test/features/train/training_pattern_rows_test.dart (the real box),
           test/features/train/training_pattern_test.dart, test/contracts/training_pattern_zone_probe_test.dart.
       - file: lib/core/services/badge_service.dart
-        line_range: 149-152
+        line_range: 171-172
         method: totalWorkouts
-        semantic: count
-        fields_read: [type]
+        semantic: count (the larger of it and total_workouts_done, OI-696)
+        fields_read: [type, date]
       - file: lib/features/ai_coach/services/ai_snapshot_builder.dart
         line_range: 1-9999
         method: build (recent workouts)
@@ -5699,7 +5699,7 @@ concepts:
         semantic: pass-through
         fields_read: [is_pro, expires_at, plan, paymentInFlightOrder]
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1097-1099
+        line_range: 1098-1100
         method: isOnboarded
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -6186,10 +6186,10 @@ concepts:
     readers:
       - file: lib/core/services/workout_read_service.dart
         method: completedWorkoutDayCount
-        semantic: distinct completed days over wlog_ rows (type workout_log; the date prefix, else the key suffix); the heal floor and the badge count
+        semantic: distinct completed days over wlog_ rows (type workout_log; the date prefix, else the key suffix); the heal floor, and the badge count when it is more than the total
       - file: lib/core/services/badge_service.dart
         method: checkAll
-        semantic: totalWorkouts = completedWorkoutDayCount()
+        semantic: totalWorkouts = the larger of total_workouts_done and completedWorkoutDayCount() (OI-696)
       - file: lib/core/services/rank_service.dart
         method: evaluateAndPromote
         semantic: reads total_workouts_done (monotonic, never demotes)
@@ -6775,7 +6775,7 @@ concepts:
         semantic: historical-day
         fields_read: [via buildPastDay, target_history]
       - file: lib/core/services/badge_service.dart
-        line_range: 187-192
+        line_range: 189-194
         method: _checkAll (BadgeService, the Clean Eater week)
         semantic: aggregated
       - file: lib/features/nutrition/widgets/meals_by_day_section.dart
@@ -7241,7 +7241,7 @@ concepts:
           Forward-filled across 7-day window (last-known value carries
           on un-weighed days). Skipping is a bug — gap should not show 0.
       - file: lib/core/services/badge_service.dart
-        line_range: 174-177
+        line_range: 176-179
         method: BadgeService weight-log count
         semantic: aggregated
         fields_read: [healthBox.keys with prefix weight_]
@@ -7510,14 +7510,14 @@ concepts:
       re-purchase after lapse does not re-grant.
     writers:
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 446-475
+        line_range: 450-479
         method: grantFirstProFreezes
         notes: |
           Reads flag from progress map; no-op if already true. Sets
           streak_freezes_available = max(current, 3) then flag = true.
           Fire-and-forget syncFreezes() + telemetry.
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 486-518
+        line_range: 490-522
         method: resetToFreeCapOnLapse
         notes: |
           Clamps streak_freezes_available to 1 on lapse. Does NOT touch
@@ -7539,7 +7539,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 446-461
+        line_range: 450-465
         method: grantFirstProFreezes (idempotency check)
         semantic: pass-through
         fields_read: [streak_freezes_first_pro_grant_done]
@@ -7998,7 +7998,7 @@ concepts:
         method: _runAdvanceWith
         notes: calls resetFreezesAfterGap ONLY when commitPhaseAdvance returned true and the written window left >= 7 blank days (freezeResetGapDays); runGraduationPhaseAdvance does the same at ~943-948 (`runGraduationPhaseAdvance`).
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 530-551
+        line_range: 534-555
         method: resetFreezesAfterGap
         notes: writes ONLY streak_freezes_available (0) via updateProgress, then syncFreezes; flag and ledger untouched.
     reader_manifest_complete: false
@@ -8226,7 +8226,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/badge_service.dart
-        line_range: 133-204
+        line_range: 134-206
         method: checkAll
         semantic: pass-through
         fields_read: [current_streak_weeks]
@@ -8727,7 +8727,7 @@ concepts:
           stayed NULL -> forced re-onboard on a new device. Now carries the
           column (guarded SyncService._hasValue, never clobbers with null).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1102-1104
+        line_range: 1103-1105
         method: setOnboarded
       - file: lib/core/services/auth_session_bootstrapper.dart
         line_range: 763-1123
@@ -9662,7 +9662,7 @@ concepts:
         semantic: transformed
         fields_read: [streakFreezeCap(isPro)]
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 344-419
+        line_range: 348-423
         method: refillIfNewWeek (cap)
         semantic: transformed
         fields_read: [streakFreezeCap(isPro)]
@@ -10649,7 +10649,7 @@ concepts:
           _stepMayRun before clearAllData, the wipe, auth.signOut and
           unbindSessionIdentity.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1181-1242
+        line_range: 1182-1243
         method: clearAllData
         semantic: pass-through
         fields_read: []
@@ -21757,7 +21757,7 @@ concepts:
           without this, the very next extraction pass would silently
           overwrite every pre-existing user's genuine profile values.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1395-1415
+        line_range: 1396-1416
         method: lockCoachExtractionFields
         notes: |
           Client call site: `.rpc('lock_coach_extraction_fields', params: {'p_fields': fields})`.
@@ -21781,7 +21781,7 @@ concepts:
           actually added; a lock that throws or times out is non-fatal
           (accepted residue: an extraction may run before it lands).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1290-1392
+        line_range: 1291-1393
         method: "syncOnboardingToSupabase (onboarding injuries trigger) + shouldLockOnboardingInjuries (pure decision, line 941)"
         notes: |
           Locks 'injuries' when onboarding collected a REAL selection (not
@@ -23125,7 +23125,7 @@ concepts:
       while the previous notice is still unshown.
     writers:
       - file: lib/core/services/streak_progress_service.dart
-        line_range: 234-333
+        line_range: 234-337
         method: freezeNoticeCountAfterConsume / takeFreezeNotice / commitConsume
         notes: |
           takeFreezeNotice hands the notice out ONCE (reads it through
@@ -23133,13 +23133,19 @@ concepts:
           (via the pure freezeNoticeCountAfterConsume: carries the count of a still
           unshown notice over; absent or non-positive reads as 1; a debit naming no date
           counts one), the streak_freeze_remaining_after_use snapshot and
-          streak_freezes_available. The three notice keys are local-only: every progress
+          streak_freezes_available. The four notice keys are local-only: every progress
           payload builder names its keys (sync_profile.dart _buildUserProgressRpcParams).
+          adoptServerRow writes them in server mode, and streak_freeze_just_back_count (OI-681, 9e41b6):
+          the freezes given back that no waiting notice took up.
+      - file: lib/core/services/streak_progress_service.dart
+        line_range: 639-690
+        method: adoptServerRow
+        notes: server mode only; raises and lowers the used notice, raises streak_freeze_just_back_count.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1064-1080
+        line_range: 1064-1081
         method: clearStreakFreezeNotice
         notes: |
-          The ONE clearer: the flag, the count and the snapshot in ONE updateProgress delta
+          The ONE clearer: the flag, the two counts and the snapshot in ONE updateProgress delta
           (never a whole-map replace); with no progress map it writes nothing. takeFreezeNotice
           calls it as it hands the notice out; the cold-start path in restoring_screen.dart
           calls it for a notice a previous session never showed.
@@ -23155,10 +23161,10 @@ concepts:
           call, so initTab plus the background-restore listener can never double-fire) and
           shows exactly it; reads none of the notice keys itself.
       - file: lib/core/copy/streak_freeze_copy.dart
-        line_range: 1-71
+        line_range: 1-84
         method: streakFreezeNoticeFromProgress
         semantic: aggregated
-        fields_read: [streak_freeze_just_used, streak_freeze_just_used_count, streak_freezes_available, streak_freeze_remaining_after_use]
+        fields_read: [streak_freeze_just_used, streak_freeze_just_used_count, streak_freeze_just_back_count, streak_freezes_available, streak_freeze_remaining_after_use]
         notes: |
           Pure. The LIVE count wins over the snapshot; neither present -> the text claims
           nothing about the rest. Also holds the explainer rule strings.
@@ -23706,7 +23712,7 @@ concepts:
       Conflict rule: the last pushed change wins at every device's next restore.
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1145-1162
+        line_range: 1146-1163
         method: setUnitsMetric (profile units_system through ProfileWriteService.patchProfileWith(stillOwner:); no owner or no profile -> no write)
       - file: lib/features/profile/providers/body_measurements_provider.dart
         line_range: 100-154
@@ -23722,7 +23728,7 @@ concepts:
         line_range: 1-56
         method: metricFromProfileValue + inchesFromProfileValue + unitPrefsPushEntries (the one rule)
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1120-1143
+        line_range: 1121-1144
         method: getUnitsMetric (profile first, legacy device key until adopted; TOTAL, a throw answers metric and logs units_pref_read_failed)
       - file: lib/features/profile/providers/body_measurements_provider.dart
         line_range: 162-193
@@ -25544,12 +25550,12 @@ concepts:
         semantic: max
         fields_read: [PrFlag isPr, beaten, value, earlierBest, nameKey, day]
       - file: lib/core/services/badge_service.dart
-        line_range: 103-116
+        line_range: 104-117
         method: countBeatenPrs
         semantic: count
         fields_read: [via prFlagDetailsOf - PrFlag.beaten]
       - file: lib/core/services/badge_service.dart
-        line_range: 133-204
+        line_range: 134-206
         method: checkAll (totalPrs)
         semantic: count
         fields_read: [via countBeatenPrs]

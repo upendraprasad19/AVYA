@@ -15,6 +15,7 @@ import 'dart:io';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/streak_freeze_clamp_migrator.dart';
@@ -1601,6 +1602,68 @@ void main() {
       await ask('tick');
       expect(prog()['streak_freeze_just_used'], true);
       expect(prog()['streak_freeze_just_used_count'], 1);
+    });
+
+    // OI-681: since the server pays the refund, no sheet can say it; the answer comes after the sheet has closed.
+    test('C-B a refund of a spend the user was told of says once that it is back', () async {
+      await founderWeek();
+      final svc = StreakProgressService.instance;
+      Future<void> refund(List<String> dates, int version) async {
+        answers.add((_) => ok(
+              available: 1,
+              usedDates: [for (final d in dates) ...[d, 'refund:$d']],
+              version: version,
+              refunded: dates,
+            ));
+        clockMs += 11 * 60 * 1000;
+        await ask('tick');
+      }
+
+      await progress(stock: 0, used: ['2026-12-08']);
+      String? shown;
+      void home() => shown = svc.takeFreezeNotice() ?? shown;
+      svc.freezeCacheTick.addListener(home);
+      addTearDown(() => svc.freezeCacheTick.removeListener(home));
+      await refund(['2026-12-08'], 5);
+      expect(shown, 'Your Streak Freeze is back.');
+      expect(shown, DaySwapCopy.freezeRefundedLine, reason: 'the words of the sheet');
+      expect(svc.takeFreezeNotice(), isNull, reason: 'once');
+
+      // Nobody looked between the two answers: they add up.
+      svc.freezeCacheTick.removeListener(home);
+      await refund(['2026-12-08'], 6);
+      await refund(['2026-12-08'], 7);
+      expect(svc.takeFreezeNotice(), '2 Streak Freezes are back.');
+      expect(prog()['streak_freeze_just_back_count'], 0);
+    });
+
+    test('C-B2 of three given back, the one whose notice was never shown is not told', () async {
+      await founderWeek();
+      await HiveService.instance.userBox.put('progress', {
+        'streak_freezes_available': 0,
+        'streak_freeze_used_dates': <String>['2026-12-08'],
+        'streak_freezes_last_refill': '2026-12-07',
+        'streak_freezes_first_pro_grant_done': false,
+        'streak_progress_version': 3,
+        'streak_freeze_just_used': true,
+        'streak_freeze_just_used_count': 1,
+        'streak_freeze_just_back_count': double.infinity,
+      });
+      StreakProgressService.instance.adoptServerRow(
+          {'streak_freezes_available': 3, 'streak_freezes_used_dates': <String>[]}, refundedNow: 3);
+      expect(prog()['streak_freeze_just_used'], false);
+      expect(StreakProgressService.instance.takeFreezeNotice(), '2 Streak Freezes are back.');
+    });
+
+    test('C-B3 one that is gone again before Home looked is not told, then or later', () async {
+      await founderWeek();
+      Future<void> waiting(int stock) => HiveService.instance.userBox.put('progress',
+          {'streak_freezes_available': stock, 'streak_freeze_just_back_count': 1});
+      await waiting(0);
+      expect(StreakProgressService.instance.takeFreezeNotice(), isNull);
+      expect(prog()['streak_freeze_just_back_count'], 0);
+      await waiting(1);
+      expect(StreakProgressService.instance.takeFreezeNotice(), 'Your Streak Freeze is back.');
     });
 
     test('C-F same-length, different dates in used_dates still replace the cache (P31)', () async {
