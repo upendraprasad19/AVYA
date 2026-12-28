@@ -22,7 +22,6 @@ class AppConstants {
   static const String weeklyRecalcFunction = 'weekly-recalc';
   static const String rollingContextFunction = 'rolling-context';
   static const String morningAlertFunction = 'morning-alert';
-  static const String futurePredictionFunction = 'future-prediction';
   static const String weeklyReportFunction = 'weekly-report';
   static const String aiMediaProxyFunction = 'ai-media-proxy';
 
@@ -62,7 +61,6 @@ class AppConstants {
   // the browser's own speech service does the work) and the constant had 0
   // `gate()` callsites.
   static const String featureMorningAlertPro = 'morning_alert_pro'; // AI-personalised (free=generic)
-  static const String featurePredictionMonthly = 'prediction_monthly'; // Monthly card (free=once)
   static const String featureAdaptiveWorkouts = 'adaptive_workouts'; // Phase 2
   // audit-2026-05-16 E.8 — `featureDietPlanPdf` constant deleted.
   // docs/architecture/business-rules.md confirms diet-plan PDF export is FREE. 0 `gate()` callsites.

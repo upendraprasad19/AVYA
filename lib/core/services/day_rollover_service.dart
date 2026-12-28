@@ -521,7 +521,6 @@ class DayRolloverObserver with WidgetsBindingObserver {
 
     // ── AI providers ──
     ref.invalidate(aiInsightProvider);
-    ref.invalidate(predictionProvider);
     ref.invalidate(messageLimitProvider);
 
     // ── Misc daily providers ──

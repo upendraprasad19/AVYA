@@ -42,7 +42,7 @@ lib/
       screens/onboarding_chat_screen.dart
       providers/onboarding_provider.dart
     home/
-      screens/home_screen.dart          # No prediction card (moved to profile in Bug #14)
+      screens/home_screen.dart
       widgets/
         profile_nudge_card.dart         # Dismissible profile completeness nudge card
       providers/home_provider.dart      # streakWarningEligibilityProvider (Bug #12)
@@ -67,7 +67,6 @@ lib/
       screens/ai_coach_screen.dart      # Retry button on failed messages (Bug #19)
       widgets/
         chat_bubble.dart                # Error/retry rendering (Bug #19)
-        prediction_card.dart            # Now consumed by profile (Bug #14)
       providers/ai_coach_provider.dart  # Two-write persistence (Bug #19)
       repositories/ai_coach_repository.dart # saveUserMessagePending + update (Bug #19)
     profile/
@@ -130,7 +129,7 @@ supabase/
     daily-snapshot/index.ts             # Nightly cron
     weekly-recalc/index.ts              # Experience level recalculation
     weekly-report/index.ts              # PRO weekly nutrition report
-    future-prediction/index.ts          # Prediction card AI generation
+    future-prediction/index.ts          # Never called by the app; goes with OI-210
     rolling-context/index.ts            # AI coach context refresh
 
 .claude/

@@ -108,7 +108,7 @@ that still calls an LLM (6, as of the same batch).
 
 | Edge Function | Model | Purpose |
 |---|---|---|
-| `ai-proxy` (chat + food text + prediction) | `gemini-3.1-flash-lite` | Free + PRO coach, food text analysis, prediction card |
+| `ai-proxy` (chat + food text + prediction) | `gemini-3.1-flash-lite` | Free + PRO coach, food text analysis; `type: "prediction"` is served to older app versions only (`docs/plans/retire-predictions-app.md`) |
 | `ai-proxy` (scan_meal, cart_auditor) | `gemini-3.1-flash-lite` | Vision: nutrition JSON from photos |
 | `ai-media-proxy` | `gemini-3.1-flash-lite` | Photo-upload chat — 5 free LIFETIME image reads (`usage_counters` key `free_image_analysis`), then PRO; PRO is capped **10 images / 5 videos per IST day** (lowered from 50/10 by Part B, 2026-10-01) (keys `pro_image_daily` / `pro_video_daily`, OI-153, 2026-09-12) via ONE atomic `consume_quota` after the Storage fetch and before Gemini; a reached cap is an HTTP 200 `gated: true` coach reply (`gate_reason: pro_image_daily_limit_reached` / `pro_video_daily_limit_reached`, `resets_at` = next IST midnight), never the paywall and never a 429. Fails CLOSED on a ledger error (`pro_quota_unavailable`) or a tier-read error (`tier_unavailable`). Video has no client picker today — the cap protects the API surface |
 | `assess-body-composition` | `gemini-3.1-flash-lite` | Body-fat % from photo |

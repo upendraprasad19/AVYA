@@ -126,11 +126,8 @@ void main() {
   });
 
   // ────────────────────────────────────────────────────────────────
-  // Source-grep contracts — every one of the 8 wired singletons calls
+  // Source-grep contracts — every one of the 7 wired singletons calls
   // SingletonLifecycleRegistry.register from its private constructor.
-  // PredictionService added 2026-09-26 (B-pass round 2, single-owner-a):
-  // it was the one singleton in this family never registered, so an
-  // account switch never cleared its automatic-refresh in-flight gate.
   // ────────────────────────────────────────────────────────────────
   group('A7 — every wired singleton registers itself', () {
     /// (file, expected_registry_name) pairs.
@@ -145,7 +142,6 @@ void main() {
       ['lib/core/services/ai_service.dart', 'AiService'],
       ['lib/core/services/razorpay_service.dart', 'RazorpayService'],
       ['lib/core/services/seed_service.dart', 'SeedService'],
-      ['lib/core/services/prediction_service.dart', 'PredictionService'],
     ];
 
     for (final entry in wired) {

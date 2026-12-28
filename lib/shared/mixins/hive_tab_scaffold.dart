@@ -120,8 +120,7 @@ mixin HiveTabScaffoldMixin<T extends ConsumerStatefulWidget>
 
   /// First-mount hook. Runs inside the initial microtask, BEFORE the
   /// `isLoading = false` flip. Default no-op. Override for side effects
-  /// (e.g. `_checkStreakFreezeUsed`, prediction poller, fire-and-forget
-  /// async kick-offs). NOT re-run on [retry].
+  /// (e.g. `_checkStreakFreezeUsed`, fire-and-forget async kick-offs). NOT re-run on [retry].
   Future<void> initTab() async {}
 
   /// H5 (Unit H, 2026-06-27) — kill-switch reverting to the pre-Unit-H

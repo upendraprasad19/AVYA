@@ -451,8 +451,8 @@ class WorkoutRepository {
   /// freeze fields, so a streak that DECAYED via the day-rollover reckon (no
   /// workout logged) left the cloud count stale: current_streak_days was stamped
   /// ONLY by train_provider on workout COMPLETION (~train_provider.dart:1450). The
-  /// AI snapshot (ai_snapshot_builder) + predictions (prediction_service) read this
-  /// cloud value, so they saw the old count (the founder's "streak 1 after idle
+  /// AI snapshot (ai_snapshot_builder) reads this
+  /// cloud value, so it saw the old count (the founder's "streak 1 after idle
   /// days" cloud symptom; Home reads a LIVE count so was unaffected). Stamp Hive +
   /// push via syncProgressNow. No-op when already correct (no sync churn). NOT
   /// monotonic — current_streak_days SHOULD decay (unlike lifetime/peak fields,

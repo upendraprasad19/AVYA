@@ -128,7 +128,6 @@ class SubscriptionService {
     AppConstants.featureCartAuditorPro,
     AppConstants.featureAiTextLogPro,
     AppConstants.featureMorningAlertPro,
-    AppConstants.featurePredictionMonthly,
     AppConstants.featurePhotoAnalysis,
     AppConstants.featureAdaptiveWorkouts,
     AppConstants.featureDietStrategy,

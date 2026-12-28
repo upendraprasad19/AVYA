@@ -25,7 +25,6 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
-import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
@@ -151,7 +150,6 @@ void main() {
         ...profile,
         'units_system': metric ? 'metric' : 'imperial',
       });
-      await MigratedKey.delete('prediction_stale');
     });
     SyncService.pausedForSimulation = true;
     DietStrategyFlags.debugEnabledOverride = false;

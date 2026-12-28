@@ -16,9 +16,6 @@ import 'profile_provider.dart' show userProfileProvider, userStatsProvider;
 /// invalidate after a goal change: Edit Profile's Save and the coach
 /// `switchGoal`. `profileCompletenessProvider` is in it because a seeded target
 /// changes the completeness count (`target_weight_kg` is one of its fields).
-///
-/// `predictionProvider` is NOT here: it is invalidated by the caller after the
-/// prediction refresh settles (`PredictionService.refreshAfterProfileChange`).
 final List<ProviderOrFamily> profileDerivedSurfaceProviders = [
   userProfileProvider,
   userStatsProvider,

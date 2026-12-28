@@ -11,7 +11,6 @@ import '../../../core/services/error_telemetry.dart';
 import '../../../core/services/hive_service.dart';
 import '../../../core/services/completion_prompt_store.dart';
 import '../../../core/services/hive_user_session.dart';
-import '../../../core/services/prediction_service.dart';
 import '../../../core/utils/injury_vocab.dart';
 import '../../../core/utils/ist_date.dart';
 import '../../../core/services/subscription_service.dart';
@@ -47,7 +46,7 @@ import '../../train/services/log_exercise_logic.dart'
 import '../../train/services/workout_completion_bookkeeping.dart';
 import '../../train/repositories/workout_repository.dart';
 import '../providers/ai_coach_provider.dart'
-    show chatHistoryProvider, predictionProvider;
+    show chatHistoryProvider;
 import '../providers/pending_tool_intents_provider.dart'
     show pendingToolIntentsProvider;
 import '../models/tool_intent.dart';
@@ -794,29 +793,6 @@ class ToolDispatcher {
   /// test can make ONE day throw. Null in production.
   @visibleForTesting
   static void Function(String type, String date)? debugBeforeApplyDayForTests;
-
-  /// OI-191: the prediction half of a goal or target change, shared with Edit
-  /// Profile through `PredictionService.refreshAfterProfileChange`. Never throws;
-  /// invalidates `predictionProvider` when it settles (the `ref` can be disposed
-  /// by then, so that call is guarded).
-  Future<void> _refreshPredictionAfterGoalChange(Ref ref) async {
-    try {
-      await PredictionService.instance.refreshAfterProfileChange(
-          isPro: SubscriptionService.instance.isPro());
-    } catch (e, st) {
-      unawaited(ErrorTelemetry.recordNonFatal(e, st,
-          reason: 'switch_goal_prediction_refresh'));
-    }
-    try {
-      ref.invalidate(predictionProvider);
-    } catch (e, st) {
-      debugPrint('[tool_dispatcher] invalidate predictionProvider failed: $e');
-      // A debugPrint alone is invisible in release (Hermes L34). A disposed Ref
-      // is benign, so this is a non-fatal, not an error.
-      unawaited(ErrorTelemetry.recordNonFatal(e, st,
-          reason: 'switch_goal_prediction_invalidate'));
-    }
-  }
 
   @visibleForTesting
   Future<String?> saveCoachInjuryToProfileForTest(String? bodyPart, {required String? owner}) =>
@@ -1571,11 +1547,9 @@ class ToolDispatcher {
     final beforeWrite = debugBeforeSwitchGoalProfileWrite;
     if (beforeWrite != null) await beforeWrite();
     // OI-191: goal, seeded target weight and the recomputed targets are ONE write
-    // (`goalChange`, shared with Edit Profile); `oldGoal` and the change flags are
-    // read from the lock-time profile, not from `rawProfile` above.
+    // (`goalChange`, shared with Edit Profile); `oldGoal` is read from the
+    // lock-time profile, not from `rawProfile` above.
     String? oldGoal;
-    var goalChanged = false;
-    var targetSeeded = false;
     double? seededKg;
     num? newCalories;
     num? newProtein;
@@ -1590,8 +1564,6 @@ class ToolDispatcher {
               HiveService.instance.configBox.get('disable_bodyfat_calc') ==
                   true,
         );
-        goalChanged = change.goalChanged;
-        targetSeeded = change.targetSeeded;
         seededKg = change.seededTarget;
         newCalories = change.caloriesTo;
         newProtein = change.proteinTo;
@@ -1622,9 +1594,6 @@ class ToolDispatcher {
     // failed plan regeneration) leaves the profile readers stale unless they are
     // refreshed now; execute()'s success-only tail is not enough.
     invalidateProfileDerivedSurfaces(ref.invalidate, source: 'switch_goal');
-    if (goalChanged || targetSeeded) {
-      unawaited(_refreshPredictionAfterGoalChange(ref));
-    }
     // What the apply wrote beyond the goal, so the coach's next reply can say it
     // (the preview showed the user; this is the model's own copy of the result).
     final alsoWrote = <String, dynamic>{

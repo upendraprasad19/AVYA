@@ -12,7 +12,6 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/utils/pg_text.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
 import 'package:icanbefitter/features/ai_coach/services/coach_client_capabilities.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 /// Structured response from any AI Edge Function.
 ///
@@ -448,73 +447,6 @@ class AiService {
     }
   }
 
-  /// Send a prediction request (onboarding, regenerate, PRO 30-day refresh).
-  ///
-  /// The Edge Function (`_shared/prediction_handler.ts`) owns the system
-  /// prompt and a 3/day per-user quota, separate from the chat quota, and
-  /// skips the `ai_coach_interactions` insert. Only the message is sent: the
-  /// server ignores any caller-supplied prompt (single-owner audit
-  /// 2026-09-26, P0 #5). A Gemini failure comes back as a 500, which
-  /// `callFunction` deliberately does NOT retry — each retry would spend one
-  /// of the day's 3 attempts.
-  Future<AiChatResponse> predict(String message) async {
-    try {
-      final response = await _supabase.callFunction(
-        'ai-proxy',
-        body: {
-          'message': message,
-          'type': 'prediction',
-        },
-        maxColdStartRetries: _coachResends,
-      );
-
-      if (response.status != 200) {
-        final serverError = _extractError(response.data);
-        throw AiServiceException(
-          serverError ?? 'Prediction failed with status ${response.status}',
-          statusCode: response.status,
-          code: _extractCode(response.data),
-        );
-      }
-
-      return _parseResponse(response.data);
-    } on FunctionException catch (e) {
-      // `invoke` THROWS on every non-2xx, so the status check above never
-      // sees a 429 or 500 — keep both here (B-pass c5d659f52986 Finding 1).
-      throw predictionFailure(e);
-    } catch (e) {
-      if (e is AiServiceException) rethrow;
-      throw AiServiceException('Prediction request failed: $e');
-    }
-  }
-
-  /// A non-2xx from `ai-proxy`'s `prediction` type as an
-  /// [AiServiceException] that keeps the HTTP status, the server's own
-  /// `error` text and its `code`: 429 + `RATE_LIMITED` is the 3/day cap, 500
-  /// a ledger or Gemini failure, 0 a request that never reached the server.
-  /// `PredictionService.outcomeForError` reads the status and the code.
-  @visibleForTesting
-  static AiServiceException predictionFailure(FunctionException e) =>
-      AiServiceException(
-        _extractError(e.details) ?? 'Prediction failed with status ${e.status}',
-        statusCode: e.status,
-        code: _extractCode(e.details),
-      );
-
-  /// The body's `code` string, from the same shapes [_extractError] reads.
-  static String? _extractCode(dynamic data) {
-    try {
-      final decoded = data is String ? json.decode(data) : data;
-      if (decoded is Map) {
-        final code = decoded['code'];
-        if (code is String && code.isNotEmpty) return code;
-      }
-    } catch (_) {
-      // Unparseable body — no code.
-    }
-    return null;
-  }
-
   /// Direct HTTP fallback for web when Supabase client fails.
   /// Proactively refreshes JWT before making the call.
   ///
@@ -889,12 +821,7 @@ class AiServiceException implements Exception {
   final String message;
   final int? statusCode;
 
-  /// The response body's machine-readable `code` (e.g. `RATE_LIMITED`), when
-  /// the server sent one. Distinguishes the prediction cap's own 429 from any
-  /// other 429.
-  final String? code;
-
-  const AiServiceException(this.message, {this.statusCode, this.code});
+  const AiServiceException(this.message, {this.statusCode});
 
   @override
   String toString() => 'AiServiceException: $message (status: $statusCode)';

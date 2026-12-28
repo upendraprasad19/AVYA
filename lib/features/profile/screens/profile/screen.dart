@@ -23,7 +23,6 @@ import 'package:icanbefitter/core/copy/progress_review_copy.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/constants/fitness_goals.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
-import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/features/profile/services/notification_prefs_repository.dart';
 import 'package:icanbefitter/features/profile/services/user_data_export.dart';
@@ -31,7 +30,6 @@ import 'package:icanbefitter/features/profile/services/workout_box_walks.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
-import 'package:icanbefitter/core/services/prediction_service.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/paywall_play_body.dart'
@@ -43,8 +41,6 @@ import 'package:icanbefitter/core/services/usage_counter_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
-import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
-import 'package:icanbefitter/features/ai_coach/widgets/prediction_card.dart';
 import '../../providers/profile_provider.dart';
 import '../../providers/referral_eligibility_provider.dart';
 import '../../utils/profile_image_url.dart';
@@ -74,8 +70,6 @@ part 'flush_card.dart';
 part 'daily_completion.dart';
 part 'body_stats.dart';
 part 'journey_timeline.dart';
-part 'prediction_sheet.dart';
-part 'prediction_card.dart';
 part 'subscription_section.dart';
 part 'nutrition_targets.dart';
 part 'pace_detail_sheet.dart';
@@ -107,21 +101,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
   // `runApp()`.
   late bool _isMetric = UserRepository.instance.getUnitsMetric();
   late Map<String, dynamic> _notifPrefs = _loadNotificationPreferences();
-
-  // Bug #14 — Prediction polling moved from home_screen.dart. The Future
-  // Prediction card now lives in profile, so the fire-and-forget post-
-  // onboarding generation needs a poller here to render the result once
-  // it lands in Hive.
-  Timer? _predictionPollTimer;
-  int _predictionPollCount = 0;
-  static const int _maxPredictionPollAttempts = 10; // 3s × 10 = 30s
-
-  // initState is owned by HiveTabScaffoldMixin (microtask + isLoading flip).
-  // First-mount-only side effects move to `initTab()` below.
-  @override
-  Future<void> initTab() async {
-    _startPredictionPollIfNeeded();
-  }
 
   @override
   void invalidateOnRetry(WidgetRef ref) {
@@ -173,89 +152,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     if (!mounted) return;
     ref.invalidate(userProfileProvider);
     if (_unitsWritesInFlight == 0) _reseedUnits();
-  }
-
-  @override
-  void dispose() {
-    _predictionPollTimer?.cancel();
-    super.dispose();
-  }
-
-  /// Polls Hive every 3 seconds (up to 30s) until a prediction is found.
-  /// Once found, invalidates [predictionProvider] so the card renders.
-  void _startPredictionPollIfNeeded() {
-    final existing = MigratedKey.read<String>('prediction_text');
-    if (existing != null) return;
-    _predictionPollTimer = Timer.periodic(const Duration(seconds: 3), (timer) {
-      _predictionPollCount++;
-      final found = MigratedKey.read<String>('prediction_text');
-      if (found != null) {
-        if (mounted) ref.invalidate(predictionProvider);
-        timer.cancel();
-        _predictionPollTimer = null;
-      } else if (_predictionPollCount >= _maxPredictionPollAttempts) {
-        timer.cancel();
-        _predictionPollTimer = null;
-      }
-    });
-  }
-
-  /// PRO monthly prediction refresh — calls AI via the prediction route,
-  /// which has its own 3/day cap (shared with onboarding and the coach tab's
-  /// auto-refresh) and no interaction logging. Moved from home_screen.dart.
-  /// Now delegates to PredictionService for shared logic.
-  Future<void> _refreshPrediction() async {
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(
-        'Generating fresh prediction...',
-        style: AppTypography.bodyM,
-      ),
-      backgroundColor: AppColors.card,
-      behavior: SnackBarBehavior.floating,
-      duration: const Duration(seconds: 10),
-    ));
-
-    final outcome =
-        await PredictionService.instance.regeneratePrediction();
-
-    if (mounted) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      if (outcome == PredictionRefreshOutcome.success) {
-        ref.invalidate(predictionProvider);
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-            'Prediction updated!',
-            style: AppTypography.bodyM.copyWith(fontWeight: FontWeight.w600),
-          ),
-          backgroundColor: AppColors.green,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 3),
-        ));
-      } else if (outcome == PredictionRefreshOutcome.dailyLimitReached) {
-        // The server's 3/day cap — "try again later" would be wrong advice.
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-            'Daily prediction limit reached. Try again tomorrow.',
-            style: AppTypography.bodyM,
-          ),
-          backgroundColor: AppColors.card,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 4),
-        ));
-      } else {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(
-            'Could not refresh prediction. Please try again later.',
-            style: AppTypography.bodyM,
-          ),
-          backgroundColor: AppColors.red,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 4),
-        ));
-      }
-    }
   }
 
   Map<String, dynamic> _loadNotificationPreferences() {

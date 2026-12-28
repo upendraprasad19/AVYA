@@ -44,7 +44,22 @@ void main() {
     expect(_code('$services/sync/sync_nutrition.dart'), contains('RequestGate.foreground(NutritionWriteService.invalidateAfterSync)'));
   });
 
-  test('the coach, a photo and a prediction are sent again once at most', () {
-    expect(_count('$services/ai_service.dart', 'maxColdStartRetries: _coachResends'), 4);
+  test('the coach and a photo are sent again once at most', () {
+    expect(_count('$services/ai_service.dart', 'maxColdStartRetries: _coachResends'), 3);
+  });
+
+  // Presence only: the text of the old Predictions is asked for nowhere.
+  test('no file of the app sends a request for a prediction', () {
+    // The word itself, however it reaches the request.
+    final word = RegExp(r'''['"](future-)?prediction['"]''');
+    expect({
+      for (final f in Directory('lib').listSync(recursive: true).whereType<File>())
+        if (f.path.endsWith('.dart') && word.hasMatch(f.readAsStringSync()))
+          f.path: word.allMatches(f.readAsStringSync()).length,
+    }, {
+      // A key that a JSON-shaped reply may hold.
+      'lib/features/ai_coach/providers/ai_coach_provider.dart': 1,
+    });
+    expect(word.hasMatch("const kind = 'prediction';"), isTrue);
   });
 }

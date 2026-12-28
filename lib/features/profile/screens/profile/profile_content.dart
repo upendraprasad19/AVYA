@@ -288,12 +288,8 @@ extension _ProfileContent on _ProfileScreenState {
               // Progress decision (PRO gallery / lapsed read-only / locked card)
               // lives in `ProgressPhotosScreen`, not on this row or the hub.
               //
-              // Plan D D-10: Predictions moved into REPORTS as the first
-              // REPORTS \u2014 WeeklyReportCard on top, then a single card for
-              // the 3 list rows (Predictions / Progress Comparison / Photos).
-              // Consolidating from 3 separate _buildCard calls
-              // removes the triple gap and matches the SETTINGS / SHARE &
-              // GROW single-card pattern.
+              // WeeklyReportCard on top, then a single card for the list rows,
+              // as SETTINGS and SHARE & GROW have it.
               const SectionHeader('REPORTS'),
               WeeklyReportCard(
                 isPro: subInfo.isPro,
@@ -314,18 +310,7 @@ extension _ProfileContent on _ProfileScreenState {
                 },
               ),
               const SizedBox(height: 6),
-              Builder(builder: (ctx) {
-                final prediction = ref.watch(predictionProvider);
-                return _buildCard([
-                  ProfileRow(
-                    icon: Icons.auto_awesome_outlined,
-                    iconColor: AppColors.accent,
-                    title: 'Predictions',
-                    subtitle: _truncatedPredictionPreview(prediction),
-                    trailing: const ProfileRowChevron(),
-                    showBorder: true,
-                    onTap: () => _showPredictionBottomSheet(ctx),
-                  ),
+              _buildCard([
                   ProfileRow(
                     icon: Icons.compare_arrows_outlined,
                     title: 'Progress Comparison',
@@ -361,8 +346,7 @@ extension _ProfileContent on _ProfileScreenState {
                     showBorder: false,
                     onTap: () => context.go('/profile/captains-log'),
                   ),
-                ]);
-              }),
+                ]),
               const SizedBox(height: 8),
 
               // #5 Notifications (consolidated — just a row linking to settings screen)

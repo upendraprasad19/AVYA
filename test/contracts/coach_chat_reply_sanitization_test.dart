@@ -9,11 +9,9 @@
 // raw value from Hive on every cold boot until fixed).
 //
 // THE FIX: `detectAndStripJsonShapedReply` (pure, no Hive access) extracted
-// from `PredictionNotifier._sanitisePredictionText` — which is NOT reused
-// directly for chat because every one of its code paths also writes back to
-// the single global `prediction_text` Hive key read by the UNRELATED
-// Profile-tab prediction card. Reusing it for chat would have silently
-// overwritten that card with unrelated chat content. The pure function is
+// from the text cleaner of the old Predictions, which wrote back to that
+// card's own Hive key and so could not serve the chat (both are gone:
+// docs/plans/retire-predictions-app.md). The pure function is
 // wired into FIVE render sites in ai_coach_provider.dart: the live
 // `SendMessageNotifier.send` (primary + auth-retry) and `.sendWithMedia`
 // paths, AND `ChatHistoryNotifier.build()`'s restore-path render (both its
@@ -64,6 +62,26 @@ void main() {
       expect(result, 'In 3 months you should see visible progress.');
     });
 
+    test('a code fence, with and without its tag, around JSON or around prose',
+        () {
+      const said = 'Three sets are enough for today.';
+      expect(detectAndStripJsonShapedReply('```json\n{"summary": "$said"}\n```'), said);
+      expect(detectAndStripJsonShapedReply('```\n{"text": "$said"}\n```'), said);
+      expect(detectAndStripJsonShapedReply('```\n$said\n```'), said);
+      expect(
+          detectAndStripJsonShapedReply(jsonEncode({
+            'predictions': [
+              {'timeframe': '3 months', 'summary': said},
+            ],
+          })),
+          said);
+    });
+
+    test('a bare JSON list → its first sentence', () {
+      const said = 'Three sets are enough for today.';
+      expect(detectAndStripJsonShapedReply(jsonEncode([said, 'And sleep.'])), said);
+    });
+
     test('malformed / unrecognised JSON shape → artefact-stripped fallback',
         () {
       final result = detectAndStripJsonShapedReply('{"error":"Gemini returned no content"}');
@@ -73,12 +91,10 @@ void main() {
       expect(result.contains('error'), isTrue);
     });
 
-    test('YAML-style flat key:value lines → the longest prose value', () {
-      final result = detectAndStripJsonShapedReply(
-          'outcome_3_months: You will likely gain 2-3kg of lean mass with '
-          'consistent training.\nconfidence: high');
-      expect(result,
-          'You will likely gain 2-3kg of lean mass with consistent training.');
+    test('flat key: value lines are an answer → returned unchanged', () {
+      const lines = 'outcome_3_months: You will likely gain 2-3kg of lean mass '
+          'with consistent training.\nconfidence: high';
+      expect(identical(detectAndStripJsonShapedReply(lines), lines), isTrue);
     });
 
     test('plain prose → returned unchanged (identity, no cleaning)', () {
@@ -98,9 +114,7 @@ void main() {
     });
   });
 
-  group('allowYamlHeuristic: false (chat mode) — Hermes L1, 2026-09-21: the '
-      'YAML heuristic is safe for the prediction card\'s single-tagline '
-      'contract but shreds legitimate multi-line chat prose', () {
+  group('a `label: value` line is prose (Hermes L1, 2026-09-21)', () {
     test('a real macro-breakdown chat reply is returned UNCHANGED, not '
         'shredded into "150g · 200g · 60g" — THE BUG, fixed', () {
       const reply = "Here's the breakdown for today:\n"
@@ -109,7 +123,7 @@ void main() {
           'fats: 60g\n'
           'Keep it up, Recruit.';
       final result =
-          detectAndStripJsonShapedReply(reply, allowYamlHeuristic: false);
+          detectAndStripJsonShapedReply(reply);
       expect(identical(result, reply), isTrue,
           reason: 'a chat reply with normal label:value coaching lines must '
               'pass through unchanged — the pre-fix regex matched every one '
@@ -122,35 +136,18 @@ void main() {
         'is also left unchanged', () {
       const reply = 'Quick answer: yes.\nrest: 90s between sets';
       final result =
-          detectAndStripJsonShapedReply(reply, allowYamlHeuristic: false);
+          detectAndStripJsonShapedReply(reply);
       expect(identical(result, reply), isTrue);
     });
 
-    test('the JSON/code-fence path (step 1) is UNAFFECTED by '
-        'allowYamlHeuristic: false — only step 2 is gated', () {
+    test('a JSON-shaped reply is still cleaned', () {
       final result = detectAndStripJsonShapedReply(
         jsonEncode({'summary': 'You are on track for your goal.'}),
-        allowYamlHeuristic: false,
       );
       expect(result, 'You are on track for your goal.',
-          reason: 'a genuinely JSON-shaped reply must still be cleaned in '
-              'chat mode — the flag only turns off the free-text '
-              'key:value-line heuristic, not JSON detection.');
+          reason: 'a genuinely JSON-shaped reply must still be cleaned');
     });
 
-    test('with allowYamlHeuristic left at its default (true), the SAME '
-        'macro-breakdown reply is still shredded — proves the default '
-        'preserves the prediction card\'s original, unchanged behavior', () {
-      const reply = "Here's the breakdown for today:\n"
-          'protein: 150g\n'
-          'carbs: 200g\n'
-          'fats: 60g\n'
-          'Keep it up, Recruit.';
-      final result = detectAndStripJsonShapedReply(reply);
-      expect(identical(result, reply), isFalse,
-          reason: 'the default must be unchanged from before this fix — '
-              'only explicit chat call sites opt out.');
-    });
   });
 
   group('ChatHistoryNotifier.build() — restore-path render is cleaned '
@@ -244,7 +241,7 @@ void main() {
   });
 
   group('ai_coach_provider.dart source — the fix is wired at every render '
-      'site, and the chat path never touches prediction_text', () {
+      'site', () {
     late String source;
 
     setUpAll(() {
@@ -257,8 +254,8 @@ void main() {
     // A raw total count is structurally blind to WHICH site is covered: it
     // was first written as `allMatches(source).length >= 5` and stayed
     // green after a mutation that deleted the build()-success call, because
-    // the total still included the function's own definition, the
-    // unrelated _sanitisePredictionText wrapper's call, AND the untouched
+    // the total still included the function's own definition, another
+    // wrapper's call, AND the untouched
     // isFailed-fallback call in the SAME method — 4 unrelated matches
     // papering over exactly the 1 that was removed. Each site is now
     // isolated by slicing the source between named anchors before counting.
@@ -282,7 +279,7 @@ void main() {
         'exactly 2 call sites in this method, not 1', () {
       final start = _indexOfOrFail('Future<void> send(');
       // OI-466: this slice used to end at the NEXT `\nclass ` (a notifier of the
-      // retired channel). Deleting that block made the next class `PredictionData`
+      // retired channel). Deleting that block moved the next class further down
       // and the slice swallowed the top-level definition of the very function
       // being counted (2 -> 3). End it at the provider declaration that closes
       // SendMessageNotifier instead: the same content as before.
@@ -310,73 +307,6 @@ void main() {
               'exactly 2. THIS is the restore-path method: a missed site '
               'here means a JSON-shaped reply keeps reappearing raw on '
               'every relaunch even after the live-send paths are fixed.');
-    });
-
-    test('sendWithMedia\'s call site passes allowYamlHeuristic: false — '
-        'Hermes L1 fix, 2026-09-21', () {
-      final start = _indexOfOrFail('Future<void> sendWithMedia(');
-      final end = _indexOfOrFail('Future<void> send(', start);
-      final body = source.substring(start, end);
-      final count = 'allowYamlHeuristic: false'.allMatches(body).length;
-      expect(count, 1,
-          reason: 'sendWithMedia has exactly 1 detectAndStripJsonShapedReply '
-              'call site; it must pass allowYamlHeuristic: false or a real '
-              'multi-line chat reply gets shredded (Hermes L1).');
-    });
-
-    test('send()\'s TWO call sites (primary + auth-retry) both pass '
-        'allowYamlHeuristic: false', () {
-      final start = _indexOfOrFail('Future<void> send(');
-      final classEnd = _indexOfOrFail('\nfinal sendMessageProvider', start);
-      final body = source.substring(start, classEnd);
-      final count = 'allowYamlHeuristic: false'.allMatches(body).length;
-      expect(count, 2,
-          reason: 'send() has exactly 2 call sites; found $count passing '
-              'allowYamlHeuristic: false — a missed site (esp. the '
-              'easy-to-overlook auth-retry path) reopens the bug on that '
-              'path alone.');
-    });
-
-    test('ChatHistoryNotifier.build()\'s TWO call sites (success + isFailed '
-        'fallback) both pass allowYamlHeuristic: false', () {
-      final start = _indexOfOrFail('List<ChatMessage> build() {');
-      final end = _indexOfOrFail('void refreshFromHive()', start);
-      final body = source.substring(start, end);
-      final count = 'allowYamlHeuristic: false'.allMatches(body).length;
-      expect(count, 2,
-          reason: 'build() has exactly 2 call sites (this is the '
-              'RESTORE-path method, rendered on every cold boot); found '
-              '$count passing allowYamlHeuristic: false.');
-    });
-
-    test('the prediction card\'s own call site does NOT pass '
-        'allowYamlHeuristic: false — it must keep the default (true)', () {
-      final start = _indexOfOrFail('_sanitisePredictionText(String? raw)');
-      final end = _indexOfOrFail('}', start);
-      final body = source.substring(start, end);
-      expect(body.contains('detectAndStripJsonShapedReply(raw)'), isTrue,
-          reason: 'the prediction card must call with no explicit '
-              'allowYamlHeuristic argument, preserving its original '
-              'behavior — flipping this would silently stop cleaning '
-              'genuinely YAML-shaped predictions.');
-      expect(body.contains('allowYamlHeuristic'), isFalse);
-    });
-
-    test('SendMessageNotifier never calls _writeBackToHive or writes '
-        'prediction_text — the Hive-corruption hazard review round 1 '
-        'flagged must not recur', () {
-      final classBlock = RegExp(
-        r'class SendMessageNotifier extends Notifier<bool> \{[\s\S]*?(?=\nfinal sendMessageProvider)',
-      ).firstMatch(source);
-      expect(classBlock, isNotNull,
-          reason: 'Could not locate SendMessageNotifier in '
-              'ai_coach_provider.dart.');
-      final body = classBlock!.group(0)!;
-      expect(body.contains('_writeBackToHive'), isFalse,
-          reason: 'the chat path must never call the prediction-card-only '
-              'Hive write-back — doing so would silently overwrite the '
-              'Profile-tab prediction card with unrelated chat content.');
-      expect(body.contains("MigratedKey.write('prediction_text'"), isFalse);
     });
   });
 }
