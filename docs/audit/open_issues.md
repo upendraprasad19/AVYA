@@ -7816,15 +7816,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Not part of this**: today's progress photo can reach a second device up to 6 hours late (`progressPhotoIndexMaxAge`, a chosen setting); tapping Weight on Home fetches it.
 - **Tier**: L (sync)
 
-## OI-782 — Restore: a workout that comes without its single sets is turned into one set with the total reps, and the next push writes that over the real sets in the cloud
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-28, by reading the code and with read-only queries; reproduced in `test/contracts/restored_log_keeps_its_sets_writer_to_reader_test.dart` ("switched off")
-- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `lost-sets`
-
-A tester's Captain's Log said "from 70 kg x 20 to 50 kg x 18": totals shown as one set. 264 exercises of one account were collapsed on 2026-12-12. Cause, rule and tests: `docs/plans/lost-sets.md`, diagnosis `c7d18e`.
-
 ## OI-783 — Diet plan: USE MY FOODS changes the plan but the user cannot see it (foods not marked, mixed vegetables find no match, lunch and dinner mains stay foreign)
 
 - **Status**: OPEN

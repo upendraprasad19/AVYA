@@ -9680,3 +9680,14 @@ raw call sites need their own edit.
 Report sparkline not reflecting a just-logged weight/meal/workout entry.
 
 - **Closed**: 2026-12-28, branch `reports-order` (`ed1410`, `docs/plans/reports-order.md`): from the reader's side. The provider listens to the three boxes it reads (`rebuildAfterWrites`) and is worked out anew after any write, so none of the call sites above has to know of it, nor a sheet, a sync or a restore.
+
+## OI-782 — Restore: a workout that comes without its single sets is turned into one set with the total reps, and the next push writes that over the real sets in the cloud
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-28, by reading the code and with read-only queries; reproduced in `test/contracts/restored_log_keeps_its_sets_writer_to_reader_test.dart` ("switched off")
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `lost-sets`
+
+A tester's Captain's Log said "from 70 kg x 20 to 50 kg x 18": totals shown as one set. 264 exercises of one account were collapsed on 2026-12-12. Cause, rule and tests: `docs/plans/lost-sets.md`, diagnosis `c7d18e`.
+
+- **Closed**: 2026-12-28, branch `lost-sets` (`c7d18e`, `docs/plans/lost-sets.md`): a log is restored with all its sets or not at all. The 264 collapsed logs are not repaired by this; that needs its own go (plan, section 4).

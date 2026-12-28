@@ -78,6 +78,6 @@ impact_analysis: >-
 Plan, measurements and what is not known: `docs/plans/lost-sets.md`.
 
 ## Mutation proof (CLAUDE.md 4.4 rule 21)
-17 breaks in a copy of the tree, each applied and run against the 8 tests: all red. The rule's two bounds (4), the log left out with its switch, its count of sets, its place in the loop and behind the check for a log the device holds (6), the event (3), the failed part (3), the kill switch turned round (1). A first run left one green: the event when nothing else was restored; that case is tested now.
+17 breaks in a copy of the tree, each applied and run against the 8 tests of that version: all red. The rule's two bounds (4), the log left out with its switch, its count of sets, its place in the loop and behind the check for a log the device holds (6), the event (3), the failed part (3), the kill switch turned round (1). A first run left one green: the event when nothing else was restored; that case is tested now, and so are the place of the check behind the re-key and the older restore rules (last review).
 
 Switched off, the same tests show the loss: `set_number` 1 is sent for a lift of 3 sets.

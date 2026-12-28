@@ -225,6 +225,36 @@ void main() {
     }
   });
 
+  test('a log of this device under the day of its last edit moves to its day '
+      'and keeps its sets, whatever comes', () async {
+    // Restored under the old rules: the key is the day of `completed_at`.
+    final edited = WorkoutWriteService.exlogKey(DateTime.parse('2026-09-03'), _lift);
+    cloud();
+    await restore();
+    await HiveService.instance.workoutBox
+        .put(edited, {...row(), 'id': edited, 'date': '2026-09-03'});
+    await HiveService.instance.workoutBox.delete(key);
+    h.server.pagedTables['workout_log_exercises'] = [
+      {..._summary(), 'completed_at': '2026-09-03T10:00:00+00:00'},
+    ];
+    h.server.pagedTables['workout_log_sets'] = [];
+    await restore();
+    expect(HiveService.instance.workoutBox.containsKey(edited), isFalse);
+    expect(reps(), [8, 6, 6]);
+    expect(failed, isEmpty);
+  });
+
+  test('under the older restore rules a log without its sets waits too',
+      () async {
+    await HiveService.instance.configBox
+        .put('disable_exlog_restore_dedupe', true);
+    addTearDown(() => HiveService.instance.configBox
+        .delete('disable_exlog_restore_dedupe'));
+    cloud(sets: [8]);
+    await restore();
+    expect(has(_lift), isFalse);
+  });
+
   test('switched off: one set made out of the totals, as before', () async {
     await HiveService.instance.configBox.put('disable_exlog_keep_sets', true);
     final said = <String>[];

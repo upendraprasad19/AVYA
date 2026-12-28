@@ -27859,6 +27859,10 @@ concepts:
         line_range: 331-520
         method: "_buildExlogPushBundle (set_number of the push = the length of sets)"
         fields_read: [sets, set_number]
+      - file: lib/core/services/sync/own_logs_back_marks.dart
+        line_range: 1-9999
+        method: "OwnLogsBackMarks.record (no mark for restore_exercise_logs after its failure)"
+        fields_read: [restore_exercise_logs]
     hive:
       box: workoutBox
       key_prefix: exlog_

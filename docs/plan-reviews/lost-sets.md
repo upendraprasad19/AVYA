@@ -5,7 +5,9 @@ plan: docs/plans/lost-sets.md
 blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
-verdict: pending
+verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/ff4fbfa5f-review.md
 ---
 
 # Plan-review record: a restored workout keeps its sets
@@ -43,3 +45,7 @@ The version they read stored the totals, kept the migrator from making a set out
 | P3: with `disable_exlog_restore_dedupe` an older row could take the place of the one left out | Two live rows of one log cannot exist since migration 155. |
 | P3: no test through the fan-out and the single call | Both hand their rows to this one function; `launch_restore_tells_screens_behavioral_test.dart` and `restore_honest_result_test.dart` run the whole restore with exercise logs. |
 | P3: migrator line, registry readers, event listed as a failure, the switch left set in the test, OI-393 | Corrected. |
+
+## Last look at the third version (ff4fbfa5f, all checks of GitHub green, sweeps included): 0 P0, 0 P1, 0 P2, 4 P3
+
+Two placements of the check had no test, and the plan promised more than it holds ("comes with the next restore"). Both corrected; the dispositions are in the review. After it only tests and documents changed.

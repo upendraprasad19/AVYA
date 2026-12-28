@@ -13,8 +13,10 @@ A tester's web app, 2026-12-12. The database answered slowly (many timeouts of 1
 - A log that this device does not hold and that comes with fewer set rows than its `set_number` says (`lacksItsSets`; only above 1) is left out; every other log is stored. One event says how many were left out, `exlog_left_without_sets`.
 - **Not one set row came at all** (the read failed, or it came back empty) and a log was left out: the part also counts as failed, `restore_exercise_logs`, so "the user's own logs are back" gets no mark for it.
 - Only some lack sets: no failure, the marks are written. Another device may just be sending them (it sends the summary first), and one log whose sets never come must not keep the Captain's Log closed.
-- The next restore brings what is missing. It runs at every cold start of the app, every load of the web page and every sign-in; nothing tries it again in between.
-- **An account whose logs have no set rows at all** would keep that failure and never see its logs of several sets. There is none: 358 live summaries of 9 accounts, every one with all its set rows. A push writes them right after the summary and does not mark the log as sent when they fail.
+- The next restore brings what is missing, if the cloud has it by then. A log whose sets never reach the cloud (a push of the sets that fails for good, an old row without a list of sets) stays away, and only the event tells; before, it came back with wrong sets.
+- While a log is missing, the record marks (`is_pr`) of the others are worked out without it; they are sent anew when it comes.
+- It runs at every cold start of the app, every load of the web page and every sign-in; nothing tries it again in between.
+- **An account whose logs have no set rows at all** would keep that failure and never see its logs of several sets. There is none: of 358 live summaries of 9 accounts, 71 with several sets, every one has all its set rows. A push writes them right after the summary and does not mark the log as sent when they fail.
 - A log of one set needs no set row, and one with `set_number` 0 or null says nothing about sets: both as before.
 - **Migrator and push: no change.** A row that does not exist cannot be misread by them, by the edit sheet, or by any other writer.
 - **Switch** `configBox['disable_exlog_keep_sets']`: everything as before (CLAUDE.md 4.6). On by default: before the launch every account is a testing account, and the old path destroys data. It is a key of the device, so for users the way back is a revert.
