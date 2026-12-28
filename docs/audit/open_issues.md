@@ -6285,7 +6285,7 @@ Residual of OI-199 and OI-471 after migration 172. Migration 172 makes `cleanup_
 ## OI-502 — Coach chat shows message times in UTC, and the daily count and coaching-notes 'today' checks miss 00:00-05:30 IST (created_at is UTC since 2026-09-27)
 
 - **Status**: OPEN
-- **Blocked on**: none. The fix is in branch `coach-chat-time-dup`; the device check comes after its merge.
+- **Blocked on**: the founder's look at the coach chat. The fix is merged (PR 260).
 - **Verified**: 2026-11-13. Founder screenshot: a turn sent at 07:00 IST shows `01:30`. Code read:
   - `chat_area.dart:71-72` prints the hour and minute of a UTC DateTime (`ai_coach_provider.dart:276` parses a `Z` string).
   - `getTodayUserMessageCount` (`coach_interaction_repository.dart:268`) and `extractAndAppendCoachingNotes`
@@ -6302,7 +6302,7 @@ Residual of OI-199 and OI-471 after migration 172. Migration 172 makes `cleanup_
 ## OI-503 — A coach chat turn appears twice after a restore: the restore keys the cloud copy by the server created_at, the local copy by the phone clock, and never matches them
 
 - **Status**: OPEN
-- **Blocked on**: none. The fix is in branch `coach-chat-time-dup`; the device check comes after its merge.
+- **Blocked on**: the founder's look at the coach chat. The fix is merged (PR 260).
 - **Verified**: 2026-11-13, live, read-only.
   - The founder's screenshot shows one question twice, each with its reply.
   - `ai_coach_interactions` holds ONE row for it (`b5f81db2`, 01:30:50 UTC).
@@ -7836,11 +7836,12 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-781 — The coach reads a body weight told beside a pain as a set: "I weigh 75 kg today and my shoulder hurts" is not logged, and it asks for sets and reps
 
 - **Status**: OPEN
-- **Blocked on**: the next deploy of `ai-proxy` (the founder's go) and the check after it
+- **Blocked on**: the next change of the coach, which takes the second half with it
 - **Verified**: 2026-12-28, live on `ai-proxy` v166, one of the four messages of the check
 - **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `records-summary-v40`
 - **What happens**: "I weigh 75 kg today and my shoulder hurts when I press." brings the card for the shoulder, but the model calls `logSet` with the 75 kg. The tool refuses it (no repetitions), and the coach asks for sets and reps. Nothing false is said, and nothing is logged.
 - **Why**: a body weight is logged by a tag, which no tool's answer names; the refusal spoke of repetitions only.
 - **Fix**: when the user says what they weigh and the model hands `logSet` that number, no set is queued and the model reads where a body weight goes (`_shared/own_weight.ts`).
-- **In the code since `coach-own-weight`** (`b3c95e`, `docs/plans/coach-own-weight.md`). Goes live with the next change of the coach; closes when the answers after that deploy are read.
+- **In the code since `coach-own-weight`** (`b3c95e`, `docs/plans/coach-own-weight.md`). Live since 2026-12-28, 11:14 IST (`ai-proxy` v167, main 859e20951), checked with two messages from one account, deleted afterwards. The message above: the card for the shoulder, a `log_weight` tag of 75, no question. "deadlifted 140 today, one set": no body weight; a card for the lift with one repetition, which the user confirms.
+- **Second half, open**: the stored call of that message names the exercise `log_weight`. After "my weight is 75 kg" and "mera weight aaj 75 kg" a call is stopped only when its exercise has no name but a body weight's, and "log" is not among those words, so for these two the coach asks back as before. **Fix**: "log" joins the words in `isOwnWeightAsSet`; tests with the exercise `log_weight` for both sentences.
 - **Tier**: L (Edge Function)
