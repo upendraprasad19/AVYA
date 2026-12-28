@@ -8,9 +8,11 @@ week-4 headline and rank row, 1d next-workout card and Move day, 1e after week 4
 
 ## Done
 - 1a share card fixes: PR 728, merged into develop (a7f3a2862).
+- 1b headline and numbers: PR 729, merged into develop (787daeb17).
 
 ## In review
-- 1b headline and numbers (plan `docs/plans/2026-12-29-first-month-1b-finish-headline.md`).
+- 1c first-workout medal, four-weeks headline, rank row (plan
+  `docs/plans/2026-12-29-first-month-1c-finish-moments.md`).
 
 ## Migrations and functions written but not live
 None.
@@ -24,3 +26,6 @@ None.
   SUMMARY" and returns to the finish screen.
 - Note: after 1a the share card lists records raised only; the Train rows and the coach's PR count
   still count a first-ever lift.
+- 1c limits, accepted: no "Four weeks done" for someone who skips the last week-4 training day and
+  does nothing else that week; an account under 14 days old, reinstalled before its history is back,
+  can see the First Rep medal again; "Four weeks done" can show twice after a sign-out in week 4.
