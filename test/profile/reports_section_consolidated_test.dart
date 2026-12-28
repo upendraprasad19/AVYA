@@ -35,11 +35,17 @@ void main() {
             'in the Predictions..Photos segment)');
   });
 
-  test('WeeklyReportCard appears before the 3-row card in REPORTS', () {
-    final weeklyIdx = src.indexOf('WeeklyReportCard(');
-    final predictionsIdx = src.indexOf("title: 'Predictions'");
-    expect(weeklyIdx, isNot(-1), reason: 'WeeklyReportCard must exist');
-    expect(weeklyIdx < predictionsIdx, isTrue,
-        reason: 'WeeklyReportCard must appear before the Predictions row');
+  test('the rows of REPORTS share one _buildCard, the log first', () {
+    final at = [
+      src.indexOf("SectionHeader('REPORTS')"),
+      src.indexOf('title: CaptainsLogCopy.title'),
+      src.indexOf('WeeklyReportCard('),
+      src.indexOf("title: 'Progress Comparison'"),
+      src.indexOf("title: 'Photos'"),
+    ];
+    expect(at, everyElement(isNot(-1)));
+    expect(at, [...at]..sort());
+    // From the first row's title on: a second `_buildCard` would be a second card.
+    expect('_buildCard'.allMatches(src.substring(at[1], at.last)), isEmpty);
   });
 }

@@ -231,24 +231,28 @@ void _screen() {
           ]),
     ]);
     addTearDown(c.dispose);
-    router = GoRouter(initialLocation: '/profile/progress-review', routes: [
+    router = GoRouter(initialLocation: '/profile/captains-log/progress-review', routes: [
       GoRoute(
           path: '/profile',
           builder: (_, _) => const Text('PROFILE'),
           routes: [
             GoRoute(
-                path: 'progress-review',
-                builder: (_, _) => const ProgressReviewScreen(),
-                routes: [
-                  GoRoute(
-                      path: 'all',
-                      builder: (_, _) => const ProgressReviewListScreen()),
-                ]),
-            GoRoute(
                 path: 'captains-log',
                 builder: (context, _) => TextButton(
-                    onPressed: () => context.pop(),
-                    child: const Text('THE LOG'))),
+                    onPressed: () =>
+                        context.go('/profile/captains-log/progress-review'),
+                    child: const Text('THE LOG')),
+                routes: [
+                  GoRoute(
+                      path: 'progress-review',
+                      builder: (_, _) => const ProgressReviewScreen(),
+                      routes: [
+                        GoRoute(
+                            path: 'all',
+                            builder: (_, _) =>
+                                const ProgressReviewListScreen()),
+                      ]),
+                ]),
             GoRoute(
                 path: 'edit',
                 builder: (context, _) => TextButton(
@@ -327,6 +331,14 @@ void _screen() {
     ]);
     expect(news.reads, greaterThan(0), reason: "Home's notice has done its work");
     await tap(tester, button('open_log'));
+    // Up to the log, not a second log on top of the review.
+    expect(router.state.uri.path, '/profile/captains-log');
+    expect(router.canPop(), isTrue);
+    router.pop();
+    await tester.pumpAndSettle();
+    expect(find.text('PROFILE'), findsOneWidget);
+    router.go('/profile/captains-log');
+    await tester.pumpAndSettle();
     await tap(tester, find.text('THE LOG')); // and back
     expect(button('open_log'), findsOneWidget);
   });
@@ -484,7 +496,7 @@ void _screen() {
       if (away == null) {
         router.go('/profile');
         await tester.pumpAndSettle();
-        router.go('/profile/progress-review');
+        router.go('/profile/captains-log/progress-review');
       } else {
         c.read(facts.notifier).set(away);
         await tester.pumpAndSettle();
@@ -505,7 +517,7 @@ void _screen() {
     router.go('/profile');
     await tester.pumpAndSettle();
     c.read(facts.notifier).set(const ReviewInputsWaiting());
-    router.go('/profile/progress-review');
+    router.go('/profile/captains-log/progress-review');
     await tester.pumpAndSettle();
     final before = server.asked.length;
     server.hold = Completer();
@@ -530,7 +542,7 @@ void _screen() {
     await tap(tester, find.byKey(const Key('free_review_yes')));
     router.go('/profile');
     await tester.pumpAndSettle();
-    router.go('/profile/progress-review');
+    router.go('/profile/captains-log/progress-review');
     await tester.pump();
     await tester.pump();
     server.hold!.complete();
@@ -698,10 +710,10 @@ void _screen() {
     expect(find.textContaining('Written on'), findsNothing);
   });
 
-  testWidgets('the way back is Profile', (tester) async {
+  testWidgets("the way back is the Captain's Log", (tester) async {
     await pump(tester, _facts(), _Server([const ReviewStanding()]));
     await tap(tester, find.byKey(const Key('progress_review_back')));
-    expect(find.text('PROFILE'), findsOneWidget);
+    expect(find.text('THE LOG'), findsOneWidget);
   });
 
   testWidgets('flagged by the server alone: the same lines', (tester) async {
@@ -892,7 +904,7 @@ void _screen() {
         Size size = const Size(390, 4000)}) async {
       final server = _Server(answers);
       await pump(tester, inputs ?? _facts(), server, scale: scale, size: size);
-      router.go('/profile/progress-review/all');
+      router.go('/profile/captains-log/progress-review/all');
       server.asked.clear();
       await tester.pumpAndSettle();
       return server;

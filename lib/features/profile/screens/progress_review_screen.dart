@@ -1,4 +1,4 @@
-// AS6e-1d (OI-300): the Progress Review. Opened from REPORTS on Profile. Plan
+// AS6e-1d (OI-300): the Progress Review. Opened from the Captain's Log and from Home. Plan
 // docs/plans/athlete-state-as6e1b-review-app.md.
 
 import 'package:flutter/material.dart';
@@ -100,7 +100,7 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
           key: const Key('progress_review_back'),
           tooltip: 'Back',
           icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          onPressed: () => context.go('/profile'),
+          onPressed: () => context.go('/profile/captains-log'),
         ),
         title: Text(
           ProgressReviewCopy.title,
@@ -128,8 +128,8 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
                 onAsk: _ask,
                 onOpen: _open,
                 onRetryLog: () => retryCaptainsLog(ref),
-                onOpenLog: () => context.push('/profile/captains-log'),
-                onOpenAll: () => context.push('/profile/progress-review/all'),
+                onOpenLog: () => context.go('/profile/captains-log'),
+                onOpenAll: () => context.push('/profile/captains-log/progress-review/all'),
                 onEditProfile: _editProfile,
               ),
               // AS6e-3a: what the user can change now.

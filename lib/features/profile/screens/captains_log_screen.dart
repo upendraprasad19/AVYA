@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
+import 'package:icanbefitter/core/copy/progress_review_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
@@ -17,6 +18,7 @@ import '../providers/own_logs_back.dart';
 import '../services/captains_log.dart';
 import '../widgets/burn_correction_line.dart';
 import '../widgets/captains_log/captains_log_entry_card.dart';
+import '../widgets/profile_row.dart';
 import '../widgets/proposal_cards.dart';
 import '../widgets/stopped_proposals.dart';
 
@@ -60,7 +62,9 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
   @override
   Widget build(BuildContext context) {
     final read = ref.watch(captainsLogProvider);
-    if (read != null) _tellHome(read);
+    // Under a Progress Review opened from Home the log is built, not seen.
+    final seen = ModalRoute.isCurrentOf(context) ?? true;
+    if (read != null && seen) _tellHome(read);
     final log = read ?? const CaptainsLog([]);
     final logsBack = ref.watch(ownLogsBackProvider);
     final coming = [
@@ -75,7 +79,6 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
           key: const Key('captains_log_back'),
           tooltip: 'Back',
           icon: const Icon(Icons.arrow_back, color: AppColors.textPrimary),
-          // Back to a Progress Review it was opened from.
           onPressed: () =>
               context.canPop() ? context.pop() : context.go('/profile'),
         ),
@@ -104,6 +107,21 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
             // AS3a: the open proposals.
             const ProposalCards(limit: 3),
             const BurnCorrectionLine(),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: WardCard(
+                margin: EdgeInsets.zero,
+                padding: EdgeInsets.zero,
+                child: ProfileRow(
+                  icon: Icons.fact_check_outlined,
+                  title: ProgressReviewCopy.title,
+                  subtitle: ProgressReviewCopy.rowSubtitle,
+                  trailing: const ProfileRowChevron(),
+                  showBorder: false,
+                  onTap: () => context.go('/profile/captains-log/progress-review'),
+                ),
+              ),
+            ),
             for (final entry in log.entries)
               if (entry.state != CaptainsLogState.needsMore) _card(entry),
             if (log.hasFailed)

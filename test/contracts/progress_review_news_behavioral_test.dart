@@ -488,7 +488,7 @@ void main() {
             builder: (_, _) => Scaffold(
                 body: ListView(children: const [ProgressReviewNewsSlot()]))),
         GoRoute(
-            path: '/profile/progress-review',
+            path: '/profile/captains-log/progress-review',
             builder: (_, _) => const Text('REVIEW')),
       ]);
       addTearDown(router.dispose);

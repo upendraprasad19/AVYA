@@ -55,7 +55,7 @@ class _ProgressReviewNewsSlotState
         // The router first: the card leaves the tree.
         final router = GoRouter.of(context);
         notifier.markRead();
-        router.go('/profile/progress-review');
+        router.go('/profile/captains-log/progress-review');
       },
       onDismiss: notifier.markRead,
     );

@@ -820,7 +820,7 @@ concepts:
         fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber, date]
         notes: Single-pass O(N) bucketing over last 7 days; zero-fills gaps.
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 127-134
+        line_range: 133-140
         method: weeklyReportDataProvider (cal+protein series)
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -2748,7 +2748,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 38-71
+        line_range: 40-77
         method: WeeklyReportDataNotifier.build
         semantic: historical-series
         fields_read: [date, weight_kg, total_calories, total_protein, is_saved_meal]
@@ -2758,23 +2758,17 @@ concepts:
           known weigh-in; calories/protein/workouts zero-filled.
           Skips saved-meal templates via is_saved_meal flag.
       - file: lib/features/profile/widgets/weekly_report_card.dart
-        line_range: 40-47
-        method: WeeklyReportCard build (sole consumer of series)
+        line_range: 84-130
+        method: _content (sole consumer of series)
         semantic: display-only
         fields_read: [weight, calories, protein, workouts]
         notes: |
           ONE display surface. Renders 4-up sparkline grid; "no data
           yet" empty state when series.isEmpty.
-          Bug b1bfea (2026-09-28): confirmed this note's own "invalidate
-          manually if real-time refresh needed" had NEVER actually been
-          wired — grep found zero ref.invalidate(weeklyReportDataProvider)
-          call sites anywhere in lib/ before this fix. DayRolloverObserver
-          now invalidates it on every day-rollover (see
-          day_rollover_provider_invalidation concept), so the 7-day window
-          advances correctly at midnight. Write-time invalidation (on a
-          new weight/meal/workout log, so the sparkline reflects a log
-          made TODAY without waiting for tomorrow's rollover) is still
-          NOT wired — filed as OI-267, not silently dropped.
+          The numbers of CALORIES and PROTEIN are avgCalories/avgProtein
+          of weekOnTargetProvider (the complete days of the window, as in
+          the weekly AI report), not of this series
+          (test/profile/weekly_report_row_opens_test.dart).
       - file: lib/core/services/badge_service.dart
         line_range: 176-179
         method: BadgeService weight-log counter
@@ -2800,8 +2794,9 @@ concepts:
     class_constraints: |
       Weight series is forward-filled from last known weigh-in.
       Calories/protein/workouts are zero-filled (genuinely no activity
-      = 0). Provider is not watched elsewhere — invalidate manually
-      after mutation if real-time refresh is needed.
+      = 0). Not watched elsewhere. The provider listens to the three
+      boxes it reads and works anew after any write (OI-267, ed1410);
+      DayRolloverObserver moves its window at midnight (b1bfea).
 
   - concept: day_rollover_provider_invalidation
     domain: rollover
@@ -2822,7 +2817,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 330-531
+        line_range: 330-529
         method: _doRolloverWithRef (self-contained)
         semantic: pass-through
         fields_read: [<provider invalidation only — no Hive read>]
@@ -3371,7 +3366,7 @@ concepts:
           Per-item items[] rows projected into nutrition_log_items in
           the same transaction as the parent nutrition_logs row.
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 127-134
+        line_range: 133-140
         method: weeklyReportDataProvider
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -5704,7 +5699,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/core/router/app_router.dart
-        line_range: 764-882
+        line_range: 773-891
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -7122,7 +7117,7 @@ concepts:
         semantic: flag-check
         fields_read: [is_saved_meal]
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 94-100
+        line_range: 100-106
         method: weeklyReportDataProvider (skip is_saved_meal)
         semantic: flag-check
         fields_read: [is_saved_meal]
@@ -7233,7 +7228,7 @@ concepts:
           getWeightHistory is deleted (its last caller). Behavioral test
           test/contracts/snapshot_weight_trend_test.dart.
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 67-84
+        line_range: 73-90
         method: WeeklyReportDataNotifier weight series
         semantic: historical-series
         fields_read: [date, weight_kg]
@@ -8867,7 +8862,7 @@ concepts:
           (restoring_screen.dart:113-114, started in parallel with resolveDestination and not awaited before it; this read sync_service.dart:454, a doc comment, until 2026-09-28) is a race.
           Kill-switch disable_local_onboarded_evidence.
       - file: lib/core/router/app_router.dart
-        line_range: 764-882
+        line_range: 773-891
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -17265,7 +17260,7 @@ concepts:
           `extra`. A `time` or a `day` in a stored map (the pickers this screen
           had until OI-737) has no reader, here or on the server.
       - file: lib/features/profile/screens/profile/screen.dart
-        line_range: 247-268
+        line_range: 246-267
         method: _loadNotificationPreferences
         semantic: display-only
         fields_read: [enabled]
@@ -17566,12 +17561,12 @@ concepts:
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
     readers:
       - file: lib/core/router/app_router.dart
-        line_range: 916-927
+        line_range: 925-936
         method: postSessionRedirect
         semantic: branch-order-is-the-fix
         notes: signOutInProgress MUST be tested BEFORE the onboarding read. Shifted +8 by profile-share-grow-order (the `photos` GoRoute inserted above, in the Profile branch) — repointed per the parity gate's minimum-fix convention.
       - file: lib/core/router/app_router.dart
-        line_range: 764-882
+        line_range: 773-891
         method: _authRedirect
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
@@ -19731,7 +19726,7 @@ concepts:
       upendra@icanbefitter.com.
     writers:
       - file: lib/features/profile/screens/profile/screen.dart
-        line_range: 361
+        line_range: 360
         method: build (contact card)
         semantic: display-only
       - file: lib/features/profile/services/account_deletion.dart
@@ -23734,7 +23729,7 @@ concepts:
         line_range: 162-193
         method: lastUnitInches + preferredInches (profile measurement_unit, then the legacy per-user key, then the units setting)
       - file: lib/features/profile/screens/profile/screen.dart
-        line_range: 135-175
+        line_range: 134-174
         method: invalidateOnBackgroundRestore (re-seeds _isMetric on the restore tick) + _onUnitsChanged (the Units row; no build-time re-read, so no snap-back)
       - file: lib/features/ai_coach/widgets/diff_preview/switch_goal_diff.dart
         line_range: 51-82

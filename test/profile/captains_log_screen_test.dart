@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/weight_trend.dart' show WeightMovement;
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
+import 'package:icanbefitter/features/profile/providers/captains_log_news_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
 import 'package:icanbefitter/features/profile/providers/daily_burn_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
@@ -494,6 +495,43 @@ void main() {
     expect(find.text('OTHER'), findsOneWidget);
   });
 
+  testWidgets('under a review opened from Home the log is not told as read; '
+      'uncovered it is', (tester) async {
+    final news = _News();
+    final router = GoRouter(
+        initialLocation: '/profile/captains-log/progress-review',
+        routes: [
+          GoRoute(
+              path: '/profile',
+              builder: (_, _) => const Text('PROFILE'),
+              routes: [
+                GoRoute(
+                    path: 'captains-log',
+                    builder: (_, _) => const CaptainsLogScreen(),
+                    routes: [
+                      GoRoute(
+                          path: 'progress-review',
+                          builder: (_, _) => const Scaffold(body: Text('REVIEW'))),
+                    ]),
+              ]),
+        ]);
+    addTearDown(router.dispose);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        captainsLogProvider.overrideWith((ref) => full),
+        ownLogsBackProvider.overrideWithValue(true),
+        captainsLogNewsProvider.overrideWith(() => news),
+      ],
+      child: MaterialApp.router(routerConfig: router),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('REVIEW'), findsOneWidget);
+    expect(news.told, isEmpty);
+    router.go('/profile/captains-log');
+    await tester.pumpAndSettle();
+    expect(news.told, [knownKindsOf(full)]);
+  });
+
   testWidgets('the back arrow goes to Profile', (tester) async {
     await pump(tester, () => full);
     await tester.tap(find.byKey(const Key('captains_log_back')));
@@ -501,6 +539,15 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('PROFILE'), findsOneWidget);
   });
+}
+
+class _News extends CaptainsLogNewsNotifier {
+  final told = <Set<CaptainsLogKind>>[];
+  @override
+  bool opened(Set<CaptainsLogKind> known) {
+    told.add(known);
+    return true;
+  }
 }
 
 class _Weights extends WeightHistoryNotifier {
