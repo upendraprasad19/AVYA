@@ -19,6 +19,7 @@ import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.da
 import 'package:icanbefitter/shared/widgets/shareable_card.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/train_provider.dart';
+import '../services/finish_summary.dart';
 import '../services/log_exercise_logic.dart';
 import '../services/quote_picker.dart';
 
@@ -168,14 +169,9 @@ class WorkoutReceiptData {
 
   int get totalExercises => exercises.length;
 
-  /// The card's first summary box: kilos lifted; with no kilos the total
-  /// reps; with neither the total time. Null = no box (never "0 kg").
+  /// The card's first summary box, by [headlineStatOf]; null = no box.
   /// Cardio and distance rows can hold reps (a carry): not counted.
   ({String value, String label})? get headlineStat {
-    // Under half a kilo would print "0 kg".
-    if (totalVolumeKg >= 0.5) {
-      return (value: '${totalVolumeKg.toStringAsFixed(0)} kg', label: 'VOLUME');
-    }
     var reps = 0;
     var seconds = 0;
     for (final e in exercises) {
@@ -184,14 +180,15 @@ class WorkoutReceiptData {
         reps += e.totalReps;
       }
     }
-    if (reps > 0) return (value: '$reps', label: 'REPS');
-    if (seconds > 0) {
-      return (
-        value: WorkoutReceiptCard._formatDuration(seconds),
-        label: 'TIME'
-      );
-    }
-    return null;
+    final stat = headlineStatOf(
+        volumeKg: totalVolumeKg, reps: reps, seconds: seconds);
+    if (stat == null) return null;
+    final value = switch (stat.kind) {
+      'VOLUME' => '${stat.kg.toStringAsFixed(0)} kg',
+      'REPS' => '${stat.reps}',
+      _ => WorkoutReceiptCard._formatDuration(stat.seconds),
+    };
+    return (value: value, label: stat.kind);
   }
 
   /// Public seed for quote/tagline selection — same workout always produces

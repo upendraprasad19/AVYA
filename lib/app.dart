@@ -19,6 +19,7 @@ import 'core/services/restore_health.dart';
 import 'core/services/subscription_service.dart';
 import 'core/services/supabase_service.dart';
 import 'core/services/sync_service.dart';
+import 'core/services/workout_write_service.dart';
 import 'core/utils/crashlytics_guard.dart';
 import 'package:flutter/foundation.dart';
 import 'features/ai_coach/providers/ai_coach_provider.dart';
@@ -31,6 +32,7 @@ import 'features/nutrition/providers/nutrition_provider.dart';
 import 'features/profile/providers/profile_provider.dart';
 import 'features/profile/services/imported_weigh_in_shown.dart';
 import 'features/train/providers/train_provider.dart' show activeWorkoutProvider;
+import 'features/train/providers/workout_surface_invalidation.dart';
 
 /// Root widget. Uses ConsumerStatefulWidget so it can attach the
 /// [DayRolloverObserver] which needs a [WidgetRef] to invalidate providers.
@@ -137,6 +139,14 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
         // ProviderScope may be disposing — invalidation is best-effort.
       }
     };
+    // OI-393: a push found sets of another device and added them to a log.
+    WorkoutWriteService.onCloudSetsAdded = () {
+      try {
+        invalidateWorkoutSurfaces(ref.invalidate, source: 'cloud_sets');
+      } catch (_) {
+        // ProviderScope may be disposing — invalidation is best-effort.
+      }
+    };
     // OI-713: a weigh-in came from the phone's health app.
     ImportedWeighIns.onStored = (refresh) {
       try {
@@ -160,6 +170,7 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
     // and the clear must stay symmetric: one entry above, one entry here.
     RankService.onStateChanged = null;
     ImportedWeighIns.onStored = null;
+    WorkoutWriteService.onCloudSetsAdded = null;
     DeletedAccountWatch.onGone = null;
     super.dispose();
   }

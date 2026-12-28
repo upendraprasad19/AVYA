@@ -57,6 +57,7 @@ import '../services/coach_day_completion.dart';
 import '../services/log_exercise_flags.dart';
 import '../services/past_week_days.dart';
 import '../services/session_changes.dart';
+import '../services/finish_summary.dart';
 import '../services/unfinished_workout_codec.dart';
 import '../services/exercise_pr_flags.dart';
 import '../services/finish_pr_lines.dart';
@@ -1632,6 +1633,9 @@ class ActiveWorkoutData {
   final bool isComplete;
   final bool isSaved; // true once completeWorkout() has written to Hive
   final List<String> detectedPRs; // PR descriptions detected on save
+
+  /// What the FINISH that saved this session wrote; null until then.
+  final FinishSummary? finishSummary;
   // Superset manual grouping (session-only override, not persisted)
   final int? supersetGroupingSourceIndex; // exercise index being grouped
   final bool isSupersetGroupMode; // true when user is picking a partner
@@ -1711,6 +1715,7 @@ class ActiveWorkoutData {
     this.isComplete = false,
     this.isSaved = false,
     this.detectedPRs = const [],
+    this.finishSummary,
     this.supersetGroupingSourceIndex,
     this.isSupersetGroupMode = false,
     this.sessionDetrainingFactor = 1.0,
@@ -1738,6 +1743,7 @@ class ActiveWorkoutData {
     bool? isComplete,
     bool? isSaved,
     List<String>? detectedPRs,
+    FinishSummary? finishSummary,
     int? Function()? supersetGroupingSourceIndex,
     bool? isSupersetGroupMode,
     double? sessionDetrainingFactor,
@@ -1760,6 +1766,7 @@ class ActiveWorkoutData {
       isComplete: isComplete ?? this.isComplete,
       isSaved: isSaved ?? this.isSaved,
       detectedPRs: detectedPRs ?? this.detectedPRs,
+      finishSummary: finishSummary ?? this.finishSummary,
       supersetGroupingSourceIndex: supersetGroupingSourceIndex != null
           ? supersetGroupingSourceIndex()
           : this.supersetGroupingSourceIndex,
@@ -3093,6 +3100,11 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     final prBeforeRows =
         WorkoutReadService.keyedExlogRows(hive.workoutBox).toList();
     final prSaved = <FinishSavedRow>[];
+    // The finish screen's numbers: only what a write below accepted.
+    var savedSetCount = 0;
+    var savedVolumeKg = 0.0;
+    var savedReps = 0;
+    var savedSeconds = 0;
 
     // A session is dated by WHEN IT WAS PERFORMED — never by the plan-day being
     // performed. `state.workoutDay.date` can be a PAST date: `todayWorkout`
@@ -3196,6 +3208,20 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
       if (result.success && savedKey != null) {
         prSaved.add((key: savedKey, name: exercise.name));
       }
+      if (result.success && savedKey != null) {
+        savedSetCount += exerciseSets.length;
+        // As STORED (the writer re-types and strips by the library's type),
+        // and only this FINISH's own sets, told apart by their times.
+        final row = WorkoutWriteService.storedSetsOf(savedKey,
+            times: {for (final s in exerciseSets) s.loggedAtMs});
+        savedVolumeKg += volumeOfSetMaps([for (final s in row.sets) s.toMap()]);
+        final carries =
+            row.loggingType == 'cardio' || row.loggingType == 'distance';
+        for (final s in row.sets) {
+          if (!carries) savedReps += s.reps;
+          savedSeconds += s.durationSec ?? 0;
+        }
+      }
       if (!result.success) {
         sessionFinals[finalIndex] =
             finalEntryWithWriteFailed(sessionFinals[finalIndex]);
@@ -3281,6 +3307,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     // walk gives no banner (the after-walk is skipped when the before-walk
     // threw), never a failed completion.
     var prDescriptions = const <String>[];
+    var prRecords = const <FinishPrRecord>[];
     if (HiveUserSession.currentOwnerFullId == owner) {
       try {
         final afterRows =
@@ -3288,17 +3315,32 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         final prBefore = await debugFinishPrScan(prBeforeRows);
         final prAfter = await debugFinishPrScan(afterRows);
         if (HiveUserSession.currentOwnerFullId == owner) {
-          prDescriptions =
-              finishPrLines(before: prBefore, after: prAfter, saved: prSaved);
+          prRecords = finishPrRecords(
+              before: prBefore, after: prAfter, saved: prSaved);
+          prDescriptions = prRecords.map(finishPrLineOf).toList();
         }
       } catch (e) {
         prDescriptions = const <String>[];
+        prRecords = const <FinishPrRecord>[];
         unawaited(ErrorTelemetry.logEvent('finish_pr_scan_failed',
             message: e.runtimeType.toString()));
       }
     }
 
-    state = state.copyWith(isComplete: true, isSaved: true, detectedPRs: prDescriptions);
+    state = state.copyWith(
+      isComplete: true,
+      isSaved: true,
+      detectedPRs: prDescriptions,
+      finishSummary: FinishSummary(
+        sessionDate: workoutDate,
+        sets: savedSetCount,
+        time: state.timerFormatted,
+        volumeKg: savedVolumeKg,
+        reps: savedReps,
+        seconds: savedSeconds,
+        records: prRecords,
+      ),
+    );
 
     // Refresh all affected providers. Riverpod batches invalidations within
     // the same synchronous frame — these won't cause separate rebuilds.

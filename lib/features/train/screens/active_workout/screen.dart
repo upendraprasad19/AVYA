@@ -30,6 +30,8 @@ import 'package:icanbefitter/shared/widgets/exercise_plate/plate_flags.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../providers/train_provider.dart';
 import '../../services/active_workout_persistence.dart';
+import '../../services/finish_pr_lines.dart';
+import '../../services/finish_summary.dart';
 import '../../services/chat_logged_exercises.dart';
 import '../../services/exercise_move_logic.dart';
 import '../../services/log_exercise_flags.dart';
@@ -40,6 +42,8 @@ import '../../services/swap_move_hint.dart';
 import '../../widgets/picker_chip_hint.dart';
 import '../../../home/providers/device_pr_flags_provider.dart';
 import '../../../home/providers/home_provider.dart';
+import '../../../home/widgets/weekly_calendar.dart';
+import '../../../profile/providers/profile_provider.dart' show userProfileProvider;
 import '../../widgets/create_custom_exercise_sheet.dart';
 import '../../widgets/log_undo_toast.dart';
 import '../../widgets/exercise_swap_sheet.dart';
@@ -1051,20 +1055,23 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                         ),
                       ),
 
-                    // Finish Workout button — disabled if already saved (review mode).
+                    // Finish Workout button; once saved (review mode) it returns
+                    // to the finish screen (`completeWorkout` writes nothing).
                     // Once everything was logged it stands fixed under the list.
                     if (!finishFixed)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                         child: WardButton(
                           label: data.isSaved
-                              ? '✓ ALREADY SAVED'
+                              ? '✓ SAVED · SEE SUMMARY'
                               : WardroomCopy.activeFinishButton,
                           variant: logMode && !data.isSaved && !allLogged
                               ? WardButtonVariant.outline
                               : WardButtonVariant.primary,
                           onPressed: data.isSaved
-                              ? null
+                              ? () => ref
+                                  .read(activeWorkoutProvider.notifier)
+                                  .completeWorkout()
                               : () => _openFinishDialog(data, logMode: logMode),
                         ),
                       ),
