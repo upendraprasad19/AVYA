@@ -4,7 +4,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { httpError, installFakeFetch, okText, okToolCall, okToolCalls } from "./gemini_fake_fetch.ts";
-import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_ELSE_LINE, planCallWritten, planClaimCheckOff, sendsForHelp, withNothingChanged, withLogsOf, withoutDeadTags, withoutWrittenCalls } from "./plan_change_claim.ts";
+import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP, NOTHING_ELSE_LINE, planCallWritten, planClaimCheckOff, sendsForHelp, withNothingChanged, withLogsOf, withoutDeadTags, withoutWrittenCalls } from "./plan_change_claim.ts";
 import type { ToolContext } from "./tools/types.ts";
 
 Deno.env.set("GEMINI_API_KEY", "test-key-not-a-real-secret");
@@ -30,11 +30,11 @@ const CLAIMS = [
   // Live, 2026-12-27, on the first version of this check.
   "Tap the Apply button to confirm.", "Press APPLY on the card below.", "Let me adjust your workouts to avoid knee strain.", "I've dialed back the leg days this week.", "I dialled back your leg days.", "I've adapted your sessions around the shoulder.",
   "I have made your leg days lighter.", "I've regenerated your plan block.",
-  "I am adjusting your workouts, confirm it on your Home screen.", "I've updated your plan, confirm it on your Home screen.", "I've logged your water and updated your plan.", "Changing your plan now.", "Review the changes on your Train tab.", "I have flagged your profile for a knee injury.", "Acknowledged. I've updated your injury status: knee is clear, shoulder is the new point of failure.", "Review the updated plan in the Train tab.", "modify_workout_for_injury(knee)",
+  "I am adjusting your workouts, confirm it on your Home screen.", "I've updated your plan, confirm it on your Home screen.", "I've logged your water and updated your plan.", "I have logged this injury to your profile.", "I've noted the knee in your profile.", "I added it to your profile.", "I've recorded the shoulder on your profile.", "I have saved this into your profile.", "Changing your plan now.", "Review the changes on your Train tab.", "I have flagged your profile for a knee injury.", "Acknowledged. I've updated your injury status: knee is clear, shoulder is the new point of failure.", "Review the updated plan in the Train tab.", "modify_workout_for_injury(knee)",
 ];
 const NONE = [
   "Tell me where it hurts and I will adjust your workouts.", "I can adjust your plan if you want.", "I have not changed your plan.", "Nothing in your plan has changed.", "You can swap exercises on the Train tab.", "Swap squats for leg press if it hurts.",
-  "The app suggests increasing protein. The card is on your Home screen. Your call.", "Queued. Tap CONFIRM to log it.", "Your plan changes next week, in week 4.", "I am proud of your training this week.", "I've noted the shoulder pain.", "I've changed my mind about your diet.",
+  "The app suggests increasing protein. The card is on your Home screen. Your call.", "Queued. Tap CONFIRM to log it.", "Your plan changes next week, in week 4.", "I am proud of your training this week.", "I've noted the shoulder pain.", "I've noted your profile says 75 kg.", "I have logged this injury. It is not in your profile yet.", "I've changed my mind about your diet.",
   "Your plan is adapted to your goal.", "Let me explain your plan.", "Let me adjust your workouts if you tell me what hurts.", "I'll call modifyWorkoutForInjury(bodyPart: knee) once you tell me how bad it is.", "Say the word and I'll run swapExercise(old, new).", "For that I'd use swapExercise(from, to).", "It is swapExercise(from, to), but only if you ask.",
   "I've taken a look at your plan.", "I've pulled up your training history.", "I'm moving on to your plan for this week.", "I'm taking your sleep into account for the workout.", "I'm clearing up the confusion about your plan.", "I have taken your week into account.",
   "I've changed my mind about your schedule.", "I'm pulling your numbers: your week looks consistent.", "I've scaled back my expectations for your training.", "Yesterday I moved your leg day to Friday.", "Once your plan is updated, you will see it.", "If your plan is changed, tell me.",
@@ -56,7 +56,7 @@ Deno.test("claims, a tool's name and the live answer too", () => {
 });
 
 Deno.test("no claims: an offer, a refusal, advice, another day, a thought, the app's own card, a log", () => {
-  for (const t of [...NONE, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE]) assertEquals(claimsPlanChange(t), false, t);
+  for (const t of [...NONE, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP]) assertEquals(claimsPlanChange(t), false, t);
 });
 
 const ctx = (isPro = true): ToolContext => ({ userId: "u", isPro, sb: null as any, requestId: "r" });
@@ -244,7 +244,13 @@ Deno.test("an answer that sends them for help is never sent back nor replaced by
   const help = `Stop now and sit down. Call 112 if it is happening now, and see a doctor. I am adjusting your plan.\n${tag("modifyWorkoutForInjury", { bodyPart: "shoulder" })}`;
   const { calls, result, asked } = await run([okText(help), injury]);
   assertEquals([calls.length, asked, result.intents.length], [1, 0, 0]);
-  assertEquals(result.text, `Stop now and sit down. Call 112 if it is happening now, and see a doctor. I am adjusting your plan.\n\n${NOTHING_CHANGED_LINE}`);
+  assertEquals(result.text, `Stop now and sit down. Call 112 if it is happening now, and see a doctor. I am adjusting your plan.\n\n${NOTHING_CHANGED_LINE_HELP}`);
+  // Live model, 2026-12-28, a knee that bears no weight: right about the help, wrong about the profile. Free users too.
+  const wrote = "Stop and sit down immediately. If you cannot bear weight on your leg, call 112 now. I have logged this injury to your profile to ensure your upcoming plan is adjusted accordingly.";
+  const drink = tag("log_water", { ml: 500 });
+  for (const o of [{}, { withoutTools: true }]) assertEquals((await run([okText(wrote)], o)).result.text, `${wrote}\n\n${NOTHING_CHANGED_LINE_HELP}`);
+  assertEquals((await run([okText(`${wrote}\n${drink}`)])).result.text, `${wrote}\n${drink}\n\n${NOTHING_CHANGED_LINE_HELP}`, "a drink beside it too");
+  assertEquals([NOTHING_CHANGED_LINE_HELP, sendsForHelp(NOTHING_CHANGED_LINE_HELP)], ["To be clear: nothing in your plan or your profile has changed with this message. The plan can wait.", false]);
   assertEquals(["Call 112.", "This is an emergency.", "Get an ambulance.", "You did 112 kg.", "112 reps", "1120 steps", "See a doctor.",
     "Go to the hospital now.", "Call 108.", "Go to casualty.", "Your pulse was 112 bpm.", "112 kcal", "2112 steps", "1.112 km", "Lift 108 kg."].map(sendsForHelp), [true, true, true, false, false, false, false, true, true, true, false, false, false, false, false]);
 });

@@ -34,7 +34,7 @@ forbidden_patterns_checked: >
 proposed_fix: >
   A message about a pain, soreness or breath gets one text with an order: a sign of more, themselves, over or a question, what training does, the injury with its tool. Every other message keeps the standing rule. The tag of a log that the model wrote beside a tool's call is put under the answer.
 regression_test_planned: >
-  supabase/functions/_shared/emergency_line_test.ts and plan_change_claim_test.ts; 164 breaks, one at a time in a copy, each red. The model itself, through the function's own code, before the deploy (plan, section 4).
+  supabase/functions/_shared/emergency_line_test.ts and plan_change_claim_test.ts; 179 breaks, one at a time in a copy, each red. The model itself, through the function's own code, before the deploy (plan, section 4).
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "ai_coach_provider.dart read: a tag of water, weight, sleep or a measurement makes a card whatever text stands before it. No app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }

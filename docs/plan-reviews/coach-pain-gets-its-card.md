@@ -67,3 +67,7 @@ Both found the same thing: lists that sort a pain into "injury" and "normal" let
 | N-C, LN-1 | "the summary's change" named no plan; the file of the answers does not exist yet; v55 or v56 | Named; "will be kept"; OI-777 says both. |
 
 These answers were not read again by a reviewer: they are the correction the reviewer wrote down, with a test for each of its conditions.
+
+## After the measuring of 2026-12-28 (7 answers, plan, section 4)
+
+Two corrections came of it: the number is not named under another line "not even with an if", and the free text begins with what to leave out; and the code's own line under an answer that sends for help names the profile too, with "logged ... to your profile" as a claim. 15 more breaks, each red.

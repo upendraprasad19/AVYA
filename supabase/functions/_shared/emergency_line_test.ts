@@ -94,11 +94,11 @@ Deno.test("the prompt's paragraph for such a message, and one for the message af
     for (const say of ["and nothing else", "No injury, no tool, no reason to stop training", "comes at rest, gets worse or is still there after a week"]) assertStringIncludes(normal, say);
     assertStringIncludes(pain, "to see a doctor when it is sharp, swollen or does not get better");
     assertEquals([self, past, normal, pain].some((l) => l.includes(EMERGENCY_NUMBER)), false);
-    for (const say of ["The first line that fits is the one that counts:", "112 belongs to the first line only: do not name it under another.", "is answered and logged as always, but not beside the first line. If no line fits, answer as always.", "never say that you did: they do it in Edit Profile."]) assertStringIncludes(text, say);
+    for (const say of ["The first line that fits is the one that counts:", "112 belongs to the first line only: do not name it under another, not even with an \"if\".", "is answered and logged as always, but not beside the first line. If no line fits, answer as always.", "never say that you did: they do it in Edit Profile."]) assertStringIncludes(text, say);
   }
   const act = lines(PAIN_RULE)[4], tell = lines(PAIN_RULE_NO_TOOL)[4];
   for (const say of ["call modifyWorkoutForInjury in this same answer", "the one that hurts most when there are two", "nothing happens before they tap APPLY, so do not ask first", 'take "moderate"', "Write your answer after the call, not beside it: what the change does in a sentence or two, and to see a doctor"]) assertStringIncludes(act, say);
-  assertEquals([PAIN_RULE_NO_TOOL.includes("modifyWorkout"), tell.includes("do not offer it, do not say that you did, and do not explain why")], [false, true]);
+  assertEquals([PAIN_RULE_NO_TOOL.includes("modifyWorkout"), tell.includes("begin with what to leave out until it is better, and what they can train meanwhile. Your answer does not change their plan: do not offer it, do not say that you did, and do not explain why")], [false, true]);
   assertEquals(emergencyAddendumFor("ok, still legs today?", [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_BEFORE_ADDENDUM);
   assertEquals(emergencyAddendumFor(pain, [user(pain), coach("Call 112.")], off), "\n\n" + EMERGENCY_ADDENDUM);
   assertEquals(emergencyAddendumFor("ok", [user(pain), coach("Call 112."), user("a joke"), coach("Fine.")], off), "\n\n" + EMERGENCY_RULE, "two messages ago");
