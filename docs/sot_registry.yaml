@@ -96,7 +96,7 @@ concepts:
         fields_read: [sets, distance_km, duration_seconds]
         notes: OI-389 — ReceiptSet.distanceKm in both builders; km via aggregateDistanceKm; the cardio/distance fallback label through cardioDistanceDetail (no "0.0 km"). Behavioral test/contracts/cardio_duration_distance_writer_to_reader_test.dart (T4b, T6).
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 295-522
+        line_range: 355-610
         method: WorkoutReceiptData.fromExerciseLogs
         semantic: aggregated
         fields_read: [exercise_name, logging_type, weight_kg, reps_completed, set_number, sets_completed, sets, sets_detail, duration_seconds, distance_km, volume_kg, workout_log_id, updated_at_ms, logged_at_ms, date]
@@ -250,7 +250,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 295-522
+        line_range: 355-610
         method: WorkoutReceiptData.fromExerciseLogs
         semantic: aggregated
         fields_read: [exercise_name, logging_type, weight_kg, reps_completed, set_number, sets_completed, sets, sets_detail, duration_seconds, distance_km, volume_kg]
@@ -295,7 +295,7 @@ concepts:
           in Test #15.3 Bug 6 (`e1f8a2`). Per-set duration accepts both
           `duration_sec` (canonical) and `duration_seconds` (legacy/restore).
       - file: lib/features/train/widgets/workout_receipt_sheet.dart
-        line_range: 70-95
+        line_range: 85-120
         method: WorkoutReceiptSheet Edit button
         semantic: pass-through
         fields_read: [routes through EditWorkoutLogSheet.show(date)]
@@ -2930,7 +2930,7 @@ concepts:
         fields_read: [sets, sets_detail, distance_km]
         notes: OI-389 — per-set distance_km sum when > 0, else the top-level distance_km (restored / F5 rows), rounded to 0.001. logExercise now writes sets[].distance_km and a top-level distance_km only for cardio/distance when the sum is > 0; gate test/contracts/no_top_level_distance_km_reads_test.dart. Behavioral test/contracts/cardio_duration_distance_writer_to_reader_test.dart.
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 295-522
+        line_range: 355-610
         method: WorkoutReceiptData.fromExerciseLogs
         semantic: aggregated
         fields_read: [exercise_name, logging_type, weight_kg, reps_completed, set_number, sets_completed, sets, sets_detail, duration_seconds, distance_km, volume_kg, workout_log_id, updated_at_ms, logged_at_ms, date]
@@ -6494,7 +6494,7 @@ concepts:
           MAX). Does NOT handle non-weighted types — AI sees PRs only for
           weight_reps / weighted_bodyweight exercises.
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 330-580
+        line_range: 355-610
         method: WorkoutReceiptData.fromExerciseLogs (PR lines from prFlags)
         semantic: derived
         fields_read: [exercise_name]
@@ -6608,7 +6608,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/train/widgets/workout_receipt_card.dart
-        line_range: 330-580
+        line_range: 355-610
         method: WorkoutReceiptData.fromExerciseLogs (prFlags; one PR line per name)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]

@@ -172,7 +172,8 @@ class WorkoutReceiptData {
   /// reps; with neither the total time. Null = no box (never "0 kg").
   /// Cardio and distance rows can hold reps (a carry): not counted.
   ({String value, String label})? get headlineStat {
-    if (totalVolumeKg > 0) {
+    // Under half a kilo would print "0 kg".
+    if (totalVolumeKg >= 0.5) {
       return (value: '${totalVolumeKg.toStringAsFixed(0)} kg', label: 'VOLUME');
     }
     var reps = 0;
@@ -835,8 +836,8 @@ class WorkoutReceiptCard extends StatelessWidget {
   /// gracefully degrades to a single cumulative chip for legacy logs.
   ///
   /// APK Test #12 / Theme E-3 — delegates to the shared [WardSetChips]
-  /// primitive (also used by Train screen expanded view) so receipt and
-  /// train surfaces render set chips identically.
+  /// primitive, also used by the exercise preview sheet and the LOGGED IN
+  /// CHAT card, so those surfaces render set chips identically.
   Widget _buildSetChips(ReceiptExercise ex) {
     final ward = ex.perSetBreakdown
         .map((s) => WardSetChip(
@@ -1016,6 +1017,6 @@ class WorkoutReceiptCard extends StatelessWidget {
 
 // APK Test #12 / Theme E-3 — `_SetChip` + `_RawLabelSet` removed.
 // Per-set chip rendering lives in `lib/shared/widgets/wardroom/
-// ward_set_chips.dart` (WardSetChips) — shared between receipt and
-// Train expanded view. The receipt's `_buildSetChips(ex)` now wraps
-// that primitive directly.
+// ward_set_chips.dart` (WardSetChips) — shared between the receipt, the
+// exercise preview sheet and the LOGGED IN CHAT card. The receipt's
+// `_buildSetChips(ex)` wraps that primitive directly.

@@ -3,8 +3,7 @@ bug_id: d4a1c7
 date: 2026-12-28
 batch: first-month-1a
 status: fixed
-tier: s_fix
-blast_radius: feature
+blast_radius: platform
 symptom: |
   A bodyweight session's share card shows "0 kg VOLUME", its set chips read "0 kg × 10 reps" or "+0 kg × 10 reps", and Home's done card says "0 kg vol". A long workout pushes DISPATCH TO INSTAGRAM / WHATSAPP below the fold of the receipt sheet.
 concept: workout_receipt_rendering
@@ -12,7 +11,7 @@ sot_registry_entry: workout_receipt_rendering
 writers:
   - { file: lib/core/services/workout_write_service.dart, method_or_widget: "logExercise (the exlog row; a set with no weight stores none or 0)", line: 147 }
 readers:
-  - { file: lib/features/train/widgets/workout_receipt_card.dart, method_or_widget: "_buildSummaryRow, exerciseDetail", line: 850 }
+  - { file: lib/features/train/widgets/workout_receipt_card.dart, method_or_widget: "exerciseDetail, _buildSummaryRow", line: 869 }
   - { file: lib/shared/widgets/wardroom/ward_set_chips.dart, method_or_widget: "WardSetChips._perSetLabel", line: 95 }
   - { file: lib/features/home/widgets/today_workout_card.dart, method_or_widget: "done state bestLiftLine", line: 401 }
   - { file: lib/features/train/widgets/workout_receipt_sheet.dart, method_or_widget: "build (one scroll view held card and buttons)", line: 36 }
