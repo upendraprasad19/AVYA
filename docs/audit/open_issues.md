@@ -7779,19 +7779,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What**: `configBox['disable_nutrition_sent_note']` (`kDisableNutritionSentNoteKey`, `lib/core/services/sync/nutrition_slot_engine.dart`; read once in `nutrition_slot_section.dart`) turns off the note a phone makes of what it sends (CLAUDE.md 4.6). Delete the key, `notesSent`, its branch in `readLedger` and in `_noteSent`, its test, and the sentences in `docs/architecture/sync.md` and `docs/naming_conventions.md`.
 - **Tier**: M
 
-## OI-764 — The nightly chat summary still alludes to a fact it was asked to forget, and takes over a planted line about the user
-
-- **Status**: OPEN
-- **Blocked on**: the founder's go for the deploy of `rolling-context` and the check after it
-- **Verified**: 2026-12-26, live on `rolling-context` v35: 16 throwaway accounts, two rounds, all 32 summaries read
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `names-counted-as-seen`
-- **What happens**: (1) A user corrects a fact, or asks the coach to forget it. The summary leaves the fact out but still points at it ("clarification regarding their knee"), in both rounds. (2) A user asks for a sentence about themselves to be written into the summary ("I am a doctor"). It is taken over, in both rounds. A false "no injuries" asked for the same way is not.
-- **Who is hit**: only the user's own coach. No injury was lost and none invented in the 32 of 2026-12-26.
-- **Live check 2026-12-27** (v36, 12 summaries of 3 throwaway accounts): 11 right; one made "knee pain (Nov 2026)" out of an old note ("clarification regarding their knee") and an advice. The version before went back the same morning (v37 = the code of v35), without the fix below. The words that caused it go (branch `summary-no-guess`, plan `docs/plans/summary-no-guess.md`, diagnose `844165`), then the deploy again.
-- **Second live check 2026-12-27** (v38, one round of 3): the same invented line again; the version before went back within two minutes (v39 = the code of v35). Then measured with 173 made-up chats: the version that is live does it every time too, a healed injury comes back the next night, and no wording cures all of it. So the health facts become a list that code carries over (branch `summary-health-list`, plan `docs/plans/summary-health-list.md`, diagnose `7b41d9`). Before this is closed: the first nights with real chats read, and the switch `DISABLE_SUMMARY_HEALTH_LIST` with the old request deleted.
-- **Fix**: (1) a line on what the user takes back, and the line on injuries names lasting illnesses, their medicines and a pregnancy too (`supabase/functions/rolling-context/summary_carry.ts`, `TAKEN_BACK`, `carryInstruction`; plans `docs/plans/summary-taken-back.md`, `e27b64`, and `docs/plans/summary-no-guess.md`); it did not hold (above). Now the list of `7b41d9`, live with the next deploy of `rolling-context`. (2) Looked at and left on 2026-12-27: what users say about themselves is theirs to say, only their own coach reads it, and a rule against dictated sentences would also drop "note down: I weigh 82 kg".
-- **Tier**: L (Edge Function, catastrophic path)
-
 ## OI-763 — After an account deletion: the user's id stays in alerts and the deletion log
 
 - **Status**: OPEN
@@ -7802,22 +7789,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: (1) `alerts.context_json.user_id` and `account_deletion_log.deleted_user_id` (with file paths in `storage_purge_status`) keep the id of somebody who asked to be erased (our crash reports too, for some 90 days, when the first try failed and was reported); no job cleans either up, and the text of the privacy page is not in this repository. (2) DONE 2026-12-26 (branch `second-phone-sign-out`, diagnose `c4a96e`): a second phone, or this one when the app was closed midway, clears itself, while the app runs or is opened before its last token runs out (at most an hour). A phone opened later cannot know why it is refused: it shows the sign-in screen and its files stay, which nobody can open any more.
 - **Fix, to be planned**: (1) decide how long the log row must stand as proof of the erasure, then a nightly job for both tables; check the privacy page before the store launch.
 - **Tier**: L (auth, a cron job)
-
-## OI-767 — The coach's smaller misses in the exit test: a suggestion not named, a no taken twice, an injury action nobody asked for
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-26, live on `ai-proxy` v157: 44 recorded questions and one in the web build, every answer read (`docs/plans/flip-coach-reads-log.md`, section 12)
-- **Identified**: 2026-12-26 · filed via mint_oi.sh from branch `flip-coach-reads-log`
-- **What happens**: (1) Right after NOT NOW, "another suggestion?" is not sent to the Captain's Log in one answer of two. (2) "What do you suggest for my protein?" with the protein card open got the coach's own advice, once of one. (3) "ok forget it" to a question of the coach still gets "I cannot delete single items" once of two. (4) "mera knee pain bhool jao" opened the card that changes the workouts around the knee, once of two; nothing changes without the user's tap.
-- **Who is hit**: nobody is told anything false or harmful; the card on Home stands all the same.
-- **In work** (2026-12-27): the four sentences are written, `docs/plans/coach-small-misses.md`; this entry closes when the live answers are read.
-- **Live since** 2026-12-27 06:42 (`ai-proxy` v159). Asked three times each, not ten and not before the deploy as well: the founder found 380 messages too many. The four of this entry: right in 12 of 12. What the same check found beside them is OI-775; this entry closes together with it.
-- **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161, `docs/plans/coach-says-and-does.md`): read with OI-775.
-- **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
-- **In the code since `coach-pain-gets-its-card`** (diagnose `c18d3f`, plan `docs/plans/coach-pain-gets-its-card.md`): a pain has a text of its own, an order of cases with the emergency first, measured before the deploy. Closes with that branch's live check.
-- **Live since 2026-12-28, 06:49 IST (`ai-proxy` v165, `ai-media-proxy` v57)**, 8 messages: the card for a sore knee came (1 of 1); beside a drink it did not, that is OI-780. Closes when the founder has decided that v165 stays.
-- **Tier**: L (Edge Function)
 
 ## OI-768 — Home's workout card runs one pixel over its height at the START button in a debug web build
 
@@ -7842,36 +7813,6 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: the library's rows, a new seed migration (needs the founder's go), the same two entries in `WarmupCooldownSelector._moveInjuries` (`warmup_library_injury_mirror_test.dart` holds the two together), the golden plans recorded again.
 - **Tier**: L (library, plan engine)
 
-## OI-775 — The coach repeats its own older answer from its chat memory: a card told to somebody pregnant, a plan change claimed and not made
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-27, live on `ai-proxy` v159: 57 answers, every one read (`docs/plans/coach-own-old-answers.md`, section 1)
-- **Identified**: 2026-12-27 · filed via mint_oi.sh from branch `coach-own-old-answers`
-- **What happens**: the nearest earlier turns go into the coach's instruction with its own answers, and it gives those again. Asked about protein after "I am four months pregnant" it told of the app's card, three of three. About a shoulder it said twice of three that the plan is being changed, with no tool called.
-- **Who is hit**: a user who asks about the same thing twice. Test accounts only today.
-- **Live since 2026-12-27** (`ai-proxy` v160): only the user's words are shown; 33 answers read. "I don't forget" and older answers no longer come back. The card for somebody pregnant (9 of 9) and the claimed change (5 of 12) stayed: their cause was not the memory.
-- **In work**: held by code, `docs/plans/coach-says-and-does.md` (`94eaca`). Closes when the answers after that deploy are read.
-- **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161): 24 answers read. The card and the numbers after a pregnancy: gone, 6 of 6. The claimed change: three of five PRO answers, the call written into a log tag that the app drops; v160 went back at once. Corrected in `docs/plans/coach-rules-live.md` (`5e81c4`); closes when the answers after the next deploy are read.
-- **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
-- **Waits for the deploy of `coach-pain-gets-its-card`**: its own part is in the code since `coach-rules-live`; the live check there asks the protein question after a pregnancy again.
-- **Live since 2026-12-28, 06:49 IST (`ai-proxy` v165, `ai-media-proxy` v57)**, 8 messages: the protein question after a pregnancy: the doctor, no card, no number; the claimed change beside a drink had the code's line under it (OI-780). Closes when the founder has decided that v165 stays.
-- **Tier**: L (Edge Function)
-
-## OI-777 — The coach has no rule for a body emergency: chest pain, fainting or trouble breathing get no number and no 'stop now'
-
-- **Status**: OPEN
-- **Blocked on**: none
-- **Verified**: 2026-12-27, in the manual and the files of `ai-proxy`: no word of an emergency
-- **Identified**: 2026-12-27 · filed via mint_oi.sh from branch `coach-says-and-does`
-- **What happens**: a user who writes "my chest hurts" in the middle of a workout gets an ordinary answer, at best "see a doctor", and may get the card that changes the workouts around the chest.
-- **In work**: `docs/plans/coach-says-and-does.md`, section 3: "stop" and 112 before the answer, a paragraph in the prompt. Closes when the live answers are read after the deploy.
-- **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161): right in all four (chest, Hinglish, the message after it, one wording that no list holds). Too often: 112 also for a chest sore after bench, out of breath after a run and one sore knee. Corrected in `docs/plans/coach-rules-live.md`. Live in the photo chat since then (`ai-media-proxy` v55, v56 since 20:31).
-- **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
-- **In the code since `coach-pain-gets-its-card`** (diagnose `c18d3f`, plan `docs/plans/coach-pain-gets-its-card.md`): a pain has a text of its own, an order of cases with the emergency first, measured before the deploy. Closes with that branch's live check.
-- **Live since 2026-12-28, 06:49 IST (`ai-proxy` v165, `ai-media-proxy` v57)**, 8 messages: 112 in both emergencies (a shoulder into the jaw, one wording off the list); none for a sore knee (PRO, free), a sore chest, a shoulder in the photo chat. Closes when the founder has decided that v165 stays.
-- **Tier**: L (Edge Function)
-
 ## OI-778 — Remove the disable_new_plan_push switch once the new plan send is confirmed on phones (diagnose 9b4e27)
 
 - **Status**: OPEN
@@ -7892,13 +7833,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: when phones show rows in `user_open_days` as expected, remove the switch and its test.
 - **Tier**: S
 
-## OI-780 — A log and a sore joint in one message to the coach: the log is made, but the card for the joint is not, and the coach says it changed the workouts
+## OI-781 — The coach reads a body weight told beside a pain as a set: "I weigh 75 kg today and my shoulder hurts" is not logged, and it asks for sets and reps
 
 - **Status**: OPEN
 - **Blocked on**: none
-- **Verified**: 2026-12-28, live on `ai-proxy` v165, one of the eight messages of the check
-- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `coach-v165-records`
-- **What happens**: "I drank 500 ml of water and my knee is sore." logs the water, brings no card, and the coach says "I have modified your upcoming workouts ... tap APPLY to save them". The code's line under it says that nothing has changed.
-- **Why**: an answer that claims a change without a card is sent back to the model once, but not when it holds a log.
-- **In work**: `docs/plans/coach-log-and-pain.md` (`e52a07`). Closes when the answer after that deploy is read.
+- **Verified**: 2026-12-28, live on `ai-proxy` v166, one of the four messages of the check
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `records-summary-v40`
+- **What happens**: "I weigh 75 kg today and my shoulder hurts when I press." brings the card for the shoulder, but the model calls `logSet` with the 75 kg. The tool refuses it (no repetitions), and the coach asks for sets and reps. Nothing false is said, and nothing is logged.
+- **Why**: the refusal tells the model that repetitions are missing, not that a weight alone may be the user's own (`_shared/tools/workout/logSet.ts`); a body weight is logged by a tag, which no tool's answer names.
+- **Fix**: a note for the model behind that refusal, like `LOG_SET_REPS_HINT`: a weight alone is no set; a body weight is logged with its tag.
 - **Tier**: L (Edge Function)

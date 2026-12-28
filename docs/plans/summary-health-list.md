@@ -102,6 +102,6 @@ After round 3 (words instead of numbers, more kinds of facts), 2026-12-27, one a
 
 With `other` on offer, 2026-12-28, five answers (the same file): `never_injured_in_general`, `allergy_corrected` and `baby_born` right, `food_forgotten` right once and wrong once, the allergy ended as `never` again. So words do not hold this, and the code does it now (rule 3a). `summary_model_test.ts` reads all 20 kept answers through the code: each gives the right list, the two that end the allergy too. The instruction is unchanged, so the model need not be asked again.
 
-**Live after the deploy** (its own go), three throwaway accounts, one night each: that the deployed function does what was measured. A lost or invented fact: the version before goes back.
+**Live after the deploy** (its own go), three throwaway accounts, one night each: that the deployed function does what was measured. A lost or invented fact: the version before goes back. **Done 2026-12-28, 08:14 IST (v40): 3 of 3 lists right (OI-764, closed).**
 
-**Way back:** the switch (a secret, its own go), or `v37_f275269.json` from `backups/edge_function_payloads/rolling-context` with `false` for the login check (the code of v35, which is live now). Both leave the stored list where it is and bring today's faults back.
+**Way back:** the switch (a secret, its own go), or `v39_36542dc.json` from `backups/edge_function_payloads/rolling-context` with `false` for the login check (the code of v35, live until 2026-12-28). Both leave the stored list where it is and bring today's faults back.
