@@ -9544,3 +9544,24 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 - **Found by**: the Hermes pass of `docs/plans/flip-coach-server.md`, both seats (F5 and F5).
 - **Tier**: L (an Edge Function)
 - **Seen on live**: pushes of the app to v43 answered 200 on 27 December (the last at 19:04 IST); that day's row holds the 64 fields of the push and no `fitness_summary`. An old build itself was not at hand: that its copy is dropped is held by the function's own tests.
+
+## OI-681 — Day swap: the 'Your Streak Freeze is back' toast never shows now that the server pays the refund
+
+- **Status**: CLOSED 2026-12-28 (branch `badge-count-and-freeze-back`) — said on Home once the server has answered
+- **Verified**: never
+- **Identified**: 2026-12-12 · filed via mint_oi.sh from branch `freeze-refund-replay`
+
+**What.** After a missed workout is swapped into today (the missed-day rescue), the confirm sheet and the picker show "Your Streak Freeze is back." when a freeze spent on the missed day was returned (`day_swap_copy.dart:191`, shown from `swap_confirm_sheet.dart:191` and `swap_picker_sheet.dart:249` when `freezeRefunded` is true). Since OI-674 the server pays that refund: `StreakProgressService.settleRescueRefunds` only asks for a settle and returns 0 in server mode (`streak_progress_service.dart:163-166`), so `swap_service.dart:693` always passes `freezeRefunded: false`. The freeze does come back (the count on Profile rises after the answer); only the sentence is never shown. Found by the deep review of PR 508 (seat G); it predates that PR.
+
+**To do.** Decide where the sentence comes from in server mode: the settle answer's `refunded_now` arrives after the sheet has closed, so either the swap waits for that answer before it reports, or the sentence moves to a place that can react to the answer (the notice path `adoptServerRow` already has). Then a behavioural test with a server answer that refunds the rescued date. Related: a refund is silent everywhere in server mode (no text says a freeze came back).
+- **Decided**: the sentence moved to where the answer is taken in (`adoptServerRow`), and Home shows it once, for a refund that raises the stock and that no unseen "used" notice takes up. Diagnose `9e41b6`, plan `docs/plans/badge-count-and-freeze-back.md`. The look on the phone stands on the founder's page.
+
+## OI-696 — Workout badges count completed days held on the device while the lifetime total (rank, morning push milestones) is a stored monotonic counter
+
+- **Status**: CLOSED 2026-12-28 (branch `badge-count-and-freeze-back`) — the badge reads the lifetime total, or the days on the phone when they are more
+- **Verified**: never
+- **Identified**: 2026-12-17 · filed via mint_oi.sh from branch `coach-one-rule-b4`
+- **Surfaces**: `lib/core/services/badge_service.dart` (`checkAll`), `lib/features/train/services/workout_completion_bookkeeping.dart` (the count step), `supabase/functions/morning-alert/message.ts` (workout count moments)
+- **What's wrong**: found while closing OI-607, read in the code. The workout badges (10 and 50 workouts) are checked against `WorkoutReadService.completedWorkoutDayCount()`, the completed days this DEVICE holds (the stored total is used only when that count is 0, `badge_service.dart` `checkAll`). The stored `total_workouts_done` is a monotonic lifetime counter (`max(stored + 1, days)` at completion, never lowered by a delete or a restore; floored by `weekly-recalc`), and it is what the rank rule, the Profile count and the morning push's 10 / 50 / 100 moments read. After a deleted workout, or on a device whose restore holds fewer days than the account's history, the two numbers differ: a push can celebrate workout 50 while the badge is not unlocked (or the badge can wait for days the device no longer holds). Two app numbers for one moment; a push cannot close it (its registry rows are `own:`).
+- **Fix shape**: one decision: the badge reads the stored lifetime total (as the rank does), or keeps the device count and the push moments are documented as the lifetime count. If the badge moves, a behavioural test with a stored total above the device's day count.
+- **Decided**: the badge takes the larger of the lifetime total (which the rank reads) and the completed days on the phone. Diagnose `9e41b6`.

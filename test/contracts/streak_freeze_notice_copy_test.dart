@@ -256,6 +256,21 @@ void main() {
         );
       }
     });
+
+    test('given back: told while a freeze is there, after a spent one, never on a bad count', () {
+      String? text(Object? back, {Object? stock = 1, bool used = false}) => streakFreezeNoticeFromProgress(<String, dynamic>{
+            'streak_freeze_just_back_count': back,
+            'streak_freezes_available': stock,
+            if (used) 'streak_freeze_just_used': true,
+          });
+      expect([text(1), text(3)], ['Your Streak Freeze is back.', '3 Streak Freezes are back.']);
+      expect(text(1, used: true), 'Streak Freeze used on a missed day. 1 left.', reason: 'the spent one first');
+      expect(text(1, stock: 0), isNull);
+      expect(text(1, stock: null), isNull);
+      for (final bad in <Object?>[null, 0, -1, 'two', double.nan, double.infinity]) {
+        expect(text(bad), isNull, reason: '$bad');
+      }
+    });
   });
 
   group('freezeNoticeCountAfterConsume: the accumulation rule', () {
@@ -466,7 +481,7 @@ void main() {
       }
       expect(offenders, isEmpty,
           reason: 'only UserRepository.clearStreakFreezeNotice may write the '
-              'flag false (it clears the three notice keys together)');
+              'flag false (it clears the four notice keys together)');
       // The clearer's own file is skipped above, so count its writes: a second
       // write there would be a second clearer that forgets the count.
       expect(clearerFile, 1);

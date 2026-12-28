@@ -251,16 +251,20 @@ class StreakProgressService {
     return carried + (newlySpent < 1 ? 1 : newlySpent);
   }
 
-  /// The text for a freeze that was just spent, or null when no notice is
-  /// pending. A notice is handed out ONCE: it is read and CLEARED in this one
+  /// The text for a freeze that was just spent or given back, or null when no
+  /// notice is pending. A notice is handed out ONCE: it is read and CLEARED in this one
   /// call (the clear's in-memory effect is visible to the very next read), so
   /// Home's first-mount check and its background-restore listener can never
   /// both show it. The words and the LIVE count come from
   /// [streakFreezeNoticeFromProgress].
   String? takeFreezeNotice() {
-    final notice =
-        streakFreezeNoticeFromProgress(UserRepository.instance.getProgress());
-    if (notice == null) return null;
+    final progress = UserRepository.instance.getProgress();
+    final notice = streakFreezeNoticeFromProgress(progress);
+    // One given back that is gone again is dropped, not kept for the next one.
+    if (notice == null &&
+        (progress?['streak_freeze_just_back_count'] ?? 0) == 0) {
+      return null;
+    }
     unawaited(UserRepository.instance.clearStreakFreezeNotice());
     return notice;
   }
@@ -278,7 +282,7 @@ class StreakProgressService {
   /// The count ACCUMULATES while the notice is still unshown: a second debit
   /// before Home clears the flag makes the notice say "2 Streak Freezes used",
   /// not "1" (a flag with no count reads as 1, the only value a pre-count build
-  /// could have written). The three notice keys are local-only: every progress
+  /// could have written). The notice keys are local-only: every progress
   /// payload builder names its keys, so none of them reaches the cloud.
   ///
   /// Returns the new `streak_freezes_available` after consumption
@@ -634,7 +638,8 @@ class StreakProgressService {
 
   /// OI-674 — makes the server's row the device's freeze cache, and keeps the
   /// "a freeze was just used" notice honest: [spentNow] dates raise it,
-  /// [refundedNow] dates lower it (the rule of [settleRescueRefunds]). Writes
+  /// [refundedNow] dates lower it (the rule of [settleRescueRefunds]); a refund
+  /// that no waiting notice takes up says that it is back (OI-681). Writes
   /// nothing when nothing changes. Synchronous up to the Hive write. Returns
   /// true when the cache changed.
   bool adoptServerRow(
@@ -667,6 +672,11 @@ class StreakProgressService {
             'streak_freeze_remaining_after_use':
                 next['streak_freezes_available'],
         });
+      }
+      if (left < 0) {
+        final told = progress['streak_freeze_just_back_count'];
+        fields['streak_freeze_just_back_count'] =
+            (told is num && told.isFinite && told > 0 ? told.toInt() : 0) - left;
       }
     }
     if (fields.isEmpty) return false;
