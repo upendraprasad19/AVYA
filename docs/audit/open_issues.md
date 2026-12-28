@@ -7801,3 +7801,16 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **In the code since `coach-own-weight`** (`b3c95e`, `docs/plans/coach-own-weight.md`). Live since 2026-12-28, 11:14 IST (`ai-proxy` v167, main 859e20951), checked with two messages from one account, deleted afterwards. The message above: the card for the shoulder, a `log_weight` tag of 75, no question. "deadlifted 140 today, one set": no body weight; a card for the lift with one repetition, which the user confirms.
 - **Second half, open**: the stored call of that message names the exercise `log_weight`. After "my weight is 75 kg" and "mera weight aaj 75 kg" a call is stopped only when its exercise has no name but a body weight's, and "log" is not among those words, so for these two the coach asks back as before. **Fix**: "log" joins the words in `isOwnWeightAsSet`; tests with the exercise `log_weight` for both sentences.
 - **Tier**: L (Edge Function)
+
+## OI-784 — Web/second device: today's weight pulled from the cloud does not turn Home's Weight button green until a reload
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `weight-button-note`
+- **Surfaces**: `lib/core/services/sync_service.dart` (`_pullWeightLogs`, `_pullRecentCrossChannelLogsFor`), `lib/features/home/screens/home_screen.dart` (`invalidateOnRetry`), `lib/features/home/providers/home_provider.dart` (`TodayWeightLoggedNotifier`)
+- **What happens**: weight logged on the phone, then the web app is opened the same day: the weight trend shows today's figure while Home's Weight button is not green. It turns green later (seen 2026-12-28, founder; most likely after a reload). No data is lost.
+- **Why** (from code and logs, not reproduced in a browser): the launch pull writes `weight_<date>` into the health box and signals no provider, and Home's `invalidateOnRetry` refreshes `weightHistoryProvider` but not `todayWeightLoggedProvider`. `initTab` refreshes both, but before the cloud pull has run.
+- **Fix**: the button is re-read when the pull has written a weight (the pull signals it, or it joins Home's refresh list), with a test that reads the provider before and after a pull. Look at the other Home quick actions for the same gap. Related: OI-279 (pull on resume).
+- **Not part of this**: today's progress photo can reach a second device up to 6 hours late (`progressPhotoIndexMaxAge`, a chosen setting); tapping Weight on Home fetches it.
+- **Tier**: L (sync)
