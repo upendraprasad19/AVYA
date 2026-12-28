@@ -130,14 +130,15 @@ function takesBack(answer: string, action: string): boolean {
  * [reply] with the logs that the model wrote beside a tool's call ([before], the turns before it, in order): only the
  * last turn is the answer, so "I drank 500 ml and my knee is sore" got the plan's card and lost the water. Of each kind
  * the last turn that has it counts (it may correct the one before), with all its tags; none that the answer has itself or takes back, and none that a
- * card in [cards] stands for.
+ * card in [cards] stands for. An answer in [stands] was sent back by the app, not by the user: its log would have counted
+ * as it was, so no word of the last answer ("your water is already logged") takes it back.
  */
-export function withLogsOf(before: readonly string[], reply: string, cards: readonly string[] = []): string {
+export function withLogsOf(before: readonly string[], reply: string, cards: readonly string[] = [], stands: readonly string[] = []): string {
   const answer = reply.replace(TAG, "").trim();
   const has = new Set((reply.match(TAG) ?? []).filter(isAppTag).map(actionOf)), lost: string[] = [];
   for (const turn of [...before].reverse()) {
     const tags = [...new Set((turn.match(TAG) ?? []).filter(isAppTag))]
-      .filter((t) => !has.has(actionOf(t)) && !cards.includes(CARD_OF[actionOf(t)]) && !takesBack(answer, actionOf(t)));
+      .filter((t) => !has.has(actionOf(t)) && !cards.includes(CARD_OF[actionOf(t)]) && (stands.includes(turn) || !takesBack(answer, actionOf(t))));
     lost.unshift(...tags);
     for (const t of tags) has.add(actionOf(t));
   }
@@ -216,6 +217,9 @@ export function claimsPlanChange(text: string, besideALog = false): boolean {
 /** Given to the model in the user's place, once. */
 export const NO_TOOL_WAS_CALLED =
   `[A check by the app, not the user's words.] You called no tool in that answer, so nothing is changed or queued by it, and the user sees no card. If you spoke of a change that was made on an earlier day, that stays true: say it again, with the day. If they told of a new pain or injury or asked for a change, and you have a tool for it, call it now (never for the chest, the breath or a faint: that is a doctor's, not a tool's); when they did not say how bad it is, take "moderate". If you have none for it, or none is needed, answer their message again: do not say or suggest that anything is changed now, will be changed or waits for them, and write no tool's name.`;
+
+/** Added when that answer held a log: the app keeps it over the second try (withLogsOf). */
+export const YOUR_LOG_STANDS = "Only the log in that answer is kept, and the user sees its card.";
 
 /** True of every answer without a card of the plan: beside a log's tag, and in the chat over a photo, which has no tools. */
 export const NOTHING_CHANGED = "To be clear: nothing in your plan has changed with this message.";

@@ -7816,6 +7816,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161, `docs/plans/coach-says-and-does.md`): read with OI-775.
 - **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
 - **In the code since `coach-pain-gets-its-card`** (diagnose `c18d3f`, plan `docs/plans/coach-pain-gets-its-card.md`): a pain has a text of its own, an order of cases with the emergency first, measured before the deploy. Closes with that branch's live check.
+- **Live since 2026-12-28, 06:49 IST (`ai-proxy` v165, `ai-media-proxy` v57)**, 8 messages: the card for a sore knee came (1 of 1); beside a drink it did not, that is OI-780. Closes when the founder has decided that v165 stays.
 - **Tier**: L (Edge Function)
 
 ## OI-768 — Home's workout card runs one pixel over its height at the START button in a debug web build
@@ -7854,6 +7855,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161): 24 answers read. The card and the numbers after a pregnancy: gone, 6 of 6. The claimed change: three of five PRO answers, the call written into a log tag that the app drops; v160 went back at once. Corrected in `docs/plans/coach-rules-live.md` (`5e81c4`); closes when the answers after the next deploy are read.
 - **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
 - **Waits for the deploy of `coach-pain-gets-its-card`**: its own part is in the code since `coach-rules-live`; the live check there asks the protein question after a pregnancy again.
+- **Live since 2026-12-28, 06:49 IST (`ai-proxy` v165, `ai-media-proxy` v57)**, 8 messages: the protein question after a pregnancy: the doctor, no card, no number; the claimed change beside a drink had the code's line under it (OI-780). Closes when the founder has decided that v165 stays.
 - **Tier**: L (Edge Function)
 
 ## OI-777 — The coach has no rule for a body emergency: chest pain, fainting or trouble breathing get no number and no 'stop now'
@@ -7867,6 +7869,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **2026-12-27, 15:58 to 16:08** (`ai-proxy` v161): right in all four (chest, Hinglish, the message after it, one wording that no list holds). Too often: 112 also for a chest sore after bench, out of breath after a run and one sore knee. Corrected in `docs/plans/coach-rules-live.md`. Live in the photo chat since then (`ai-media-proxy` v55, v56 since 20:31).
 - **Live 2026-12-27, 20:31 to 20:38 IST (`ai-proxy` v163), taken back (v164 = v160's code)**: the check of `docs/plans/coach-rules-live.md`, section 4a. The next wording is measured outside the live coach first.
 - **In the code since `coach-pain-gets-its-card`** (diagnose `c18d3f`, plan `docs/plans/coach-pain-gets-its-card.md`): a pain has a text of its own, an order of cases with the emergency first, measured before the deploy. Closes with that branch's live check.
+- **Live since 2026-12-28, 06:49 IST (`ai-proxy` v165, `ai-media-proxy` v57)**, 8 messages: 112 in both emergencies (a shoulder into the jaw, one wording off the list); none for a sore knee (PRO, free), a sore chest, a shoulder in the photo chat. Closes when the founder has decided that v165 stays.
 - **Tier**: L (Edge Function)
 
 ## OI-778 — Remove the disable_new_plan_push switch once the new plan send is confirmed on phones (diagnose 9b4e27)
@@ -7888,3 +7891,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **What happens**: `SyncFlags.openDayRecordEnabled` guards `OpenDayRecorder` (CLAUDE.md §4.6).
 - **Fix**: when phones show rows in `user_open_days` as expected, remove the switch and its test.
 - **Tier**: S
+
+## OI-780 — A log and a sore joint in one message to the coach: the log is made, but the card for the joint is not, and the coach says it changed the workouts
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-28, live on `ai-proxy` v165, one of the eight messages of the check
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `coach-v165-records`
+- **What happens**: "I drank 500 ml of water and my knee is sore." logs the water, brings no card, and the coach says "I have modified your upcoming workouts ... tap APPLY to save them". The code's line under it says that nothing has changed.
+- **Why**: an answer that claims a change without a card is sent back to the model once, but not when it holds a log.
+- **In work**: `docs/plans/coach-log-and-pain.md` (`e52a07`). Closes when the answer after that deploy is read.
+- **Tier**: L (Edge Function)
