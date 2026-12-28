@@ -1476,7 +1476,7 @@ concepts:
       of e4a1b7/OI-98 on a different key inside the same blob.
     writers:
       - { file: supabase/functions/_shared/snapshot_merge.ts, line_range: 16-28, method: mergeSnapshotJson, notes: "Pure merge — existing row spread first, incoming client payload layered on top so it wins on any shared key. Mutation-proven: reverting to `return incoming;` reddens 2 of 4 tests in snapshot_merge_test.ts." }
-      - { file: supabase/functions/_shared/snapshot_merge.ts, line_range: 30-47, method: "withoutNightKeys, mergePush", notes: "OI-748 (diagnose c748b2): the four keys rolling-context writes are taken out of what an app sends, before the merge, for a build of before 2026-09-21. Not inside mergeSnapshotJson, which rolling-context uses for its own write." }
+      - { file: supabase/functions/_shared/snapshot_merge.ts, line_range: 30-47, method: "withoutNightKeys, mergePush", notes: "OI-748 (diagnose c748b2): the six keys rolling-context writes are taken out of what an app sends, before the merge, for a build of before 2026-09-21. Not inside mergeSnapshotJson, which rolling-context uses for its own write." }
       - { file: supabase/functions/daily-snapshot/index.ts, line_range: 689-759, method: "serve handler", notes: "Reads the existing row via .maybeSingle() at :719 (never .single() — a first-ever snapshot of the day has no existing row, which is a legitimate empty merge base, not an error; a genuine query error is logged at :728 rather than silently degrading), merges via mergePush, upserts the MERGED result; since OI-748 a read that failed ends the request with a 500 and writes nothing. Gated behind DISABLE_SNAPSHOT_MERGE_SAFE_UPSERT (:708, code-review finding 2 — platform tier's feature_flag requirement) which falls back to the verbatim pre-fix blind-replace. Wiring pinned by index_test.ts (source-grep — importing this module boots a real server, no import.meta.main guard, so the test reads source text rather than importing). Line numbers shifted +1 by the observation-batch-and-digest-redesign merge (PR #32, 2026-09-22) inserting one unrelated line earlier in the same file — re-verify by grep, not by citation. Re-derived from anchors 2026-11-14 (diet plan Unit 2b) after its insertions earlier in the file, and again after its B-pass fixes (+24); the previous range had already drifted." }
       - { file: lib/core/services/sync_service.dart, line: 1726, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-9-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
     reader_manifest_complete: false
@@ -26099,19 +26099,26 @@ concepts:
         line_range: 1-9999
         method: readSummarySoFar (AS6b-2b)
         semantic: the-last-summary-to-carry-on-from
-        fields_read: [snapshot_json.fitness_summary, snapshot_date]
+        fields_read: [snapshot_json.fitness_summary, snapshot_json.fitness_prose, snapshot_json.health_facts, snapshot_date]
+      - file: supabase/functions/rolling-context/health_facts.ts
+        line_range: 1-9999
+        method: factsAfter / factsOf (OI-764, 7b41d9)
+        semantic: the-health-facts-of-the-summary (a list code carries over; its request holds no earlier summary)
+        fields_read: [snapshot_json.health_facts]
     class_constraints: |
       1. A row of ai_coach_interactions is deleted only when its turn is in
          memory_embeddings, or when its reply was the hard-coded apology.
       2. A failed insert keeps its own turn. A failed read of the turns or of the
-         last summary or of the day's row, no answer or a failed store deletes
-         nothing. A failed read of the memories embeds every turn again. A run in
+         last summary or of the day's row, no answer, an answer on the health facts that
+         cannot be read (health_unread, asked twice) or a failed store deletes nothing.
+         A failed delete stops the ones after it. A failed read of the memories embeds every turn again. A run in
          which that happened to every user is `failed` (isFailedNight).
       3. A summary under 200 characters, under a third of the last one's length
          (lostTheEarlier), or one that refuses (refusesToSummarise) is not stored, and
          a chat the model refuses to read gives none (answer_blocked, c747a1). Then
          nothing is deleted, unless more turns wait behind a full batch: tomorrow's
-         would be the same. The last one is the newest up to the day of the run.
+         would be the same; its health facts are stored first, but for the ones no model
+         would read (health_blocked). What a batch that waits says of health is stored too. The last one is the newest up to the day of the run.
       4. Nothing is summarised that did not fit the summary's own limit whole, but
          for one single turn longer than the limit.
     regression_test: supabase/functions/rolling-context/archive_user_test.ts

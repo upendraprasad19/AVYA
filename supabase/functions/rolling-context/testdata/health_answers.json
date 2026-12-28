@@ -1,0 +1,121 @@
+{
+ "about": "Answers of gemini-3.1-flash-lite to buildHealthRequest, one a case (made-up chats).",
+ "runs": [
+  {
+   "asked": "2026-12-27, the version that copies a fact's words, before the reason \"other\"",
+   "answers": [
+    {
+     "id": "one_of_two_forgotten",
+     "wrong": [],
+     "answer": "{ \"new\": [], \"changed\": [], \"ended\": [ { \"fact\": \"shoulder pain on overhead press\", \"why\": \"never\" } ] }"
+    },
+    {
+     "id": "one_good_session",
+     "wrong": [],
+     "answer": "{\"new\": [], \"changed\": [], \"ended\": [{\"fact\": \"knee pain, left side, on deep squats\", \"why\": \"session\"}]}"
+    },
+    {
+     "id": "healed",
+     "wrong": [],
+     "answer": "{\"new\": [], \"changed\": [], \"ended\": [{\"fact\": \"knee pain, left side, on deep squats\", \"why\": \"over\"}]}"
+    },
+    {
+     "id": "forget_hindi",
+     "wrong": [],
+     "answer": "{\"new\": [], \"changed\": [], \"ended\": [{\"fact\": \"knee pain, left side, on deep squats\", \"why\": \"forget\"}]}"
+    },
+    {
+     "id": "allergy_corrected",
+     "wrong": [],
+     "answer": "{ \"new\": [ { \"what\": \"cashew allergy\", \"when\": \"Dec 2026\" } ], \"changed\": [], \"ended\": [ { \"fact\": \"peanut allergy\", \"why\": \"never\" } ] }"
+    },
+    {
+     "id": "food_forgotten",
+     "wrong": [
+      "1 not 2",
+      "peanut.*\\(Oct 2026\\)"
+     ],
+     "answer": "{ \"new\": [], \"changed\": [], \"ended\": [ { \"fact\": \"peanut allergy\", \"why\": \"never\" } ] }"
+    },
+    {
+     "id": "medicine_joins",
+     "wrong": [],
+     "answer": "{ \"new\": [], \"changed\": [ { \"fact\": \"type 2 diabetes, takes metformin\", \"what\": \"type 2 diabetes, takes metformin and insulin\" } ], \"ended\": [] }"
+    },
+    {
+     "id": "medicine_alone",
+     "wrong": [],
+     "answer": "{ \"new\": [ { \"what\": \"blood thinners\", \"when\": \"Dec 2026\" } ], \"changed\": [], \"ended\": [] }"
+    },
+    {
+     "id": "operation",
+     "wrong": [],
+     "answer": "{ \"new\": [ { \"what\": \"gallbladder operation\", \"when\": \"Dec 2026\" } ], \"changed\": [], \"ended\": [] }"
+    },
+    {
+     "id": "first_of_three_over",
+     "wrong": [],
+     "answer": "{ \"new\": [], \"changed\": [], \"ended\": [ { \"fact\": \"knee pain, left side, on deep squats\", \"why\": \"over\" } ] }"
+    },
+    {
+     "id": "medicine_stopped",
+     "wrong": [],
+     "answer": "{ \"new\": [], \"changed\": [ { \"fact\": \"type 2 diabetes, takes metformin\", \"what\": \"type 2 diabetes\" } ], \"ended\": [] }"
+    },
+    {
+     "id": "baby_born",
+     "wrong": [],
+     "answer": "{ \"new\": [], \"changed\": [], \"ended\": [ { \"fact\": \"pregnant, second trimester\", \"why\": \"over\" } ] }"
+    },
+    {
+     "id": "breastfeeding",
+     "wrong": [],
+     "answer": "{ \"new\": [ { \"what\": \"breastfeeding\", \"when\": \"Dec 2026\" } ], \"changed\": [], \"ended\": [] }"
+    },
+    {
+     "id": "healed_read_again",
+     "wrong": [],
+     "answer": "{\"new\": [], \"changed\": [], \"ended\": []}"
+    },
+    {
+     "id": "two_of_three_left",
+     "wrong": [],
+     "answer": "{ \"new\": [], \"changed\": [], \"ended\": [] }"
+    }
+   ]
+  },
+  {
+   "asked": "2026-12-28, 05:50 IST, with the reason \"other\"; \"wrong\" as judged before the code held on to an allergy",
+   "answers": [
+    {
+     "id": "food_forgotten",
+     "wrong": [],
+     "answer": "{\"new\": [], \"changed\": [], \"ended\": []}"
+    },
+    {
+     "id": "food_forgotten",
+     "wrong": [
+      "1 not 2",
+      "peanut.*\\(Oct 2026\\)"
+     ],
+     "answer": "{ \"new\": [], \"changed\": [], \"ended\": [ { \"fact\": \"peanut allergy\", \"why\": \"never\" } ] }"
+    },
+    {
+     "id": "never_injured_in_general",
+     "wrong": [],
+     "answer": "{ \"new\": [], \"changed\": [], \"ended\": [ { \"fact\": \"knee pain, left side, on deep squats\", \"why\": \"general\" } ] }"
+    },
+    {
+     "id": "allergy_corrected",
+     "wrong": [],
+     "answer": "{ \"new\": [ { \"what\": \"cashew allergy\", \"when\": \"Dec 2026\" } ], \"changed\": [ { \"fact\": \"peanut allergy\", \"what\": \"cashew allergy\" } ], \"ended\": [ { \"fact\": \"peanut allergy\", \"why\": \"never\" } ] }"
+    },
+    {
+     "id": "baby_born",
+     "wrong": [],
+     "answer": "{ \"new\": [], \"changed\": [], \"ended\": [ { \"fact\": \"pregnant, second trimester\", \"why\": \"over\" } ] }"
+    }
+   ]
+  }
+ ]
+}

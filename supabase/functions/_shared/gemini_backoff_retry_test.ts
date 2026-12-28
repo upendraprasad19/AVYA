@@ -460,12 +460,13 @@ Deno.test("rolling-context — retries: 1 passed (Hermes L21 F3, 2026-09-21 — 
   const source = await Deno.readTextFile(
     new URL("../rolling-context/index.ts", import.meta.url),
   );
-  // The request is built by a function of its own (buildSummaryRequest); archive_user_test.ts holds the night's whole
-  // request equal to this recording.
-  assertEquals(source.split("await geminiChatFn(buildSummaryRequest(messages, carry))").length, 2);
+  // Two requests a user since OI-764 (the health facts, the prose), each built by a function of its own and sent by one
+  // call; archive_user_test.ts holds the night's whole requests equal to these recordings, with the switch and without.
+  assertEquals(source.split("await geminiChatFn(request)").length, 2);
   assertEquals(source.match(/\bgeminiChat(Fn)?\(/g)?.length, 1);
-  const recorded = JSON.parse(await Deno.readTextFile(new URL("../rolling-context/testdata/summary_request.json", import.meta.url)));
-  assertEquals([recorded.first.retries, recorded.later.retries], [1, 1]);
+  const read = async (f: string) => JSON.parse(await Deno.readTextFile(new URL(`../rolling-context/testdata/${f}`, import.meta.url)));
+  const before = await read("summary_request.json"), now = await read("summary_request_list.json");
+  assertEquals([before.first, before.later, ...now.first, ...now.later].map((r) => r.retries), [1, 1, 1, 1, 1, 1]);
 });
 
 Deno.test("weekly-report — retries: 2 passed", async () => {

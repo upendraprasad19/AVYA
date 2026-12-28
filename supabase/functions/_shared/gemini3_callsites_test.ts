@@ -139,7 +139,8 @@ Deno.test("rolling-context: hard-failure rows are deleted with the rest but neve
   assert(c.includes('.select("id, user_message, ai_response, created_at, model_used")'), "model_used must be selected");
   assert(/const forMemory = toSummarize\.filter\(\(m\) => m\.model_used !== MODEL_USED_FAILED\);/.test(c));
   assert(/for \(const msg of forMemory\)/.test(c), "the embed loop must run over forMemory");
-  assert(/await summarizeMessages\(\s*forMemory,\s*supabaseClient,\s*deps\.chat,/.test(c));
+  // Both requests of the night, the health facts' and the prose's, read forMemory.
+  assertEquals([...c.matchAll(/\bbuild(?:Health|Summary)Request\((\w+),/g)].map((m) => m[1]).filter((a) => a !== "messages"), ["forMemory", "forMemory"]);
   // AS6b-2a: every summarised row (failed included) but the ones that could not be kept.
   assert(/const idsToDelete = toSummarize\.filter\(\(m\) => !notKept\.has\(m\.id\)\)\.map\(\(m\) => m\.id\);/.test(c));
 });
