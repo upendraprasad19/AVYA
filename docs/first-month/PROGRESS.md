@@ -9,10 +9,11 @@ week-4 headline and rank row, 1d next-workout card and Move day, 1e after week 4
 ## Done
 - 1a share card fixes: PR 728, merged into develop (a7f3a2862).
 - 1b headline and numbers: PR 729, merged into develop (787daeb17).
+- 1c first-workout medal, four-weeks headline, rank row: PR 730, merged into develop (a82edbf48).
 
 ## In review
-- 1c first-workout medal, four-weeks headline, rank row (plan
-  `docs/plans/2026-12-29-first-month-1c-finish-moments.md`).
+- 1d next-workout card (plan `docs/plans/2026-12-29-first-month-1d-next-card.md`). Move day follows
+  as its own slice.
 
 ## Migrations and functions written but not live
 None.
@@ -29,3 +30,5 @@ None.
 - 1c limits, accepted: no "Four weeks done" for someone who skips the last week-4 training day and
   does nothing else that week; an account under 14 days old, reinstalled before its history is back,
   can see the First Rep medal again; "Four weeks done" can show twice after a sign-out in week 4.
+- 1d: the card promises no reminder yet ("I'll remind you at ..." waits for piece 2's rule of who a
+  reminder reaches). The time picked there is the same one Edit Profile holds.
