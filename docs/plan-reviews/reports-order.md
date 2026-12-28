@@ -3,10 +3,10 @@ branch: reports-order
 date: 2026-12-28
 plan: docs/plans/reports-order.md
 blast_radius: account
-review_rounds: 1
+review_rounds: 2
 ground_truth_verified: true
-verdict: pending
-bpass: pending
+verdict: converged
+bpass: accepted
 bpass_review: docs/reviews/2e3df5716-review.md
 ---
 
@@ -42,3 +42,5 @@ The version they read asked the provider anew from the row (at opening, on the w
 | P3: a box closed and reopened for the same user is not followed | A restore, which does that, has both providers listen anew; tested with a real close and reopen. |
 | P3: a wrong writer, "no subscription", what the review's row says | Corrected. |
 | P3: the old address | It leads to the new one, as the router does for other retired paths; tested for both pages. |
+
+**After round 2** the code reviewer read the answers at 2726c0e48 (all checks of GitHub green, sweeps included): converged, 2 P3. A test for the timer's cancel is added; the box repaired without a restore stays as it is, with the reason in the review file. Accepted by the author under the founder's delegation of 2026-12-16.

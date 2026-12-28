@@ -5,7 +5,8 @@ blast_radius: account
 reviewer: claude-sonnet-via-skill
 lens_set: [writer_reader_drift, guard_without_its_mirror, blast_radius_mismatch, unawaited_no_error_sink, missing_input]
 findings_count: 5
-verdict: pending
+verdict: accepted
+verdict_note: accepted by the author under the founder's delegation (2026-12-16); third look converged at 2726c0e48
 ---
 
 # Code Review — reports-order (1a438fb38..2e3df5716)
@@ -98,3 +99,30 @@ Not done: no device; no run of the plan's "21 breaks"; no check that the ended l
 - **S1:** `weekOnTargetProvider` listens to the food log too (`rebuildAfterWrites`); the contract test writes a meal as a sync does and reads curve and average.
 - **S2:** writes within a quarter of a second count as one; the test writes forty rows one after the other.
 - **S3:** the closed-row test counts the averages' builds; the break is red.
+
+## Third look (2726c0e48a2c5c1b858ad52954db5f48492e886c)
+
+Verdict: converged. No P0, P1 or P2. Two P3, both about what no test pins. Every answer in the plan-review record's "Round 2" table that I could run is true.
+
+### T1 — P3 — guard_without_its_mirror (the timer's cancel is not pinned)
+- **file:line:** lib/shared/providers/after_box_writes.dart:21-26 (`soon?.cancel()` in `onDispose`)
+- **claim:** Without the cancel, a write made within 250 ms before the provider is disposed (sign-out, account change, the screen leaving, a test container disposed) leaves a `Timer` that then calls `ref.invalidateSelf` on a disposed ref: an uncaught `StateError` out of a timer, in release a Crashlytics report. Both users (`weeklyReportDataProvider`, `weekOnTargetProvider`) are exposed. No test notices.
+- **verification:** Break on my copy: delete `soon?.cancel();`. `weekly_report_data_behavioral_test` and `weekly_report_row_opens_test`: 14 passed. Probe of my own with the break applied (put away): a provider using `rebuildAfterWrites`, one `nutritionBox.put`, `container.dispose()`, wait 400 ms inside `runZonedGuarded`: the zone got "Cannot use the Ref of Provider<int> after it has been disposed".
+- **suggested-fix:** In the contract test, "nobody looks" style: write, dispose the container at once, wait `kBoxWritesGatheredFor + 100 ms`, expect no error in a guarded zone.
+- **status:** answered below
+
+### T2 — P3 — writer_reader_drift (a reopened box is followed only after a restore tick)
+- **file:line:** lib/features/profile/providers/weekly_report_data_provider.dart:~59 (`ref.watch(restoreCompletedTickProvider)`); lib/core/services/hive_user_session.dart:~455-465 (`_repairClosedBoxes` reopens a closed box of the current owner with `_openRoot`)
+- **claim:** Both providers re-listen when the token flips or the restore tick moves. The repair path reopens a box of the SAME owner and bumps neither, so the listeners stay on the dead instance and the series is not worked out after writes until the next day rollover or tick. Reading this from the code; I did not run a repair. The window is small (a box closed under a live session is rare) and the series still works out correctly at the next rebuild.
+- **verification:** Read the two files; the test "a box closed and opened again" closes a box, then moves the tick by hand, so it proves the tick, not the repair path.
+- **suggested-fix:** Either say in the doc comment that only a restore is covered, or let the repair path bump the tick (it is the one place that reopens without an owner change).
+- **status:** answered below
+
+M1 S1: answered, `weekOnTargetProvider` calls `rebuildAfterWrites` on the food log; the contract test writes a row as a sync does and reads curve and average; without the line it is red (break B3). S2: writes within 250 ms count as one; forty awaited puts give 1 to 3 builds; with the gathering at zero it is red. S3: the closed-row test counts `weekOnTargetProvider` builds as `(_reads, _averages) == (0, 0)`; my old break (a watch in `build`) is red now. The six findings of Round 2: averages and builds as above; the labels are AVG CALORIES / AVG PROTEIN with units KCAL and G (read in `weekly_report_card.dart`, tested by text; the fonts at 320 px I did not see); the five tests exist and run green; the box close and reopen is covered only through the tick (T2); the old address redirects, both pages (red when the target is wrong, break B4). No answer is false; two statements I cannot check: "looked at in the app's fonts at 360 and 320 px" and "WORKOUTS broke inside a word before".
+M2 No timer fires on a closed box in a harmful way: the first write starts one `Timer`, `invalidateSelf` with nobody looking works nothing out (0 builds, the contract test "nobody looks"), with a listener it rebuilds and the old closure's cancel runs; sign-out flips the token, which disposes the closure and cancels the timer (the case without the cancel is T1). `box.watch()` runs after the `<anon>` guard in both providers, and the 7 sign-out-window tests plus the whole baseline of 7 files (336 tests) passed, no pending-timer failure. `weekOnTargetProvider` on the Reports screen (`reports_screen.dart:596`) now also rebuilds 250 ms after any nutrition-box write while that screen is built, besides the daily-provider rebuild: one more cheap pass, harmless. Redirects (`app_router.dart:589-595`): `progress-review` and `progress-review/all` under `/profile` send to the same names under `/profile/captains-log/`, which no old route matches, so no loop; a signed-out user meets the top-level `_authRedirect` first (it runs before a route redirect, and again on the new address), so goes to sign-in, and a cold load goes through the splash as for any address (`coldStartRedirectFor`); the query string is dropped, nobody sends one.
+M3 Five breaks (one repeated), each put back, `git status` clean: timer cancel removed (green, T1); gathering 250 ms to 0 (red, 1); `restoreCompletedTickProvider` watch dropped from the series (red, 1); redirect target fixed to the review for both pages (red, 1); `rebuildAfterWrites` removed from `weekOnTargetProvider` (red, 1); `ref.watch(weekOnTargetProvider)` in the row's `build` (red, 1). Only the first stays green.
+Not done: no device; the repair path of T2 not run; the labels and the double text size not seen; the offstage-watcher assertion of the OI board not probed against the new helper; `weekOnTarget`'s own arithmetic not broken. Tests run: 8 of 8.
+
+### Answers to the third look
+- **T1:** a contract test writes, disposes at once and waits; the break is red.
+- **T2:** not changed. While somebody is in the app a box is closed and reopened by a restore, which ticks, or by the repair before a new phase is written. After the second the tiles are old until the next restore or midnight, as every other provider that reads that box is; the closed box itself is the fault that is reported there (`hive_session_reopen_repaired`).

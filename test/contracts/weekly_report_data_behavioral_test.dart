@@ -17,6 +17,7 @@
 //
 // Run: flutter test test/contracts/weekly_report_data_behavioral_test.dart
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -284,5 +285,20 @@ void main() {
         kBoxWritesGatheredFor + const Duration(milliseconds: 100));
     expect(builds, 1);
     expect(container.read(probe), 2, reason: 'the next look does');
+  });
+
+  test('a write just before the provider goes (sign-out, a closed screen) is '
+      'forgotten with it', () async {
+    final errors = <Object>[];
+    await runZonedGuarded(() async {
+      final container = ProviderContainer();
+      container.listen(weeklyReportDataProvider, (_, _) {});
+      await HiveService.instance.nutritionBox.put('nlog_y', {'date': 'y'});
+      await pumpEventQueue();
+      container.dispose();
+      await Future<void>.delayed(
+          kBoxWritesGatheredFor + const Duration(milliseconds: 100));
+    }, (e, _) => errors.add(e));
+    expect(errors, isEmpty);
   });
 }
