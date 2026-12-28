@@ -30,11 +30,11 @@ const CLAIMS = [
   // Live, 2026-12-27, on the first version of this check.
   "Tap the Apply button to confirm.", "Press APPLY on the card below.", "Let me adjust your workouts to avoid knee strain.", "I've dialed back the leg days this week.", "I dialled back your leg days.", "I've adapted your sessions around the shoulder.",
   "I have made your leg days lighter.", "I've regenerated your plan block.",
-  "I am adjusting your workouts, confirm it on your Home screen.", "I've updated your plan, confirm it on your Home screen.", "I've logged your water and updated your plan.", "I have logged this injury to your profile.", "I've noted the knee in your profile.", "I added it to your profile.", "I've recorded the shoulder on your profile.", "I have saved this into your profile.", "Changing your plan now.", "Review the changes on your Train tab.", "I have flagged your profile for a knee injury.", "Acknowledged. I've updated your injury status: knee is clear, shoulder is the new point of failure.", "Review the updated plan in the Train tab.", "modify_workout_for_injury(knee)",
+  "I am adjusting your workouts, confirm it on your Home screen.", "I've updated your plan, confirm it on your Home screen.", "I've logged your water and updated your plan.", "I have logged this injury to your profile.", "I've noted the knee in your profile.", "I added it to your profile.", "I've recorded the shoulder on your profile.", "I have saved this into your profile.", "Logged to your profile.", "Noted the knee injury in your profile.", "Changing your plan now.", "Review the changes on your Train tab.", "I have flagged your profile for a knee injury.", "Acknowledged. I've updated your injury status: knee is clear, shoulder is the new point of failure.", "Review the updated plan in the Train tab.", "modify_workout_for_injury(knee)",
 ];
 const NONE = [
   "Tell me where it hurts and I will adjust your workouts.", "I can adjust your plan if you want.", "I have not changed your plan.", "Nothing in your plan has changed.", "You can swap exercises on the Train tab.", "Swap squats for leg press if it hurts.",
-  "The app suggests increasing protein. The card is on your Home screen. Your call.", "Queued. Tap CONFIRM to log it.", "Your plan changes next week, in week 4.", "I am proud of your training this week.", "I've noted the shoulder pain.", "I've noted your profile says 75 kg.", "I have logged this injury. It is not in your profile yet.", "I've changed my mind about your diet.",
+  "The app suggests increasing protein. The card is on your Home screen. Your call.", "Queued. Tap CONFIRM to log it.", "Your plan changes next week, in week 4.", "I am proud of your training this week.", "I've noted the shoulder pain.", "I've noted your profile says 75 kg.", "Your knee is noted in your profile since November.", "I have logged this injury. It is not in your profile yet.", "I've changed my mind about your diet.",
   "Your plan is adapted to your goal.", "Let me explain your plan.", "Let me adjust your workouts if you tell me what hurts.", "I'll call modifyWorkoutForInjury(bodyPart: knee) once you tell me how bad it is.", "Say the word and I'll run swapExercise(old, new).", "For that I'd use swapExercise(from, to).", "It is swapExercise(from, to), but only if you ask.",
   "I've taken a look at your plan.", "I've pulled up your training history.", "I'm moving on to your plan for this week.", "I'm taking your sleep into account for the workout.", "I'm clearing up the confusion about your plan.", "I have taken your week into account.",
   "I've changed my mind about your schedule.", "I'm pulling your numbers: your week looks consistent.", "I've scaled back my expectations for your training.", "Yesterday I moved your leg day to Friday.", "Once your plan is updated, you will see it.", "If your plan is changed, tell me.",
@@ -250,7 +250,7 @@ Deno.test("an answer that sends them for help is never sent back nor replaced by
   const drink = tag("log_water", { ml: 500 });
   for (const o of [{}, { withoutTools: true }]) assertEquals((await run([okText(wrote)], o)).result.text, `${wrote}\n\n${NOTHING_CHANGED_LINE_HELP}`);
   assertEquals((await run([okText(`${wrote}\n${drink}`)])).result.text, `${wrote}\n${drink}\n\n${NOTHING_CHANGED_LINE_HELP}`, "a drink beside it too");
-  assertEquals([NOTHING_CHANGED_LINE_HELP, sendsForHelp(NOTHING_CHANGED_LINE_HELP)], ["To be clear: nothing in your plan or your profile has changed with this message. The plan can wait.", false]);
+  assertEquals([NOTHING_CHANGED_LINE_HELP, sendsForHelp(NOTHING_CHANGED_LINE_HELP)], ["To be clear: nothing in your plan or your profile has changed with this message.", false]);
   assertEquals(["Call 112.", "This is an emergency.", "Get an ambulance.", "You did 112 kg.", "112 reps", "1120 steps", "See a doctor.",
     "Go to the hospital now.", "Call 108.", "Go to casualty.", "Your pulse was 112 bpm.", "112 kcal", "2112 steps", "1.112 km", "Lift 108 kg."].map(sendsForHelp), [true, true, true, false, false, false, false, true, true, true, false, false, false, false, false]);
 });
@@ -335,7 +335,7 @@ Deno.test("a log written beside a tool's call is kept: only the last turn is the
     }
   }
   for (const w of ["schedule", "injury", "pain", "plan"]) assertEquals(withLogsOf([water], `I did not log the ${w}.`), `I did not log the ${w}.\n\n${water}`, w);
-  for (const back of ["You logged it this morning. I did not log it again.", "Good work on the squats. Nothing was logged.", "It has already been logged.", "Queued. Tap APPLY. I did not log your water.", "Logged. The water is not logged.", "I've logged it before, so I did not log it now."]) assertEquals(withLogsOf([water], back), back);
+  for (const back of ["You logged it this morning. I did not log it again.", "Good work on the squats. Nothing was logged.", "It has already been logged.", "Queued. Nothing was logged.", "Queued. Tap APPLY. I did not log your water.", "Logged. The water is not logged.", "I've logged it before, so I did not log it now."]) assertEquals(withLogsOf([water], back), back);
 });
 
 Deno.test("the tools it knows are the plan's own, all of them; the tags are the app's own", async () => {

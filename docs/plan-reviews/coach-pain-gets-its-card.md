@@ -4,8 +4,8 @@ date: 2026-12-27
 plan: docs/plans/coach-pain-gets-its-card.md
 blast_radius: platform
 review_rounds: 2
-ground_truth_verified: false
-verdict: pending
+ground_truth_verified: true
+verdict: converged
 bpass: accepted
 bpass_review: docs/reviews/b2da48a5b-review.md
 ---
@@ -71,3 +71,5 @@ These answers were not read again by a reviewer: they are the correction the rev
 ## After the measuring of 2026-12-28 (7 answers, plan, section 4)
 
 Two corrections came of it: the number is not named under another line "not even with an if", and the free text begins with what to leave out; and the code's own line under an answer that sends for help names the profile too, with "logged ... to your profile" as a claim. 15 more breaks, each red.
+
+**The look after it (both reviewers, on 3fa9564d5, all checks of GitHub green): converged, P3 only.** Answered: "The plan can wait." is gone from the line under a call for help (it could be read as "this can wait"); "Logged to your profile." is a claim; "Queued." says nothing of a log. Left: `sendsForHelp` is wide, so the line without an offer can stand under an answer that only mentions a hospital (true all the same); "it is noted in your profile" is not taken for a claim, because it can be true of an older injury. These last corrections have their tests and five more breaks; no reviewer read them again.

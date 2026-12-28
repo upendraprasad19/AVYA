@@ -51,6 +51,8 @@ const CLAIM = new RegExp(
     // The profile is written by the same card.
     "\\bi(?:['’]ve| have)?(?: (?:now|also|just))* (?:flagged|updated|marked|changed)" + NOT_A_THOUGHT + " [^\\n.]{0,40}\\b(?:your profile|injury (?:status|list|profile))\\b",
     "\\bi(?:['’]ve| have)?(?: (?:now|also|just))* (?:logged|noted|added|recorded|saved) [^\\n.]{0,60}\\b(?:in|to|on|into) your profile\\b",
+    // "It is noted in your profile" may be true of an old one; "Logged to your profile." is this answer's.
+    "^(?:logged|noted|added|recorded|saved)(?: \\w+){0,4} (?:in|to|on|into) your profile\\b",
   ].join("|"),
   "i",
 );
@@ -102,8 +104,8 @@ const TAKEN_BACK = new RegExp(
   ].join("|"),
   "i",
 );
-/** "Logged.", "I've logged it", "your lunch is logged". */
-const SAYS_LOGGED = /^(?:done|ok|okay)?[,.! ]*(?:logged|queued)\b|\bi(?:['’]ve| have)? (?:just |now )?logged\b|\b(?:is|are|has been|have been) (?:now )?(?:logged|queued)\b/i;
+/** "Logged.", "I've logged it", "your lunch is logged"; "queued" is said of the plan's card. */
+const SAYS_LOGGED = /^(?:done|ok|okay)?[,.! ]*logged\b|\bi(?:['’]ve| have)? (?:just |now )?logged\b|\b(?:is|are|has been|have been) (?:now )?logged\b/i;
 /** What a sentence about a log can name. */
 const NAMED: Readonly<Record<string, RegExp>> = {
   log_water: /\b(?:water|pa+ni|hydration|ml|lit(?:er|re)s?)\b/i,
@@ -219,7 +221,7 @@ export const NO_TOOL_WAS_CALLED =
 export const NOTHING_CHANGED = "To be clear: nothing in your plan has changed with this message.";
 export const NOTHING_CHANGED_LINE = `${NOTHING_CHANGED} To change it, tell me what hurts and how bad it is, or what you want changed.`;
 /** Under one that sends them for help: it asks nothing of them. The model wrote "I have logged this injury to your profile" there (2026-12-28). */
-export const NOTHING_CHANGED_LINE_HELP = "To be clear: nothing in your plan or your profile has changed with this message. The plan can wait.";
+export const NOTHING_CHANGED_LINE_HELP = "To be clear: nothing in your plan or your profile has changed with this message.";
 /** Under an answer whose only card is a log. */
 export const NOTHING_ELSE_LINE = "To be clear: only what the card shows is waiting for you. Nothing in your plan has changed.";
 /** For who has no tool that works around an injury (PRO): no promise that cannot be kept. */
