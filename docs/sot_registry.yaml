@@ -482,7 +482,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1076-1369
+        line_range: 1076-1385
         method: _restoreExerciseLogs
         semantic: live rows only (skips deleted_at)
         fields_read: [workout_log_id, exercise_id, set_number, completed_at, deleted_at]
@@ -533,7 +533,7 @@ concepts:
         semantic: queue drained
         fields_read: [workout_log_id, exercise_id, set_number, deleted_at_ms]
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1076-1369
+        line_range: 1076-1385
         method: _restoreExerciseLogs
         semantic: skips an exercise-day with a queued delete (U2(d))
         fields_read: [workout_log_id, exercise_id]
@@ -567,7 +567,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1076-1369
+        line_range: 1076-1385
         method: _restoreExerciseLogs
         semantic: day from workout_log_id, completed_at only as the fallback
         fields_read: [workout_log_id, completed_at]
@@ -4941,7 +4941,7 @@ concepts:
           Pure. Behavioural test test/sync/restore_readiness_prefetch_test.dart (also
           pins the call site's order and the shared _fetchReadinessRows read).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2668-3086
+        line_range: 2684-3102
         method: _restoreScheduledWorkouts
         semantic: pass-through
         fields_read: [template]
@@ -5008,7 +5008,7 @@ concepts:
           range(offset, offset + pageSize - 1) until a short page or the 50,000-row
           ceiling. tieBreak is gated by SyncFlags.restorePagingFixEnabled.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1483-1508
+        line_range: 1499-1524
         method: _readScheduleCompletionRows
         notes: |
           Kill switch off -> the pre-fix single un-paged read, verbatim; on ->
@@ -5043,7 +5043,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1394-1487
+        line_range: 1410-1503
         method: _restoreScheduleCompletions
         semantic: aggregated
         fields_read: [scheduled_date, completed_at, duration_seconds, workout_name]
@@ -5959,7 +5959,7 @@ concepts:
           — see SyncService._restoreScheduledWorkouts below, whose guard
           assumed that field would be present.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2668-3086
+        line_range: 2684-3102
         method: _restoreScheduledWorkouts
         notes: |
           Timestamp-aware MERGE writer (deliberate design, not redundant with
@@ -6284,7 +6284,7 @@ concepts:
           circular-dependency avoidance; that stays the caller's
           responsibility (`TemplatesNotifier.deleteTemplate`).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1803-1854
+        line_range: 1819-1870
         method: _drainPendingTemplateDeletes
         notes: |
           OI-252 — drains the queue by UPSERTing a tombstone per id
@@ -6340,7 +6340,7 @@ concepts:
           contract — upsertTemplate stamps it). Listed in
           `templatesInLibraryOrder` (Landing 2b), as Train lists them.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1856-2065
+        line_range: 1872-2081
         method: _syncWorkoutTemplates (cloud projection)
         semantic: pass-through
         fields_read: [all tmpl_* fields]
@@ -6349,7 +6349,7 @@ concepts:
           (legacy-key rekey gate, scoped to this function only — never
           `_restoreIfNeeded` as a whole) then `_drainPendingTemplateDeletes`.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2149-2325
+        line_range: 2165-2341
         method: _restoreWorkoutTemplates
         semantic: pass-through
         fields_read: [id, name, workout_type, deleted_at, template_exercises]
@@ -6377,7 +6377,7 @@ concepts:
           this concept's delete semantics leaking into a sibling concept's
           restore path.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2668-3086
+        line_range: 2684-3102
         method: _restoreScheduledWorkouts
         semantic: cross-concept ghost-day filter
         fields_read: [template_id, template.deleted_at (embed)]
@@ -7323,7 +7323,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 791-1261
+        line_range: 791-1264
         method: _syncStreaks (push) + restore merge
         semantic: pass-through
         fields_read: [local_id, week_start, workouts_planned, workouts_completed, is_streak_maintained]
@@ -7848,7 +7848,7 @@ concepts:
           lookup could not answer" (null) as "none deleted": it skips every
           `tmpl_<uuid>` day then (B-pass reviewer B F1).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2145-2146
+        line_range: 2161-2162
         method: deletedTemplateCloudIdsForUser
         notes: |
           Public forwarder of `_deletedTemplateCloudIdsOrNull`: `null` = could not
@@ -16984,7 +16984,7 @@ concepts:
       read gives no hold and today's text. Stated limits: a stale current_phase is read as it is; rows of a failed or
       crash-partial hold that already synced can name a hold the app does not show until the next generation's sweep.
     writers:
-      - { file: lib/core/services/sync/sync_workout.dart, line: 2471, method: "_syncScheduledWorkouts payload", notes: "week_number <- entry['week']; holdWeek() stamps week: 4 + n on hold rows (workout_schedule_write_service.dart)." }
+      - { file: lib/core/services/sync/sync_workout.dart, line: 2487, method: "_syncScheduledWorkouts payload", notes: "week_number <- entry['week']; holdWeek() stamps week: 4 + n on hold rows (workout_schedule_write_service.dart)." }
     reader_manifest_complete: true
     readers:
       - { file: supabase/functions/_shared/hold_week.ts, line_range: 1-151, method_or_widget: "fetchHoldOrdinals / holdOrdinalFromWeekNumbers / phaseOneUserIds / istWeekBounds / recapHoldsForBatch / reportWeekLineFor", semantic: latest, notes: "Never throws ({map, failed}); paged and chunked through fetchAllByIds (orderBy id). The two call-site helpers (B-pass F1/F2) are tested end to end against the stub client." }
@@ -19811,7 +19811,7 @@ concepts:
         method: markCompleted (no-prior-schedule branch)
         notes: stamps type:'logged' for AI-coach-only logging with no prior scheduled day
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1090-1100
+        line_range: 1090-1102
         method: restore synthesize path
         notes: stamps type:'logged' when a cloud-restored log has no matching local schedule row
     reader_manifest_complete: true
@@ -21938,7 +21938,7 @@ concepts:
         method: afterCompletion (step 4)
         notes: current_streak_days (only once the restore settled) and last_workout_date (later-wins), the two values the freshness guard compares.
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2378-2476
+        line_range: 2394-2492
         method: _syncScheduledWorkouts
         notes: scheduled_workouts.status = the local row's own status (planned when absent), pushed at once by the fan-out; read by the vetoes (hermes folds H-1 / H-2b).
     reader_manifest_complete: true
@@ -22204,7 +22204,7 @@ concepts:
         method: upsertScheduled
         notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (read through schedule_day_rows).
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 2448-2477
+        line_range: 2464-2493
         method: _syncScheduledWorkouts (payload)
         notes: The fan-out's scheduled_workouts status and completed_at (from completed_at_ms), read by the overlay.
     reader_manifest_complete: true
@@ -22406,7 +22406,7 @@ concepts:
         line_range: 325-556
         method: _buildExlogPushBundle (sends 'is_pr' from its required isPr argument)
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 3430-3489
+        line_range: 3446-3505
         method: _maybeFireExlogFollowUp / _runExlogFollowUp (the follow-up pass)
       - file: lib/features/train/services/exercise_pr_flags.dart
         line_range: 26-336
@@ -25531,7 +25531,7 @@ concepts:
         method: logExercise (device writer; no type field)
         semantic: per-row
       - file: lib/core/services/sync/sync_workout.dart
-        line_range: 1076-1369
+        line_range: 1076-1385
         method: _restoreExerciseLogs (stamps type 'exercise_log')
         semantic: per-row
     reader_manifest_complete: false
@@ -27839,3 +27839,39 @@ concepts:
       columns: [user_id, opened_on, first_opened_at, platform, app_version]
       unique_constraint: "(user_id, opened_on)"
     behavioral_test_path: test/contracts/user_open_days_writer_to_reader_test.dart
+
+  - concept: restored_log_keeps_its_sets
+    domain: workout
+    description: |
+      OI-782, diagnose c7d18e: a cloud summary of a workout can come without its per-set rows. It is restored with all
+      its sets or not at all: stored as totals it reads as one set, the push sends set_number 1 and the trigger of
+      migration 155 deletes the real sets.
+    writers:
+      - file: lib/core/services/sync/sync_workout.dart
+        line_range: 1-9999
+        method: "_restoreExerciseLogs (leaves out a log that lacks sets; fails when not one set row came)"
+    reader_manifest_complete: true
+    readers:
+      - file: lib/core/services/sync/exlog_restore_rules.dart
+        line_range: 1-9999
+        method: lacksItsSets
+        fields_read: [set_number]
+      - file: lib/core/services/exlog_key_migrator.dart
+        line_range: 100-118
+        method: "runIfNeeded (makes one set out of a row without sets; it must meet none of several sets)"
+        fields_read: [sets, weight_kg, reps_completed]
+      - file: lib/core/services/sync/sync_workout.dart
+        line_range: 331-520
+        method: "_buildExlogPushBundle (set_number of the push = the length of sets)"
+        fields_read: [sets, set_number]
+      - file: lib/core/services/sync/own_logs_back_marks.dart
+        line_range: 1-9999
+        method: "OwnLogsBackMarks.record (no mark for restore_exercise_logs after its failure)"
+        fields_read: [restore_exercise_logs]
+    hive:
+      box: workoutBox
+      key_prefix: exlog_
+      key_formula: WorkoutWriteService.exlogKey
+    behavioral_test_path: test/contracts/restored_log_keeps_its_sets_writer_to_reader_test.dart
+    forbidden_legacy_patterns:
+      - "a restored row with set_number above 1 and fewer sets, or a set made out of its totals"

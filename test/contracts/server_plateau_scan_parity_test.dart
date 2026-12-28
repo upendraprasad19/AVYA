@@ -103,6 +103,9 @@ void main() {
         }
         // No community rows: the box holds the bundled library only (OI-568 removed the pulled copies; the delete
         // and the lookup after it are proven in community_pulled_copies_removal_behavioral_test.dart, OI-610).
+        // The fixture holds logs with totals but too few set rows: the server reads them as they are. The app's restore
+        // leaves such a log out until its sets come (OI-782), so that rule is off here: this file compares values.
+        await HiveService.instance.configBox.put('disable_exlog_keep_sets', true);
         h.server.pagedTables['workout_log_exercises'] = _cloudRows(c['summaries'] as List);
         h.server.pagedTables['workout_log_sets'] = _cloudRows(c['sets'] as List);
         h.server.pagedTables['readiness_daily'] = _cloudRows(c['readiness'] as List);
