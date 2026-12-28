@@ -7836,10 +7836,11 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 ## OI-781 — The coach reads a body weight told beside a pain as a set: "I weigh 75 kg today and my shoulder hurts" is not logged, and it asks for sets and reps
 
 - **Status**: OPEN
-- **Blocked on**: none
+- **Blocked on**: the next deploy of `ai-proxy` (the founder's go) and the check after it
 - **Verified**: 2026-12-28, live on `ai-proxy` v166, one of the four messages of the check
 - **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `records-summary-v40`
 - **What happens**: "I weigh 75 kg today and my shoulder hurts when I press." brings the card for the shoulder, but the model calls `logSet` with the 75 kg. The tool refuses it (no repetitions), and the coach asks for sets and reps. Nothing false is said, and nothing is logged.
-- **Why**: the refusal tells the model that repetitions are missing, not that a weight alone may be the user's own (`_shared/tools/workout/logSet.ts`); a body weight is logged by a tag, which no tool's answer names.
-- **Fix**: a note for the model behind that refusal, like `LOG_SET_REPS_HINT`: a weight alone is no set; a body weight is logged with its tag.
+- **Why**: a body weight is logged by a tag, which no tool's answer names; the refusal spoke of repetitions only.
+- **Fix**: when the user says what they weigh and the model hands `logSet` that number, no set is queued and the model reads where a body weight goes (`_shared/own_weight.ts`).
+- **In the code since `coach-own-weight`** (`b3c95e`, `docs/plans/coach-own-weight.md`). Goes live with the next change of the coach; closes when the answers after that deploy are read.
 - **Tier**: L (Edge Function)

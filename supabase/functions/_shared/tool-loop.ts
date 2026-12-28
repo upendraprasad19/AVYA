@@ -77,6 +77,7 @@ import {
   refundableFailure,
 } from "./gemini.ts";
 import { type AttemptStatusLike, reportGeminiExhaustion } from "./gemini_failure_alert.ts";
+import { isOwnWeightAsSet, OWN_WEIGHT_IS_NO_SET } from "./own_weight.ts";
 import { claimsPlanChange, hasLogTag, LOG_CARDS, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP, NOTHING_ELSE_LINE, planCallWritten, sendsForHelp, withoutDeadTags, withoutWrittenCalls, withLogsOf, YOUR_LOG_STANDS } from "./plan_change_claim.ts";
 import { timeLeftMs, TURN_DEADLINE_ALERT_SOURCE, withinTime } from "./chat_turn_limit.ts";
 import {
@@ -628,7 +629,8 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
       // as "not sent" (OI-538 Landing 3d-iv); `call.args` itself is unchanged
       // and is what the invalid_args log below records.
       const parsed = tool.schema.safeParse(nullAsAbsent(tool.schema, call.args));
-      if (!parsed.success) {
+      const ownWeight = call.name === "logSet" && isOwnWeightAsSet(opts.userMessage, call.args);
+      if (ownWeight || !parsed.success) {
         toolCallsLog.push({
           name: call.name,
           status: "invalid_args",
@@ -641,7 +643,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
               error: "invalid_args",
               // Trim to first 3 issues — keep the response payload small
               // so the model isn't biased toward fixating on validation.
-              details: invalidArgsDetails(parsed.error.issues),
+              details: ownWeight ? [{ path: "weightKg", message: OWN_WEIGHT_IS_NO_SET }] : invalidArgsDetails(parsed.error!.issues),
             },
           },
         });
