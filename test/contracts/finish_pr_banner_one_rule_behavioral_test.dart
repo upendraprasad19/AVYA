@@ -124,6 +124,25 @@ void main() {
     });
   });
 
+  test('first month 1b: FINISH keeps a summary of what it saved; a set added '
+      'in REVIEW and a second FINISH change nothing', () async {
+    await deviceLog('Bench Press', past(), 100);
+    final c = await finish('Bench Press', 110);
+    final n = c.read(activeWorkoutProvider.notifier);
+    final first = c.read(activeWorkoutProvider).finishSummary!;
+    expect(first.sets, 1);
+    expect(first.volumeKg, 880);
+    expect(first.reps, 8);
+    expect(istDateStr(first.sessionDate), istTodayStr());
+    expect(first.records, [
+      (name: 'Bench Press', text: '110 kg', earlierText: '100 kg', isReps: false)
+    ]);
+    n.reopenWorkout();
+    n.toggleSet(0, 1);
+    await n.completeWorkout();
+    expect(c.read(activeWorkoutProvider).finishSummary, same(first));
+  });
+
   group('a failed scan gives no banner and never a failed completion', () {
     for (final failOn in [1, 2]) {
       test('the scan throws on call $failOn', () async {

@@ -68,6 +68,15 @@ bool isStripTrainingDay(CalendarDayStatus status) =>
     status == CalendarDayStatus.planned ||
     status == CalendarDayStatus.missed;
 
+/// "N of M this week": M the days drawn as training days, N those drawn done.
+/// The coach snapshot and the finish screen both count with this.
+({int done, int planned}) weekTrainingCounts(
+        Iterable<CalendarDayStatus> week) =>
+    (
+      done: week.where((s) => s == CalendarDayStatus.completed).length,
+      planned: week.where(isStripTrainingDay).length,
+    );
+
 /// One day of Home's week strip: the IST day, the row it was drawn from and
 /// its status.
 typedef StripDay = ({
