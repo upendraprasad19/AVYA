@@ -77,7 +77,7 @@ import {
   refundableFailure,
 } from "./gemini.ts";
 import { type AttemptStatusLike, reportGeminiExhaustion } from "./gemini_failure_alert.ts";
-import { claimsPlanChange, hasLogTag, LOG_CARDS, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_ELSE_LINE, planCallWritten, sendsForHelp, withoutDeadTags, withoutWrittenCalls } from "./plan_change_claim.ts";
+import { claimsPlanChange, hasLogTag, LOG_CARDS, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP, NOTHING_ELSE_LINE, planCallWritten, sendsForHelp, withoutDeadTags, withoutWrittenCalls, withLogsOf } from "./plan_change_claim.ts";
 import { timeLeftMs, TURN_DEADLINE_ALERT_SOURCE, withinTime } from "./chat_turn_limit.ts";
 import {
   AUTO_RUN_INTENT_TYPES,
@@ -377,6 +377,8 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
   let failureKind: ToolLoopResult["failureKind"] = "none";
   // OI-767: the answer that claimed a change without a card. It is what the user gets if the second try fails.
   let unbacked: string | null = null;
+  /** What the model wrote beside a tool's call: no answer, but a log's tag in it is one (withLogsOf). */
+  const saidBeside: string[] = [];
 
   // Coach workout parity S3 (requestCompletionTile): the tile is never queued
   // inside the loop. A call only records the request; after the loop ONE
@@ -542,6 +544,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
     // model emitted a functionCall with NO signature anywhere; it touches only
     // the first call of such a turn and never a turn that already carries one.
     messages.push({ role: "model", parts: fillMissingThoughtSignature(resp.parts) });
+    saidBeside.push(resp.text);
 
     // Process each tool call. Each call yields exactly one functionResponse
     // part, in order — Gemini matches them positionally, so 1:1 is mandatory.
@@ -870,7 +873,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
     finalText = finalText || (unbacked ?? "");
     if (claimsPlanChange(finalText)) {
       const canHelp = visibleTools.some((t) => t.name === "modifyWorkoutForInjury");
-      const line = hasLogTag(finalText) ? NOTHING_CHANGED : canHelp ? NOTHING_CHANGED_LINE : NOTHING_CHANGED_LINE_FREE;
+      const line = sendsForHelp(finalText) ? NOTHING_CHANGED_LINE_HELP : hasLogTag(finalText) ? NOTHING_CHANGED : canHelp ? NOTHING_CHANGED_LINE : NOTHING_CHANGED_LINE_FREE;
       finalText = `${withoutWrittenCalls(withoutDeadTags(finalText))}\n\n${line}`.trim();
     }
   } else if (opts.planClaimCheck === true && intents.length > 0 && intents.every((i) => LOG_CARDS.has(i.type)) && claimsPlanChange(finalText, true)) {
@@ -914,7 +917,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
   }
 
   return {
-    text: finalText,
+    text: hadHardFailure ? finalText : withLogsOf(saidBeside, finalText, intents.map((i) => i.type)),
     intents,
     toolCallsLog,
     tokensUsed,

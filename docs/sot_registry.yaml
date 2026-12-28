@@ -24302,8 +24302,10 @@ concepts:
       description swaps); the queued functionResponse carries a NOT-saved
       note; a log-only detector labels claims and prescribed lines
       ([write-claim-detect]). Kill switch DISABLE_WRITE_CLAIM_RULE (exactly
-      "true"): every piece byte-identical to origin/main (golden). The reply
-      text is never rewritten.
+      "true"): every piece byte-identical to origin/main (golden). This rule
+      never rewrites the reply; lines are added under it elsewhere (the
+      correction and the kept logs in plan_change_claim.ts, the emergency and
+      the doctor line).
     writers:
       - file: supabase/functions/_shared/write_claim_prompt.ts
         line_range: 1-9999

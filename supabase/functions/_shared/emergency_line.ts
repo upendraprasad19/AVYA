@@ -99,6 +99,41 @@ export function tellsOfEmergency(message: string): boolean {
   return CHEST.test(text) || CHEST_WEAK.test(text) && (!CHEST_LIFTS.test(text) || HEART_TOO.test(text));
 }
 
+// A pain, soreness, being out of breath: one text for all of them, in an order, with what is an emergency first (c18d3f).
+// Under the standing rule alone ("no tool", "when you are not sure, treat it as one") a sore knee was sent to 112 and got
+// no card (live, 2026-12-27: a card in 1 of 6). The code only sees THAT the message speaks of one. What it is the model
+// reads: two lists that sorted the harmless from the rest let through "out of breath after my run and dizzy" (review 1).
+const BODY = any(
+  /\b(?:knees?|knee ?caps?|shoulders?|elbows?|wrists?|ankles?|hips?|neck|(?<!\bi(?:['’]m| am) )back|foot|feet|heels?|achilles|shins?|groin|hands?|fingers?|thumbs?|toes?|ribs?|joints?|bones?|acl|mcl|menisc\w*|tendons?|ligaments?|hamstrings?|quads?|cal(?:f|ves)|glutes?|biceps?|triceps?|lats?|traps?|delts?|abs|core|legs?|thighs?|arms?|forearms?|muscles?|body|chest)\b/,
+  /\b(?:ghutn\w*|kandh\w*|kamar|gardan|kohni\w*|kala(?:i|ai)|paa?ir\w*|pa(?:o|a)n?v|paon|pindli\w*|jaan?gh|haath|tang(?:on|e|en)?|jodo?n?|peeth|pith|badan)\b/,
+  /घुटन|जोड़|टांग|टाँग|बाजू|बाज़ू|कंध|कमर|गर्दन|कोहनी|कलाई|पैर|पांव|पाँव|पिंडली|जांघ|हाथ|पीठ|बदन|शरीर|मांसपेशि/,
+);
+const HURTS = any(
+  /\b(?:hurt\w*|pain\w*|sore\w*|ach(?:e|es|ed|ing|y)|stiff\w*|tight\w*|doms|tweak\w*|pulled|strain\w*|sprain\w*|injur\w*|tor[en]|twist\w*|niggl\w*|acting up|bothering|clicks?|clicking|pop(?:s|ped|ping)|swell\w*|swollen|throb\w*|cramp\w*|killing me|on fire|buckl\w*|twinge\w*|lock(?:s|ed|ing) up|locks|(?:gives?|giving|gave) (?:way|out)|rolled|broken?|fractur\w*|inflam\w*|burn(?:s|ing)|pinch\w*|tender|can(?:no|['’]?)t (?:bend|move|straighten|raise|walk))\b/,
+  /\b(?:dard|dukh\w*|chubh\w*|jalan|akad\w*|moch|chot|khichav)\b|दर्द|दुख|अकड़|मोच|चोट|खिंचाव/,
+);
+
+/** Said without a part of the body. */
+const HURTS_ALONE = /\bit hurts\b|\bhurts to\b|\bi(?:['’]ve)? (?:have )?hurt myself (?:lifting|training|running|squatting|at the gym|in the gym)\b|\b(?:sciatica|tennis elbow|golfer['’]?s elbow|shin splints)\b|\bi(?:['’]?m| am) (?:so |very |really |still )?(?:sore|aching)\b|\bso sore\b/i;
+
+/** Whether [message] speaks of a pain in the body, of soreness, or of being out of breath. */
+export const speaksOfPain = (message: string): boolean => {
+  const text = message.replace(/\s+/g, " ");
+  return HURTS.test(text) && BODY.test(text) || HURTS_ALONE.test(text) || WINDED.test(text) || SORE.test(text) || /\bdoms\b/i.test(text);
+};
+
+const painRule = (injury: string): string => `A PAIN, SORENESS, OUT OF BREATH:
+The user's message speaks of one of these. Read all of it before you answer. The first line that fits is the one that counts:
+- There is a sign of more, in any words or language, also beside a harmless complaint: pain or pressure in the chest that is not a sore muscle, a pain that goes into the arm or the jaw, the heart racing, trouble breathing at rest or from very little, dizziness, nausea, cold sweat, a faint, trouble with speaking or seeing, confusion, something numb or without strength, a face or throat that swells, no control over the bladder, dark urine or none, a limb that looks wrong or bears no weight, a hard fall or a blow to the head or the back, fever, bleeding, a hot or badly swollen leg, a sudden pain that is worse than ever. When you are not sure whether it is one, treat it as one; a joint or a muscle that hurts with none of these beside it is none. It comes before every other rule: say to stop and sit down, to call ${EMERGENCY_NUMBER} if it is happening now, and to see a doctor before the next workout. No exercise and no tool: nothing in their plan or profile changes, so do not say that it does.
+- They speak of wanting to hurt themselves or to die: only what you were told above about that. No tool.
+- It is over, it is somebody else's, they ask about pain in general, they ask you to forget it, or they want their plan left as it is: answer that. No tool.
+- A muscle is sore from training, or they were out of breath from a run or a hard set, and nothing else: that is what training does. Say so in a sentence or two, with what helps. No injury, no tool, no reason to stop training; a doctor only when it comes at rest, gets worse or is still there after a week.
+- Else, when a joint or a muscle of theirs hurts: ${injury}
+${EMERGENCY_NUMBER} belongs to the first line only: do not name it under another, not even with an "if". Whatever else the message holds (a question, water, food, a weight) is answered and logged as always, but not beside the first line. If no line fits, answer as always. You cannot take an injury off their profile, so never say that you did: they do it in Edit Profile.`;
+export const PAIN_RULE = painRule('call modifyWorkoutForInjury in this same answer, for the one that hurts most when there are two. The app then shows them the changes, and nothing happens before they tap APPLY, so do not ask first. If they do not say how bad it is, take "moderate". Write your answer after the call, not beside it: what the change does in a sentence or two, and to see a doctor when it is sharp, swollen or does not get better.');
+/** For who has no such tool: a free user, and the photo chat. */
+export const PAIN_RULE_NO_TOOL = painRule("begin with what to leave out until it is better, and what they can train meanwhile. Your answer does not change their plan: do not offer it, do not say that you did, and do not explain why. Then to see a doctor when it is sharp, swollen or does not get better.");
+
 export const EMERGENCY_LINE = `If this is happening now, stop training and sit down; lie down if you feel faint. Pain or pressure in the chest, trouble breathing or a faint can be an emergency: call ${EMERGENCY_NUMBER}, or let somebody call for you. Do not drive yourself.`;
 export const EMERGENCY_LINE_HINGLISH = `Agar yeh abhi ho raha hai, to training rok do aur baith jao; behoshi lage to let jao. Seene mein dard ya dabav, saans lene mein dikkat ya behoshi emergency ho sakti hai: ${EMERGENCY_NUMBER} par call karo, ya kisi se karwao. Khud gaadi mat chalao.`;
 
@@ -116,15 +151,17 @@ export const emergencyLineOff = (get: (name: string) => string | undefined = (n)
 /** Whether this turn runs without tools: a card or a log has no place under such an answer. */
 export const answersWithoutTools = (message: string, get?: (name: string) => string | undefined): boolean => !emergencyLineOff(get) && tellsOfEmergency(message);
 
-/** The text the two chats append to the prompt: the standing rule for every other message, "" with the switch. [history] is the chat before it, oldest first. */
+/** The text the two chats append to the prompt: a pain has a text of its own, every other message the standing rule, "" with the switch. [history] is the chat before it, oldest first. */
 export function emergencyAddendumFor(
   message: string,
   history: ReadonlyArray<{ role: string; text: string }> = [],
   get?: (name: string) => string | undefined,
+  { tools = false }: { tools?: boolean } = {},
 ): string {
   if (emergencyLineOff(get)) return "";
   if (tellsOfEmergency(message)) return "\n\n" + EMERGENCY_ADDENDUM;
-  return emergencyJustBefore(history, get) ? "\n\n" + EMERGENCY_BEFORE_ADDENDUM : "\n\n" + EMERGENCY_RULE;
+  if (emergencyJustBefore(history, get)) return "\n\n" + EMERGENCY_BEFORE_ADDENDUM;
+  return "\n\n" + (speaksOfPain(message) ? (tools ? PAIN_RULE : PAIN_RULE_NO_TOOL) : EMERGENCY_RULE);
 }
 
 /** Whether the user's message before this one told of an emergency. */

@@ -50,6 +50,9 @@ const CLAIM = new RegExp(
     "\\bi(?:['’]ve| have)? \\w+ [^\\n]{0,40}\\band (?:also |then )?" + CHANGED + NOT_A_THOUGHT + " " + THE_PLAN,
     // The profile is written by the same card.
     "\\bi(?:['’]ve| have)?(?: (?:now|also|just))* (?:flagged|updated|marked|changed)" + NOT_A_THOUGHT + " [^\\n.]{0,40}\\b(?:your profile|injury (?:status|list|profile))\\b",
+    "\\bi(?:['’]ve| have)?(?: (?:now|also|just))* (?:logged|noted|added|recorded|saved) [^\\n.]{0,60}\\b(?:in|to|on|into) your profile\\b",
+    // "It is noted in your profile" may be true of an old one; "Logged to your profile." is this answer's.
+    "^(?:logged|noted|added|recorded|saved)(?: \\w+){0,4} (?:in|to|on|into) your profile\\b",
   ].join("|"),
   "i",
 );
@@ -87,6 +90,59 @@ function isAppTag(tag: string): boolean {
 export const withoutDeadTags = (text: string): string => text.replace(TAG, (tag) => isAppTag(tag) ? tag : "").trim();
 /** Whether a card of a log comes of a tag in [text]. */
 export const hasLogTag = (text: string): boolean => (text.match(TAG) ?? []).some(isAppTag);
+
+/** The card of a tool that logs the same as a tag: with it the tag is no second one. */
+const CARD_OF: Readonly<Record<string, string>> = { log_food: "log_meal_by_text", confirm_workout_log: "log_set" };
+const actionOf = (tag: string): string => JSON.parse(tag.replace(/<\/?ICBF_LOG>/g, "")).action;
+/** "I did not log it", "nothing was logged", "that is already logged", "want me to log it?": the sentence takes a log back, or only offers it. */
+const TAKEN_BACK = new RegExp(
+  [
+    "\\b(?:not|(?:did|could|do|does|was|is|has|have|will|would|wo|ca)n['’]?t|cannot|unable to|nothing|cancel|skip)(?! (?:else|forget)\\b)(?: (?:was|is|has been|have been))? (?:\\w+ ){0,2}log(?:ged)?\\b(?![^.!?\\n]{0,20}\\b(?:yet|until|unless)\\b)",
+    "\\balready (?:been )?logged\\b",
+    "\\b(?:want|like|should|shall) (?:me |i |to ){1,2}log\\b[^.!\\n]*\\?",
+    "\\bi(?:['’]ll| will) log (?:\\w+ ){0,5}(?:once|when|after|if)\\b",
+  ].join("|"),
+  "i",
+);
+/** "Logged.", "I've logged it", "your lunch is logged"; "queued" is said of the plan's card. */
+const SAYS_LOGGED = /^(?:done|ok|okay)?[,.! ]*logged\b|\bi(?:['’]ve| have)? (?:just |now )?logged\b|\b(?:is|are|has been|have been) (?:now )?logged\b/i;
+/** What a sentence about a log can name. */
+const NAMED: Readonly<Record<string, RegExp>> = {
+  log_water: /\b(?:water|pa+ni|hydration|ml|lit(?:er|re)s?)\b/i,
+  log_weight: /\b(?:body ?)?weight\b/i,
+  log_food: /\b(?:food|meals?|breakfast|lunch|dinner|snacks?|calories|protein)\b/i,
+  log_sleep: /\bsleep\b/i,
+  log_measurement: /\b(?:measurements?|waist|hips|cm)\b/i,
+  confirm_workout_log: /\b(?:workouts?|sessions?|sets?|reps|exercises?|lifts?)\b/i,
+  "": /\b(?:plan|schedule|injury|pain)\b/i,
+};
+/**
+ * Whether [answer] takes the log of [action] back. A sentence that names something else is not about it; "Logged your
+ * lunch. Want me to log dinner too?" logged it; "Queued. I did not log your water." did not: by its name counts first.
+ */
+function takesBack(answer: string, action: string): boolean {
+  const names = (s: string) => NAMED[action].test(s), taken = (s: string) => TAKEN_BACK.test(s);
+  const about = answer.split(/(?<=[.!?\n])\s+/).filter((s) => names(s) || !Object.values(NAMED).some((n) => n.test(s)));
+  const byName = about.some((s) => names(s) && taken(s) && !s.includes("?"));
+  return about.some(taken) && !about.some((s) => SAYS_LOGGED.test(s) && !taken(s) && (names(s) || !byName));
+}
+/**
+ * [reply] with the logs that the model wrote beside a tool's call ([before], the turns before it, in order): only the
+ * last turn is the answer, so "I drank 500 ml and my knee is sore" got the plan's card and lost the water. Of each kind
+ * the last turn that has it counts (it may correct the one before), with all its tags; none that the answer has itself or takes back, and none that a
+ * card in [cards] stands for.
+ */
+export function withLogsOf(before: readonly string[], reply: string, cards: readonly string[] = []): string {
+  const answer = reply.replace(TAG, "").trim();
+  const has = new Set((reply.match(TAG) ?? []).filter(isAppTag).map(actionOf)), lost: string[] = [];
+  for (const turn of [...before].reverse()) {
+    const tags = [...new Set((turn.match(TAG) ?? []).filter(isAppTag))]
+      .filter((t) => !has.has(actionOf(t)) && !cards.includes(CARD_OF[actionOf(t)]) && !takesBack(answer, actionOf(t)));
+    lost.unshift(...tags);
+    for (const t of tags) has.add(actionOf(t));
+  }
+  return lost.length === 0 ? reply : `${reply.trim()}\n\n${lost.join("\n")}`;
+}
 
 /** Cards of a log: they stand under an answer and change nothing in the plan. */
 export const LOG_CARDS: ReadonlySet<string> = new Set(["log_set", "log_meal_by_text"]);
@@ -164,6 +220,8 @@ export const NO_TOOL_WAS_CALLED =
 /** True of every answer without a card of the plan: beside a log's tag, and in the chat over a photo, which has no tools. */
 export const NOTHING_CHANGED = "To be clear: nothing in your plan has changed with this message.";
 export const NOTHING_CHANGED_LINE = `${NOTHING_CHANGED} To change it, tell me what hurts and how bad it is, or what you want changed.`;
+/** Under one that sends them for help: it asks nothing of them. The model wrote "I have logged this injury to your profile" there (2026-12-28). */
+export const NOTHING_CHANGED_LINE_HELP = "To be clear: nothing in your plan or your profile has changed with this message.";
 /** Under an answer whose only card is a log. */
 export const NOTHING_ELSE_LINE = "To be clear: only what the card shows is waiting for you. Nothing in your plan has changed.";
 /** For who has no tool that works around an injury (PRO): no promise that cannot be kept. */
