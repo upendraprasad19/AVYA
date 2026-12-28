@@ -182,6 +182,9 @@ void main() {
       final key = WorkoutWriteService.exlogKey(date, 'Bench Press');
       final dateStr = WorkoutWriteService.istDateStr(date);
 
+      // As a push does once it read the cloud's day (OI-393): a log that was
+      // never sent queues no delete.
+      await WorkoutWriteService.instance.addCloudSets(key, const []);
       await WorkoutWriteService.instance
           .deleteLog(logKey: key, source: WriteSource.editSheet);
 
@@ -208,6 +211,10 @@ void main() {
         sets: [ExerciseSet(weightKg: 100, reps: 5, loggedAtMs: 2)],
         source: WriteSource.activeWorkout,
       );
+      for (final name in ['Bench Press', 'Squat']) {
+        await WorkoutWriteService.instance.addCloudSets(
+            WorkoutWriteService.exlogKey(date, name), const []);
+      }
       await WorkoutWriteService.instance.deleteLog(
           logKey: WorkoutWriteService.exlogKey(date, 'Bench Press'),
           source: WriteSource.editSheet);

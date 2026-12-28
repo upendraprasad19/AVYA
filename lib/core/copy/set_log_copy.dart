@@ -90,12 +90,19 @@ String toFailureCopy(
       return 'Not saved. $weightTooHighMessage';
     case kSetsAboveMaxCode when setsTooManyMessage != null:
       return 'Not saved. $setsTooManyMessage';
+    case 'sets_changed':
+      return 'Not saved. $kSetsChangedMessage';
     default:
       return (debug && raw != null && raw.isNotEmpty)
           ? '$kNotSavedGeneric ($raw)'
           : kNotSavedGeneric;
   }
 }
+
+/// The edit sheet was open while more sets came into the log (from another
+/// device, or the chat): saving its list would delete them.
+const String kSetsChangedMessage =
+    'More sets came in for this exercise. Close this and open it again.';
 
 /// The multi-row sheet line when some rows saved and some did not, in the
 /// shape of `WardroomCopy.coachWorkoutLogPartialTemplate`. Names only the
@@ -123,6 +130,7 @@ String partialSaveCopy(
     kWeightAboveMaxCode when weightTooHighMessage != null =>
       weightTooHighMessage,
     kSetsAboveMaxCode when setsTooManyMessage != null => setsTooManyMessage,
+    'sets_changed' => kSetsChangedMessage,
     _ => 'Try again.',
   };
   return 'Partly saved. Not saved: ${failedNames.join(', ')}. $reason';
