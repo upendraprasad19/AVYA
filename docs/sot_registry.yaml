@@ -1955,7 +1955,7 @@ concepts:
           Wrappers over MigratedKey.write/read for the
           'saved_diet_plan' key (userBox per Test #11.1 migration).
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 397-465
+        line_range: 399-467
         method: _savePlan (UI save handler)
         notes: |
           Builds planData map → calls saveDietPlan → fires
@@ -2001,7 +2001,7 @@ concepts:
           Passes plannedSlots into TodaysMealsCard which renders the
           "FROM YOUR DIET PLAN" hint on every empty slot.
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 209-238
+        line_range: 211-240
         method: _generatePlan (entry-point check for existing saved plan)
         semantic: pass-through
         fields_read: [via UserRepository.instance.getSavedDietPlan() — Map<String, dynamic>?]
@@ -2020,7 +2020,7 @@ concepts:
           this check (ref.listenManual, idempotent on _requestedStrategy,
           never before the first plan: dietPlanNeedsRegeneration).
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 467-585
+        line_range: 469-587
         method: _loadSavedPlan + _sharePlanAsPdf (_swapItem moved to diet_plan_screen_swap.dart, diet chart v3) (Unit 3b-1b; the diet_strategy stamp becomes _planStrategy only with DietStrategyFlags on, Balanced otherwise; the swap gets it as the BUILT strategy and the PDF names it via dietPlanPdfStrategyLabel)
         semantic: transformed
         fields_read: [diet_strategy]
@@ -2252,7 +2252,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference, saved plan food_type]
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 209-299
+        line_range: 211-301
         method: _generatePlan + _changeFoodType (selector; mismatch notice once per session)
         semantic: pass-through
         fields_read: [diet_preference, saved plan food_type]
@@ -2406,7 +2406,7 @@ concepts:
         semantic: transformed
         fields_read: [strategy_index, carbs, diet_strategy (via resolveBaseMacroPack for the vegan pair)]
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 110-159
+        line_range: 112-161
         method: initState listener + _onEffectiveStrategy (Unit 3b-1b; regenerates once per change of planStrategyFor(effective, foodType))
         semantic: pass-through
         fields_read: [strategy_index]
@@ -2507,13 +2507,13 @@ concepts:
         line_range: 1-336
         method: DietSupplementsField + DietSupplementsFootnotes (layout v2: the third column of the settings row and the hints under it) + DietSupplementCardSection (the collapsed card under the meals) + DietSupplementCard (the switch shows the STORED choice; reads the inputs and eligibility providers, not the raw key; the paused hint for a stored on without PRO)
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 161-208
+        line_range: 163-210
         method: _onSupplementsActive + _healSupplementsState + _supplementsActive (regenerates once per change of the state; the heal catches a change the listener did not deliver)
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 209-238
+        line_range: 211-240
         method: _generatePlan (the saved-plan load check: savedPlanMatchesSupplements against the active state, kill switch included, so a stamped plan is not loaded with the switch off)
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 397-465
+        line_range: 399-467
         method: _savePlan (the WRITER of the plan stamp `diet_supplements: true`, only when the plan was built active)
       - file: lib/features/nutrition/services/diet_plan_supplements_state.dart
         line_range: 1-25
@@ -2573,7 +2573,7 @@ concepts:
         line_range: 1-80
         method: DietServingViewToggle (the switch at the right end of the BMR / TDEE / TARGET card)
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 511-736
+        line_range: 513-742
         method: build (watches the view) + meal row text + _sharePlanAsPdf (PDF rows labelled at share time)
       - file: lib/features/nutrition/widgets/diet_plan_swap_sheet.dart
         line_range: 20-100
@@ -27585,7 +27585,7 @@ concepts:
     behavioral_test_path_plan: test/nutrition/usual_foods_plan_test.dart  # share, targets, caps, places, over 30 user and strategy pairs
     description: |
       AS4b-2 (plan docs/plans/athlete-state-as4b2-usual-foods.md): new diet plans hold more of the foods the user
-      often eats, once they accepted the N4 suggestion. Two sources, each read when a plan is built and never copied:
+      often eats, once they accepted the N4 suggestion. Two sources, each read when a plan is built (and when the screen marks the foods of a plan, OI-783) and never copied:
       the food logs of the 28 days before today (TopFoods.favourites, all meals) and the latest N4 answer in the
       decision log. The legacy generator reads neither: with it, with no accept, or with nothing that fits, the set is
       empty and every plan is byte-identical.
@@ -27611,9 +27611,14 @@ concepts:
         fields_read: [date, meal_type, items, code, kind]
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
         line_range: 1-9999
-        method: _generateFreshPlan
+        method: _generateFreshPlan / _buildMealCard (the star) / the ids given to UsualFoodsLine
         semantic: pass-through
         notes: a saved plan is loaded as before and is never changed or hidden.
+      - file: lib/features/nutrition/providers/usual_plan_foods_provider.dart
+        line_range: 1-9999
+        method: usualPlanFoodsProvider
+        semantic: the-stars-and-the-count
+        notes: OI-783. Read by the screen's rows (DietPlanFoodRow) and by UsualFoodsLine.
       - file: lib/features/nutrition/services/curated_diet_plan_generator.dart
         line_range: 1-9999
         method: _generate / _sampleDay (draw) / usualPlaces

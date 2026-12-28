@@ -24,6 +24,18 @@ List<String> _wordsOf(String name) => [
           _sameWord[t] ?? _sameWord[_singular(t)] ?? _singular(t),
     ];
 
+/// Plain mixed vegetables in any spelling: nothing but these words ("mixed veg
+/// omelette" is another food).
+bool _isMixedVegetables(List<String> words) =>
+    words.any(const {'mix', 'mixed'}.contains) &&
+    words.any(const {
+      'veg', 'veggie', 'vegetable', 'sabzi', 'sabji', 'subzi', //
+    }.contains) &&
+    words.every(const {
+      'mix', 'mixed', 'veg', 'veggie', 'vegetable', 'sabzi', 'sabji', //
+      'subzi', 'curry', 'frozen',
+    }.contains);
+
 String _singular(String t) =>
     t.length >= 3 && t.endsWith('s') ? t.substring(0, t.length - 1) : t;
 
@@ -33,12 +45,14 @@ String _singular(String t) =>
 /// 2. else the foods with the same words;
 /// 3. else those with all its words and the same last word ("rice" is every
 ///    rice, "onion" is no onion dosa).
+/// Mixed vegetables also stand for every other food that is nothing else.
 /// Never a guess: a name that fits none of them is not used.
 Set<String> usualCatalogFoods(String name, Map<String, String> catalog) {
   final words = _wordsOf(name);
   // Its words too: an omelette is an egg.
   final family = foodFamilyOf(name).$2 ?? foodFamilyOf(words.join(' ')).$2;
-  final same = <String>{}, wider = <String>{};
+  final mixed = _isMixedVegetables(words);
+  final same = <String>{}, wider = <String>{}, spelled = <String>{};
   for (final MapEntry(key: id, value: food) in catalog.entries) {
     final (_, foodFamily) = foodFamilyOf(food);
     if (foodFamily != family) continue;
@@ -47,11 +61,12 @@ Set<String> usualCatalogFoods(String name, Map<String, String> catalog) {
       continue;
     }
     final foodWords = _wordsOf(food);
+    if (mixed && _isMixedVegetables(foodWords)) spelled.add(id);
     if (words.isEmpty || foodWords.isEmpty || foodWords.last != words.last) {
       continue;
     }
     if (!foodWords.toSet().containsAll(words)) continue;
     (words.toSet().containsAll(foodWords) ? same : wider).add(id);
   }
-  return same.isNotEmpty ? same : wider;
+  return {...same.isNotEmpty ? same : wider, ...spelled};
 }

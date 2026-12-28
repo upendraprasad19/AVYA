@@ -1,6 +1,7 @@
 ---
 paths:
   - "providers/diet_plan_provider.dart"
+  - "providers/usual_plan_foods_provider.dart"
   - "providers/nutrition_provider.dart"
   - "screens/diet_plan_route.dart"
   - "screens/diet_plan_screen.dart"
@@ -26,6 +27,7 @@ paths:
   - "services/protein_meal.dart"
   - "services/usual_foods.dart"
   - "services/usual_foods_for_plan.dart"
+  - "widgets/diet_plan_food_row.dart"
   - "widgets/diet_plan_food_search_sheet.dart"
   - "widgets/diet_plan_macro_cards.dart"
   - "widgets/diet_plan_portion_sheet.dart"
