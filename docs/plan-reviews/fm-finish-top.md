@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/5c1da37e3-review.md
 ---
 
 # Plan review: first month 1b, finish screen headline and numbers

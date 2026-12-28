@@ -20,5 +20,7 @@ None.
 - 1b: the headline says "{workout name} is done." (the spec's "{Day name} day is done." does not read
   well for names like "Full Body A"). An extra workout on a rest day counts in both numbers of
   "N of M this week", as Home and the coach count it.
+- 1b: after REVIEW WORKOUT the old disabled "ALREADY SAVED" button now reads "SAVED · SEE
+  SUMMARY" and returns to the finish screen.
 - Note: after 1a the share card lists records raised only; the Train rows and the coach's PR count
   still count a first-ever lift.

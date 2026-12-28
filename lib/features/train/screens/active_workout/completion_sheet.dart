@@ -250,7 +250,10 @@ void _showWorkoutReceipt(BuildContext context, ActiveWorkoutData data,
   // computes volume from the exact per-set sum the cloud projection
   // ships. Falls back to the in-memory builder when Hive somehow
   // lacks the logs (e.g. write-failure or no workoutDay date).
-  final workoutDate = data.workoutDay?.date;
+  // The day the session was saved under (a missed day done today is today),
+  // not the plan day it came from.
+  final workoutDate =
+      data.finishSummary?.sessionDate ?? data.workoutDay?.date;
   WorkoutReceiptData? receiptData;
   if (workoutDate != null) {
     receiptData =

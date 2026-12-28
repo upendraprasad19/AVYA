@@ -1055,20 +1055,23 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                         ),
                       ),
 
-                    // Finish Workout button — disabled if already saved (review mode).
+                    // Finish Workout button; once saved (review mode) it returns
+                    // to the finish screen (`completeWorkout` writes nothing).
                     // Once everything was logged it stands fixed under the list.
                     if (!finishFixed)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                         child: WardButton(
                           label: data.isSaved
-                              ? '✓ ALREADY SAVED'
+                              ? '✓ SAVED · SEE SUMMARY'
                               : WardroomCopy.activeFinishButton,
                           variant: logMode && !data.isSaved && !allLogged
                               ? WardButtonVariant.outline
                               : WardButtonVariant.primary,
                           onPressed: data.isSaved
-                              ? null
+                              ? () => ref
+                                  .read(activeWorkoutProvider.notifier)
+                                  .completeWorkout()
                               : () => _openFinishDialog(data, logMode: logMode),
                         ),
                       ),

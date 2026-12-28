@@ -481,7 +481,7 @@ void main() {
         list.jumpTo(list.position.maxScrollExtent);
         await tester.pump();
       }
-      expect(find.text('✓ ALREADY SAVED'), findsOneWidget);
+      expect(find.text('✓ SAVED · SEE SUMMARY'), findsOneWidget);
       await unmountScreen(tester);
     });
 

@@ -3208,12 +3208,16 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
       if (result.success && savedKey != null) {
         prSaved.add((key: savedKey, name: exercise.name));
       }
-      if (result.success) {
+      if (result.success && savedKey != null) {
         savedSetCount += exerciseSets.length;
-        savedVolumeKg += volumeOfSetMaps([for (final s in exerciseSets) s.toMap()]);
-        final carries = exercise.loggingType == 'cardio' ||
-            exercise.loggingType == 'distance';
-        for (final s in exerciseSets) {
+        // As STORED (the writer re-types and strips by the library's type),
+        // and only this FINISH's own sets, told apart by their times.
+        final row = WorkoutWriteService.storedSetsOf(savedKey,
+            times: {for (final s in exerciseSets) s.loggedAtMs});
+        savedVolumeKg += volumeOfSetMaps([for (final s in row.sets) s.toMap()]);
+        final carries =
+            row.loggingType == 'cardio' || row.loggingType == 'distance';
+        for (final s in row.sets) {
           if (!carries) savedReps += s.reps;
           savedSeconds += s.durationSec ?? 0;
         }

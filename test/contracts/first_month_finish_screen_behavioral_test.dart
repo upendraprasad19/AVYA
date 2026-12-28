@@ -11,6 +11,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/home/widgets/weekly_calendar.dart';
+import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/screens/active_workout/screen.dart';
 import 'package:icanbefitter/features/train/services/finish_pr_lines.dart';
 import 'package:icanbefitter/features/train/services/finish_summary.dart';
@@ -81,11 +82,22 @@ FinishSummary _summary({
       records: records,
     );
 
+Future<void> scrollListTo(WidgetTester tester, Finder target) async {
+  final list = tester.widget<ListView>(find.byType(ListView)).controller!;
+  for (var i = 0; i < 20 && target.evaluate().isEmpty; i++) {
+    list.jumpTo(list.position.maxScrollExtent);
+    await tester.pump();
+  }
+  await tester.ensureVisible(target);
+  await tester.pump();
+}
+
 Future<ScreenHarness> _finished(
   WidgetTester tester, {
   FinishSummary? summary,
   List<CalendarDayData>? week,
   String? fullName = 'Rahul Sharma',
+  DateTime? planDay,
 }) async {
   await ensureHive(tester);
   await tester.runAsync(() => HiveService.instance.userBox.put('profile', {
@@ -100,6 +112,13 @@ Future<ScreenHarness> _finished(
     ],
     // The live state holds two ticked sets: the boxes must not read it.
     seed: (base) => base.copyWith(
+      workoutDay: planDay == null
+          ? null
+          : WorkoutDayData(
+              dayNumber: 1,
+              name: 'Flip Day',
+              date: planDay,
+              exercises: base.exercises),
       isComplete: true,
       isSaved: true,
       checkedSets: const {'0-0': true, '0-1': true},
@@ -222,6 +241,52 @@ void main() {
     await tester.pump();
     expect(h.state.isComplete, isFalse);
     expect(h.state.finishSummary, isNotNull);
+    await unmountScreen(tester);
+  });
+
+  testWidgets('a missed day done today shares today, not the plan day',
+      (tester) async {
+    final planDay = DateTime(2031, 3, 3);
+    await ensureHive(tester);
+    await tester.runAsync(() async {
+      for (final (day, name) in [
+        ('2031-03-03', 'Old Plan Move'),
+        ('2031-03-05', 'Todays Move'),
+      ]) {
+        final key = 'exlog_${day}_x';
+        final box = HiveService.instance.workoutBox;
+        await box.put(key, {
+          'exercise_name': name,
+          'date': day,
+          'logging_type': 'weight_reps',
+          'sets': [
+            {'weight_kg': 40.0, 'reps': 5},
+          ],
+        });
+        await box.put('exercise_log_index_$day', [key]);
+      }
+    });
+    await _finished(tester, planDay: planDay);
+    await tester.ensureVisible(find.text('SHARE YOUR SESSION'));
+    await tester.tap(find.text('SHARE YOUR SESSION'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('TODAYS MOVE'), findsOneWidget);
+    expect(find.text('OLD PLAN MOVE'), findsNothing);
+    await unmountScreen(tester);
+  });
+
+  testWidgets('from review, the saved button returns to the finish screen',
+      (tester) async {
+    final h = await _finished(tester);
+    h.notifier.reopenWorkout();
+    await tester.pump();
+    final back = find.text('✓ SAVED · SEE SUMMARY');
+    await scrollListTo(tester, back);
+    await tester.tap(back);
+    await tester.pump();
+    expect(h.state.isComplete, isTrue);
+    expect(find.text('BACK TO HOME'), findsOneWidget);
     await unmountScreen(tester);
   });
 

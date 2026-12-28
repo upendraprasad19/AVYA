@@ -14,6 +14,7 @@ paths:
   - "services/exercise_pr_flags.dart"
   - "services/exercise_pr_series.dart"
   - "services/finish_pr_lines.dart"
+  - "services/finish_summary.dart"
   - "services/log_exercise_logic.dart"
   - "widgets/edit_workout_log_sheet.dart"
   - "widgets/exercise_sparkline.dart"

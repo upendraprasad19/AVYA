@@ -38,7 +38,7 @@ The body becomes scrollable (centred when short): `LayoutBuilder` > `SingleChild
   `detectedPRs`. REVIEW then FINISH does not save again, so it keeps the first summary. Named in
   `kNotStoredSessionFields`; `startWorkout` and `cancelWorkout` make fresh state without it.
 - The third box's rule moves to a pure `headlineStatOf(volumeKg, reps, seconds)` in
-  `lib/features/train/services/headline_stat.dart`, used by the receipt's `headlineStat` and by this
+  `lib/features/train/services/finish_summary.dart`, used by the receipt's `headlineStat` and by this
   screen.
 - The session day is matched to a strip cell by day key (`istDateStr`), never by `DateTime ==`.
 - `_buildCompleteScreen` watches `calendarWeekProvider` and `userProfileProvider` outside the
@@ -72,7 +72,6 @@ instead of the summary (the widget fixture makes the live sets differ from the s
 
 ## Records
 
-`logs-and-completion.md` / `prs-and-suggestions.md` rule rows and `docs/sot_registry.yaml`
-(`workout_completion_bookkeeping`, `exercise_personal_records`, `calendar` strip entry) updated for
-the new reader and the renamed button; re-anchor the registry's cites of every edited file through the diff hunks (`completion_sheet.dart`,
-`train_provider.dart`, the receipt card). Targeted runs include `finish_panel_screen_test.dart`.
+The `prs-and-suggestions.md` rule row, a finish-screen reader row in `docs/sot_registry.yaml`
+(`exercise_personal_records`), and the registry's line cites re-anchored through the diff hunks.
+Targeted runs include `finish_panel_screen_test.dart`.

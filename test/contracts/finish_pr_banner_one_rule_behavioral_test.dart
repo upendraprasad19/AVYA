@@ -143,6 +143,45 @@ void main() {
     expect(c.read(activeWorkoutProvider).finishSummary, same(first));
   });
 
+  test('first month 1b: the summary counts what was stored: a refused write '
+      'is left out and a carry\'s reps are not reps', () async {
+    final c = ProviderContainer(overrides: [
+      authUserIdTokenProvider.overrideWithValue('u'),
+      activeWorkoutProvider.overrideWith(() => _SeededNotifier(
+            ActiveWorkoutData(
+              exercises: [
+                ExerciseData(name: 'Bench Press', loggingType: 'weight_reps'),
+                ExerciseData(name: 'My Carry', loggingType: 'distance'),
+                // Refused by the write service (a km past its upper bound).
+                ExerciseData(name: 'My Sled', loggingType: 'distance'),
+              ],
+              checkedSets: const {'0-0': true, '1-0': true, '2-0': true},
+              setInputValues: const {
+                '0-0': SetInputValues(weight: 50, reps: 8),
+                '1-0': SetInputValues(weight: 20, reps: 40),
+                '2-0': SetInputValues(weight: 90, reps: 3, distanceKm: 1e9),
+              },
+            ),
+          )),
+    ]);
+    addTearDown(c.dispose);
+    await c.read(activeWorkoutProvider.notifier).completeWorkout();
+    final s = c.read(activeWorkoutProvider).finishSummary!;
+    expect(s.sets, 2);
+    final rows = WorkoutReadService.keyedExlogRows(
+            HiveService.instance.workoutBox)
+        .map((e) => e.value)
+        .toList();
+    expect(rows.length, 2, reason: 'the refused one has no row');
+    expect(
+        s.volumeKg,
+        rows.fold<double>(
+            0, (a, r) => a + (r['volume_kg'] as num).toDouble()));
+    expect(rows.any((r) => r['reps_completed'] == 40), isTrue,
+        reason: 'the carry row did keep its reps');
+    expect(s.reps, 8);
+  });
+
   group('a failed scan gives no banner and never a failed completion', () {
     for (final failOn in [1, 2]) {
       test('the scan throws on call $failOn', () async {
