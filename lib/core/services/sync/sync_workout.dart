@@ -1134,16 +1134,6 @@ extension SyncServiceWorkout on SyncService {
       final dedupe = SyncFlags.exlogRestoreDedupeEnabled;
       final Iterable<dynamic> toRestore =
           dedupe ? selectLiveSummaries(rows) : rows;
-      // Not one set for logs that have several, whether the read failed or came
-      // back empty: this part failed, and the next restore tries it again.
-      if (keepSets &&
-          setsByLogExercise.isEmpty &&
-          toRestore.any((r) {
-            final m = Map<String, dynamic>.from(r as Map);
-            return m['deleted_at'] == null && lacksItsSets(m, 0);
-          })) {
-        throw StateError('exercise logs came without any of their sets');
-      }
       var withoutSets = 0;
       final dayByLogId = dedupe
           ? ExlogWorkoutDays.forToday(WorkoutWriteService.istDateStr(DateTime.now()))
@@ -1180,16 +1170,6 @@ extension SyncServiceWorkout on SyncService {
         }
         final completedAt = map['completed_at'] as String? ?? '';
         final name = map['exercise_name'] as String? ?? '';
-        if (keepSets &&
-            lacksItsSets(
-                map,
-                setsByLogExercise['${map['workout_log_id'] as String? ?? ''}|'
-                            '${map['exercise_id'] as String? ?? name}']
-                        ?.length ??
-                    0)) {
-          withoutSets++;
-          continue;
-        }
         // APK Test #16.1 / Agent A — single SoT for exlog key. The
         // previous "Bug #1 fix" comment claimed parity with
         // WorkoutWriteService.exlogKey but still used `name.hashCode`
@@ -1332,6 +1312,10 @@ extension SyncServiceWorkout on SyncService {
           }
         }
         if (_hive.workoutBox.get(logId) == null) {
+          if (keepSets && lacksItsSets(map, setsForThisExercise?.length ?? 0)) {
+            withoutSets++;
+            continue;
+          }
           processed++;
           await _hive.workoutBox.put(logId, logMap);
           // D2e: the row now equals the cloud's, so record the push
@@ -1375,6 +1359,11 @@ extension SyncServiceWorkout on SyncService {
         restoredFingerprints,
         ownerChangedNow: () => ownerChangedSince(userId),
       );
+      // Not one set came, whether the read failed or was empty: the history is
+      // not back, and the parts that wait for it must not take it for whole.
+      if (withoutSets > 0 && setsByLogExercise.isEmpty) {
+        throw StateError('exercise logs came without any of their sets');
+      }
       } finally {
         if (processed > 0) exlogT.markDirty();
         exlogT.exit(exlogRestoreId);

@@ -67,6 +67,7 @@ void main() {
   tearDown(() async {
     ErrorTelemetry.debugOnRecordNonFatalForTests = null;
     ErrorTelemetry.debugOnLogEventForTests = null;
+    await HiveService.instance.configBox.delete('disable_exlog_keep_sets');
     await h.tearDown();
   });
 
@@ -95,7 +96,12 @@ void main() {
           for (final r in w.body is List ? w.body! as List : [w.body])
             if (r is Map) r['set_number'],
       ];
-  int setWrites() => h.server.writesTo('workout_log_sets').length;
+  // What was sent about one exercise.
+  List<Object?> sentOf(String name) => [
+        for (final t in ['workout_log_exercises', 'workout_log_sets'])
+          for (final w in h.server.writesTo(t))
+            if ('${w.body}'.contains(name)) w.body,
+      ];
 
   Map<String, dynamic> other([String name = 'Face Pull', int hour = 9]) => {
         ..._summary(sets: 1, reps: 5, kg: 40),
@@ -120,28 +126,30 @@ void main() {
     ('the read of the sets comes back empty',
         () => h.server.pagedTables['workout_log_sets'] = []),
   ]) {
-    test('$what: nothing is stored or sent, it counts as failed, and the next '
-        'restore brings the log whole', () async {
+    test('$what: the log is not stored or sent, it counts as failed, and the '
+        'next restore brings it whole', () async {
       cloud();
+      final logs = h.server.pagedTables['workout_log_exercises']!;
+      h.server.pagedTables['workout_log_exercises'] = [...logs, other()];
       arrange();
       await restore();
       expect(has(_lift), isFalse);
+      expect(has('Face Pull'), isTrue, reason: 'one set, so it is whole');
       expect(failed, contains('restore_exercise_logs'));
       await ExlogKeyMigrator.runIfNeeded();
       h.server.clear();
       await push();
-      expect(counts(), isEmpty);
-      expect(setWrites(), 0);
+      expect(sentOf(_lift), isEmpty);
 
       h.server.readReplies.remove('workout_log_sets');
       cloud();
+      h.server.clear();
       failed.clear();
       await restore();
       expect(failed, isEmpty);
       expect(reps(), [8, 6, 6]);
       await push();
-      expect(counts(), isEmpty);
-      expect(setWrites(), 0);
+      expect(sentOf(_lift), isEmpty);
     });
   }
 
@@ -152,6 +160,9 @@ void main() {
       if (op == 'exlog_left_without_sets') said.add('$message');
     };
     cloud(sets: [8, 6]); // the third did not come
+    await restore();
+    expect(said, ['logs=1'], reason: 'it is the only one');
+    said.clear();
     // One restored before it and one after.
     final logs = h.server.pagedTables['workout_log_exercises']!;
     h.server.pagedTables['workout_log_exercises'] = [
@@ -167,14 +178,8 @@ void main() {
     expect(said, ['logs=1']);
     await ExlogKeyMigrator.runIfNeeded();
     await push();
-    expect(
-      [
-        for (final w in h.server.writesTo('workout_log_exercises'))
-          if ('${w.body}'.contains(_lift)) w,
-      ],
-      isEmpty,
-      reason: 'the server would delete the set that did not come',
-    );
+    expect(sentOf(_lift), isEmpty,
+        reason: 'the server would delete the set that did not come');
     cloud();
     await restore();
     expect(reps(), [8, 6, 6]);
@@ -209,9 +214,15 @@ void main() {
     cloud();
     await restore();
     final before = Map<String, dynamic>.from(row());
-    cloud(sets: [8]);
-    await restore();
-    expect(row(), before);
+    final said = <String>[];
+    ErrorTelemetry.debugOnLogEventForTests = (op, {message}) => said.add(op);
+    for (final came in [<int>[8], <int>[]]) {
+      cloud(sets: came);
+      await restore();
+      expect(row(), before);
+      expect(failed, isEmpty, reason: 'nothing is missing on this device');
+      expect(said, isNot(contains('exlog_left_without_sets')));
+    }
   });
 
   test('switched off: one set made out of the totals, as before', () async {
@@ -229,6 +240,7 @@ void main() {
       failed.clear();
       await restore();
       expect(failed, isNot(contains('restore_exercise_logs')));
+      expect(has(_lift), isTrue);
       await ExlogKeyMigrator.runIfNeeded();
       expect(reps(), [20]);
       h.server.clear();

@@ -12,7 +12,7 @@ symptom: >-
 concept: restored_log_keeps_its_sets
 sot_registry_entry: restored_log_keeps_its_sets
 writers:
-  - { file: lib/core/services/exlog_key_migrator.dart, method: "ExlogKeyMigrator.runIfNeeded (made one set out of weight_kg + reps_completed of a row without sets, set_number 1, updated_at_ms now)", line: 125 }
+  - { file: lib/core/services/exlog_key_migrator.dart, method: "ExlogKeyMigrator.runIfNeeded (made one set out of weight_kg + reps_completed of a row without sets, set_number 1, updated_at_ms now)", line: 107 }
   - { file: lib/core/services/sync/sync_workout.dart, method: "_restoreExerciseLogs (writes the summary without sets when none came; local wins ever after)", line: 1082 }
   - { file: lib/core/services/sync/sync_workout.dart, method: "_buildExlogPushBundle (set_number = sets.length, else the row's own)", line: 331 }
 readers:
@@ -30,16 +30,16 @@ contract_test_path: test/contracts/restored_log_keeps_its_sets_writer_to_reader_
 ist_handling: []
 provider_invalidations: []
 telemetry_op_types:
-  success: []
-  failure: [restore_exercise_logs, exlog_left_without_sets]
+  success: [exlog_left_without_sets]
+  failure: [restore_exercise_logs]
 cross_account_guard: true  # the restore's own (ownerChangedSince, unchanged); nothing new reads another account
 forbidden_patterns_checked:
   - { pattern: "\\?\\? DateTime\\.now\\(\\)", absent: true }
   - { pattern: "Hive\\.box\\(", absent: true }
 proposed_fix: >-
-  A log is restored with all its sets or not at all. None of the sets came: the
-  part fails and is restored at the next start. Some logs lack sets
-  (lacksItsSets): those are left out and reported. Switch disable_exlog_keep_sets.
+  A log is restored with all its sets or not at all: one the device does not hold
+  and that lacks sets (lacksItsSets) is left out and reported. When not one set
+  row came the part also counts as failed. Switch disable_exlog_keep_sets.
 regression_test_planned:
   - test/contracts/restored_log_keeps_its_sets_writer_to_reader_test.dart
 related_bugs:
@@ -78,6 +78,6 @@ impact_analysis: >-
 Plan, measurements and what is not known: `docs/plans/lost-sets.md`.
 
 ## Mutation proof (CLAUDE.md 4.4 rule 21)
-15 breaks in a copy of the tree, each applied and run against the 8 tests: all red. The rule's two bounds (4), the failed part with its switch, its empty test, the deleted row and the rule (5), the log left out with its switch, its place in the loop and its count (5), the kill switch turned round (1). An earlier run of 17 left two green: throwing again after a failed read was needless (nothing came, and the next check says so), and a `break` in place of the `continue` (a log is restored before and after the one left out now).
+17 breaks in a copy of the tree, each applied and run against the 8 tests: all red. The rule's two bounds (4), the log left out with its switch, its count of sets, its place in the loop and behind the check for a log the device holds (6), the event (3), the failed part (3), the kill switch turned round (1). A first run left one green: the event when nothing else was restored; that case is tested now.
 
 Switched off, the same tests show the loss: `set_number` 1 is sent for a lift of 3 sets.
