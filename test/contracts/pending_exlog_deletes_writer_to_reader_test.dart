@@ -37,6 +37,9 @@ void main() {
   test('deleteLog writes an entry the readers can find, with the delete time',
       () async {
     await log();
+    // As a push does once it read the cloud's day (OI-393): a log never sent queues no delete.
+    await WorkoutWriteService.instance.addCloudSets(
+        WorkoutWriteService.exlogKey(day, 'Bench Press'), const []);
     final before = DateTime.now().millisecondsSinceEpoch;
     await WorkoutWriteService.instance.deleteLog(
         logKey: WorkoutWriteService.exlogKey(day, 'Bench Press'),
@@ -66,6 +69,9 @@ void main() {
   test('a re-log keeps a TIMED entry (the drain time filter spares the new '
       'version) and cancels a time-less one', () async {
     await log();
+    // As a push does once it read the cloud's day (OI-393): a log never sent queues no delete.
+    await WorkoutWriteService.instance.addCloudSets(
+        WorkoutWriteService.exlogKey(day, 'Bench Press'), const []);
     await WorkoutWriteService.instance.deleteLog(
         logKey: WorkoutWriteService.exlogKey(day, 'Bench Press'),
         source: WriteSource.activeWorkout);

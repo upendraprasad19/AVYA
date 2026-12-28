@@ -9681,6 +9681,46 @@ Report sparkline not reflecting a just-logged weight/meal/workout entry.
 
 - **Closed**: 2026-12-28, branch `reports-order` (`ed1410`, `docs/plans/reports-order.md`): from the reader's side. The provider listens to the three boxes it reads (`rebuildAfterWrites`) and is worked out anew after any write, so none of the call sites above has to know of it, nor a sheet, a sync or a restore.
 
+## OI-782 — Restore: a workout that comes without its single sets is turned into one set with the total reps, and the next push writes that over the real sets in the cloud
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-28, by reading the code and with read-only queries; reproduced in `test/contracts/restored_log_keeps_its_sets_writer_to_reader_test.dart` ("switched off")
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `lost-sets`
+
+A tester's Captain's Log said "from 70 kg x 20 to 50 kg x 18": totals shown as one set. 264 exercises of one account were collapsed on 2026-12-12. Cause, rule and tests: `docs/plans/lost-sets.md`, diagnosis `c7d18e`.
+
+- **Closed**: 2026-12-28, branch `lost-sets` (`c7d18e`, `docs/plans/lost-sets.md`): a log is restored with all its sets or not at all. The 264 collapsed logs are not repaired by this; that needs its own go (plan, section 4).
+
+## OI-783 — Diet plan: USE MY FOODS changes the plan but the user cannot see it (foods not marked, mixed vegetables find no match, lunch and dinner mains stay foreign)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-28, measured with the app's own generator (60 seeds) on a tester's log and targets
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `lost-sets`
+
+The tester accepted the card and saw hardly any change. Measured, share of foods they often eat, without and with the card: breakfast 47 and 92 percent, mid-morning snack 48 and 97, lunch 8 and 47, evening snack 38 and 79, dinner 9 and 5, the whole day 23 and 52. The main dish of lunch and dinner is one of theirs on 2 and 0 of 60 days.
+
+Three causes: (1) nothing on the screen says which foods are theirs; (2) "Mix Veg" and "Mixed vegetables" match no food of the plan's list although it has Mixed Sabzi and Mixed Veg Curry (`usual_foods.dart` `usualCatalogFoods`); (3) lunch and dinner take their protein from chicken, fish, egg dishes or paneer whatever the user eats (`diet_plan_slot_needs.dart`, the roles of `diet_plan_catalog.dart`). Whey is no food of the plan, only the evening shake.
+
+**Done when.** The plan marks the user's foods and says how many of its foods they are; mixed vegetables match; an egg eater gets their eggs as a main dish where the protein target allows it; measured again with the same method.
+
+- **Closed**: 2026-12-28, branch `my-foods` (`a7d31e`, `docs/plans/my-foods.md`): a star at each food of the plan that matches one the user often eats, a line that counts them, mixed vegetables match. The third point is not done, with the measurements as the reason: eggs as a main dish of lunch would make four eggs a day, and moving the day's egg dish there gains nothing over the day.
+
+## OI-784 — Web/second device: today's weight pulled from the cloud does not turn Home's Weight button green until a reload
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-28, reproduced with the real pull and provider in `test/contracts/home_weight_button_follows_the_pull_behavioral_test.dart`
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `weight-button-note`
+- **Surfaces**: `lib/core/services/sync_service.dart` (`_pullWeightLogs`, `_pullRecentCrossChannelLogsFor`), `lib/features/home/screens/home_screen.dart` (`invalidateOnRetry`), `lib/features/home/providers/home_provider.dart` (`TodayWeightLoggedNotifier`)
+- **What happens**: weight logged on the phone, then the web app is opened the same day: the weight trend shows today's figure while Home's Weight button is not green. It turns green later (seen 2026-12-28, founder; most likely after a reload). No data is lost.
+- **Why** (from code and logs, not reproduced in a browser): the launch pull writes `weight_<date>` into the health box and signals no provider, and Home's `invalidateOnRetry` refreshes `weightHistoryProvider` but not `todayWeightLoggedProvider`. `initTab` refreshes both, but before the cloud pull has run.
+- **Fix**: the button is re-read when the pull has written a weight (the pull signals it, or it joins Home's refresh list), with a test that reads the provider before and after a pull. Look at the other Home quick actions for the same gap. Related: OI-279 (pull on resume).
+- **Not part of this**: today's progress photo can reach a second device up to 6 hours late (`progressPhotoIndexMaxAge`, a chosen setting); tapping Weight on Home fetches it.
+- **Tier**: L (sync)
+- **Closed**: 2026-12-28, branch `second-device` (`c9e4d1`, `docs/plans/second-device.md`): the button listens to its own key in the box, whoever writes it. The other three buttons of Home are not touched by this pull.
+
 ## OI-430 — ai-proxy prediction card: 3 per day, never refunded, re-sent after a gateway error; decide cold-start recovery versus units lost (OI-414 census)
 
 - **Status**: CLOSED

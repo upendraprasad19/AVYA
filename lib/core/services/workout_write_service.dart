@@ -25,6 +25,7 @@ import 'sync_service.dart';
 import 'template_identity.dart';
 import 'workout_read_service.dart';
 import 'write_result.dart';
+import 'sync/exlog_restore_rules.dart' show kExlogCloudUnread;
 import 'sync/sched_unpushed_swaps.dart';
 
 /// The ONE writer for workout_logs / workout_log_exercises /
@@ -339,6 +340,12 @@ class WorkoutWriteService {
             existingMap?['source'] == WriteSource.aiCoach.code ||
             source == WriteSource.aiCoach)
           'coach_logged': true,
+        // OI-393: the cloud may hold a log of this day that this device never
+        // read; the push reads it first ([addCloudSets]).
+        if (existingMap == null
+            ? SyncFlags.exlogAddToCloudEnabled
+            : existingMap[kExlogCloudUnread] == true)
+          kExlogCloudUnread: true,
         'updated_at_ms': DateTime.now().millisecondsSinceEpoch,
       };
 
@@ -392,6 +399,55 @@ class WorkoutWriteService {
     } finally {
       _releaseLock(lockKey, c);
     }
+  }
+
+  /// Sets of another device came into logs of this one: the screens read again.
+  /// Set by the app's root.
+  static void Function()? onCloudSetsAdded;
+
+  /// Logs that [moveExerciseLogs] has copied to their new day and not yet taken
+  /// off the old one: no sets come into the old copy, they would go with it.
+  final Set<String> _movingLogs = <String>{};
+
+  /// OI-393: the push read what the cloud holds for the log [key], which this
+  /// device made without knowing it. Puts [cloudSets] before the log's own sets
+  /// and takes the mark off, in one write. Returns whether sets came in. A log
+  /// without the mark (another pass was faster, a restore, a delete) and one that
+  /// is being moved are left alone. Not a user's write, so `updated_at_ms` stays.
+  ///
+  /// No lock: nothing is awaited between the read and the put, and a put shows
+  /// at once. Keep it so; the caller's check of the account relies on it too.
+  Future<bool> addCloudSets(
+      String key, List<Map<String, dynamic>> cloudSets) async {
+    final box = HiveService.instance.workoutBox;
+    final raw = box.get(key);
+    if (raw is! Map ||
+        raw[kExlogCloudUnread] != true ||
+        _movingLogs.contains(key)) {
+      return false;
+    }
+    final row = Map<String, dynamic>.from(raw)..remove(kExlogCloudUnread);
+    if (cloudSets.isNotEmpty) {
+      final sets = [
+        for (final s in [...cloudSets, ..._perSetMaps(row)])
+          ExerciseSet.fromMap(s),
+      ];
+      row
+        // The push prefers `sets_detail`; `sets` now holds everything.
+        ..remove('sets_detail')
+        ..remove('sets_completed')
+        ..['sets'] = [for (final s in sets) s.toMap()]
+        ..['set_number'] = sets.length
+        ..['reps_completed'] = sets.fold<int>(0, (a, s) => a + s.reps)
+        ..['weight_kg'] = sets.fold<double>(
+            0, (a, s) => s.weightKg > a ? s.weightKg : a)
+        ..['volume_kg'] = volumeOfSetMaps(sets.map((s) => s.toMap()));
+      final km =
+          roundKm(sets.fold<double>(0, (a, s) => a + (s.distanceKm ?? 0)));
+      if (km > 0) row['distance_km'] = km;
+    }
+    await box.put(key, row);
+    return cloudSets.isNotEmpty;
   }
 
   /// The name an exercise-log row stores for [exerciseName] (OI-538 4e-i-b2b,
@@ -1352,6 +1408,7 @@ class WorkoutWriteService {
   }) async {
     if (fromDate == toDate) return; // nothing to move (dispatcher also guards)
     final c = await _acquireLock('exlog_move_$fromDate');
+    final moving = <String>{};
     try {
       final box = HiveService.instance.workoutBox;
       final keys = box.keys
@@ -1370,6 +1427,8 @@ class WorkoutWriteService {
         final name = row['exercise_name']?.toString();
         if (name == null || name.isEmpty) continue;
         final newKey = exlogKey(toDateTime, name);
+        _movingLogs.add(oldKey);
+        moving.add(oldKey);
         final existing = box.get(newKey);
         if (existing is Map) {
           // Collision merge — see the doc comment above.
@@ -1493,6 +1552,8 @@ class WorkoutWriteService {
           if (row['workout_log_id'] != null) {
             row['workout_log_id'] = wlogKey(toDateTime);
           }
+          // OI-393: what the cloud holds for the new day is not known here.
+          if (SyncFlags.exlogAddToCloudEnabled) row[kExlogCloudUnread] = true;
           // U3: a move is a write. The row's own timestamps (a restored
           // row's `created_at`) are older than the move, so stamp it; the
           // exlog push sends max(resolved, updated_at_ms) as `completed_at`.
@@ -1509,11 +1570,14 @@ class WorkoutWriteService {
         // newer); a time-less one is cancelled. A queue failure must not stop
         // the move of the remaining rows.
         try {
-          await PendingExlogDeletes.add(
-            workoutLogId: SyncService.workoutLogIdForDate(fromDate),
-            exerciseId: name,
-            setNumber: resolveSummarySetCount(row),
-          );
+          // OI-393: never pushed from the old day, so nothing to delete there.
+          if (raw[kExlogCloudUnread] != true) {
+            await PendingExlogDeletes.add(
+              workoutLogId: SyncService.workoutLogIdForDate(fromDate),
+              exerciseId: name,
+              setNumber: resolveSummarySetCount(row),
+            );
+          }
           await PendingExlogDeletes.cancelFor(
             workoutLogId: SyncService.workoutLogIdForDate(toDate),
             exerciseName: name,
@@ -1528,6 +1592,7 @@ class WorkoutWriteService {
         await _removeFromExlogIndex(box, fromDate, oldKey);
       }
     } finally {
+      _movingLogs.removeAll(moving); // another move may be under way
       _releaseLock('exlog_move_$fromDate', c);
     }
   }
@@ -1590,6 +1655,11 @@ class WorkoutWriteService {
     required Map<String, dynamic> updates,
     required WriteSource source,
     WidgetRef? ref,
+
+    /// How many sets the log had when the caller read it. Another number now
+    /// (sets of another device came in, OI-393; a log from the chat) refuses the
+    /// edit: its list would delete them.
+    int? setsWhenRead,
   }) async {
     final box = HiveService.instance.workoutBox;
     final existing = box.get(logKey);
@@ -1607,6 +1677,14 @@ class WorkoutWriteService {
     final lockKey = '$dateStr::${exerciseNameKey(exerciseName)}';
     final c = await _acquireLock(lockKey);
     try {
+      // Read again under the lock: sets may have come in while it was awaited.
+      final now = box.get(logKey);
+      if (now is! Map) return WriteResult.fail('logKey not found: $logKey');
+      final m = now.cast<String, dynamic>();
+      if (setsWhenRead != null &&
+          WorkoutReadService.aggregateSetCount(m) != setsWhenRead) {
+        return WriteResult.invalid('sets_changed', 'sets changed since read');
+      }
       // APK Test #12.1 — legacy field-name normalization for callers
       // that still write the pre-Test-#6 names. EditWorkoutLogSheet
       // writes `sets_completed` + `sets_detail` (legacy names); the
@@ -1728,7 +1806,8 @@ class WorkoutWriteService {
         }
       }
 
-      return WriteResult.ok(logKey);
+      return WriteResult.ok(logKey,
+          setCount: WorkoutReadService.aggregateSetCount(updated));
     } catch (e, st) {
       // audit-2026-05-11 H-42 — telemetry pair.
       debugPrint('[WorkoutWriteService.editLog] $e\n$st');
@@ -1778,11 +1857,16 @@ class WorkoutWriteService {
       // `uniq_wle_user_wlog_ex_set`. Local Hive delete alone never reached
       // the cloud row — restore then resurrected it (writer:
       // deleteLog/reader: SyncService._restoreExerciseLogs).
-      await PendingExlogDeletes.add(
-        workoutLogId: SyncService.workoutLogIdForDate(dateStr),
-        exerciseId: exerciseName, // stable identity, mirrors sync_workout.dart:224
-        setNumber: resolveSummarySetCount(m),
-      );
+      // OI-393: a log still marked was never pushed. What the cloud holds for the
+      // day is another device's, which this delete is not about.
+      final stands = box.get(logKey);
+      if (stands is! Map || stands[kExlogCloudUnread] != true) {
+        await PendingExlogDeletes.add(
+          workoutLogId: SyncService.workoutLogIdForDate(dateStr),
+          exerciseId: exerciseName, // stable identity, mirrors sync_workout.dart:224
+          setNumber: resolveSummarySetCount(m),
+        );
+      }
 
       await box.delete(logKey);
 

@@ -5485,7 +5485,9 @@ To plan (full diagnose template, recurrence class): keep `durationSec` for `card
 - **Blocked on**: founder-sequenced follow-on (D10, 2026-10-22); planned on its own branch after OI-389 Batch 1a
 - **Verified**: never
 - **Identified**: 2026-10-22 · filed via mint_oi.sh from branch `cardio-duration-distance`
-- **Notes**: Split out of OI-389 Batch 1a under §4.12.1 (plan rev 6). Today `logExercise` rebuilds the entry from the merged sets, so a restore-shaped row's top-level aggregates reset; the move merge's mixed shape (restore-shaped side with km beside a per-set side with km) loses the restore-shaped side's km; restored per-set entries get `logged_at_ms = now` on first rewrite. 0 live restore-shaped rows (2026-10-22).
+- **Notes**: Split out of OI-389 Batch 1a under §4.12.1 (plan rev 6). Today `logExercise` rebuilds the entry from the merged sets, so a restore-shaped row's top-level aggregates reset; the move merge's mixed shape (restore-shaped side with km beside a per-set side with km) loses the restore-shaped side's km; restored per-set entries get `logged_at_ms = now` on first rewrite. 0 live restore-shaped rows (2026-10-22; 264 were made on 2026-12-12, OI-782).
+- **Update 2026-12-28** (`c7d18e`, OI-782): the restore no longer stores a row of several sets without them, so a new restore-shaped row has one set at most. What is left weighs more than a reset of totals: since migration 155 the server deletes the sets above the pushed `set_number`. A device that does not hold today's log of an exercise yet (failed restore, or another device wrote it a moment ago) and logs one more set of it sends 1, and the sets in the cloud are gone. A fix has to read the cloud's row before the first push of such a log, or to add sets on the server.
+- **Update 2026-12-28, branch `second-device`** (`f3b8a2`, `docs/plans/second-device.md`): that loss is closed. A log this device made is not pushed before the cloud's log of the day was read and its sets were added. Open: the resets of the note above, and a device that HOLDS the log while another one adds a set to it (last write wins; OI-279).
 
 ## OI-394 — Exlog type heal is dead on disk rows: fix the cast in _healMismatchedExerciseLogs behind kill switch disable_exlog_type_heal, with aggregate recompute, sets_detail, updated_at_ms
 
@@ -7785,3 +7787,14 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **In the code since `coach-own-weight`** (`b3c95e`, `docs/plans/coach-own-weight.md`). Live since 2026-12-28, 11:14 IST (`ai-proxy` v167, main 859e20951), checked with two messages from one account, deleted afterwards. The message above: the card for the shoulder, a `log_weight` tag of 75, no question. "deadlifted 140 today, one set": no body weight; a card for the lift with one repetition, which the user confirms.
 - **Second half, open**: the stored call of that message names the exercise `log_weight`. After "my weight is 75 kg" and "mera weight aaj 75 kg" a call is stopped only when its exercise has no name but a body weight's, and "log" is not among those words, so for these two the coach asks back as before. **Fix**: "log" joins the words in `isOwnWeightAsSet`; tests with the exercise `log_weight` for both sentences.
 - **Tier**: L (Edge Function)
+
+## OI-785 — One tester's 264 collapsed workout logs still show one set each; the repair is ready and waits for the Android build with the fix
+
+- **Status**: OPEN
+- **Blocked on**: the Android build that holds the fix of OI-782 on the tester's phone, then the founder's own go for the change of live data
+- **Verified**: 2026-12-28, read only: 264 live rows, each with exactly one tombstone of the same type, reps and top weight, 763 sets in all
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `lost-sets-repair`
+
+The fix of OI-782 stops the loss; it does not bring back what was lost. Plan with the order of the steps, the scripts and their rehearsal: `docs/plans/lost-sets-repair.md`. A phone without the fix can lose the sets again at its next sign-in, so the repair does not run before.
+
+**Done when.** The repair has run, the tester has signed in again and sees three sets at a lift of 26 November, and a read the next day still finds the 264 logs with their sets.

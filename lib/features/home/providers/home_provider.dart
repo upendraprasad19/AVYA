@@ -984,6 +984,12 @@ class TodayWeightLoggedNotifier extends Notifier<bool> {
     // false here and the "log weight" pill on Home would not flip to its
     // done state until ~05:30 IST. Pinned by test/contracts/today_weight_logged_ist_test.dart.
     final todayStr = istDateStr(DateTime.now());
+    // OI-784: whoever writes today's weight (a sheet, the coach, the launch pull
+    // of what another device logged), the button follows.
+    final written = healthBox
+        .watch(key: 'weight_$todayStr')
+        .listen((_) => ref.invalidateSelf());
+    ref.onDispose(written.cancel);
     return healthBox.get('weight_$todayStr') != null;
   }
 

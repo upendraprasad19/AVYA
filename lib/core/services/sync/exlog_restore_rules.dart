@@ -127,6 +127,54 @@ List<Map<String, dynamic>> rankedSetRows(
   return sorted.sublist(0, count);
 }
 
+/// OI-782: a [cloud] summary that says it has several sets, of which fewer came
+/// ([setsCame]). Its reps are the total of all sets, so stored without them it
+/// reads as one set, and the first push from it makes the server delete the rest
+/// (migration 155). It is not restored until its sets come.
+bool lacksItsSets(Map<String, dynamic> cloud, int setsCame) =>
+    _count(cloud) > 1 && setsCame < _count(cloud);
+
+/// The mark on a log this device made without having read the cloud's log of the
+/// same day and exercise (OI-393). Hive only, never pushed.
+const String kExlogCloudUnread = 'cloud_unread';
+
+/// OI-393: the sets the live [cloud] summary stands for, for a log of this device
+/// that does not hold them. Empty: the cloud has none. Null: another device is
+/// still sending them (it sends the summary first), so ask again; a summary
+/// older than a day waits for nobody, and what is there counts.
+List<Map<String, dynamic>>? cloudSetsToAdd(
+    Map<String, dynamic>? cloud, List<Map<String, dynamic>> setRows,
+    {required DateTime now}) {
+  if (cloud == null) return const [];
+  final writtenMs = _instant(cloud['completed_at']) ~/ 1000;
+  if (lacksItsSets(cloud, setRows.length) &&
+      (now.millisecondsSinceEpoch - writtenMs).abs() <
+          Duration.millisecondsPerDay) {
+    return null;
+  }
+  // A summary of one set needs no set row: it is that set, if it says anything.
+  final says = ['weight_kg', 'reps', 'duration_seconds', 'distance_km']
+      .any((k) => ((cloud[k] as num?) ?? 0) > 0);
+  final rows = setRows.isEmpty && _count(cloud) <= 1 && says
+      ? [
+          {...cloud, 'duration_secs': cloud['duration_seconds']}
+        ]
+      : rankedSetRows(setRows, _count(cloud));
+  return [
+    for (final r in rows)
+      {
+        'weight_kg': r['weight_kg'],
+        'reps': r['reps'],
+        if (((r['duration_secs'] as num?) ?? 0) > 0)
+          'duration_sec': r['duration_secs'],
+        if (r['distance_km'] != null) 'distance_km': r['distance_km'],
+        // Well before the write, or `logExercise` takes an equal set logged here
+        // within the minute for a double tap.
+        'logged_at_ms': writtenMs - 2 * Duration.millisecondsPerMinute,
+      }
+  ];
+}
+
 /// L1a-3 (B-pass B F3): true only when the push bundle built from a RESTORED
 /// log would put exactly the cloud's content back, so recording its
 /// fingerprint can never hide a cloud row that differs (gapped per-set

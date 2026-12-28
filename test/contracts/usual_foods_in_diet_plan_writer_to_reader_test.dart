@@ -8,6 +8,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -32,7 +33,9 @@ import 'package:icanbefitter/features/nutrition/services/curated_diet_plan_gener
 import 'package:icanbefitter/features/nutrition/services/diet_plan_address.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_flags.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_plan_generator.dart';
+import 'package:icanbefitter/features/nutrition/providers/usual_plan_foods_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/usual_foods_for_plan.dart';
+import 'package:icanbefitter/features/nutrition/widgets/diet_plan_food_row.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposals_provider.dart';
@@ -418,6 +421,98 @@ void main() {
       expect(now(), isEmpty);
     });
 
+    test('the stars of a Low carb plan come from the Low carb foods, and a '
+        'second look reads the log again', () async {
+      await setProfile({'diet_strategy': 'low_carb'});
+      await eatFor(7, [...staples, 'Paneer']);
+      onDay(7);
+      await answer(ProposalDecisionKind.accepted);
+      Set<String> stars() {
+        final sub = c.listen(usualPlanFoodsProvider, (_, _) {});
+        addTearDown(sub.close);
+        final got = sub.read();
+        sub.close();
+        return got;
+      }
+
+      final request = c.read(dietPlanRequestProvider).request;
+      expect(request.strategy, DietStrategy.lowCarb);
+      final first = stars();
+      expect(first, usualFoodsFor(FoodType.nonVeg, request).ids);
+      expect(first, isNot(usualFoodsFor(FoodType.nonVeg, _balanced).ids));
+      await pumpEventQueue();
+      await eatFor(7, ['Egg']);
+      expect(stars().length, greaterThan(first.length));
+    });
+
+    testWidgets('a food without alternatives has no swap button',
+        (tester) async {
+      for (final onSwap in [null, () {}]) {
+        await tester.pumpWidget(MaterialApp(
+          home: Material(
+            child: DietPlanFoodRow(
+              name: 'Whey',
+              detail: '1 scoop',
+              calories: 120,
+              usual: true,
+              onSwap: onSwap,
+            ),
+          ),
+        ));
+        expect(find.byIcon(Icons.swap_horiz),
+            onSwap == null ? findsNothing : findsOneWidget);
+        expect(find.byIcon(Icons.star), findsOneWidget);
+      }
+    });
+
+    testWidgets('a long name gives way to the star, at large text too',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Material(
+            child: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 320,
+                child: DietPlanFoodRow(
+                  name: 'Low Fat Paneer Bhurji with Capsicum and Onion',
+                  detail: '150 g',
+                  calories: 320,
+                  usual: true,
+                  onSwap: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      ));
+      expect(tester.takeException(), isNull);
+      final name = find.textContaining('Low Fat Paneer');
+      expect(tester.getSize(name).height, lessThan(60), reason: 'one line');
+      expect(tester.renderObject<RenderParagraph>(find.descendant(
+              of: name, matching: find.byType(RichText))).didExceedMaxLines,
+          isTrue);
+      expect(find.byIcon(Icons.star), findsOneWidget);
+    });
+
+    testWidgets('the star stands right after a short name', (tester) async {
+      await tester.pumpWidget(const MaterialApp(
+        home: Material(
+          child: DietPlanFoodRow(
+            name: 'Curd',
+            detail: '100 g',
+            calories: 60,
+            usual: true,
+            onSwap: null,
+          ),
+        ),
+      ));
+      final star = tester.getTopLeft(find.byIcon(Icons.star)).dx;
+      expect(star - tester.getTopRight(find.text('Curd')).dx, 4);
+      expect(star, lessThan(100), reason: 'not at the far end of the row');
+    });
+
     // ── The tap, the screen and the way back ──
 
     List<String> planned({required bool usual, int seed = 11}) => [
@@ -574,7 +669,35 @@ void main() {
       expect(usual, isNot(planned(usual: false)));
       expectPlan(usual);
       expect(find.text(ProposalCopy.n4Done), findsOneWidget);
-      expect(find.text('New plans use foods you eat often.'), findsOneWidget);
+      // Each of the user's own foods has its star, and the line counts them.
+      final own = usualFoodsFor(FoodType.nonVeg, _balanced).ids;
+      final rows = tester.widgetList<DietPlanFoodRow>(
+        find.byType(DietPlanFoodRow),
+      );
+      expect([for (final r in rows) r.name], usual);
+      final starred = [
+        for (final r in rows)
+          if (r.usual) r.name,
+      ];
+      expect(starred, [
+        for (final n in usual)
+          if (own.any((id) => foods[id]!['name'] == n)) n,
+      ]);
+      expect(starred.length, greaterThan(2));
+      expect(starred.length, lessThan(usual.length));
+      expect(
+        find.bySemanticsLabel(RegExp('Matches a food you eat often')),
+        findsNWidgets(starred.length),
+      );
+      expect(
+        tester.widget<Text>(line).data,
+        'New plans use foods you eat often: ${starred.length} of the '
+        '${usual.length} in this one, marked with a star.',
+      );
+      expect(
+        find.bySemanticsLabel('TURN OFF: New plans use foods you eat often.'),
+        findsOneWidget,
+      );
       expect(
         jsonEncode(UserRepository.instance.getSavedDietPlan()),
         contains('My Old Khichdi'),
@@ -630,6 +753,7 @@ void main() {
       expect(log().last.kind, ProposalDecisionKind.notNow);
       expect(c.read(stoppedProposalsProvider), isEmpty);
       expectPlan(before); // the plan on screen is not swapped
+      expect(find.byIcon(Icons.star), findsNothing);
       await tester.tap(find.byIcon(Icons.refresh));
       await settle(tester);
       expectPlan(planned(usual: false, seed: 11 + 7919));
@@ -665,7 +789,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(line).data,
-        'New plans use foods you eat often.',
+        ProposalCopy.usualFoodsHere(1, 1),
+        reason: 'the saved plan is one bowl of rice, and they often eat rice',
       );
       await tester.runAsync(() async {
         await HiveService.instance.nutritionBox.clear();
@@ -686,8 +811,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(line).data,
-        'New plans use foods you eat often.',
+        ProposalCopy.usualFoodsHere(1, 1),
       );
+      // A plan without any of them speaks of new plans.
+      await tester.runAsync(() async {
+        await HiveService.instance.nutritionBox.clear();
+        await eatFor(7, ['Curd', 'Toor Dal (cooked)']);
+      });
+      tick.value++;
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(line).data, ProposalCopy.usualFoodsLine);
+      expect(find.byIcon(Icons.star), findsNothing);
       await settle(tester);
     });
   });
@@ -706,9 +840,9 @@ void main() {
       '$services/usual_foods_for_plan.dart',
     ]);
     expect(naming('usualFoodsForPlan('), [
+      'lib/features/nutrition/providers/usual_plan_foods_provider.dart',
       'lib/features/nutrition/screens/diet_plan_screen.dart',
       '$services/usual_foods_for_plan.dart',
-      'lib/features/nutrition/widgets/usual_foods_line.dart',
     ]);
     // The app opens the screen through its address only.
     expect(naming('DietPlanScreen('), [
@@ -734,6 +868,11 @@ void main() {
     for (final bad in [null, '', 'x', '1.5']) {
       expect(opensNewDietPlan(bad, now), isFalse, reason: '$bad');
     }
+  });
+
+  test('the words for the foods with a star', () {
+    expect(ProposalCopy.usualFoodsHere(8, 13),
+        'New plans use foods you eat often: 8 of the 13 in this one, marked with a star.');
   });
 
   test('the words for one, two and three foods', () {

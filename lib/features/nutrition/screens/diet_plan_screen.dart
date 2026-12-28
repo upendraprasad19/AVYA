@@ -26,6 +26,7 @@ import '../providers/nutrition_provider.dart';
 import '../providers/diet_plan_provider.dart';
 import '../providers/diet_serving_view_provider.dart';
 import '../providers/diet_supplements_active_provider.dart';
+import '../providers/usual_plan_foods_provider.dart';
 import '../services/curated_diet_plan_generator.dart';
 import '../services/diet_plan_flags.dart';
 import '../services/diet_plan_food_search.dart';
@@ -41,6 +42,7 @@ import '../services/diet_strategy_flags.dart';
 import '../services/diet_supplements_flags.dart';
 import '../services/diet_plan_strategy_state.dart';
 import '../services/usual_foods_for_plan.dart';
+import '../widgets/diet_plan_food_row.dart';
 import '../widgets/diet_plan_macro_cards.dart';
 import '../widgets/diet_plan_food_search_sheet.dart';
 import '../widgets/diet_plan_swap_sheet.dart';
@@ -597,6 +599,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
     final targets = ref.watch(macroTargetsProvider);
     _healSupplementsState();
     ref.watch(dietServingViewProvider); // rows below read it (OI-517)
+    ref.watch(usualPlanFoodsProvider); // and this one (OI-783)
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -682,7 +685,10 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
                     const SizedBox(height: 8),
                     banner,
                   ],
-                  const UsualFoodsLine(),
+                  UsualFoodsLine(foodIds: [
+                    for (final meal in _mealPlans)
+                      for (final item in meal.items) item.foodId,
+                  ]),
                   const ProteinMealLine(),
                   const SizedBox(height: 12),
                   ..._mealPlans.asMap().entries.map((entry) {
@@ -737,55 +743,17 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
           else
             ...meal.items.asMap().entries.map((entry) {
               final item = entry.value;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item.name,
-                            style: AppTypography.body.copyWith(fontSize: 13, fontWeight: FontWeight.w400, color: AppColors.textPrimary),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          Text(
-                            '${servingLabelFor(item.foodId, item.servingDesc, item.servingG, ref.read(dietServingViewProvider))} \u00B7 P${item.protein}g C${item.carbs}g F${item.fat}g',
-                            style: AppTypography.monoXs.copyWith(color: AppColors.textDim),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Text(
-                      '${item.calories} kcal',
-                      style: AppTypography.bodySm.copyWith(fontSize: 11, fontWeight: FontWeight.w700, color: AppColors.warn),
-                    ),
-                    // Unit 4a: the protein shake has no alternatives (it is
-                    // not a catalog food), so it has no swap icon.
-                    if (!isSupplementShake(item.foodId)) ...[
-                      const SizedBox(width: 6),
-                      GestureDetector(
-                        onTap: () => _swapItem(mealIndex, entry.key),
-                        child: Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            color: AppColors.input,
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: AppColors.border),
-                          ),
-                          child: const Icon(
-                            Icons.swap_horiz,
-                            size: 12,
-                            color: AppColors.accent,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+              return DietPlanFoodRow(
+                name: item.name,
+                detail:
+                    '${servingLabelFor(item.foodId, item.servingDesc, item.servingG, ref.read(dietServingViewProvider))} \u00B7 P${item.protein}g C${item.carbs}g F${item.fat}g',
+                calories: item.calories,
+                usual: ref.read(usualPlanFoodsProvider).contains(item.foodId),
+                // Unit 4a: the protein shake has no alternatives (it is not a
+                // catalog food), so it has no swap icon.
+                onSwap: isSupplementShake(item.foodId)
+                    ? null
+                    : () => _swapItem(mealIndex, entry.key),
               );
             }),
         ],

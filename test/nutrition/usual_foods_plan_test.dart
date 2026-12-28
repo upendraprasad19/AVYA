@@ -162,7 +162,7 @@ const Map<String, _User> _users = {
 
 /// The required places the foods fill: Balanced (of 11), Low carb (8), Keto (7).
 const Map<String, (int, int, int)> _places = {
-  'heavy logger': (8, 7, 6),
+  'heavy logger': (10, 8, 6),
   'its top 8': (5, 4, 3),
   'south veg': (7, 4, 1),
   'three staples': (5, 3, 0),
@@ -341,7 +341,7 @@ void main() {
         for (final s in _strategies)
           sig(generator.generate(inputs(u, s, usual: idsOf(u.foods)))).join(),
     ];
-    expect(sha1.convert(utf8.encode(all.join('|'))).toString(), '4de1b79d51a18821bcbba29ec4c664b2769fe0d6');
+    expect(sha1.convert(utf8.encode(all.join('|'))).toString(), '58e03eb0daa0e661ebef59f9198887a59c7abd1e');
   });
 
   test('from four places on: more usual foods, the targets as today, the caps '
