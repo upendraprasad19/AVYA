@@ -399,7 +399,7 @@ class _HeroCta extends StatelessWidget {
       // the pill is plain and the VIEW CARD part is not drawn.
       // Best-lift text sits on its own line below -- never inline.
       final bestLiftLine = bestLift ??
-          (totalVolumeKg != null
+          ((totalVolumeKg ?? 0) > 0
               ? '${totalVolumeKg!.toStringAsFixed(0)} kg vol'
               : null);
 

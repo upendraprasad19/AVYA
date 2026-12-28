@@ -113,9 +113,9 @@ class PrFlag {
   final ExercisePrRowValue? earlierBest;
 
   /// A PR that raised an earlier record: flagged, with an earlier best, and
-  /// strictly above it (the badge count and the FINISH banner). A first-ever
-  /// log, or a dated row that only ties the undated best, is a PR and not
-  /// beaten.
+  /// strictly above it (the badge count, the FINISH banner and the share
+  /// card's PR lines). A first-ever log, or a dated row that only ties the
+  /// undated best, is a PR and not beaten.
   bool get beaten {
     final v = value;
     final e = earlierBest;

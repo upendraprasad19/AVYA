@@ -6498,7 +6498,7 @@ concepts:
         method: WorkoutReceiptData.fromExerciseLogs (PR lines from prFlags)
         semantic: derived
         fields_read: [exercise_name]
-        notes: Receipt PR lines come from the device PR rule (devicePrFlagsProvider), never the stored flag (4e-i-b3-ii-a).
+        notes: Receipt PR lines come from the device PR rule (devicePrFlagsProvider), never the stored flag (4e-i-b3-ii-a); only `beaten` rows are listed, never a first-ever log (founder 2026-12-28).
       - file: lib/features/home/widgets/day_detail_sheet.dart
         line_range: 460-478
         method: _hasExerciseLogsForDate (probe)
@@ -6569,7 +6569,8 @@ concepts:
       v5, v5.1; founder ruling (c): one rule for coach, pushes and app). Every device UI reader of a row's PR state
       reads the app's ONE PR rule (prFlagDetailsOf, the same walk as prFlagsOf, which the push sends since b1) through
       devicePrFlagsProvider: the receipt's PR lines (Home's Today row watches it, the day sheet takes a getter called
-      at each tap, the completion sheet reads it at the tap), the Train rows (done day, logged rest day, today's LOGGED
+      at each tap, the completion sheet reads it at the tap; the receipt lists only PrFlag.beaten rows, founder
+      2026-12-28), the Train rows (done day, logged rest day, today's LOGGED
       SO FAR) and the preview sheet. DevicePrFlags.isPrOf: a key the provider has seen, written before its build
       (updated_at_ms < builtAtMs, the writers' clock), reads the rule; any other row reads "not a PR" until the next
       rebuild (4e-i-b3-ii-a, diagnose b3a2f7: the stored is_pr is never read; ban exlog_is_pr_read_ban_test.dart). The provider watches allExercisePRsProvider, so every PR-list invalidation rebuilds it;
