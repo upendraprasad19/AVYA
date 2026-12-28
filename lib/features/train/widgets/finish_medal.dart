@@ -38,6 +38,9 @@ class _FinishMedalState extends State<FinishMedal>
     duration: const Duration(milliseconds: 600),
   );
 
+  late final CurvedAnimation _curve =
+      CurvedAnimation(parent: _land, curve: Curves.easeOutBack);
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -57,20 +60,20 @@ class _FinishMedalState extends State<FinishMedal>
 
   @override
   void dispose() {
+    _curve.dispose();
     _land.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final curve = CurvedAnimation(parent: _land, curve: Curves.easeOutBack);
     return Semantics(
       label: '${widget.engraving} medal',
       image: true,
       child: FadeTransition(
         opacity: _land,
         child: ScaleTransition(
-          scale: Tween<double>(begin: 1.35, end: 1).animate(curve),
+          scale: Tween<double>(begin: 1.35, end: 1).animate(_curve),
           child: CustomPaint(
             size: const Size.square(FinishMedal.size),
             painter: _MedalPainter(widget.engraving),

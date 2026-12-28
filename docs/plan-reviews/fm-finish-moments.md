@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/e70e094c7-review.md
 ---
 
 # Plan review: first month 1c, finish screen earned moments

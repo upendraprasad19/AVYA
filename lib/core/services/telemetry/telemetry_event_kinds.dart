@@ -161,6 +161,7 @@ const Set<String> kErrorEvents = {
   'edge_function_retry_cap_reached',
   'edit_macros_owner_changed',
   'edit_meal_missing_id',
+  'finish_four_weeks_failed',
   'finish_pr_scan_failed',
   'food_ai_call_failed',
   'food_log_unknown_name',

@@ -1,8 +1,9 @@
 part of 'screen.dart';
 
 // ── Workout Completion Screen ────────────────────────────────────
-// Shown when data.isComplete == true. One headline (records, else the day),
-// what this FINISH saved, share, and the way out. Scrolls when tall.
+// Shown when data.isComplete == true. One headline (first workout, else four
+// weeks done, else records, else the day), what this FINISH saved, the rank
+// row, share, and the way out. Scrolls when tall.
 
 Widget _buildCompleteScreen(
   BuildContext context,

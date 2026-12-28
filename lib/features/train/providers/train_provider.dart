@@ -3396,6 +3396,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     final completedNow = mark.success &&
         mark.newlyCompleted &&
         HiveUserSession.currentOwnerFullId == owner;
+    final firstEver = completedNow && !hadFirstRep && _isFirstWorkoutEver();
     state = state.copyWith(
       isComplete: true,
       isSaved: true,
@@ -3408,8 +3409,10 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         reps: savedReps,
         seconds: savedSeconds,
         records: prRecords,
-        firstWorkout: completedNow && !hadFirstRep && _isFirstWorkoutEver(),
-        fourWeeks: completedNow ? _takeFourWeeks(workoutDate) : null,
+        firstWorkout: firstEver,
+        // The medal wins the headline: the four weeks are not spent unseen.
+        fourWeeks:
+            completedNow && !firstEver ? _takeFourWeeks(workoutDate) : null,
       ),
     );
 

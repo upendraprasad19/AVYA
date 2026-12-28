@@ -7,7 +7,7 @@ import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 
-/// userBox: the "Four weeks done" headline was shown (cleared at sign-out).
+/// userBox: FINISH gave the "Four weeks done" headline (cleared at sign-out).
 const String kFourWeeksShownKey = 'phase1_four_weeks_shown';
 
 /// Weeks 1-4 of the first phase, as trained.

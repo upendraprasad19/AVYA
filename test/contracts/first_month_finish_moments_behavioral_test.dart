@@ -247,6 +247,7 @@ void main() {
 
     test('week 4: shown once, and only for a newly completed day', () async {
       await seedPlan();
+      await earlierDay();
       // Saturday of week 4 is a rest row; only Friday is open after Thursday.
       final s = (await finish()).finishSummary!;
       expect(s.fourWeeks, isNotNull);
@@ -262,9 +263,26 @@ void main() {
 
     test('week 4 with the history not back: nothing, and no flag', () async {
       await seedPlan();
+      await earlierDay();
       SyncService.instance
           .debugSetRestoreSettledUserIdForTest(kTestUserId, ownLogs: false);
       expect((await finish()).finishSummary!.fourWeeks, isNull);
+      expect(HiveService.instance.userBox.get(kFourWeeksShownKey), isNull);
+    });
+
+    test('a first workout that also closes week 4: the medal, and the four '
+        'weeks are not spent', () async {
+      await seedPlan();
+      for (final key in HiveService.instance.workoutBox.keys.toList()) {
+        final row = HiveService.instance.workoutBox.get(key) as Map;
+        if (row['status'] == 'completed') {
+          await HiveService.instance.workoutBox
+              .put(key, {...row, 'status': 'planned'});
+        }
+      }
+      final s = (await finish()).finishSummary!;
+      expect(s.firstWorkout, isTrue);
+      expect(s.fourWeeks, isNull);
       expect(HiveService.instance.userBox.get(kFourWeeksShownKey), isNull);
     });
 
