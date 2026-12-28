@@ -5,7 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:uuid/uuid.dart';
+import 'package:icanbefitter/core/services/badge_service.dart';
+import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/shared/models/achievement_badge.dart';
 import 'package:icanbefitter/core/utils/assisted_lift.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -57,6 +60,7 @@ import '../services/coach_day_completion.dart';
 import '../services/log_exercise_flags.dart';
 import '../services/past_week_days.dart';
 import '../services/session_changes.dart';
+import '../services/finish_moments.dart';
 import '../services/finish_summary.dart';
 import '../services/unfinished_workout_codec.dart';
 import '../services/exercise_pr_flags.dart';
@@ -2158,6 +2162,64 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
 
   /// The day a session is saved under: the day it STARTED, never the plan's
   /// day (diagnose a3c8e2) and never the day it was finished.
+  /// Test seam: the signed-in account's creation date (ISO); null = the live
+  /// one. Reset it in `tearDown`.
+  @visibleForTesting
+  static String? debugAccountCreatedAt;
+
+  static bool _hasFirstRepBadge() {
+    try {
+      return BadgeService.instance
+          .getAllWithStatus()
+          .any((b) => b.id == BadgeId.firstWorkout && b.unlockedAt != null);
+    } catch (_) {
+      return true; // unreadable: claim nothing
+    }
+  }
+
+  /// One completed day on record, on a phone that can know it: the user's own
+  /// logs are back, or the account is under 14 days old (a new user training
+  /// offline still gets the medal). Any read that fails means no medal.
+  static bool _isFirstWorkoutEver() {
+    try {
+      if (WorkoutReadService.instance.completedWorkoutDayCount() != 1) {
+        return false;
+      }
+      if (SyncService.instance.ownLogsBackForCurrentUser) return true;
+      final created = DateTime.tryParse(debugAccountCreatedAt ??
+          SupabaseService.instance.currentUser?.createdAt ??
+          '');
+      return created != null &&
+          nowWall().difference(created) < const Duration(days: 14);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Week 4 of phase 1, when [sessionDate] closes it. Shown once while signed
+  /// in; never from a history that is not back (the counts would be short).
+  static FourWeeks? _takeFourWeeks(DateTime sessionDate) {
+    try {
+      if (!SyncService.instance.ownLogsBackForCurrentUser) return null;
+      final box = HiveService.instance.userBox;
+      if (box.get(kFourWeeksShownKey) == true) return null;
+      // ignore: deprecated_member_use — ref-free path, as the save above
+      final schedule = WorkoutScheduleReadService.instance;
+      final phase = UserRepository.instance.getProgress()?['current_phase'];
+      final result = fourWeeksOf(
+        sessionDate: sessionDate,
+        weeks: [for (var w = 1; w <= 4; w++) schedule.getWeek(w)],
+        currentPhase: phase is num ? phase.toInt() : null,
+      );
+      if (result != null) unawaited(box.put(kFourWeeksShownKey, true));
+      return result;
+    } catch (e) {
+      unawaited(ErrorTelemetry.logEvent('finish_four_weeks_failed',
+          message: e.runtimeType.toString()));
+      return null;
+    }
+  }
+
   static DateTime _sessionDate(DateTime? scheduledDate, DateTime? startedAt) =>
       resolveSessionDate(
         scheduledDate: scheduledDate,
@@ -3239,6 +3301,10 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     final markGate = debugBeforeMarkGate;
     if (markGate != null) await markGate.future;
 
+    // First month 1c: read before the mark, so "BADGE EARNED" is never said
+    // of a badge the user already had.
+    final hadFirstRep = _hasFirstRepBadge();
+
     // Plan A Task A-13: schedule completion + wlog_<date> via service.
     // Replaces repo.saveWorkoutLog + repo.markWorkoutCompleted.
     final mark = await WorkoutWriteService.instance.markCompleted(
@@ -3327,6 +3393,9 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
       }
     }
 
+    final completedNow = mark.success &&
+        mark.newlyCompleted &&
+        HiveUserSession.currentOwnerFullId == owner;
     state = state.copyWith(
       isComplete: true,
       isSaved: true,
@@ -3339,6 +3408,8 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         reps: savedReps,
         seconds: savedSeconds,
         records: prRecords,
+        firstWorkout: completedNow && !hadFirstRep && _isFirstWorkoutEver(),
+        fourWeeks: completedNow ? _takeFourWeeks(workoutDate) : null,
       ),
     );
 

@@ -4,6 +4,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +12,9 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/home/widgets/weekly_calendar.dart';
+import 'package:icanbefitter/features/train/providers/finish_rank_provider.dart';
+import 'package:icanbefitter/features/train/services/finish_moments.dart';
+import 'package:icanbefitter/features/train/widgets/finish_medal.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/screens/active_workout/screen.dart';
 import 'package:icanbefitter/features/train/services/finish_pr_lines.dart';
@@ -71,6 +75,8 @@ FinishSummary _summary({
   int reps = 90,
   int seconds = 0,
   DateTime? day,
+  bool firstWorkout = false,
+  FourWeeks? fourWeeks,
 }) =>
     FinishSummary(
       sessionDate: day ?? _day,
@@ -80,6 +86,8 @@ FinishSummary _summary({
       reps: reps,
       seconds: seconds,
       records: records,
+      firstWorkout: firstWorkout,
+      fourWeeks: fourWeeks,
     );
 
 Future<void> scrollListTo(WidgetTester tester, Finder target) async {
@@ -98,6 +106,7 @@ Future<ScreenHarness> _finished(
   List<CalendarDayData>? week,
   String? fullName = 'Rahul Sharma',
   DateTime? planDay,
+  FinishRankRow? rank,
 }) async {
   await ensureHive(tester);
   await tester.runAsync(() => HiveService.instance.userBox.put('profile', {
@@ -109,6 +118,7 @@ Future<ScreenHarness> _finished(
     exercises: [exercise(name: 'Bench Press')],
     overrides: [
       calendarWeekProvider.overrideWith(() => _Week(week ?? _week())),
+      finishRankProvider.overrideWithValue(rank),
     ],
     // The live state holds two ticked sets: the boxes must not read it.
     seed: (base) => base.copyWith(
@@ -230,6 +240,147 @@ void main() {
       expect(find.text('TIME'), findsOneWidget);
       expect(find.text('REPS'), findsNothing);
       expect(find.text('LIFTED'), findsNothing);
+      await unmountScreen(tester);
+    });
+  });
+
+  group('earned moments', () {
+    double dy(WidgetTester t, String text) => t.getTopLeft(find.text(text)).dy;
+
+    testWidgets('the first workout: the medal above the records',
+        (tester) async {
+      await _finished(tester,
+          summary: _summary(firstWorkout: true, records: const [_bench]));
+      expect(find.byType(FinishMedal), findsOneWidget);
+      expect(find.text('BADGE EARNED'), findsOneWidget);
+      expect(find.text('You committed, Rahul. Then you showed up.'),
+          findsOneWidget);
+      expect(dy(tester, 'BADGE EARNED'),
+          lessThan(dy(tester, '1 NEW PERSONAL RECORD')));
+      expect(find.textContaining('is done.'), findsNothing);
+      await unmountScreen(tester);
+    });
+
+    testWidgets('four weeks: the count, the cells, the records below',
+        (tester) async {
+      await _finished(tester,
+          summary: _summary(records: const [
+            _bench
+          ], fourWeeks: (
+            done: 12,
+            planned: 12,
+            weekDone: const [true, true, true, true],
+          )));
+      expect(find.text('Four weeks done.'), findsOneWidget);
+      expect(find.text('12 of 12 workouts, Rahul. That is a habit now.'),
+          findsOneWidget);
+      expect(find.text('WEEK 4'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsNWidgets(4));
+      expect(dy(tester, 'Four weeks done.'),
+          lessThan(dy(tester, '1 NEW PERSONAL RECORD')));
+      await unmountScreen(tester);
+    });
+
+    testWidgets('short of the plan: no habit sentence, an empty week unticked',
+        (tester) async {
+      await _finished(tester,
+          summary: _summary(fourWeeks: (
+            done: 7,
+            planned: 12,
+            weekDone: const [true, false, true, true],
+          )));
+      expect(find.text('7 of 12 workouts, Rahul.'), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsNWidgets(3));
+      await unmountScreen(tester);
+    });
+
+    testWidgets('the medal vibrates once and is still after REVIEW',
+        (tester) async {
+      var buzzes = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform, (call) async {
+        if (call.method == 'HapticFeedback.vibrate') buzzes++;
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      final h =
+          await _finished(tester, summary: _summary(firstWorkout: true));
+      await tester.pumpAndSettle();
+      expect(buzzes, 1);
+      h.notifier.reopenWorkout();
+      await tester.pump();
+      await h.notifier.completeWorkout();
+      await tester.pump();
+      expect(find.byType(FinishMedal), findsOneWidget);
+      expect(
+          tester
+              .widget<FadeTransition>(find.descendant(
+                  of: find.byType(FinishMedal),
+                  matching: find.byType(FadeTransition)))
+              .opacity
+              .value,
+          1,
+          reason: 'already landed: it does not land again');
+      expect(buzzes, 1);
+      await unmountScreen(tester);
+    });
+
+    testWidgets('with animations off the medal is there at once',
+        (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      await _finished(tester, summary: _summary(firstWorkout: true));
+      expect(
+          tester
+              .widget<FadeTransition>(find.descendant(
+                  of: find.byType(FinishMedal),
+                  matching: find.byType(FadeTransition)))
+              .opacity
+              .value,
+          1);
+      await unmountScreen(tester);
+    });
+
+    testWidgets('the rank row shows what it is given, and only then',
+        (tester) async {
+      await _finished(tester, rank: (
+        title: 'Seaman 1st Class',
+        have: 3,
+        need: 7,
+        line: '4 more streak days and you are promoted.',
+      ));
+      expect(find.text('SEAMAN 1ST CLASS'), findsOneWidget);
+      expect(find.text('3 of 7'), findsOneWidget);
+      expect(find.text('4 more streak days and you are promoted.'),
+          findsOneWidget);
+      await unmountScreen(tester);
+    });
+
+    testWidgets('large text: medal and four weeks do not overflow',
+        (tester) async {
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(360, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _finished(tester,
+          summary: _summary(firstWorkout: true, records: const [_bench]));
+      expect(tester.takeException(), isNull);
+      await _finished(tester,
+          summary: _summary(fourWeeks: (
+            done: 12,
+            planned: 12,
+            weekDone: const [true, true, true, true],
+          )), rank: (
+        title: 'Seaman 1st Class',
+        have: 3,
+        need: 7,
+        line: '4 more streak days and you are promoted.',
+      ));
+      expect(tester.takeException(), isNull);
       await unmountScreen(tester);
     });
   });

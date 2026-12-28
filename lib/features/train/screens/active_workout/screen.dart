@@ -28,8 +28,10 @@ import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_sheet.
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_thumb.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/plate_flags.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import '../../providers/finish_rank_provider.dart';
 import '../../providers/train_provider.dart';
 import '../../services/active_workout_persistence.dart';
+import '../../services/finish_moments.dart';
 import '../../services/finish_pr_lines.dart';
 import '../../services/finish_summary.dart';
 import '../../services/chat_logged_exercises.dart';
@@ -45,6 +47,7 @@ import '../../../home/providers/home_provider.dart';
 import '../../../home/widgets/weekly_calendar.dart';
 import '../../../profile/providers/profile_provider.dart' show userProfileProvider;
 import '../../widgets/create_custom_exercise_sheet.dart';
+import '../../widgets/finish_medal.dart';
 import '../../widgets/log_undo_toast.dart';
 import '../../widgets/exercise_swap_sheet.dart';
 import '../../widgets/set_input_row.dart';

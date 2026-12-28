@@ -1,5 +1,6 @@
 // What one FINISH saved, for the finish screen (first month 1b). Pure.
 
+import 'finish_moments.dart';
 import 'finish_pr_lines.dart';
 
 /// The save-time summary: counted from the sets that FINISH actually wrote,
@@ -13,6 +14,8 @@ class FinishSummary {
     required this.reps,
     required this.seconds,
     this.records = const [],
+    this.firstWorkout = false,
+    this.fourWeeks,
   });
 
   /// The day the session was saved under.
@@ -29,6 +32,12 @@ class FinishSummary {
 
   /// The records this session raised (`finishPrRecords`).
   final List<FinishPrRecord> records;
+
+  /// This FINISH was the user's first workout ever (first month 1c).
+  final bool firstWorkout;
+
+  /// Set when this FINISH closed week 4 of phase 1; null otherwise.
+  final FourWeeks? fourWeeks;
 }
 
 /// The one rule for the box that says how much was done: kilos; with no kilos

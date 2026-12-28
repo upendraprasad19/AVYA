@@ -12,6 +12,7 @@ Widget _buildCompleteScreen(
   // Watched here, not inside the LayoutBuilder callback (that runs in layout).
   final week = ref.watch(calendarWeekProvider);
   final firstName = _finishFirstName(ref.watch(userProfileProvider));
+  final rank = ref.watch(finishRankProvider);
 
   return Scaffold(
     backgroundColor: AppColors.bg,
@@ -28,6 +29,10 @@ Widget _buildCompleteScreen(
                   ..._finishHeadline(data, week, firstName),
                   const SizedBox(height: 24),
                   _finishNumbers(data),
+                  if (rank != null) ...[
+                    const SizedBox(height: 16),
+                    _finishRank(rank),
+                  ],
                   const SizedBox(height: 24),
                   // Share Your Session button — opens Workout Receipt sheet
                   WardButton(
@@ -100,7 +105,55 @@ List<Widget> _finishHeadline(
   List<CalendarDayData> week,
   String? firstName,
 ) {
-  final records = data.finishSummary?.records ?? const <FinishPrRecord>[];
+  final summary = data.finishSummary;
+  final records = summary?.records ?? const <FinishPrRecord>[];
+  // The two earned moments stand above the records, which then list below.
+  final below = data.detectedPRs.isEmpty
+      ? const <Widget>[]
+      : [const SizedBox(height: 18), ..._finishRecordList(data.detectedPRs)];
+  if (summary != null && summary.firstWorkout) {
+    return [
+      FinishMedal(
+        engraving: 'First Rep · ${_finishDate(summary.sessionDate)}',
+        earnedBy: summary,
+      ),
+      const SizedBox(height: 14),
+      _finishEyebrow('BADGE EARNED'),
+      const SizedBox(height: 6),
+      Text('First Rep', style: AppTypography.h1),
+      const SizedBox(height: 6),
+      _finishNote('You committed'
+          '${firstName == null ? '' : ', $firstName'}. Then you showed up.'),
+      ...below,
+    ];
+  }
+  final fourWeeks = summary?.fourWeeks;
+  if (fourWeeks != null) {
+    final of = '${fourWeeks.done} of '
+        '${countLabel(fourWeeks.planned, 'workout')}'
+        '${firstName == null ? '' : ', $firstName'}.';
+    return [
+      _finishEyebrow('PHASE 1 COMPLETE'),
+      const SizedBox(height: 10),
+      Text('Four weeks done.',
+          textAlign: TextAlign.center,
+          style: AppTypography.h1.copyWith(fontSize: 34)),
+      const SizedBox(height: 8),
+      _finishNote(fourWeeks.done == fourWeeks.planned
+          ? '$of That is a habit now.'
+          : of),
+      const SizedBox(height: 16),
+      Row(
+        children: [
+          for (var i = 0; i < fourWeeks.weekDone.length; i++) ...[
+            if (i > 0) const SizedBox(width: 6),
+            _finishWeekCell(i + 1, fourWeeks.weekDone[i]),
+          ],
+        ],
+      ),
+      ...below,
+    ];
+  }
   if (records.length == 1) {
     final r = records.first;
     return [
@@ -126,25 +179,7 @@ List<Widget> _finishHeadline(
     ];
   }
   if (data.detectedPRs.isNotEmpty) {
-    return [
-      _finishEyebrow(
-          '${data.detectedPRs.length} NEW PERSONAL ${data.detectedPRs.length == 1 ? 'RECORD' : 'RECORDS'}'),
-      const SizedBox(height: 10),
-      WardCard(
-        variant: WardCardVariant.hero,
-        child: Column(
-          children: [
-            for (final pr in data.detectedPRs)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Text(pr,
-                    textAlign: TextAlign.center,
-                    style: AppTypography.h3.copyWith(fontSize: 13)),
-              ),
-          ],
-        ),
-      ),
-    ];
+    return _finishRecordList(data.detectedPRs);
   }
 
   // The week line only when the strip holds the day this was saved under and
@@ -178,6 +213,98 @@ List<Widget> _finishHeadline(
     ],
   ];
 }
+
+/// "{n} NEW PERSONAL RECORDS" and every record.
+List<Widget> _finishRecordList(List<String> prs) => [
+      _finishEyebrow('${prs.length} NEW PERSONAL '
+          '${prs.length == 1 ? 'RECORD' : 'RECORDS'}'),
+      const SizedBox(height: 10),
+      WardCard(
+        variant: WardCardVariant.hero,
+        child: Column(
+          children: [
+            for (final pr in prs)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(pr,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.h3.copyWith(fontSize: 13)),
+              ),
+          ],
+        ),
+      ),
+    ];
+
+Widget _finishNote(String text) => Text(
+      text,
+      textAlign: TextAlign.center,
+      style: AppTypography.body.copyWith(color: AppColors.textDim),
+    );
+
+/// "28 DEC 2026", as engraved on the medal.
+String _finishDate(DateTime d) {
+  const months = [
+    'JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', //
+    'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC',
+  ];
+  return '${d.day} ${months[d.month - 1]} ${d.year}';
+}
+
+Widget _finishWeekCell(int week, bool done) => Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
+        decoration: BoxDecoration(
+          color: done ? AppColors.accentSoft : Colors.transparent,
+          borderRadius: BorderRadius.circular(AppRadius.sharp),
+          border: Border.all(
+              color: done
+                  ? AppColors.accent.withValues(alpha: 0.33)
+                  : AppColors.line2),
+        ),
+        child: Column(
+          children: [
+            Icon(done ? Icons.check : Icons.remove,
+                size: 16,
+                color: done ? AppColors.accent : AppColors.textDim),
+            const SizedBox(height: 6),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('WEEK $week',
+                  style: AppTypography.monoXs.copyWith(
+                      color: done ? AppColors.accent : AppColors.textDim)),
+            ),
+          ],
+        ),
+      ),
+    );
+
+/// The next rank, how far the streak is, and what is still needed.
+Widget _finishRank(FinishRankRow rank) => Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(rank.title.toUpperCase(),
+                  style: AppTypography.mono
+                      .copyWith(color: AppColors.accent, letterSpacing: 2)),
+            ),
+            Text('${rank.have} of ${rank.need}',
+                style:
+                    AppTypography.mono.copyWith(color: AppColors.textDim)),
+          ],
+        ),
+        const SizedBox(height: 6),
+        LinearProgressIndicator(
+          value: rank.have / rank.need,
+          minHeight: 4,
+          color: AppColors.accent,
+          backgroundColor: AppColors.line2,
+        ),
+        const SizedBox(height: 6),
+        _finishNote(rank.line),
+      ],
+    );
 
 /// SETS, TIME and how much was done, from what this FINISH saved.
 Widget _finishNumbers(ActiveWorkoutData data) {
