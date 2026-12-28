@@ -30,7 +30,7 @@ String streakFreezeUsedNotice({required int used, required int? remaining}) {
   return '$head None left. A new one arrives next Monday.';
 }
 
-/// One freeze given back, because its missed workout was done after all.
+/// One freeze given back by the server: the day it covered turned out not to be missed.
 const String kStreakFreezeBack = 'Your Streak Freeze is back.';
 
 /// Snackbar text for [count] freezes given back just now.

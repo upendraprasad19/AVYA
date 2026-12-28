@@ -9,20 +9,20 @@ Branch `badge-count-and-freeze-back` · tier L (platform files) · execution mod
 
 ## 2. The change
 
-1. `BadgeService._checkAll`: the count is the larger of `total_workouts_done` and the completed days on this phone. The total is what the rank rule, Profile and the push read; it never falls. The days still count when they are more: the next completion lifts the total to them anyway. A badge that somebody holds is never taken away (unchanged).
+1. `BadgeService._checkAll`: the count is the larger of `total_workouts_done` and the completed days on this phone. The total is what the rank rule, Profile and the push read; it never falls. The days still count when they are more: the next completion lifts the total to them anyway. A badge that somebody holds is never taken away (unchanged). The total is never lowered either: a workout that is deleted and done again on the same day counts twice in it, so a badge can come that much earlier, together with Profile and the push.
 2. `StreakProgressService.adoptServerRow`: a refund first takes back a "used" notice that nobody has seen (unchanged). What is left over is counted in a new local field, `streak_freeze_just_back_count`.
 3. `streakFreezeNoticeFromProgress`: with no "used" notice waiting, that count gives "Your Streak Freeze is back." or "2 Streak Freezes are back.". A "used" notice comes first and says how many are left now, the returned one included; the waiting count then goes with it, because the two sentences together would contradict each other. With no freeze left (a long break sets the stock to 0) nothing is said, and the count is dropped.
 4. Home already takes the notice at every answer of the server (`freezeCacheTick`), at its first build and after a restore, and clears it as it shows it. The one clearer clears the new field too. The cold start's clean-up looks only at the "used" flag, as before: a freeze that came back while the app was closed or starting is told at the next Home.
 
 The sheet's own sentence stays for the way back (the device switch), with the same words from one constant.
 
-**Every refund that raises the stock is told**, not only a moved workout: the server also gives a freeze back when another device turns out to have done that day's workout. That is the same good news, and it was silent too. A refund that only takes back a "used" notice nobody saw, or that is spent again in the same answer, changes nothing for the user and stays silent.
+**A refund that raises the stock is told**, not only for a moved workout: the server also gives a freeze back when another device turns out to have done that day's workout, or had moved it away in time. That is the same good news, and it was silent too. A refund that only takes back a "used" notice nobody saw, or that is spent again in the same answer, changes nothing for the user and stays silent.
 
 **What a user sees:** nothing new until the first missed day that a freeze covered (day 1: none; week 1 at the earliest). From then on the sentence, once, when that workout is caught up. Free and PRO alike. The badge: whoever holds all their days on one phone sees no difference.
 
 **Not changed:** when the server refunds, how many, the cap, the badge numbers (1, 10, 50).
 
-**What can go wrong.** The sentence comes some seconds after the swap (the plan has to reach the cloud first), or at the next opening of the app when it was closed meanwhile: then the answer itself comes at that opening. An answer that never arrives (no network at that moment) takes the sentence with it: the server names a refund once, and the number on Home is right all the same.
+**What can go wrong.** The sentence comes some seconds after the swap (the plan has to reach the cloud first), or at the next opening of the app when it was closed meanwhile: then the answer itself comes at that opening. An answer that never arrives (no network at that moment) takes the sentence with it: the server names a refund once, and the number on Home is right all the same. The markers in the ledger could be compared as `lostSpends` does for a spent one; for a sentence about good news that is not done. And when a "used" notice of a past session waits beside it, the cold start clears both.
 
 No switch: nothing is written to the cloud, and both are texts over numbers that exist.
 
