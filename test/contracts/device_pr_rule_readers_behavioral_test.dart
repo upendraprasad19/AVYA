@@ -309,6 +309,30 @@ void main() {
   });
 
   group('the receipt', () {
+    // The card lists records RAISED (founder 2026-12-28): every name below
+    // has an earlier, lower record on _d1, so "no line" is never just "a
+    // first-ever log".
+    setUp(() async {
+      await _put('exlog_${_d1}_squat0', _row('Squat', _d1, 60, storedPr: false));
+      await _put('exlog_${_d1}_lunge0', _row('Lunge', _d1, 30, storedPr: false));
+      await _put('exlog_${_d1}_row0', _row('Row', _d1, 50, storedPr: false));
+      await _put('exlog_${_d1}_curl0', _row('Curl', _d1, 10, storedPr: false));
+      await _put('exlog_${_d1}_press0', _row('Press', _d1, 20, storedPr: false));
+      await _put('exlog_${_d1}_sled0', _row('Sled', _d1, 100, storedPr: false));
+      for (final (name, type, sec) in [
+        ('Plank', 'timed', 90),
+        ('Bike', 'cardio', 600),
+      ]) {
+        await _put('exlog_${_d1}_${name.toLowerCase()}0', {
+          'exercise_name': name, 'date': _d1, 'logging_type': type,
+          'is_pr': false, 'updated_at_ms': 1,
+          'sets': [
+            {'duration_sec': sec},
+          ],
+        });
+      }
+    });
+
     List<String> prs(DevicePrFlags? f, {String? wid}) =>
         WorkoutReceiptData.fromExerciseLogs(DateTime.parse(_d2),
                 workoutLogId: wid, prFlags: f)!

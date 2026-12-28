@@ -168,6 +168,32 @@ class WorkoutReceiptData {
 
   int get totalExercises => exercises.length;
 
+  /// The card's first summary box: kilos lifted; with no kilos the total
+  /// reps; with neither the total time. Null = no box (never "0 kg").
+  /// Cardio and distance rows can hold reps (a carry): not counted.
+  ({String value, String label})? get headlineStat {
+    // Under half a kilo would print "0 kg".
+    if (totalVolumeKg >= 0.5) {
+      return (value: '${totalVolumeKg.toStringAsFixed(0)} kg', label: 'VOLUME');
+    }
+    var reps = 0;
+    var seconds = 0;
+    for (final e in exercises) {
+      seconds += e.totalDurationSeconds;
+      if (e.loggingType != 'cardio' && e.loggingType != 'distance') {
+        reps += e.totalReps;
+      }
+    }
+    if (reps > 0) return (value: '$reps', label: 'REPS');
+    if (seconds > 0) {
+      return (
+        value: WorkoutReceiptCard._formatDuration(seconds),
+        label: 'TIME'
+      );
+    }
+    return null;
+  }
+
   /// Public seed for quote/tagline selection — same workout always produces
   /// the same value so [WorkoutReceiptCard] and [QuotePicker] stay in sync.
   int get taglineSeed =>
@@ -336,8 +362,10 @@ class WorkoutReceiptData {
     _ensureDedupeLifecycleRegistered();
     // OI-538 4e-i-b2a-i / 4e-i-b3-ii-a: a row's PR state is the app's one
     // rule (`DevicePrFlags.ruleFlagOf`; never the row's stored flag) and a
-    // name gets ONE line, from its first PR row in the receipt's order. Null
+    // name gets ONE line, from its first such row in the receipt's order. Null
     // or unavailable: no PR line (an unreadable rule claims nothing).
+    // Founder 2026-12-28: the card lists records RAISED (`beaten`, the finish
+    // banner's rule), so a first-ever log is not listed.
     final rule = (prFlags != null && prFlags.ruleOn) ? prFlags : null;
     final prNameKeys = <String>{};
     final Box wb = HiveService.instance.workoutBox;
@@ -492,7 +520,7 @@ class WorkoutReceiptData {
 
       final ruleFlag = rule?.ruleFlagOf(logId.toString(), log);
       if (ruleFlag != null &&
-          ruleFlag.isPr &&
+          ruleFlag.beaten &&
           prNameKeys.add(name.toLowerCase().trim())) {
         final shown = name.trim();
         final text = ruleFlag.text;
@@ -808,8 +836,8 @@ class WorkoutReceiptCard extends StatelessWidget {
   /// gracefully degrades to a single cumulative chip for legacy logs.
   ///
   /// APK Test #12 / Theme E-3 — delegates to the shared [WardSetChips]
-  /// primitive (also used by Train screen expanded view) so receipt and
-  /// train surfaces render set chips identically.
+  /// primitive, also used by the exercise preview sheet and the LOGGED IN
+  /// CHAT card, so those surfaces render set chips identically.
   Widget _buildSetChips(ReceiptExercise ex) {
     final ward = ex.perSetBreakdown
         .map((s) => WardSetChip(
@@ -843,7 +871,10 @@ class WorkoutReceiptCard extends StatelessWidget {
       case 'bodyweight_reps':
         return '${countLabel(ex.sets, 'set')} \u00b7 ${countLabel(ex.totalReps, 'rep')}';
       case 'weighted_bodyweight':
-        return '${countLabel(ex.sets, 'set')} \u00b7 ${countLabel(ex.totalReps, 'rep')} \u00b7 +${ex.maxWeightKg.toStringAsFixed(0)}kg';
+        final added = ex.maxWeightKg > 0
+            ? ' \u00b7 +${ex.maxWeightKg.toStringAsFixed(0)}kg'
+            : '';
+        return '${countLabel(ex.sets, 'set')} \u00b7 ${countLabel(ex.totalReps, 'rep')}$added';
       case 'timed':
         return '${countLabel(ex.sets, 'set')} \u00b7 ${_formatDuration(ex.totalDurationSeconds)}';
       case 'cardio':
@@ -871,13 +902,13 @@ class WorkoutReceiptCard extends StatelessWidget {
     // "22 sets · 6 exercises" label replaces duration
     final setsExLabel = '${countLabel(data.totalSets, 'set')} \u00b7 ${countLabel(data.totalExercises, 'exercise')}';
 
+    final stat = data.headlineStat;
     return Row(
       children: [
-        _summaryChip(
-          '${data.totalVolumeKg.toStringAsFixed(0)} kg',
-          'VOLUME',
-        ),
-        const SizedBox(width: 12),
+        if (stat != null) ...[
+          _summaryChip(stat.value, stat.label),
+          const SizedBox(width: 12),
+        ],
         _summaryChip(setsExLabel, 'WORKOUT'),
       ],
     );
@@ -986,6 +1017,6 @@ class WorkoutReceiptCard extends StatelessWidget {
 
 // APK Test #12 / Theme E-3 — `_SetChip` + `_RawLabelSet` removed.
 // Per-set chip rendering lives in `lib/shared/widgets/wardroom/
-// ward_set_chips.dart` (WardSetChips) — shared between receipt and
-// Train expanded view. The receipt's `_buildSetChips(ex)` now wraps
-// that primitive directly.
+// ward_set_chips.dart` (WardSetChips) — shared between the receipt, the
+// exercise preview sheet and the LOGGED IN CHAT card. The receipt's
+// `_buildSetChips(ex)` wraps that primitive directly.

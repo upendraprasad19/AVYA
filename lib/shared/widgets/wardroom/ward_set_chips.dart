@@ -10,11 +10,11 @@ import '../../../core/utils/cardio_format.dart';
 /// APK Test #12 / Theme E (extracted from
 /// `workout_receipt_card._SetChip` 2026-05-06). Used by:
 ///   - WorkoutReceiptCard (the shareable artifact)
-///   - Train screen expanded view (per-day exercise breakdown)
+///   - the exercise preview sheet and the LOGGED IN CHAT card
 ///   - any future surface that shows a logged exercise's per-set detail
 ///
 /// Per-set logging-type rules (single source of truth):
-///   weight_reps         : "20 kg × 10 reps"
+///   weight_reps         : "20 kg × 10 reps" ("× 10 reps" with no weight)
 ///   bodyweight_reps     : "× 10 reps"
 ///   weighted_bodyweight : "+10 kg × 8 reps"
 ///   timed               : "60 secs"
@@ -83,13 +83,14 @@ class WardSetChips extends StatelessWidget {
 
     switch (loggingType) {
       case 'weight_reps':
-        final wTxt = (w != null && w > 0) ? fmtKg(w) : '0 kg';
-        return '$wTxt × ${countLabel(r ?? 0, 'rep')}';
+        // A set with no weight never reads "0 kg".
+        if (w == null || w <= 0) return '× ${countLabel(r ?? 0, 'rep')}';
+        return '${fmtKg(w)} × ${countLabel(r ?? 0, 'rep')}';
       case 'bodyweight_reps':
         return '× ${countLabel(r ?? 0, 'rep')}';
       case 'weighted_bodyweight':
-        final wTxt = (w != null && w > 0) ? '+${fmtKg(w)}' : '+0 kg';
-        return '$wTxt × ${countLabel(r ?? 0, 'rep')}';
+        if (w == null || w <= 0) return '× ${countLabel(r ?? 0, 'rep')}';
+        return '+${fmtKg(w)} × ${countLabel(r ?? 0, 'rep')}';
       case 'timed':
         return countLabel(d ?? 0, 'sec');
       case 'cardio':
