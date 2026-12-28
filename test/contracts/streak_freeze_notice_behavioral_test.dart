@@ -333,7 +333,7 @@ void main() {
 
     test(
         'with no progress map yet, the clear writes NOTHING (it must not mint '
-        'a default progress map just to hold three UI keys)', () async {
+        'a default progress map just to hold four UI keys)', () async {
       await HiveService.instance.userBox.clear();
       await UserRepository.instance.clearStreakFreezeNotice();
       expect(HiveService.instance.userBox.get('progress'), isNull);
