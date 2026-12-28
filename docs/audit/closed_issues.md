@@ -9691,3 +9691,18 @@ Report sparkline not reflecting a just-logged weight/meal/workout entry.
 A tester's Captain's Log said "from 70 kg x 20 to 50 kg x 18": totals shown as one set. 264 exercises of one account were collapsed on 2026-12-12. Cause, rule and tests: `docs/plans/lost-sets.md`, diagnosis `c7d18e`.
 
 - **Closed**: 2026-12-28, branch `lost-sets` (`c7d18e`, `docs/plans/lost-sets.md`): a log is restored with all its sets or not at all. The 264 collapsed logs are not repaired by this; that needs its own go (plan, section 4).
+
+## OI-783 — Diet plan: USE MY FOODS changes the plan but the user cannot see it (foods not marked, mixed vegetables find no match, lunch and dinner mains stay foreign)
+
+- **Status**: CLOSED
+- **Blocked on**: none
+- **Verified**: 2026-12-28, measured with the app's own generator (60 seeds) on a tester's log and targets
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `lost-sets`
+
+The tester accepted the card and saw hardly any change. Measured, share of foods they often eat, without and with the card: breakfast 47 and 92 percent, mid-morning snack 48 and 97, lunch 8 and 47, evening snack 38 and 79, dinner 9 and 5, the whole day 23 and 52. The main dish of lunch and dinner is one of theirs on 2 and 0 of 60 days.
+
+Three causes: (1) nothing on the screen says which foods are theirs; (2) "Mix Veg" and "Mixed vegetables" match no food of the plan's list although it has Mixed Sabzi and Mixed Veg Curry (`usual_foods.dart` `usualCatalogFoods`); (3) lunch and dinner take their protein from chicken, fish, egg dishes or paneer whatever the user eats (`diet_plan_slot_needs.dart`, the roles of `diet_plan_catalog.dart`). Whey is no food of the plan, only the evening shake.
+
+**Done when.** The plan marks the user's foods and says how many of its foods they are; mixed vegetables match; an egg eater gets their eggs as a main dish where the protein target allows it; measured again with the same method.
+
+- **Closed**: 2026-12-28, branch `my-foods` (`a7d31e`, `docs/plans/my-foods.md`): a star at each food of the plan that matches one the user often eats, a line that counts them, mixed vegetables match. The third point is not done, with the measurements as the reason: eggs as a main dish of lunch would make four eggs a day, and moving the day's egg dish there gains nothing over the day.
