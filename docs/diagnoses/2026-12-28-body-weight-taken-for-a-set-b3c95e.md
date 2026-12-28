@@ -10,16 +10,17 @@ symptom: >
 concept: What the model reads when a set it wants to log is refused.
 sot_registry_entry: coach_write_claim_wording
 writers:
-  - { file: supabase/functions/_shared/tools/workout/logSet.ts, method: "the schema's refusal", line: 52 }
+  - { file: supabase/functions/_shared/own_weight.ts, method: "isOwnWeightAsSet", line: 23 }
 readers:
-  - { file: supabase/functions/_shared/tool-loop.ts, method_or_widget: "runToolLoop, invalid_args", line: 630 }
+  - { file: supabase/functions/_shared/tool-loop.ts, method_or_widget: "runToolLoop, before a call is queued", line: 632 }
+  - { file: lib/features/ai_coach/providers/ai_coach_provider.dart, method_or_widget: "PendingLogActionsNotifier._parse, the log_weight tag", line: 1994 }
 hive_key_prefix: null
 hive_key_formula: null
 sync_methods: []
 restore_methods: []
 cloud_table: null
 cloud_columns: []
-contract_test_path: supabase/functions/_shared/tools/__tests__/logSet_test.ts
+contract_test_path: supabase/functions/_shared/own_weight_test.ts
 related_bugs: [e52a07]
 recurrence: >
   No. Beside e52a07 (the same check found it), another cause: there the second try was left out, here the refusal named only the missing repetitions.
@@ -28,11 +29,11 @@ cross_account_guard: "not_applicable (one request)."
 provider_invalidations: none.
 telemetry_op_types: none.
 forbidden_patterns_checked: >
-  The app's own sentence (REPS_TOO_LOW_MESSAGE, one rule with the app) is unchanged; the note stands behind it and is read by the model only.
+  No lift is offered the way to a body weight: the first version put a note behind every refused single set, "deadlifted 140 today" too (review 1, P1). Now the user's own words and their number decide. The set tool, its sentences and the bounds shared with the app are untouched.
 proposed_fix: >
-  A refused set that is only a weight, once, gets a note for the model: it may be the user's own weight, which is logged with its tag.
+  When the user says what they weigh and the model hands logSet exactly that number with no more than one repetition, no set is queued, and the model reads that this is a body weight, which is logged with its tag.
 regression_test_planned: >
-  logSet_test.ts and plan_change_claim_test.ts (the whole turn); 6 breaks on a copy, each red. Whether the model follows it is read live after the next deploy.
+  own_weight_test.ts (the words, the numbers, the whole turn); 57 breaks on a copy, each red. Whether the model follows the note is read live after the next deploy.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "ai_coach_provider.dart read: the log_weight tag makes the weight card. No app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }

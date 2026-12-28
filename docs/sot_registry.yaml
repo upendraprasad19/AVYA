@@ -19631,7 +19631,7 @@ concepts:
       key — NOT reused directly for chat to avoid corrupting that key).
     writers:
       - file: supabase/functions/_shared/tool-loop.ts
-        line_range: 355
+        line_range: 356
         method: runToolLoop
         notes: the raw Gemini text this concept cleans on the client side.
     readers:
@@ -24340,6 +24340,11 @@ concepts:
         method: APP_LOG_TAGS / isAppTag / hasLogTag
         semantic: which-tag-is-a-card (5e81c4)
         notes: The six actions of PendingLogActionsNotifier (ai_coach_provider.dart); its test reads both. Any other tag brings no card.
+      - file: supabase/functions/_shared/own_weight.ts
+        line_range: 1-9999
+        method: isOwnWeightAsSet (b3c95e)
+        semantic: which-call-is-no-set
+        notes: Asked by runToolLoop; a body weight the user named is no logSet, the model is sent to the log_weight tag.
     regression_test: test/contracts/coach_write_claim_wiring_test.dart
 
   - concept: coach_meal_ask_forced_tool

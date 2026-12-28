@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { LOG_SET_BODY_WEIGHT_HINT, LOG_SET_REPS_HINT, logSetTool } from "../workout/logSet.ts";
+import { LOG_SET_REPS_HINT, logSetTool } from "../workout/logSet.ts";
 import { nullAsAbsent } from "../null_as_absent.ts";
 import type { ToolContext } from "../types.ts";
 
@@ -120,18 +120,6 @@ Deno.test("logSet (OI-693): a call with nothing to log reads the rule's reps sen
   assertEquals(messages({ exerciseId: "Bench Press", weightKg: 80, reps: 0, sets: 4 }), [REPS_FLOOR]);
   assertEquals(messages({ exerciseId: "Bench Press", weightKg: 80, sets: 4 }), [REPS_FLOOR]);
   assertEquals(messages({ exerciseId: "Walking", weightKg: 0, reps: 0, sets: 1, durationSeconds: 0, distanceKm: 0 }), [REPS_FLOOR]);
-});
-
-Deno.test("logSet (OI-781): one set that is only a weight may be the user's own: the refusal says where a body weight goes", () => {
-  for (const reps of [{}, { reps: 0 }]) assertEquals(messages({ exerciseId: "Body weight", weightKg: 75, ...reps, sets: 1 }), [`${REPS_FLOOR}${LOG_SET_BODY_WEIGHT_HINT}`]);
-  assertEquals(
-    LOG_SET_BODY_WEIGHT_HINT,
-    " (A weight alone is no set. If the user told you what they weigh themselves, this is not a lift: do not ask for sets or reps, log it with the log_weight tag in your answer.)",
-  );
-  // Several sets are a lift, and without a weight there is none to log.
-  assertEquals(messages({ exerciseId: "Bench Press", weightKg: 75, sets: 3 }), [REPS_FLOOR]);
-  assertEquals(messages({ exerciseId: "Push Up", weightKg: 0, sets: 1 }), [REPS_FLOOR]);
-  assertEquals(messages({ exerciseId: "Bench Press", weightKg: 750, sets: 1 }), ["Weight must be \u2264 500 kg per set. Typo?"]);
 });
 
 Deno.test("logSet (OI-693): the ceilings answer in the rule's sentences; reps above 60 keep the hint", () => {
