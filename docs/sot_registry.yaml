@@ -6640,7 +6640,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/train/screens/active_workout/completion_sheet.dart
-        line_range: 407-432
+        line_range: 414-439
         method: _showWorkoutReceipt (flags read at the SHARE YOUR SESSION tap)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]

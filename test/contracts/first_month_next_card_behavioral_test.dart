@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/train/providers/finish_rank_provider.dart';
 import 'package:icanbefitter/features/train/screens/active_workout/screen.dart';
 import 'package:icanbefitter/features/train/services/finish_summary.dart';
@@ -153,6 +154,55 @@ void main() {
     // BACK TO HOME is a link, not a second filled button.
     expect(find.text('BACK TO HOME'), findsOneWidget);
     expect(find.widgetWithText(WardButton, 'BACK TO HOME'), findsNothing);
+    final filled = tester
+        .widgetList<WardButton>(find.byType(WardButton))
+        .where((b) => b.variant == WardButtonVariant.primary);
+    expect(filled.map((b) => b.label), ["I'LL BE THERE"]);
+    for (final link in ['BACK TO HOME', 'REVIEW WORKOUT']) {
+      final tap = find.ancestor(
+          of: find.text(link), matching: find.byType(GestureDetector));
+      expect(tester.getSize(tap.first).height, greaterThanOrEqualTo(44),
+          reason: link);
+    }
+    await unmountScreen(tester);
+  });
+
+  testWidgets('a late saved time opens the list at its end, not past it',
+      (tester) async {
+    await _finished(tester, rows: _tomorrow(), time: '22:45');
+    await tester.ensureVisible(find.text('10:45 PM'));
+    await tester.tap(find.text('10:45 PM'));
+    // The first frames: a list opened past its end springs back later.
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    final position = Scrollable.of(
+            tester.element(find.text('10:30 PM', skipOffstage: false)))
+        .position;
+    expect(position.pixels, position.maxScrollExtent);
+    await tester.pumpAndSettle();
+    await unmountScreen(tester);
+  });
+
+  testWidgets('leaving while the time is saved still refreshes the profile',
+      (tester) async {
+    final h = await _finished(tester, rows: _tomorrow());
+    await _routed(tester, h);
+    final sub = h.container.listen(userProfileProvider, (_, _) {});
+    addTearDown(sub.close);
+    await tester.ensureVisible(find.text('Pick a time'));
+    await tester.runAsync(() => tester.tap(find.text('Pick a time')));
+    await tester.pumpAndSettle();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('6:15 AM'));
+      await tester.pump(const Duration(milliseconds: 1));
+      // Leave before the write returns.
+      GoRouter.of(tester.element(find.text("I'LL BE THERE"))).go('/home');
+      await tester.pumpAndSettle();
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+    });
+    await tester.pumpAndSettle();
+    expect(find.text("I'LL BE THERE"), findsNothing);
+    expect(sub.read()['preferred_workout_time'], '06:15');
     await unmountScreen(tester);
   });
 

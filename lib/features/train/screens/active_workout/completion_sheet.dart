@@ -107,13 +107,20 @@ void _leaveFinishForHome(BuildContext context, WidgetRef ref,
 Widget _finishLink(String label, VoidCallback onTap) => GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: Text(
-        label,
-        style: AppTypography.monoXs.copyWith(
-          color: AppColors.accent,
-          letterSpacing: 2,
-          decoration: TextDecoration.underline,
-          decorationColor: AppColors.accent,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(
+            label,
+            style: AppTypography.monoXs.copyWith(
+              color: AppColors.accent,
+              letterSpacing: 2,
+              decoration: TextDecoration.underline,
+              decorationColor: AppColors.accent,
+            ),
+          ),
         ),
       ),
     );

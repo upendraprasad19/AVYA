@@ -55,7 +55,7 @@ class NextWorkoutCard extends ConsumerWidget {
           const SizedBox(height: 10),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => _pickTime(context, ref, time),
+            onTap: () => _pickTime(context, time),
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 44),
               child: Wrap(
@@ -88,39 +88,15 @@ class NextWorkoutCard extends ConsumerWidget {
   }
 
   Future<void> _pickTime(
-      BuildContext context, WidgetRef ref, String? stored) async {
+      BuildContext context, String? stored) async {
     final messenger = ScaffoldMessenger.of(context);
+    // Kept past the card: the user may leave while the time is being saved.
+    final providers = ProviderScope.containerOf(context, listen: false);
     final marked = stored == null ? null : nearestTimeChoice(stored);
     final picked = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: AppColors.bgRaise,
-      builder: (sheet) {
-        // Opens at the marked time (48 high each), else at 6:00 AM.
-        final at = nextCardTimeChoices.indexOf(marked ?? '06:00');
-        return SafeArea(
-          child: ListView.builder(
-            controller: ScrollController(initialScrollOffset: at * 48.0),
-            itemExtent: 48,
-            itemCount: nextCardTimeChoices.length,
-            itemBuilder: (_, i) {
-              final choice = nextCardTimeChoices[i];
-              final on = choice == marked;
-              return InkWell(
-                onTap: () => Navigator.of(sheet).pop(choice),
-                child: Center(
-                  child: Text(
-                    clockWords(choice),
-                    style: AppTypography.body.copyWith(
-                      color: on ? AppColors.accent : AppColors.textPrimary,
-                      fontWeight: on ? FontWeight.w700 : FontWeight.w400,
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        );
-      },
+      builder: (sheet) => SafeArea(child: _TimeList(marked: marked)),
     );
     if (picked == null) return;
     void say(String text) {
@@ -138,9 +114,62 @@ class NextWorkoutCard extends ConsumerWidget {
       say('Could not save the time.');
       return;
     }
-    if (context.mounted) ref.invalidate(userProfileProvider);
+    providers.invalidate(userProfileProvider);
     // The coach reads the time from the snapshot, as after an Edit Profile save.
     unawaited(SyncService.instance.pushSnapshot());
     say('Saved. ${clockWords(picked)} is your time for every workout.');
   }
+}
+
+/// The times, opened at the marked one (else 6:00 AM).
+class _TimeList extends StatefulWidget {
+  const _TimeList({required this.marked});
+
+  final String? marked;
+
+  @override
+  State<_TimeList> createState() => _TimeListState();
+}
+
+class _TimeListState extends State<_TimeList> {
+  static const _row = 48.0;
+  ScrollController? _controller;
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) {
+          // Never past the end: a late time would open overscrolled.
+          final at = nextCardTimeChoices.indexOf(widget.marked ?? '06:00');
+          final end = nextCardTimeChoices.length * _row - box.maxHeight;
+          _controller ??= ScrollController(
+              initialScrollOffset: (at * _row).clamp(0, end < 0 ? 0 : end));
+          return ListView.builder(
+            controller: _controller,
+            itemExtent: _row,
+            itemCount: nextCardTimeChoices.length,
+            itemBuilder: (_, i) {
+              final choice = nextCardTimeChoices[i];
+              final on = choice == widget.marked;
+              return InkWell(
+                onTap: () => Navigator.of(context).pop(choice),
+                child: Center(
+                  child: Text(
+                    clockWords(choice),
+                    style: AppTypography.body.copyWith(
+                      color: on ? AppColors.accent : AppColors.textPrimary,
+                      fontWeight: on ? FontWeight.w700 : FontWeight.w400,
+                    ),
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      );
 }
