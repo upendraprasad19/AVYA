@@ -123,6 +123,9 @@ Future<void> _seed({bool staleSwitch = false}) async {
     }
   }
   await _putLog('exlog_${_betaFirst}_beta', _log('Beta', _betaFirst, 200, storedPr: true));
+  // The card lists records raised: the done day's Alpha has an earlier, lower one.
+  await _putLog('exlog_${_betaFirst}_alpha',
+      _log('Alpha done', _betaFirst, 30, storedPr: false));
   final days = {
     'done': _lastMonday,
     'rest': _lastMonday.add(const Duration(days: 1)),
@@ -360,7 +363,7 @@ void main() {
       });
       expect(calls, 1);
       expect(find.textContaining('Alpha done — 40 kg'), findsOneWidget);
-      expect(find.textContaining('Beta — 50kg'), findsNothing);
+      expect(find.textContaining('Beta — 50 kg'), findsNothing);
       await _done(tester);
     });
 
