@@ -16,19 +16,19 @@ A lift, a walk or a hold stays what it is (review 2):
 
 - a call with a duration or a distance is never stopped;
 - nothing is stopped when the message tells of a set ("rep", "set", "once", "single", "baar");
-- nothing is stopped when the message names the exercise of the call;
-- "my weight" is also what lifters call the load ("my weight is 60 on lat pulldown"), so there one word of the exercise in the message is enough;
+- nothing is stopped when the message holds the whole name of the exercise the model gave;
+- "my weight" is also what lifters call the load ("my weight is 60 for biceps"), so there a call is stopped only when its exercise has no name but a body weight's ("Body weight", "Weigh-in");
 - a call with two or more repetitions is stopped only when what they weigh is the only number in the message and no word of the exercise is in it.
 
 **A first version** put a note behind every refused single set with a weight. "Deadlifted 140 today" would have got it too, and the app takes 20 to 300 kg for a body weight: a lift could have ended as one (review 1). It was taken out before it was merged.
 
-**Accepted**, all of them go on as before the change: "I'm 75 kg today"; pounds; a message in which "yesterday", "last", "earlier" or "kal" stands anywhere; "I weighed 80 in March, I weigh 75 now". A load told as "my weight is 60" without any word of the exercise is still taken for a body weight.
+**Accepted**, all of them go on as before the change: "I'm 75 kg today"; pounds; a message in which "yesterday", "last" ("since last week"), "earlier", "kal", "once" ("once I press"), "set" or "single" stands anywhere; "my weight is 75" when the model gives the call the name of a lift; "I weighed 80 in March, I weigh 75 now". The other way round: "I weigh 75 kg and did a walk today" is stopped when the model gives the walk ("Brisk Walk") those 75 kg and no distance. The weight is logged, the walk is not asked for; the tool tells the model to send 0 there.
 
 Unchanged: the set tool, its description and sentences, the bounds it shares with the app.
 
 ## 3. Tests
 
-`_shared/own_weight_test.ts`: 31 ways to say it, 56 that are none, 19 pairs of a message and an exercise, the number and the repetitions, the whole turn with the shoulder's card, a lift and a walk as before. 110 breaks on a copy, each red.
+`_shared/own_weight_test.ts`: 33 ways to say it, 56 that are none, 29 pairs of a message and an exercise, the number and the repetitions, the whole turn with the shoulder's card, a lift and a walk as before. 122 breaks on a copy, each red.
 
 ## 4. The deploy
 

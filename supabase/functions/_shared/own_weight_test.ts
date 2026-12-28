@@ -17,7 +17,7 @@ Deno.test("what they weigh: their own words and their number", () => {
     ["My weight this morning: 75", 75], ["My weight right now is 75", 75], ["My weight went up to 76", 76],
     ["Mera weight aaj 75 kg hai, kandha dukh raha hai", 75], ["mera vajan 75", 75], ["mera wajan abhi 75", 75], ["mera wazan 75", 75], ["mera vazan 75", 75], ["Meri weight 75", 75],
     ["मेरा वज़न आज 75 किलो है", 75], ["मेरा वजन 75, कलाई में दर्द", 75], ["मेरा वजन 75", 75], ["मेरी वेट अभी 75", 75],
-    ["I weigh 75 kg, and my lower back hurts", 75], ["I weigh 75, बारिश हो रही है", 75], ["मेरा वजन 75, थाली छोटी थी", 75], ["I weigh 75 kg, my stomach hurts", 75],
+    ["I weigh 75 kg, and my lower back hurts", 75], ["I weigh 75, बारिश हो रही है", 75], ["मेरा वजन 75, थाली छोटी थी", 75], ["I weigh 75 kg, my stomach hurts", 75], ["मेरा वजन 75, कंधा तथा कलाई में दर्द", 75], ["मेरा वजन 75, आज अखबार पढ़ा", 75],
   ];
   for (const [message, kg] of said) assertEquals(ownWeightIn(message), kg, message);
 });
@@ -38,17 +38,20 @@ Deno.test("the call is theirs only with that number and no more than one repetit
   for (const args of [{ weightKg: 75 }, { weightKg: 75, reps: 0 }, { weightKg: 75, reps: null }, { weightKg: 75, reps: 1, sets: 1 }]) assertEquals(isOwnWeightAsSet(both, args), true, JSON.stringify(args));
   for (const args of [{ weightKg: 60 }, { weightKg: 60, reps: 8 }, { weightKg: 75, reps: 8 }, { weightKg: 75, reps: 2 }, { weightKg: 74 }, { weightKg: 75.5 }, {}]) assertEquals(isOwnWeightAsSet(both, args), false, JSON.stringify(args));
   assertEquals(isOwnWeightAsSet("deadlifted 140 today", { weightKg: 140 }), false);
-  assertEquals([74.5, 74, 75].map((weightKg) => isOwnWeightAsSet("I weigh 74.5 kg", { weightKg })), [true, false, false]);
+  assertEquals([74.5, 74, 75, 74.4].map((weightKg) => isOwnWeightAsSet("I weigh 74.5 kg", { weightKg })), [true, false, false, false]);
 });
 
 Deno.test("a walk, a hold and a lift they told of stay what they are; repetitions nobody named do not make a lift", () => {
   const walk = "I weigh 75 kg today, went for a walk";
-  assertEquals([{}, { distanceKm: 0, durationSeconds: 0 }, { distanceKm: 5 }, { durationSeconds: 60 }].map((a) => isOwnWeightAsSet(walk, { exerciseId: "Body weight", weightKg: 75, ...a })), [true, true, false, false]);
+  assertEquals([{}, { distanceKm: 0, durationSeconds: 0 }, { distanceKm: 5 }, { distanceKm: 0.04 }, { durationSeconds: 60 }, { durationSeconds: 1 }].map((a) => isOwnWeightAsSet(walk, { exerciseId: "Body weight", weightKg: 75, ...a })), [true, true, false, false, false, false]);
   const cases: [string, string, number, number, boolean][] = [
     [LIVE, "Shoulder Press", 75, 0, true], [LIVE, "Body weight", 75, 5, true], [LIVE, "Bodyweight", 75, 1, true], [LIVE, "Bench Press", 75, 5, false], ["I weigh 75 kg today, slept 7 hours", "Body weight", 75, 7, false],
     ["My weight is 60 on lat pulldown", "Lat Pulldown", 60, 0, false], ["Today my weight is 60 on the cable", "Seated Cable Row", 60, 0, false], ["mera weight 60 lat pulldown mein", "Lat Pulldown", 60, 0, false], ["mera weight 60 cable pe", "Cable Row", 60, 0, false], ["Meri weight 60 cable pe", "Cable Row", 60, 0, false], ["मेरा वजन 60, cable", "Cable Row", 60, 0, false],
     ["My body weight is 75, my shoulder hurts", "Shoulder Press", 75, 0, true], ["my current weight is 75, shoulder hurts", "Shoulder Press", 75, 0, true], ["My weight is 75, my whole body hurts", "Body weight", 75, 0, true], ["My bodyweight is 75", "Bodyweight", 75, 0, true],
-    ["I weigh 80 kg and did a Pull-Up", "Pull Up", 80, 1, false], ["I weigh 80 kg, then a Lat-Pulldown", "lat pulldown", 80, 0, false], ["I weigh 80 kg and did pullups", "Pull Up", 80, 5, false], ["My weight is 75, I am up early", "Up", 75, 0, true],
+    ["I weigh 80 kg and did a Pull-Up", "Pull Up", 80, 1, false], ["I weigh 80 kg, then a Lat-Pulldown", "lat pulldown", 80, 0, false], ["I weigh 80 kg and did pullups", "Pull Up", 80, 5, false], ["I weigh 80 kg, then one arm row", "Row", 80, 0, false], ["I weigh 60, फिर स्क्वाट", "स्क्वाट", 60, 0, false],
+    // The exercise in other words than the model's: after "my weight" it is the load.
+    ["My weight is 60 for biceps", "Dumbbell Curl", 60, 0, false], ["mera weight 20 biceps pe", "Dumbbell Curl", 20, 0, false], ["my weight today is 40, felt heavy", "Leg Press", 40, 0, false], ["My weight is 60 on chest day", "Bench Press", 60, 1, false],
+    ["My weight is 75, my knee hurts", "Weigh-in", 75, 0, true], ["My weight is 75, my knee hurts", "Current weight", 75, 0, true], ["My weight is 75, my knee hurts", "Morning Weight", 75, 0, true], ["My weight is 75, my knee hurts", "Weight today", 75, 0, true], ["My weight is 75, my knee hurts", "Body weight", 75, 5, true],
   ];
   for (const [message, exerciseId, weightKg, reps, own] of cases) assertEquals(isOwnWeightAsSet(message, { exerciseId, weightKg, reps, sets: 1 }), own, `${message} | ${exerciseId} ${reps}`);
 });

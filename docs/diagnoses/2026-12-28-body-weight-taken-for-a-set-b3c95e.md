@@ -10,7 +10,7 @@ symptom: >
 concept: Which call of logSet holds what the user weighs, and what the model reads then.
 sot_registry_entry: coach_write_claim_wording
 writers:
-  - { file: supabase/functions/_shared/own_weight.ts, method: "isOwnWeightAsSet", line: 31 }
+  - { file: supabase/functions/_shared/own_weight.ts, method: "isOwnWeightAsSet", line: 32 }
 readers:
   - { file: supabase/functions/_shared/tool-loop.ts, method_or_widget: "runToolLoop, before a call is queued", line: 632 }
   - { file: lib/features/ai_coach/providers/ai_coach_provider.dart, method_or_widget: "PendingLogActionsNotifier._parse, the log_weight tag", line: 1994 }
@@ -33,7 +33,7 @@ forbidden_patterns_checked: >
 proposed_fix: >
   When the user says what they weigh and the model hands logSet exactly that number, without a duration, a distance or a lift the message tells of, no set is queued, and the model reads that this is a body weight, which is logged with its tag.
 regression_test_planned: >
-  own_weight_test.ts (the words, the numbers, the whole turn); 110 breaks on a copy, each red. Whether the model follows the note is read live after the next deploy.
+  own_weight_test.ts (the words, the numbers, the whole turn); 122 breaks on a copy, each red. Whether the model follows the note is read live after the next deploy.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "ai_coach_provider.dart read: the log_weight tag makes the weight card. No app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }

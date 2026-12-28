@@ -7,9 +7,9 @@
 const OF_THEMSELVES =
   /(?:\bi (?:now |currently |just )?weigh(?:ed)?(?: myself)?\b|\b(?:my|mera|meri) (?:body ?|current )?(?:weight|vajan|wajan|wazan|vazan)|(?:मेरा|मेरी) (?:वज़न|वजन|वेट))(?:[\s,:=-]|\b(?:is|today|now|this|morning|right|currently|at|about|around|only|just|exactly|nearly|almost|it|went|came|dropped|down|up|in|to|aaj|abhi)\b|आज|अभी)*(\d{2,3}(?:[.,]\d{1,2})?)(?!\s*(?:lbs?|pounds?|st|stones?)\b)/giu;
 /** Of another day: the weight is logged for today. */
-const LONG_AGO = /\b(?:last|ago|(?:days?|weeks?|months?|years?) back|earlier|yesterday|used to|back then|kal|pichh?le|tha)\b|पिछले|(?:कल|था)(?![\p{L}\p{M}])/iu;
+const LONG_AGO = /\b(?:last|ago|(?:days?|weeks?|months?|years?) back|earlier|yesterday|used to|back then|kal|pichh?le|tha)\b|पिछले|(?<![\p{L}\p{M}])(?:कल|था)(?![\p{L}\p{M}])/iu;
 /** They tell of a set: then their weight may be on the bar. */
-const TELLS_OF_A_SET = /\b(?:reps?|sets?|once|single|baar)\b|(?:रेप|सेट|बार)(?![\p{L}\p{M}])/iu;
+const TELLS_OF_A_SET = /\b(?:reps?|sets?|once|single|baar)\b|(?<![\p{L}\p{M}])(?:रेप|सेट|बार)(?![\p{L}\p{M}])/iu;
 /** "My weight" alone is also what lifters call the load. */
 const MAYBE_THE_LOAD = /^(?:my|mera|meri) (?!body|current)|^मे/iu;
 const NUMBER = /\d+(?:[.,]\d+)?/g;
@@ -25,8 +25,9 @@ function ownWeight(message: string): { kg: number; maybeTheLoad: boolean; onlyNu
 export const ownWeightIn = (message: string): number | null => ownWeight(message)?.kg ?? null;
 
 /**
- * Whether a call of `logSet` holds what they weigh: that number, no duration, no distance, and no lift they told of. When
- * "my weight" may be the load, or the call has repetitions, one word of the exercise in the message is enough for a lift.
+ * Whether a call of `logSet` holds what they weigh: that number, no duration, no distance, and no lift they told of. After
+ * "my weight", which may be the load, only a call that names no exercise does. A call with repetitions does when their
+ * weight is the only number and no word of the exercise is in the message.
  */
 export function isOwnWeightAsSet(message: string, args: Readonly<Record<string, unknown>>): boolean {
   const own = ownWeight(message);
@@ -34,8 +35,9 @@ export function isOwnWeightAsSet(message: string, args: Readonly<Record<string, 
   const repetitions = Number(args.reps ?? 0) > 1;
   if (repetitions && !own.onlyNumber) return false;
   const text = message.toLowerCase();
-  const exercise = (String(args.exerciseId ?? "").toLowerCase().match(/[\p{L}\p{M}]{3,}/gu) ?? []).filter((w) => !/^(?:body|weight|bodyweight)$/.test(w));
-  return own.maybeTheLoad || repetitions
+  const exercise = (String(args.exerciseId ?? "").toLowerCase().match(/[\p{L}\p{M}]{3,}/gu) ?? []).filter((w) => !/^(?:body|weight|bodyweight|weigh|current|morning|today)$/.test(w));
+  if (own.maybeTheLoad) return exercise.length === 0;
+  return repetitions
     ? !exercise.some((w) => text.includes(w))
     : exercise.length === 0 || !text.replace(/[^\p{L}\p{M}]/gu, "").includes(exercise.join(""));
 }
