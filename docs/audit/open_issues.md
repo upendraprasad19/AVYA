@@ -7801,3 +7801,25 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **In the code since `coach-own-weight`** (`b3c95e`, `docs/plans/coach-own-weight.md`). Live since 2026-12-28, 11:14 IST (`ai-proxy` v167, main 859e20951), checked with two messages from one account, deleted afterwards. The message above: the card for the shoulder, a `log_weight` tag of 75, no question. "deadlifted 140 today, one set": no body weight; a card for the lift with one repetition, which the user confirms.
 - **Second half, open**: the stored call of that message names the exercise `log_weight`. After "my weight is 75 kg" and "mera weight aaj 75 kg" a call is stopped only when its exercise has no name but a body weight's, and "log" is not among those words, so for these two the coach asks back as before. **Fix**: "log" joins the words in `isOwnWeightAsSet`; tests with the exercise `log_weight` for both sentences.
 - **Tier**: L (Edge Function)
+
+## OI-782 — Restore: a workout that comes without its single sets is turned into one set with the total reps, and the next push writes that over the real sets in the cloud
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-28, by reading the code and with read-only queries; reproduced in `test/contracts/restored_log_keeps_its_sets_writer_to_reader_test.dart` ("switched off")
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `lost-sets`
+
+A tester's Captain's Log said "from 70 kg x 20 to 50 kg x 18": totals shown as one set. 264 exercises of one account were collapsed on 2026-12-12. Cause, rule and tests: `docs/plans/lost-sets.md`, diagnosis `c7d18e`.
+
+## OI-783 — Diet plan: USE MY FOODS changes the plan but the user cannot see it (foods not marked, mixed vegetables find no match, lunch and dinner mains stay foreign)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-28, measured with the app's own generator (60 seeds) on a tester's log and targets
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `lost-sets`
+
+The tester accepted the card and saw hardly any change. Measured, share of foods they often eat, without and with the card: breakfast 47 and 92 percent, mid-morning snack 48 and 97, lunch 8 and 47, evening snack 38 and 79, dinner 9 and 5, the whole day 23 and 52. The main dish of lunch and dinner is one of theirs on 2 and 0 of 60 days.
+
+Three causes: (1) nothing on the screen says which foods are theirs; (2) "Mix Veg" and "Mixed vegetables" match no food of the plan's list although it has Mixed Sabzi and Mixed Veg Curry (`usual_foods.dart` `usualCatalogFoods`); (3) lunch and dinner take their protein from chicken, fish, egg dishes or paneer whatever the user eats (`diet_plan_slot_needs.dart`, the roles of `diet_plan_catalog.dart`). Whey is no food of the plan, only the evening shake.
+
+**Done when.** The plan marks the user's foods and says how many of its foods they are; mixed vegetables match; an egg eater gets their eggs as a main dish where the protein target allows it; measured again with the same method.

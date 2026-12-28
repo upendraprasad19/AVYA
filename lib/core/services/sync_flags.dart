@@ -728,6 +728,21 @@ class SyncFlags {
     }
   }
 
+  /// Kill switch for keeping a workout's sets (OI-782, plan docs/plans/
+  /// lost-sets.md): a restored log that says it has several sets and came back
+  /// without them is never turned into ONE set by [ExlogKeyMigrator], and the
+  /// next restore puts the sets back into it.
+  /// `configBox['disable_exlog_keep_sets'] = true` restores both paths as they
+  /// were. With the box not open the rule stays ON.
+  static bool get exlogKeepSetsEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_exlog_keep_sets') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// OI-532 kill switch (plan docs/plans/oi532-sched-restore-unpushed-swap.md
   /// 5.6). On: `_restoreScheduledWorkouts` leaves a date with an unpushed local
   /// day swap alone, and the schedule push keeps such a date unconfirmed while

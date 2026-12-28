@@ -46,6 +46,7 @@ const Set<String> kProductEvents = {
   'edge_function_no_retry_quota_call',
   'edge_function_storage_race_retry',
   'exlog_no_aggregate_signal',
+  'exlog_restored_without_sets',
   'first_sweep_postponed',
   'plan_row_read_failed',
   'plan_sent_no_cloud_row',

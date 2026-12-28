@@ -98,7 +98,12 @@ void main() {
 
     test('_restoreExerciseLogs only writes the row when local is absent', () {
       expect(src.contains('Future<void> _restoreExerciseLogs('), isTrue);
-      expect(src.contains('if (_hive.workoutBox.get(logId) == null)'), isTrue,
+      // `getsSets` (OI-782) is the one exception, a restored row that only lacks
+      // its sets: restored_log_keeps_its_sets_writer_to_reader_test.dart.
+      expect(
+          src.contains(
+              'if (_hive.workoutBox.get(logId) == null || getsSets) {'),
+          isTrue,
           reason: 'exlog restore must NOT overwrite a local (possibly unsynced) '
               'row — local-wins additive guard (4e8b1d)');
     });

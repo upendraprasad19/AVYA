@@ -127,6 +127,55 @@ List<Map<String, dynamic>> rankedSetRows(
   return sorted.sublist(0, count);
 }
 
+bool _hasSets(Map row) => [row['sets'], row['sets_detail']]
+    .any((v) => v is List && v.isNotEmpty);
+
+final _cloudId = RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
+
+/// OI-782: a log the RESTORE wrote (its `workout_log_id` is the cloud's UUID;
+/// one logged here carries `WorkoutWriteService.wlogKey`) that says it has
+/// several sets and holds none: the per-set rows did not come. Its reps are the
+/// total of all sets, so nobody may read or rewrite it as one set.
+bool isRestoredWithoutItsSets(Map row) {
+  final logId = row['workout_log_id'];
+  return logId is String &&
+      _cloudId.hasMatch(logId) &&
+      _count(Map<String, dynamic>.from(row)) > 1 &&
+      !_hasSets(row);
+}
+
+/// OI-782: true when [local] is the same restored log as [cloud] and only
+/// lacks the sets that came this time ([restoredSets], all of them): it holds
+/// none, or the ONE set an older build made out of the totals. Anything the
+/// user changed since (another count, other reps, a set with its own duration
+/// or distance) is not that row, and local wins as always.
+bool cloudHasItsSets({
+  required Map local,
+  required Map<String, dynamic> cloud,
+  required List<dynamic> restoredSets,
+}) {
+  num n(Object? v) => v is num ? v : 0;
+  if (restoredSets.length < 2 || restoredSets.length != _count(cloud)) {
+    return false;
+  }
+  if (local['workout_log_id'] != cloud['workout_log_id'] ||
+      n(local['reps_completed']) != n(cloud['reps']) ||
+      n(local['weight_kg']) != n(cloud['weight_kg'])) {
+    return false;
+  }
+  if (isRestoredWithoutItsSets(local)) {
+    return n(local['set_number']) == _count(cloud);
+  }
+  final sets = local['sets'];
+  if (sets is! List || sets.length != 1 || sets.first is! Map) return false;
+  final only = sets.first as Map;
+  // The made-up set has no number of its own; a restored one has.
+  return only['set_number'] == null &&
+      n(only['duration_sec']) == 0 &&
+      n(only['duration_seconds']) == 0 &&
+      n(only['distance_km']) == 0;
+}
+
 /// L1a-3 (B-pass B F3): true only when the push bundle built from a RESTORED
 /// log would put exactly the cloud's content back, so recording its
 /// fingerprint can never hide a cloud row that differs (gapped per-set

@@ -1150,6 +1150,9 @@ extension SyncServiceWorkout on SyncService {
       final exlogT = ExlogPushState.tracker;
       final exlogRestoreId = exlogT.enterRestore();
       var processed = 0;
+      // OI-782: logs that came without their sets, and logs that got them back.
+      final keepSets = dedupe && SyncFlags.exlogKeepSetsEnabled;
+      var withoutSets = 0, setsBack = 0;
       try {
       await ExlogPushState.debugRestoreEnteredHook?.call();
       for (final row in toRestore) {
@@ -1278,6 +1281,8 @@ extension SyncServiceWorkout on SyncService {
           logMap['volume_kg'] = volumeOfSetMaps(setsDetail);
         }
 
+        if (isRestoredWithoutItsSets(logMap)) withoutSets++;
+
         // Local-wins / additive restore (slow-boot guard 4e8b1d). Once returning
         // users land on /home WHILE this background restore runs, a local exlog
         // row may hold sets the user just logged (and not yet synced — e.g. a
@@ -1308,7 +1313,16 @@ extension SyncServiceWorkout on SyncService {
             }
           }
         }
-        if (_hive.workoutBox.get(logId) == null) {
+        // OI-782: the one exception, a restored row that only lacks its sets.
+        final local = _hive.workoutBox.get(logId);
+        final getsSets = keepSets &&
+            local is Map &&
+            cloudHasItsSets(
+                local: local,
+                cloud: map,
+                restoredSets: (logMap['sets'] as List?) ?? const []);
+        if (getsSets) setsBack++;
+        if (_hive.workoutBox.get(logId) == null || getsSets) {
           processed++;
           await _hive.workoutBox.put(logId, logMap);
           // D2e: the row now equals the cloud's, so record the push
@@ -1356,6 +1370,10 @@ extension SyncServiceWorkout on SyncService {
         if (processed > 0) exlogT.markDirty();
         exlogT.exit(exlogRestoreId);
         _maybeFireExlogFollowUp(exlogT);
+        if (withoutSets + setsBack > 0) {
+          unawaited(ErrorTelemetry.logEvent('exlog_restored_without_sets',
+              message: 'at=restore logs=$withoutSets back=$setsBack'));
+        }
       }
     } catch (e, st) {
       debugPrint('[SyncService._restoreExerciseLogs] $e');
