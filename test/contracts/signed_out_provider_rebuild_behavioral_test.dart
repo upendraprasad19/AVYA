@@ -81,6 +81,7 @@ import 'package:icanbefitter/features/profile/providers/referral_eligibility_pro
 import 'package:icanbefitter/features/profile/providers/referral_summary_provider.dart';
 import 'package:icanbefitter/features/profile/providers/wake_up_time_provider.dart';
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
+import 'package:icanbefitter/features/train/providers/next_card_provider.dart';
 import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
@@ -532,6 +533,8 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/widgets/measurements_card.dart': 1,
   'lib/features/profile/widgets/measurements_card_frame.dart': 1,
   'lib/features/train/providers/day_swap_provider.dart': 2,
+  // First month 1d: reads schedule rows (a case below).
+  'lib/features/train/providers/next_card_provider.dart': 1,
   'lib/features/train/providers/phase_build_running_provider.dart': 1,
   'lib/features/train/providers/preview_plan_provider.dart': 1,
   'lib/features/train/providers/train_provider.dart': 7,
@@ -1406,6 +1409,21 @@ List<_Case> _cases() => <_Case>[
     listen: (c, onError) => c.listen(nextSessionProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(nextSessionProvider),
+  ),
+  _Case(
+    'nextCardProvider (first month 1d)',
+    null,
+    isEmpty: (v) => v == null,
+    seed: () => HiveService.instance.workoutBox.put('schedule_$_tomorrow', {
+      'date': _tomorrow,
+      'type': 'workout',
+      'status': 'planned',
+      'workout_name': 'Push',
+    }),
+    isSeeded: (v) => '$v'.contains('Push'),
+    listen: (c, onError) => c.listen(nextCardProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(nextCardProvider),
   ),
   _Case(
     'aiInsightProvider',
