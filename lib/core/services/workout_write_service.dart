@@ -25,6 +25,7 @@ import 'sync_service.dart';
 import 'template_identity.dart';
 import 'workout_read_service.dart';
 import 'write_result.dart';
+import 'sync/exlog_restore_rules.dart' show kExlogCloudUnread;
 import 'sync/sched_unpushed_swaps.dart';
 
 /// The ONE writer for workout_logs / workout_log_exercises /
@@ -339,6 +340,10 @@ class WorkoutWriteService {
             existingMap?['source'] == WriteSource.aiCoach.code ||
             source == WriteSource.aiCoach)
           'coach_logged': true,
+        // OI-393: the cloud may hold a log of this day that this device never
+        // read; the push reads it first ([addCloudSets]).
+        if (existingMap == null || existingMap[kExlogCloudUnread] == true)
+          kExlogCloudUnread: true,
         'updated_at_ms': DateTime.now().millisecondsSinceEpoch,
       };
 
@@ -389,6 +394,50 @@ class WorkoutWriteService {
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'workout_write_service_log_exercise'));
       return WriteResult.fail(e.toString());
+    } finally {
+      _releaseLock(lockKey, c);
+    }
+  }
+
+  /// OI-393: the push read what the cloud holds for the log [key], which this
+  /// device made without knowing it. Puts [cloudSets] before the log's own sets
+  /// and takes the mark off, in one write under the lock of [logExercise].
+  /// Returns whether sets came in. A log without the mark (another pass was
+  /// faster, a restore, a delete) is left alone. Not a user's write, so
+  /// `updated_at_ms` stays.
+  Future<bool> addCloudSets(
+      String key, List<Map<String, dynamic>> cloudSets) async {
+    final box = HiveService.instance.workoutBox;
+    final seen = box.get(key);
+    if (seen is! Map) return false;
+    final lockKey =
+        '${seen['date']}::${exerciseNameKey('${seen['exercise_name']}')}';
+    final c = await _acquireLock(lockKey);
+    try {
+      final raw = box.get(key);
+      if (raw is! Map || raw[kExlogCloudUnread] != true) return false;
+      final row = Map<String, dynamic>.from(raw)..remove(kExlogCloudUnread);
+      if (cloudSets.isNotEmpty) {
+        final sets = [
+          for (final s in [...cloudSets, ..._perSetMaps(row)])
+            ExerciseSet.fromMap(s),
+        ];
+        row
+          // The push prefers `sets_detail`; `sets` now holds everything.
+          ..remove('sets_detail')
+          ..remove('sets_completed')
+          ..['sets'] = [for (final s in sets) s.toMap()]
+          ..['set_number'] = sets.length
+          ..['reps_completed'] = sets.fold<int>(0, (a, s) => a + s.reps)
+          ..['weight_kg'] = sets.fold<double>(
+              0, (a, s) => s.weightKg > a ? s.weightKg : a)
+          ..['volume_kg'] = volumeOfSetMaps(sets.map((s) => s.toMap()));
+        final km = roundKm(
+            sets.fold<double>(0, (a, s) => a + (s.distanceKm ?? 0)));
+        if (km > 0) row['distance_km'] = km;
+      }
+      await box.put(key, row);
+      return cloudSets.isNotEmpty;
     } finally {
       _releaseLock(lockKey, c);
     }
@@ -1493,6 +1542,8 @@ class WorkoutWriteService {
           if (row['workout_log_id'] != null) {
             row['workout_log_id'] = wlogKey(toDateTime);
           }
+          // OI-393: what the cloud holds for the new day is not known here.
+          row[kExlogCloudUnread] = true;
           // U3: a move is a write. The row's own timestamps (a restored
           // row's `created_at`) are older than the move, so stamp it; the
           // exlog push sends max(resolved, updated_at_ms) as `completed_at`.
@@ -1509,11 +1560,14 @@ class WorkoutWriteService {
         // newer); a time-less one is cancelled. A queue failure must not stop
         // the move of the remaining rows.
         try {
-          await PendingExlogDeletes.add(
-            workoutLogId: SyncService.workoutLogIdForDate(fromDate),
-            exerciseId: name,
-            setNumber: resolveSummarySetCount(row),
-          );
+          // OI-393: never pushed from the old day, so nothing to delete there.
+          if (raw[kExlogCloudUnread] != true) {
+            await PendingExlogDeletes.add(
+              workoutLogId: SyncService.workoutLogIdForDate(fromDate),
+              exerciseId: name,
+              setNumber: resolveSummarySetCount(row),
+            );
+          }
           await PendingExlogDeletes.cancelFor(
             workoutLogId: SyncService.workoutLogIdForDate(toDate),
             exerciseName: name,
@@ -1778,11 +1832,16 @@ class WorkoutWriteService {
       // `uniq_wle_user_wlog_ex_set`. Local Hive delete alone never reached
       // the cloud row — restore then resurrected it (writer:
       // deleteLog/reader: SyncService._restoreExerciseLogs).
-      await PendingExlogDeletes.add(
-        workoutLogId: SyncService.workoutLogIdForDate(dateStr),
-        exerciseId: exerciseName, // stable identity, mirrors sync_workout.dart:224
-        setNumber: resolveSummarySetCount(m),
-      );
+      // OI-393: a log still marked was never pushed. What the cloud holds for the
+      // day is another device's, which this delete is not about.
+      final stands = box.get(logKey);
+      if (stands is! Map || stands[kExlogCloudUnread] != true) {
+        await PendingExlogDeletes.add(
+          workoutLogId: SyncService.workoutLogIdForDate(dateStr),
+          exerciseId: exerciseName, // stable identity, mirrors sync_workout.dart:224
+          setNumber: resolveSummarySetCount(m),
+        );
+      }
 
       await box.delete(logKey);
 

@@ -322,6 +322,94 @@ extension SyncServiceWorkout on SyncService {
     }
   }
 
+  /// OI-393: a log this device made may stand beside a log another device wrote
+  /// for the same day and exercise. Pushed as it is, its smaller `set_number`
+  /// makes the server delete the other sets (migration 155). So before the first
+  /// push of such a log ([kExlogCloudUnread]) the cloud's day is read and its
+  /// sets are added to the log. A log whose day could not be read, or whose sets
+  /// are still on their way, keeps the mark and waits for the next pass.
+  Future<void> _addCloudSetsToNewLogs(String userId) async {
+    final box = _hive.workoutBox;
+    final byDay = <String, Map<String, String>>{};
+    for (final e in WorkoutReadService.keyedExlogRows(box)) {
+      if (e.value[kExlogCloudUnread] != true) continue;
+      (byDay['${e.value['date']}'] ??= {})[e.key] =
+          '${e.value['exercise_name']}';
+    }
+    var added = 0;
+    final enabled = SyncFlags.exlogAddToCloudEnabled;
+    for (final MapEntry(key: day, value: names) in byDay.entries) {
+      try {
+        final logId = SyncService._deterministicId('workout_$day');
+        var summaries = const <dynamic>[];
+        var setRows = const <dynamic>[];
+        if (enabled) {
+          summaries = await _supabase.client
+              .from('workout_log_exercises')
+              .select()
+              .eq('user_id', userId)
+              .eq('workout_log_id', logId)
+              .limit(1000);
+          setRows = summaries.isEmpty
+              ? const []
+              : await _supabase.client
+                  .from('workout_log_sets')
+                  .select()
+                  .eq('user_id', userId)
+                  .eq('workout_log_id', logId)
+                  .limit(1000);
+          if (ownerChangedSince(userId)) return;
+        }
+        // A delete the cloud has not got yet: what it is about is gone.
+        final deletedAt = {
+          for (final e in PendingExlogDeletes.read())
+            if (e['workout_log_id'] == logId)
+              e['exercise_id']: _drainCutoffMs(e['deleted_at_ms'] as int?),
+        };
+        final live = {
+          for (final s in selectLiveSummaries(summaries)) s['exercise_id']: s,
+        };
+        for (final MapEntry(:key, value: name) in names.entries) {
+          var cloud = live[name];
+          final written = DateTime.tryParse('${cloud?['completed_at']}');
+          final gone = deletedAt[name];
+          if (gone != null &&
+              written != null &&
+              written.millisecondsSinceEpoch <= gone) {
+            cloud = null;
+          }
+          final sets = cloudSetsToAdd(
+              cloud,
+              [
+                for (final r in setRows)
+                  if ((r as Map)['exercise_id'] == name)
+                    Map<String, dynamic>.from(r),
+              ],
+              now: DateTime.now());
+          if (sets != null &&
+              await WorkoutWriteService.instance.addCloudSets(key, sets)) {
+            added++;
+          }
+          if (ownerChangedSince(userId)) return;
+        }
+      } catch (e, st) {
+        debugPrint('[SyncService._addCloudSetsToNewLogs] $day: $e');
+        unawaited(ErrorTelemetry.recordNonFatal(e, st,
+            reason: 'sync_exlog_add_cloud_sets', skipServerPost: true));
+        // The push of these logs failed: the retry sweep sends them.
+        unawaited(
+            _reportSyncFailure(opType: 'upsert_exercise_log', error: e));
+        break; // no network: the other days would wait for it one by one
+      }
+    }
+    if (added > 0) {
+      unawaited(ErrorTelemetry.logEvent('exlog_cloud_sets_added',
+          message: 'logs=$added'));
+      // The screens show the log with the sets that came in.
+      bumpRestoreCompleted();
+    }
+  }
+
   /// L1a-3 (M2): the cloud push bundle (summary row + per-set rows) of ONE
   /// local exlog row, or null when the row cannot be pushed (no day, or an
   /// empty natural key). Extracted VERBATIM from the push loop so the restore
@@ -584,6 +672,8 @@ extension SyncServiceWorkout on SyncService {
     var loopDone = false;
     try {
     await _drainPendingExlogDeletes(userId);
+    if (!t.restoreActive) await _addCloudSetsToNewLogs(userId);
+    if (ownerChangedSince(userId)) return;
 
     final workoutBox = _hive.workoutBox;
     final exlogIndex = SyncSkipIndex(
@@ -667,6 +757,9 @@ extension SyncServiceWorkout on SyncService {
       // row deleted since is not pushed.
       if (!workoutBox.containsKey(key)) continue;
       final log = snapshot[key]!;
+      // OI-393: not pushed before the cloud's day was read. A log made since
+      // that read has a push of its own coming (its writer started it).
+      if (log[kExlogCloudUnread] == true) continue;
 
       var attempted = false;
       try {

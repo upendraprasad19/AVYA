@@ -267,6 +267,8 @@ void main() {
 
       await log(3);
       final key = WorkoutWriteService.exlogKey(day, 'Bench Press');
+      // As a push does once it read the cloud's day (OI-393).
+      await WorkoutWriteService.instance.addCloudSets(key, const []);
       await WorkoutWriteService.instance
           .deleteLog(logKey: key, source: WriteSource.activeWorkout);
       final deletedAt = PendingExlogDeletes.read().single['deleted_at_ms'] as int;
@@ -405,7 +407,7 @@ void main() {
           reason: 'time-less target delete cancelled');
     });
 
-    test('A -> B -> A before a sync: both days are queued with their times, and '
+    test('A -> B -> A before a sync: A is queued, B was never sent (OI-393), and '
         'the moved-back row (newer) survives A\'s drain', () async {
       final box = HiveService.instance.workoutBox;
       await box.put(key('2026-09-01'), row('2026-09-01'));
@@ -416,7 +418,7 @@ void main() {
           .moveExerciseLogs(fromDate: '2026-09-02', toDate: '2026-09-01');
       final q = PendingExlogDeletes.read();
       expect(q.map((e) => e['workout_log_id']).toSet(),
-          {_wl('2026-09-01'), _wl('2026-09-02')});
+          {_wl('2026-09-01')});
       final a = q.firstWhere((e) => e['workout_log_id'] == _wl('2026-09-01'));
       final backRow = Map<String, dynamic>.from(box.get(key('2026-09-01')) as Map);
       expect(backRow['updated_at_ms'] as int, greaterThan(a['deleted_at_ms'] as int),

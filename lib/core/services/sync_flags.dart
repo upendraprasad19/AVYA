@@ -728,6 +728,19 @@ class SyncFlags {
     }
   }
 
+  /// Kill switch for reading the cloud before the first push of a log this
+  /// device made (OI-393, plan docs/plans/second-device.md).
+  /// `configBox['disable_exlog_add_to_cloud'] = true` pushes it as it is, as
+  /// before. With the box not open the rule stays ON.
+  static bool get exlogAddToCloudEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_exlog_add_to_cloud') !=
+          true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill switch for restoring a workout only with all its sets (OI-782, plan
   /// docs/plans/lost-sets.md). `configBox['disable_exlog_keep_sets'] = true`
   /// stores the totals of a log whose sets did not come, as before. With the box
