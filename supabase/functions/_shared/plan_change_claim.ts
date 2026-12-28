@@ -219,7 +219,7 @@ export const NO_TOOL_WAS_CALLED =
   `[A check by the app, not the user's words.] You called no tool in that answer, so nothing is changed or queued by it, and the user sees no card. If you spoke of a change that was made on an earlier day, that stays true: say it again, with the day. If they told of a new pain or injury or asked for a change, and you have a tool for it, call it now (never for the chest, the breath or a faint: that is a doctor's, not a tool's); when they did not say how bad it is, take "moderate". If you have none for it, or none is needed, answer their message again: do not say or suggest that anything is changed now, will be changed or waits for them, and write no tool's name.`;
 
 /** Added when that answer held a log: the app keeps it over the second try (withLogsOf). */
-export const YOUR_LOG_STANDS = "The log in that answer is kept.";
+export const YOUR_LOG_STANDS = "Only the log in that answer is kept, and the user sees its card.";
 
 /** True of every answer without a card of the plan: beside a log's tag, and in the chat over a photo, which has no tools. */
 export const NOTHING_CHANGED = "To be clear: nothing in your plan has changed with this message.";

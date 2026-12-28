@@ -377,7 +377,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
   let failureKind: ToolLoopResult["failureKind"] = "none";
   // OI-767: the answer that claimed a change without a card. It is what the user gets if the second try fails.
   let unbacked: string | null = null;
-  /** What the model wrote beside a tool's call: no answer, but a log's tag in it is one (withLogsOf). */
+  /** What the model wrote beside a tool's call, or in an answer that was sent back: no answer, but a log's tag in it is one (withLogsOf). */
   const saidBeside: string[] = [];
   /** OI-780: those of them that were an answer and were sent back by the check. */
   const sentBack: string[] = [];
@@ -879,7 +879,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
     finalText = finalText || (unbacked ?? "");
     if (claimsPlanChange(finalText)) {
       const canHelp = visibleTools.some((t) => t.name === "modifyWorkoutForInjury");
-      const line = sendsForHelp(finalText) ? NOTHING_CHANGED_LINE_HELP : [finalText, ...saidBeside].some(hasLogTag) ? NOTHING_CHANGED : canHelp ? NOTHING_CHANGED_LINE : NOTHING_CHANGED_LINE_FREE;
+      const line = sendsForHelp(finalText) ? NOTHING_CHANGED_LINE_HELP : hasLogTag(finalText) ? NOTHING_CHANGED : canHelp ? NOTHING_CHANGED_LINE : NOTHING_CHANGED_LINE_FREE;
       finalText = `${withoutWrittenCalls(withoutDeadTags(finalText))}\n\n${line}`.trim();
     }
   } else if (opts.planClaimCheck === true && intents.length > 0 && intents.every((i) => LOG_CARDS.has(i.type)) && claimsPlanChange(finalText, true)) {

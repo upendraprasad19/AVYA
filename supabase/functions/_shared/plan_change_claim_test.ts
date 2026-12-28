@@ -248,11 +248,11 @@ Deno.test("a log and a sore joint in one message: asked again, the card comes an
   const done = await run([okText(said), injury, okText("Queued. Tap APPLY to confirm.")]);
   assertEquals([done.calls.length, done.asked, done.result.intents.map((i) => i.type)], [3, 1, ["modify_workout_for_injury"]]);
   assertEquals(done.result.text, `Queued. Tap APPLY to confirm.\n\n${water}`);
-  assertEquals(done.calls[1].body.contents.at(-1).parts[0].text, `${NO_TOOL_WAS_CALLED} The log in that answer is kept.`);
+  assertEquals(done.calls[1].body.contents.at(-1).parts[0].text, `${NO_TOOL_WAS_CALLED} Only the log in that answer is kept, and the user sees its card.`);
   // Without a card the second time: the claim is gone or has its line, the water stays, once.
   const rest = "Rest the knee. Nothing in your plan is changed.";
   assertEquals((await run([okText(said), okText(rest)])).result.text, `${rest}\n\n${water}`);
-  assertEquals((await run([okText(said), okText(LIVE)])).result.text, `${LIVE}\n\n${NOTHING_CHANGED}\n\n${water}`);
+  assertEquals((await run([okText(said), okText(LIVE)])).result.text, `${LIVE}\n\n${NOTHING_CHANGED_LINE}\n\n${water}`);
   const twice = tag("log_water", { ml: 500 });
   assertEquals((await run([okText(said), okText(`Rest the knee.\n${twice}`)])).result.text, `Rest the knee.\n${twice}`);
   // The app sent it back, not the user: no word of the second answer takes the log away, only a newer one of its kind does.
@@ -281,6 +281,8 @@ Deno.test("a log and a sore joint in one message: asked again, the card comes an
   // A free user has no such tool: asked once, answered without the claim, the water stays.
   const free = await run([okText(said), okText("Rest the knee.")], { isPro: false });
   assertEquals([free.calls.map(forced), free.result.text], [[null, null], `Rest the knee.\n\n${water}`]);
+  // The claim again: the line tells them what to leave out.
+  assertEquals((await run([okText(said), okText(LIVE)], { isPro: false })).result.text, `${LIVE}\n\n${NOTHING_CHANGED_LINE_FREE}\n\n${water}`);
 });
 
 Deno.test("an answer that sends them for help is never sent back nor replaced by a card, whatever it wrote beside it", async () => {

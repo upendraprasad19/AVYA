@@ -33,7 +33,7 @@ forbidden_patterns_checked: >
 proposed_fix: >
   The exception goes. The answer with the log is kept beside, so its tag stands under the last answer whatever that one says, and the request says that the log is kept.
 regression_test_planned: >
-  supabase/functions/_shared/plan_change_claim_test.ts, the live answer; 11 breaks on a copy, each red.
+  supabase/functions/_shared/plan_change_claim_test.ts, the live answer; 10 breaks on a copy, each red.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "ai_coach_provider.dart read: a tag of water makes a card whatever text stands before it, and the plan\'s card comes from the intents. No app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }

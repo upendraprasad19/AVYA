@@ -39,7 +39,7 @@ Base 2279ebb274d7fdc7c4d79c3f62e4d32d28589cb0, head b5d0a7760b0b71aaa2d4fa68ac42
 - **claim:** `[finalText, ...saidBeside].some(hasLogTag)` also counts tags of rounds that called read tools and tags that the last answer takes back; then the line without an offer (`NOTHING_CHANGED`) stands though no log card will be shown, and the user is not told how to ask for the change. Small.
 - **verification:** by reading: saidBeside.push at 550 for every tool round; withLogsOf may drop the tag later (takesBack, cards).
 - **suggested-fix:** decide on `withLogsOf(saidBeside, finalText, []) !== finalText || hasLogTag(finalText)`, or accept and say so.
-- **status:** accepted: the line is true, and only shorter
+- **status:** fixed: the choice of the line is as it was before the change
 
 ## Finding 5 — P3 — mutation_proof_gap
 - **file:line:** supabase/functions/_shared/plan_change_claim_test.ts:251 (the retry request) and the new test as a whole
