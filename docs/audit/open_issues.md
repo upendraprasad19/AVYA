@@ -7828,3 +7828,14 @@ The tester accepted the card and saw hardly any change. Measured, share of foods
 Three causes: (1) nothing on the screen says which foods are theirs; (2) "Mix Veg" and "Mixed vegetables" match no food of the plan's list although it has Mixed Sabzi and Mixed Veg Curry (`usual_foods.dart` `usualCatalogFoods`); (3) lunch and dinner take their protein from chicken, fish, egg dishes or paneer whatever the user eats (`diet_plan_slot_needs.dart`, the roles of `diet_plan_catalog.dart`). Whey is no food of the plan, only the evening shake.
 
 **Done when.** The plan marks the user's foods and says how many of its foods they are; mixed vegetables match; an egg eater gets their eggs as a main dish where the protein target allows it; measured again with the same method.
+
+## OI-785 — One tester's 264 collapsed workout logs still show one set each; the repair is ready and waits for the Android build with the fix
+
+- **Status**: OPEN
+- **Blocked on**: the Android build that holds the fix of OI-782 on the tester's phone, then the founder's own go for the change of live data
+- **Verified**: 2026-12-28, read only: 264 live rows, each with exactly one tombstone of the same type, reps and top weight, 763 sets in all
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `lost-sets-repair`
+
+The fix of OI-782 stops the loss; it does not bring back what was lost. Plan with the order of the steps, the scripts and their rehearsal: `docs/plans/lost-sets-repair.md`. A phone without the fix can lose the sets again at its next sign-in, so the repair does not run before.
+
+**Done when.** The repair has run, the tester has signed in again and sees three sets at a lift of 26 November, and a read the next day still finds the 264 logs with their sets.
