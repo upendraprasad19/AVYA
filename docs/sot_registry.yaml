@@ -26110,7 +26110,7 @@ concepts:
          a chat the model refuses to read gives none (answer_blocked, c747a1). Then
          nothing is deleted, unless more turns wait behind a full batch: tomorrow's
          would be the same; its health facts are stored first, but for the ones no model
-         would read (health_blocked). The last one is the newest up to the day of the run.
+         would read (health_blocked). What a batch that waits says of health is stored too. The last one is the newest up to the day of the run.
       4. Nothing is summarised that did not fit the summary's own limit whole, but
          for one single turn longer than the limit.
     regression_test: supabase/functions/rolling-context/archive_user_test.ts

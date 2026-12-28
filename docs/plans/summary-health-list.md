@@ -47,6 +47,7 @@ What counts as a health fact is said in the sense of the old instruction, with w
 1a. An answer must have one of the three keys and no list under another name, and every new fact its words (a bare text is taken as one). Anything else cannot be read; it does not mean "nothing new", because the turns are deleted after it. It is asked for once more the same night. So is an answer that ends or changes a fact in words the list does not have, or gives a reason that is none of the six; the second time the rest of it counts, that fact stays, what it was changed to comes in as new, and the log counts it (`health_guessed`).
 2. A new fact is always taken: a lost one is the worst fault. A date that is no month or year, or lies after today, becomes the month of the newest turn, in IST. The same words are not added twice.
 3. A changed fact keeps its month.
+3a. An allergy (or an intolerance) ends or changes only when the user speaks of one in these turns, in their own words or in the answer to a question of the coach about one (`speaksOfAllergy`). Otherwise it stays, and what it was changed to stands beside it. One kept too long costs a peanut; a lost one can hurt somebody.
 4. Words are cleaned to one line of at most 200 characters (`sanitizeIdentifier`), because they come from a model that read a user and go into a prompt.
 5. The log gets state names and counts.
 
@@ -81,7 +82,7 @@ A stored `health_facts` that is no list (only its user can have written it) is p
 
 ## 4. Proof
 
-**Tests:** `health_facts_test.ts` (each rule), `archive_user_test.ts` (whole nights: both requests in full, that A holds no word of an earlier text, every row of the table above, the switch, the log). 100 breaks on a copy, each red.
+**Tests:** `health_facts_test.ts` (each rule), `archive_user_test.ts` (whole nights: both requests in full, that A holds no word of an earlier text, every row of the table above, the switch, the log). 121 breaks on a copy, each red.
 
 **The model, before the deploy.** Temporary functions as on 2026-12-27 (each with its own go of the founder, deleted afterwards), with the real requests. `testdata/health_cases.json` has 52 cases; each says exactly what the list must hold afterwards, so a fact too many is as wrong as one too few.
 
@@ -99,7 +100,7 @@ Request B, eight nights, twice (16): no fact invented, none denied. After a nigh
 
 After round 3 (words instead of numbers, more kinds of facts), 2026-12-27, one answer a case, kept in `testdata/health_answers.json`: 14 of 15 right, the nine new cases but one and six older ones. Wrong: `food_forgotten`. "Forget the peanut chutney, I never eat it anyway" ended the peanut allergy as `never`, though the text said that never eating something is not that. A prohibition did not hold here either, so a food, an exercise or a plan has a reason of its own now, `other`, which ends nothing.
 
-The model has not been asked about this correction yet; it is before the deploy.
+With `other` on offer, 2026-12-28, five answers (the same file): `never_injured_in_general`, `allergy_corrected` and `baby_born` right, `food_forgotten` right once and wrong once, the allergy ended as `never` again. So words do not hold this, and the code does it now (rule 3a). `summary_model_test.ts` reads all 20 kept answers through the code: each gives the right list, the two that end the allergy too. The instruction is unchanged, so the model need not be asked again.
 
 **Live after the deploy** (its own go), three throwaway accounts, one night each: that the deployed function does what was measured. A lost or invented fact: the version before goes back.
 

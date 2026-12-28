@@ -16,7 +16,7 @@ import {
   carryInstruction, cutAtSentence, type EarlierSummary, lostTheEarlier, type NightsBefore, proseInstruction, readSummarySoFar,
   refusesToSummarise
 } from "./summary_carry.ts";
-import { factsAfter, type HealthFact, healthInstruction, healthListOff, listed, withHealthLine } from "./health_facts.ts";
+import { factsAfter, type HealthFact, healthInstruction, healthListOff, listed, speaksOfAllergy, withHealthLine } from "./health_facts.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -465,7 +465,7 @@ export async function archiveUser(
         break;
       }
       // Words of a fact that were copied wrong: once more, then what can be understood counts.
-      const day = { today: snapshotDate, last }, after = factsAfter(said.text, facts, day, i === 0);
+      const day = { today: snapshotDate, last, allergy: speaksOfAllergy(forMemory) }, after = factsAfter(said.text, facts, day, i === 0);
       if (i === 1 && after !== null && factsAfter(said.text, facts, day, true) === null) result.healthGuessed = true;
       if (after !== null) facts = after;
       read = after !== null;

@@ -93,9 +93,13 @@ A fresh seat, and the three seats of round 3 again at the new head (code review:
 | `never` on a general word; a pregnancy that ended otherwise | In the text; case `never_injured_in_general`. |
 | A chat of little but health waits every night (two) | Its facts are stored, its turns stay. |
 | A full batch that no model will read loses its facts; the reason given was false for injuries and allergies | The reason is corrected. The loss stays: the same turns would be refused every night. |
-| Three breaks stayed green: the stored date after 2026, the month of the run, the last of two equal facts | Two have a test; the third cannot happen (no two facts have the same words). |
+| Three breaks stayed green: the stored date after 2026, the month of the run, the last of two equal facts | Two have a test; the third needs two facts of the same words, which code never writes on its own. |
 | One user whose answers can never be read: no alarm of their own | The count stands in the log of every night. Accepted. |
-| Asked twice with the same request, up to 12 calls | Accepted: at 0.2 an answer can still differ, and only an unreadable one is asked again. |
+| Asked twice with the same request, up to 12 calls | Accepted: at 0.2 an answer can still differ, and only one that is unreadable or names a fact in other words is asked again. |
 | The delete that stops could pin a user whose first batch always fails | A delete by id that fails for one user every night is not known; it is counted (`delete_failed`). |
 | Words of the user inside a fact, near doubles, the switch off and on, no limit | As in round 3. |
 | Documents | Corrected. |
+
+## After the measuring of 2026-12-28 (5 answers, plan, section 4)
+
+The reason `other` did not keep the allergy of who wants no peanut chutney (wrong in 1 of 2). The code keeps it now (plan, rule 3a). The two accepted reviews were on deeacb621, so both look again at the new head.

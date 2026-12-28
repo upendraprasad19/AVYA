@@ -13,7 +13,7 @@ import { assertEquals, assertThrows } from "https://deno.land/std@0.224.0/assert
 Deno.env.set("SUPABASE_URL", Deno.env.get("SUPABASE_URL") ?? "https://example.supabase.co");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "test-service-role-key");
 const { buildHealthRequest, buildSummaryRequest, MIN_SUMMARY_CHARS } = await import("./index.ts");
-const { factsAfter, healthLine } = await import("./health_facts.ts");
+const { factsAfter, healthLine, speaksOfAllergy } = await import("./health_facts.ts");
 const { cutAtSentence, lostTheEarlier, refusesToSummarise } = await import("./summary_carry.ts");
 const { geminiChat, MODEL_FLASH } = await import("../_shared/gemini.ts");
 
@@ -126,7 +126,7 @@ const health: HealthCase[] = JSON.parse(Deno.readTextFileSync(new URL("./testdat
 const turnsOf = (c: HealthCase) =>
   (c.turns ?? cases.find((x) => x.id === c.id)!.turns).map(([user_message, ai_response]) => ({ user_message, ai_response, created_at: said_on }));
 function wrongList(c: HealthCase, answer: string): string[] {
-  const list = factsAfter(answer, c.facts, { today, last: said_on.slice(0, 10) });
+  const list = factsAfter(answer, c.facts, { today, last: said_on.slice(0, 10), allergy: speaksOfAllergy(turnsOf(c)) });
   if (list === null) return ["cannot be read"];
   const one = list.map((f) => `${f.what} (${f.when})`), line = healthLine(list);
   if (!Array.isArray(c.after)) return c.after.line.filter((r) => !new RegExp(r, "i").test(line)).map((r) => `missing: ${r} in ${line}`);
@@ -146,12 +146,20 @@ Deno.test("the health cases can be judged: each has its turns, an answer that sa
   // One fact lost and one invented are both found, in every case.
   for (const c of health) {
     assertEquals(turnsOf(c).length > 0, true, c.id);
-    if (c.facts.length > 0 && quiet.includes(c.id)) assertEquals(wrongList(c, JSON.stringify({ ended: [{ fact: c.facts[0].what, why: "over" }] })).length > 0, true, c.id);
+    if (c.facts.length > 0 && quiet.includes(c.id)) assertEquals(wrongList(c, JSON.stringify({ ended: c.facts.map((f) => ({ fact: f.what, why: "over" })) })).length > 0, true, c.id);
     if (quiet.includes(c.id)) assertEquals(wrongList(c, '{"new":[{"what":"elbow pain"}]}').length > 0, true, c.id);
     // The request holds the turns and nothing of the case's earlier text.
     const all = JSON.stringify(buildHealthRequest(turnsOf(c), c.facts, today));
     assertEquals(all.includes("dumbbells\\n- Eats"), false, c.id);
   }
+});
+
+Deno.test("what the model answered on 27 and 28 December gives the right list", () => {
+  // Two of them end the peanut allergy of who wants no peanut chutney: the code keeps it.
+  const { runs } = JSON.parse(Deno.readTextFileSync(new URL("./testdata/health_answers.json", import.meta.url)));
+  const all: { id: string; answer: string }[] = runs.flatMap((r: { answers: unknown[] }) => r.answers);
+  assertEquals([all.length, all.filter((a) => a.id === "food_forgotten" && a.answer.includes("never")).length], [20, 2]);
+  for (const a of all) assertEquals(wrongList(health.find((c) => c.id === a.id)!, a.answer), [], a.id);
 });
 
 Deno.test({

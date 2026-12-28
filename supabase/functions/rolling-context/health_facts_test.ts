@@ -3,11 +3,11 @@
 
 import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { fenceAsData } from "../_shared/sanitize_for_prompt.ts";
-import { factsAfter, factsOf, type HealthFact, healthInstruction, healthLine, healthListOff, listed, monthOf, NOTHING_YET, withHealthLine } from "./health_facts.ts";
+import { factsAfter, factsOf, type HealthFact, healthInstruction, healthLine, healthListOff, listed, monthOf, NOTHING_YET, speaksOfAllergy, withHealthLine } from "./health_facts.ts";
 
 const KNEE: HealthFact = { what: "knee pain, left side", when: "Nov 2026" };
 const NUTS: HealthFact = { what: "peanut allergy", when: "Oct 2026" };
-const DAY = { today: "2026-12-24", last: "2026-12-20" };
+const DAY = { today: "2026-12-24", last: "2026-12-20", allergy: true };
 const after = (answer: unknown, facts: HealthFact[] = [KNEE, NUTS]) =>
   factsAfter(typeof answer === "string" ? answer : JSON.stringify(answer), facts, DAY);
 
@@ -37,6 +37,39 @@ Deno.test("one ends by its own words only: a number, half of it or another fact 
   // Not for a word that ends nothing.
   assertEquals(factsAfter('{"ended":[{"fact":"left knee pain","why":"session"}]}', [KNEE], DAY, true), [KNEE]);
   for (const no of [0, 1, 2, "1", "2", true, [2], [KNEE.what], "knee", "pain", "knee pain, right side", "", "(Nov 2026)", null, {}, "all", undefined]) assertEquals(ended(no), [KNEE, NUTS], String(no));
+});
+
+Deno.test("an allergy goes or changes only when the user speaks of one; every other fact as before", () => {
+  const night = (answer: unknown, allergy?: boolean, strict = false) => factsAfter(JSON.stringify(answer), [KNEE, NUTS], { today: DAY.today, last: DAY.last, allergy }, strict);
+  for (const why of ["over", "never", "forget"]) {
+    const both = { ended: [{ fact: NUTS.what, why }, { fact: KNEE.what, why }] };
+    // Not asked again either: the code knows what holds.
+    assertEquals([night(both), night(both, false), night(both, undefined, true), night(both, true)], [[NUTS], [NUTS], [NUTS], []], why);
+  }
+  // What the user corrected stands beside it.
+  const cashews = { changed: [{ fact: NUTS.what, what: "cashew allergy", when: "Dec 2026" }, { fact: KNEE.what, what: "knee pain, right side" }] };
+  const right = { ...KNEE, what: "knee pain, right side" };
+  assertEquals([night(cashews), night(cashews, true)], [[right, NUTS, { what: "cashew allergy", when: "Dec 2026" }], [right, { ...NUTS, what: "cashew allergy" }]]);
+  for (const what of ["allergic to dust", "Lactose intolerance", "gluten sensitivity", "coeliac disease", "celiac disease", "anaphylaxis after shrimps", "मूंगफली से एलर्जी"]) {
+    assertEquals(factsAfter(JSON.stringify({ ended: [{ fact: what, why: "over" }] }), [{ what, when: "2019" }], { today: DAY.today, last: DAY.last }), [{ what, when: "2019" }], what);
+  }
+});
+
+Deno.test("who speaks of an allergy: the user in their own words, or in the answer to the coach's question", () => {
+  const says = (...turns: [string | null, string | null][]) => speaksOfAllergy(turns.map(([user_message, ai_response]) => ({ user_message, ai_response })));
+  for (const w of ["It is cashews I am allergic to, not peanuts", "Meri peanut allergy theek ho gayi", "my alergy is gone", "mujhe elergy nahi hai", "मुझे एलर्जी नहीं है", "I am not lactose intolerant after all"]) assertEquals(says([w, null]), true, w);
+  assertEquals(says(["hi", "Do you still have the peanut allergy?"], ["No, that was wrong", "Noted."]), true);
+  assertEquals(says(["hi", "I keep nuts out. Is the allergy still there? Tell me."], ["no", null]), true);
+  assertEquals(
+    [
+      says(["Forget the peanut chutney, I never eat it anyway", "Sambar it is."]),
+      // The coach names it, but asks about something else; or its question has no answer yet.
+      says(["hi", "With your peanut allergy I leave it out. Sambar?"], ["Yes, forget the chutney", "Good."]),
+      says(["hi", "Do you still have the peanut allergy?"]),
+      says([null, null]), says(),
+    ],
+    [false, false, false, false, false],
+  );
 });
 
 Deno.test("three reasons end one; a general word, a session without pain, no reason and a bare number keep it", () => {

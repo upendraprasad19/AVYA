@@ -857,6 +857,13 @@ Deno.test("the list: a night adds, ends and keeps; the line stands before the pr
   assertEquals((await night(turns(60), { snapshots: [listed("2026-11-14", long)], summary: "short" })).result.state, "summary_refused");
 });
 
+Deno.test("the list: a food that is not wanted ends no allergy, the user's own word does", async () => {
+  const NUTS = { what: "peanut allergy", when: "Oct 2026" }, health = '{"ended":[{"fact":"peanut allergy","why":"never"}]}';
+  const after = async (said: string) => stored(await night(turns(60, (i) => i === 7 ? { user_message: said } : {}), { snapshots: [listed("2026-11-14", [FACT, NUTS])], health, summary: PROSE })).health_facts;
+  assertEquals(await after("Forget the peanut chutney, I never eat it anyway"), [FACT, NUTS]);
+  assertEquals(await after("I was tested, I never had a peanut allergy"), [FACT]);
+});
+
 Deno.test("the list: the prose is cut at its limit, the line of facts never", async () => {
   const many = Array.from({ length: 30 }, (_, i) => ({ what: `fact ${i} ` + "y".repeat(100), when: "Nov 2026" }));
   const n = await night(turns(60), { snapshots: [listed("2026-11-14", many)], summary: "One fact. ".repeat(300) });

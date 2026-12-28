@@ -34,7 +34,7 @@ forbidden_patterns_checked: >
 proposed_fix: >
   The health facts are a list of their own in the row of the day. A request that holds that list and the new turns says what is new, changed or over at the end of them; code applies it and writes the first line. A second request writes the rest.
 regression_test_planned: >
-  health_facts_test.ts and archive_user_test.ts, 100 breaks on a copy, each red; 52 cases for the real model (testdata/health_cases.json); what it answered is in the plan, section 4.
+  health_facts_test.ts and archive_user_test.ts, 121 breaks on a copy, each red; 52 cases for the real model (testdata/health_cases.json); what it answered is in the plan, section 4.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: not_applicable, evidence: "no app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }
