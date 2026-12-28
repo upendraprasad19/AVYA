@@ -154,8 +154,8 @@ class _SparkGrid extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: _SparkTile(
-                label: 'CALORIES',
-                unit: 'KCAL PER DAY',
+                label: 'AVG CALORIES',
+                unit: 'KCAL',
                 series: series.calories,
                 latest: week?.avgCalories,
                 decimals: 0,
@@ -168,8 +168,8 @@ class _SparkGrid extends StatelessWidget {
           children: [
             Expanded(
               child: _SparkTile(
-                label: 'PROTEIN',
-                unit: 'G PER DAY',
+                label: 'AVG PROTEIN',
+                unit: 'G',
                 series: series.protein,
                 latest: week?.avgProtein,
                 decimals: 0,
@@ -224,16 +224,20 @@ class _SparkTile extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: AppTypography.monoXs.copyWith(
-              color: AppColors.textMute,
-              letterSpacing: 2,
-              fontWeight: FontWeight.w600,
+          // The label, and the number with its unit: a line each that shrinks to
+          // the tile.
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.textMute,
+                letterSpacing: 2,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
           const SizedBox(height: 4),
-          // A number and its unit: one line that shrinks to the tile.
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Row(

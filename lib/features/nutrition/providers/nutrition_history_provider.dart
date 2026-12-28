@@ -2,6 +2,7 @@
 // (plan docs/plans/nutrition-history.md 6.1). No network, no AI call.
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/target_history_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -11,6 +12,7 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart'
         calendarWeekProvider,
         restoreCompletedTickProvider,
         weightHistoryProvider;
+import 'package:icanbefitter/shared/providers/after_box_writes.dart';
 
 import '../repositories/nutrition_repository.dart';
 import '../services/nutrition_history.dart';
@@ -141,13 +143,16 @@ List<JudgedDay> recentNutritionDays(
       series, (day) => dayTargetFor(day, inputs.targets), todayKey);
 }
 
-/// The Reports card's figures; rebuilt as the History screen's provider is.
+/// The Reports card's figures and the averages of the Weekly Report's row;
+/// rebuilt as the History screen's provider is, and after any write to the food
+/// log (a sync writes a meal without telling [dailyNutritionProvider]).
 final weekOnTargetProvider = Provider<WeekOnTarget?>((ref) {
   final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
   if (token == '<anon>') return null;
   ref.watch(restoreCompletedTickProvider);
   ref.watch(dailyNutritionProvider);
   ref.watch(macroTargetsProvider);
+  rebuildAfterWrites(ref, [HiveService.instance.nutritionBox]);
   return weekOnTarget(NutritionRepository.instance.loadHistoryInputs(),
       istTodayStr());
 });

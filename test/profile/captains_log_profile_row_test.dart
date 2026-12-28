@@ -49,6 +49,9 @@ void main() {
         builder: (_, _) => const ProfileScreen(),
         routes: [
           route,
+          // The review's address until 2026-12-28.
+          for (final r in profile.routes.whereType<GoRoute>())
+            if (r.path.startsWith('progress-review')) r,
         ],
       ),
     ]);
@@ -131,6 +134,13 @@ void main() {
     await rig.settle(tester);
     await tester.pump(const Duration(seconds: 1)); // the page that leaves
     expect(find.byType(CaptainsLogScreen), findsNothing);
+
+    // A reload or a bookmark of the old address.
+    for (final page in ['progress-review', 'progress-review/all']) {
+      router.go('/profile/$page');
+      await rig.settle(tester);
+      expect(router.state.uri.path, '/profile/captains-log/$page');
+    }
   });
 
   test('no trace of the retired switches in lib/, and the only forecast reader '

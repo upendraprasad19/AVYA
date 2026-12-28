@@ -3,6 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart'
+    show restoreCompletedTickProvider;
+import 'package:icanbefitter/shared/providers/after_box_writes.dart';
 
 /// Last-7-days numeric series feeding the [WeeklyReportCard]'s 4-up
 /// sparkline grid.
@@ -53,12 +56,10 @@ class WeeklyReportDataNotifier extends Notifier<WeeklyReportSeries> {
       );
     }
     final hive = HiveService.instance;
-    // The first write ends these; the next build, once somebody looks, starts
-    // them again. A restore of a thousand rows is one build, not a thousand.
-    for (final box in [hive.healthBox, hive.nutritionBox, hive.workoutBox]) {
-      final writes = box.watch().listen((_) => ref.invalidateSelf());
-      ref.onDispose(writes.cancel);
-    }
+    // A restore may have closed and reopened a box: listen to the new one.
+    ref.watch(restoreCompletedTickProvider);
+    rebuildAfterWrites(
+        ref, [hive.healthBox, hive.nutritionBox, hive.workoutBox]);
     final today = DateTime.now();
 
     // Generate 7 date strings (oldest → newest).

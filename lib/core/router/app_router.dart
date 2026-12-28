@@ -586,6 +586,13 @@ class AppRouter {
                       ),
                     ],
                   ),
+                  // Where the review stood until 2026-12-28; a reload or a
+                  // bookmark of the web app may still ask for it.
+                  for (final old in const ['progress-review', 'progress-review/all'])
+                    GoRoute(
+                      path: old,
+                      redirect: (context, state) => '/profile/captains-log/$old',
+                    ),
                   // audit-2026-05-16 E.8 — legacy `/profile/my-submissions`
                   // route + `MySubmissionsScreen` widget deleted. The
                   // canonical `/profile/submissions` (tabbed unified screen)

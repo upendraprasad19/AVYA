@@ -25,56 +25,64 @@ class _Series extends WeeklyReportDataNotifier {
 
 void main() {
   testWidgets(
-      'large text on a 320-wide phone: a tile number and its unit stay inside the tile (scale 1.3)',
+      'large text on a 320-wide phone: a tile number and its unit stay inside the tile, a label on one line',
       (tester) async {
-    useLargeTextPhone(tester, textScale: 1.3);
-    final reports = await collectOverflows(() async {
-      await tester.pumpWidget(ProviderScope(
-        overrides: [
-          weeklyReportDataProvider.overrideWith(_Series.new),
-          weekOnTargetProvider.overrideWithValue((
-            daysLogged: 1,
-            completeDays: 1,
-            onTarget: 0,
-            judged: 0,
-            hasTarget: false,
-            avgCalories: 12345,
-            avgProtein: 140,
-          )),
-        ],
-        child: MaterialApp(
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: WeeklyReportCard(
-                isPro: true,
-                usageWeeks: 3,
-                hasFirstReport: true,
-                onViewReport: () {},
-                onUpgradeTap: () {},
+    for (final scale in [1.3, 2.0]) {
+      useLargeTextPhone(tester, textScale: scale);
+      final reports = await collectOverflows(() async {
+        await tester.pumpWidget(ProviderScope(
+          overrides: [
+            weeklyReportDataProvider.overrideWith(_Series.new),
+            weekOnTargetProvider.overrideWithValue((
+              daysLogged: 1,
+              completeDays: 1,
+              onTarget: 0,
+              judged: 0,
+              hasTarget: false,
+              avgCalories: 12345,
+              avgProtein: 140,
+            )),
+          ],
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: WeeklyReportCard(
+                  isPro: true,
+                  usageWeeks: 3,
+                  hasFirstReport: true,
+                  onViewReport: () {},
+                  onUpgradeTap: () {},
+                ),
               ),
             ),
           ),
-        ),
-      ));
-      await tester.pump();
-      await tester.tap(find.text('Weekly Report'));
-      await tester.pump();
-    });
-    final mine = reportsIn(reports, ['weekly_report_card.dart']);
-    expect(mine, isEmpty, reason: mine.join('\n'));
-    final number = find.text('12345');
-    final unit = find.text('KCAL PER DAY');
-    expect(number, findsOneWidget, reason: 'the number is still there');
-    expect(unit, findsOneWidget, reason: 'the unit is still there');
-    expect(tester.getBottomRight(unit).dx, lessThanOrEqualTo(320));
-    final tile = tester.getRect(find.ancestor(
-        of: number,
-        matching: find.byWidgetPredicate((w) =>
-            w is Container && w.decoration is BoxDecoration &&
-            (w.decoration! as BoxDecoration).border != null)).first);
-    expect(tester.getBottomRight(number).dx, lessThanOrEqualTo(tile.right));
-    expect(tester.getBottomRight(unit).dx, lessThanOrEqualTo(tile.right));
-    expect(tester.getTopLeft(number).dx, greaterThanOrEqualTo(tile.left));
-    expect(textsPastTheEdge(tester), isEmpty);
+        ));
+        await tester.pump();
+        await tester.tap(find.text('Weekly Report'));
+        await tester.pump();
+      });
+      final mine = reportsIn(reports, ['weekly_report_card.dart']);
+      expect(mine, isEmpty, reason: mine.join('\n'));
+      final number = find.text('12345');
+      final unit = find.text('KCAL');
+      expect(number, findsOneWidget, reason: 'the number is still there');
+      expect(unit, findsOneWidget, reason: 'the unit is still there');
+      expect(tester.getBottomRight(unit).dx, lessThanOrEqualTo(320));
+      final tile = tester.getRect(find.ancestor(
+          of: number,
+          matching: find.byWidgetPredicate((w) =>
+              w is Container && w.decoration is BoxDecoration &&
+              (w.decoration! as BoxDecoration).border != null)).first);
+      expect(tester.getBottomRight(number).dx, lessThanOrEqualTo(tile.right));
+      expect(tester.getBottomRight(unit).dx, lessThanOrEqualTo(tile.right));
+      expect(tester.getTopLeft(number).dx, greaterThanOrEqualTo(tile.left));
+      expect(textsPastTheEdge(tester), isEmpty);
+      // One line each: no word is broken in the middle.
+      final one = tester.getSize(find.text('WEIGHT')).height;
+      for (final label in ['AVG CALORIES', 'AVG PROTEIN', 'WORKOUTS']) {
+        expect(tester.getSize(find.text(label)).height, one, reason: '$label at $scale');
+      }
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 }

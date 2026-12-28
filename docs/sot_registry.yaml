@@ -820,7 +820,7 @@ concepts:
         fields_read: [total_calories, total_protein, total_carbs, total_fat, total_fiber, date]
         notes: Single-pass O(N) bucketing over last 7 days; zero-fills gaps.
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 132-139
+        line_range: 133-140
         method: weeklyReportDataProvider (cal+protein series)
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -2748,7 +2748,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 37-76
+        line_range: 40-77
         method: WeeklyReportDataNotifier.build
         semantic: historical-series
         fields_read: [date, weight_kg, total_calories, total_protein, is_saved_meal]
@@ -3366,7 +3366,7 @@ concepts:
           Per-item items[] rows projected into nutrition_log_items in
           the same transaction as the parent nutrition_logs row.
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 132-139
+        line_range: 133-140
         method: weeklyReportDataProvider
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
@@ -5699,7 +5699,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/core/router/app_router.dart
-        line_range: 766-884
+        line_range: 773-891
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -7117,7 +7117,7 @@ concepts:
         semantic: flag-check
         fields_read: [is_saved_meal]
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 99-105
+        line_range: 100-106
         method: weeklyReportDataProvider (skip is_saved_meal)
         semantic: flag-check
         fields_read: [is_saved_meal]
@@ -7228,7 +7228,7 @@ concepts:
           getWeightHistory is deleted (its last caller). Behavioral test
           test/contracts/snapshot_weight_trend_test.dart.
       - file: lib/features/profile/providers/weekly_report_data_provider.dart
-        line_range: 72-89
+        line_range: 73-90
         method: WeeklyReportDataNotifier weight series
         semantic: historical-series
         fields_read: [date, weight_kg]
@@ -8862,7 +8862,7 @@ concepts:
           (restoring_screen.dart:113-114, started in parallel with resolveDestination and not awaited before it; this read sync_service.dart:454, a doc comment, until 2026-09-28) is a race.
           Kill-switch disable_local_onboarded_evidence.
       - file: lib/core/router/app_router.dart
-        line_range: 766-884
+        line_range: 773-891
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -17561,12 +17561,12 @@ concepts:
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
     readers:
       - file: lib/core/router/app_router.dart
-        line_range: 918-929
+        line_range: 925-936
         method: postSessionRedirect
         semantic: branch-order-is-the-fix
         notes: signOutInProgress MUST be tested BEFORE the onboarding read. Shifted +8 by profile-share-grow-order (the `photos` GoRoute inserted above, in the Profile branch) — repointed per the parity gate's minimum-fix convention.
       - file: lib/core/router/app_router.dart
-        line_range: 766-884
+        line_range: 773-891
         method: _authRedirect
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).

@@ -11,7 +11,7 @@ concept: Who tells the tiles of the Weekly Report that something was logged.
 sot_registry_entry: weekly_report_data
 writers:
   - { file: lib/core/services/nutrition_write_service.dart, method: "logMeal", line: 98 }
-  - { file: lib/core/services/workout_write_service.dart, method: "logExercise", line: 147 }
+  - { file: lib/core/services/workout_write_service.dart, method: "markCompleted", line: 727 }
 readers:
   - { file: lib/features/profile/providers/weekly_report_data_provider.dart, method_or_widget: "WeeklyReportDataNotifier.build", line: 55 }
   - { file: lib/features/profile/widgets/weekly_report_card.dart, method_or_widget: "_content", line: 84 }
@@ -30,11 +30,11 @@ cross_account_guard: "unchanged: the provider watches authUserIdTokenProvider."
 provider_invalidations: "none at a call site: the provider listens to healthBox, nutritionBox and workoutBox."
 telemetry_op_types: none.
 forbidden_patterns_checked: >
-  No invalidation at the call sites (the open entry counts more than fifteen). No subscription while the row is closed.
+  No invalidation at the call sites (the open entry counts more than fifteen). No reading while the row is closed: a write then only marks the provider old.
 proposed_fix: >
-  WeeklyReportDataNotifier.build listens to the three boxes it reads and marks itself old at the first write. The two food tiles show the average of the full days of the last seven, handed on by weekOnTarget (the rule of the History screen and of the weekly AI report), with the unit PER DAY and the number of days; the founder's yes of 2026-12-28 was to an average over days with food logged.
+  rebuildAfterWrites (lib/shared/providers/after_box_writes.dart) has WeeklyReportDataNotifier worked out anew after any write to its three boxes, and weekOnTargetProvider after any write to the food log. The two food tiles show the average of the full days of the last seven, handed on by weekOnTarget (the rule of the History screen and of the weekly AI report), as AVG CALORIES and AVG PROTEIN with the number of days; the founder's yes of 2026-12-28 was to an average over days with food logged.
 regression_test_planned: >
-  weekly_report_data_behavioral_test.dart (a write to each box, fifty at once, a delete), weekly_report_row_opens_test.dart, weekly_report_row_on_profile_test.dart. Broken on a copy: each of the three boxes left out of the listening (three breaks), the averages taken from another figure (four), the row, its gate and the routes (the rest of 28); each red.
+  weekly_report_data_behavioral_test.dart (a write to each box, for curve and average, forty rows one after the other, a delete), weekly_report_row_opens_test.dart, weekly_report_row_on_profile_test.dart. Broken on a copy: each of the three boxes left out of the listening (three breaks), the averages taken from another figure (four), the row, its gate and the routes (the rest of 38); each red.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "weekly_report_data_provider.dart, nutrition_history_provider.dart, weekly_report_card.dart, profile_content.dart; the tests of the section and of the row." }
   - { tier: 2, name: hive_local_state, status: verified, evidence: "read only, by the provider as before, on real boxes in the contract test; nothing is stored." }

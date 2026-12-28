@@ -25,9 +25,13 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart'
+    show weekOnTargetProvider;
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
+import 'package:icanbefitter/shared/providers/after_box_writes.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 
@@ -198,43 +202,87 @@ void main() {
   });
 
   // OI-267 (ed1410): the open tiles kept the numbers of their first reading.
-  test('every log reaches a series somebody is looking at, whoever wrote it', () async {
+  test('every log reaches the open tiles, curve and average, whoever wrote it', () async {
     final hive = HiveService.instance;
     final today = istDateStr(DateTime.now());
+    final before = istDateStr(DateTime.now().subtract(const Duration(days: 1)));
     final container = ProviderContainer();
     addTearDown(container.dispose);
     var builds = 0;
     container.listen(weeklyReportDataProvider, (_, _) => builds++,
         fireImmediately: true);
+    container.listen(weekOnTargetProvider, (_, _) {});
     WeeklyReportSeries now() => container.read(weeklyReportDataProvider);
+    double? average() => container.read(weekOnTargetProvider)?.avgCalories;
+    Future<void> gathered() => Future<void>.delayed(
+        kBoxWritesGatheredFor + const Duration(milliseconds: 100));
     expect(now().isEmpty, isTrue);
+    expect(average(), isNull);
 
-    await hive.nutritionBox.put('nlog_$today-1',
-        {'date': today, 'total_calories': 640, 'total_protein': 42});
-    await pumpEventQueue();
-    expect((now().calories.last, now().protein.last), (640, 42));
+    // As a sync writes it: into the box, no provider told.
+    await hive.nutritionBox.put('nlog_$before-1',
+        {'date': before, 'total_calories': 1500, 'total_protein': 90});
+    await gathered();
+    expect((now().calories[5], now().protein[5]), (1500, 90));
+    expect(average(), 1500);
 
     await hive.healthBox.put('weight_$today', {'date': today, 'weight_kg': 71.5});
-    await pumpEventQueue();
+    await gathered();
     expect(now().weight.last, 71.5);
 
     await hive.workoutBox.put('wlog_$today', {'date': today});
-    await pumpEventQueue();
+    await gathered();
     expect(now().workouts.last, 1);
 
-    // A restore writes many rows at once: one build, not one a row.
+    // A restore writes its rows one after the other: one build, not one a row.
     builds = 0;
-    await hive.nutritionBox.putAll({
-      for (var i = 0; i < 50; i++)
-        'nlog_$today-r$i': {'date': today, 'total_calories': 10, 'total_protein': 1},
-    });
-    await pumpEventQueue();
-    expect(now().calories.last, 1140);
-    expect(builds, lessThan(3));
+    for (var i = 0; i < 40; i++) {
+      await hive.nutritionBox.put('nlog_$before-r$i',
+          {'date': before, 'total_calories': 10, 'total_protein': 1});
+    }
+    await gathered();
+    expect(now().calories[5], 1900);
+    expect(average(), 1900);
+    expect(builds, inInclusiveRange(1, 3));
 
-    // A deleted meal leaves too.
-    await hive.nutritionBox.delete('nlog_$today-1');
+    // A deleted meal leaves both too.
+    await hive.nutritionBox.delete('nlog_$before-1');
+    await gathered();
+    expect(now().calories[5], 400);
+    expect(average(), 400);
+  });
+
+  test('a box closed and opened again for the same user is followed again after '
+      'the restore', () async {
+    final today = istDateStr(DateTime.now());
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    container.listen(weeklyReportDataProvider, (_, _) {});
+    await HiveService.instance.nutritionBox.close();
+    await HiveUserSession.openForUser(testUser);
+    SyncService.instance.restoreCompletedTick.value++;
     await pumpEventQueue();
-    expect(now().calories.last, 500);
+    await HiveService.instance.nutritionBox.put('nlog_$today-9',
+        {'date': today, 'total_calories': 777, 'total_protein': 30});
+    await Future<void>.delayed(
+        kBoxWritesGatheredFor + const Duration(milliseconds: 100));
+    expect(container.read(weeklyReportDataProvider).calories.last, 777);
+  });
+
+  test('nobody looks: a write works nothing out', () async {
+    var builds = 0;
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final box = HiveService.instance.nutritionBox;
+    final probe = Provider<int>((ref) {
+      rebuildAfterWrites(ref, [box]);
+      return ++builds;
+    });
+    expect(container.read(probe), 1);
+    await box.put('nlog_x', {'date': 'x'});
+    await Future<void>.delayed(
+        kBoxWritesGatheredFor + const Duration(milliseconds: 100));
+    expect(builds, 1);
+    expect(container.read(probe), 2, reason: 'the next look does');
   });
 }

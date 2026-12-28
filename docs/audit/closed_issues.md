@@ -9679,4 +9679,4 @@ raw call sites need their own edit.
 **Reopen when:** picked up as a dedicated fix, or resurfaced by a founder report of the Weekly
 Report sparkline not reflecting a just-logged weight/meal/workout entry.
 
-- **Closed**: 2026-12-28, branch `reports-order` (`ed1410`, `docs/plans/reports-order.md`): from the reader's side. The provider listens to the three boxes it reads (`box.watch()`) and is worked out anew after any write, so none of the call sites above has to know of it, nor a sheet, a sync or a restore.
+- **Closed**: 2026-12-28, branch `reports-order` (`ed1410`, `docs/plans/reports-order.md`): from the reader's side. The provider listens to the three boxes it reads (`rebuildAfterWrites`) and is worked out anew after any write, so none of the call sites above has to know of it, nor a sheet, a sync or a restore.

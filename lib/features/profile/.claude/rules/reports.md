@@ -23,7 +23,7 @@ paths:
 
 | Concept | Writer | Reader |
 |---|---|---|
-| `weight_logs` | `health_write_service.dart` (via Profile → Edit Weight or chat) | `weeklyReportDataProvider` (forward-fill), home `WeightTrendChart`. ⚠ **Bug b1bfea (2026-09-28):** `weeklyReportDataProvider` had ZERO invalidation anywhere before this date — fixed for the day-rollover leg only (`DayRolloverObserver._doRolloverWithRef`); since OI-267 (`ed1410`) the provider listens to the three boxes it reads (`box.watch()`): any write, by whomever, and the next look works it out anew. The big numbers of CALORIES and PROTEIN are the averages of `weekOnTargetProvider` (complete days only, as in the weekly AI report), never a sum or mean of this series. |
+| `weight_logs` | `health_write_service.dart` (via Profile → Edit Weight or chat) | `weeklyReportDataProvider` (forward-fill), home `WeightTrendChart`. ⚠ **Bug b1bfea (2026-09-28):** `weeklyReportDataProvider` had ZERO invalidation anywhere before this date — fixed for the day-rollover leg only (`DayRolloverObserver._doRolloverWithRef`); since OI-267 (`ed1410`) the provider listens to the three boxes it reads (`rebuildAfterWrites`, `lib/shared/providers/after_box_writes.dart`): any write, by whomever, and it is worked out anew while somebody looks. The big numbers of CALORIES and PROTEIN are the averages of `weekOnTargetProvider` (complete days only, as in the weekly AI report), never a sum or mean of this series. |
 
 ## Common pitfalls
 
