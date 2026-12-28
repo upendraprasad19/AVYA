@@ -1,11 +1,18 @@
 import { z } from "npm:zod@3.25.76";
 import type { ToolDefinition } from "../types.ts";
-import { logSetBoundsError, REPS_TOO_HIGH_MESSAGE } from "../../log_set_bounds.ts";
+import { logSetBoundsError, REPS_TOO_HIGH_MESSAGE, REPS_TOO_LOW_MESSAGE } from "../../log_set_bounds.ts";
 import { countLabel } from "../../count_label.ts";
 
 /** Appended to the reps refusal the model reads; never shown by the app. */
 export const LOG_SET_REPS_HINT =
   " (A duration does not go in reps: seconds per set go in durationSeconds.)";
+
+/**
+ * OI-781: "I weigh 75 kg today and my shoulder hurts" came here as one set of 75 kg, was refused for its repetitions, and
+ * the coach asked the user for sets and reps (live, 2026-12-28). Behind the refusal of ONE set that is only a weight.
+ */
+export const LOG_SET_BODY_WEIGHT_HINT =
+  " (A weight alone is no set. If the user told you what they weigh themselves, this is not a lift: do not ask for sets or reps, log it with the log_weight tag in your answer.)";
 
 /** OI-693: a number the model fills with 0 is "not given"; only a value above 0 counts. */
 const given = (n: number | null | undefined): n is number => typeof n === "number" && n > 0;
@@ -42,7 +49,8 @@ const schema = z.object({
   if (message === null) return;
   // The app's sentence first, then a note for the MODEL only (B-pass 337815f99 finding 2): minutes or
   // seconds sent as reps are refused above the reps bound, and the note says where a duration goes.
-  const hint = message === REPS_TOO_HIGH_MESSAGE ? LOG_SET_REPS_HINT : "";
+  const onlyAWeight = message === REPS_TOO_LOW_MESSAGE && !given(v.reps) && given(v.weightKg) && v.sets === 1;
+  const hint = message === REPS_TOO_HIGH_MESSAGE ? LOG_SET_REPS_HINT : onlyAWeight ? LOG_SET_BODY_WEIGHT_HINT : "";
   ctx.addIssue({ code: z.ZodIssueCode.custom, message: `${message}${hint}` });
 });
 

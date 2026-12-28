@@ -5,6 +5,7 @@
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { httpError, installFakeFetch, okText, okToolCall, okToolCalls } from "./gemini_fake_fetch.ts";
 import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP, NOTHING_ELSE_LINE, planCallWritten, planClaimCheckOff, sendsForHelp, withNothingChanged, withLogsOf, withoutDeadTags, withoutWrittenCalls } from "./plan_change_claim.ts";
+import { LOG_SET_BODY_WEIGHT_HINT } from "./tools/workout/logSet.ts";
 import type { ToolContext } from "./tools/types.ts";
 
 Deno.env.set("GEMINI_API_KEY", "test-key-not-a-real-secret");
@@ -283,6 +284,16 @@ Deno.test("a log and a sore joint in one message: asked again, the card comes an
   assertEquals([free.calls.map(forced), free.result.text], [[null, null], `Rest the knee.\n\n${water}`]);
   // The claim again: the line tells them what to leave out.
   assertEquals((await run([okText(said), okText(LIVE)], { isPro: false })).result.text, `${LIVE}\n\n${NOTHING_CHANGED_LINE_FREE}\n\n${water}`);
+});
+
+Deno.test("a body weight taken for a set: the model reads where it goes, and its log stands beside the card (OI-781)", async () => {
+  const weight = tag("log_weight", { weight_kg: 75 });
+  const both = okToolCalls([{ name: "modifyWorkoutForInjury", args: { bodyPart: "shoulder", severity: "moderate" } }, { name: "logSet", args: { exerciseId: "Body weight", weightKg: 75, sets: 1 } }]);
+  const { calls, result } = await run([both, okText(`Queued. Tap APPLY for the shoulder.\n${weight}`)]);
+  // deno-lint-ignore no-explicit-any
+  const told = calls[1].body.contents.at(-1).parts.map((p: any) => p.functionResponse).find((r: any) => r.name === "logSet").response;
+  assertEquals([told.error, told.details.length, told.details[0].message.endsWith(LOG_SET_BODY_WEIGHT_HINT)], ["invalid_args", 1, true]);
+  assertEquals([result.intents.map((i) => i.type), result.text], [["modify_workout_for_injury"], `Queued. Tap APPLY for the shoulder.\n${weight}`]);
 });
 
 Deno.test("an answer that sends them for help is never sent back nor replaced by a card, whatever it wrote beside it", async () => {
