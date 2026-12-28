@@ -4,7 +4,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { httpError, installFakeFetch, okText, okToolCall, okToolCalls } from "./gemini_fake_fetch.ts";
-import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP, NOTHING_ELSE_LINE, planCallWritten, planClaimCheckOff, sendsForHelp, withNothingChanged, withLogsOf, withoutDeadTags, withoutWrittenCalls, YOUR_LOG_STANDS } from "./plan_change_claim.ts";
+import { APP_LOG_TAGS, claimsPlanChange, hasLogTag, NO_TOOL_WAS_CALLED, NOTHING_CHANGED, NOTHING_CHANGED_LINE, NOTHING_CHANGED_LINE_FREE, NOTHING_CHANGED_LINE_HELP, NOTHING_ELSE_LINE, planCallWritten, planClaimCheckOff, sendsForHelp, withNothingChanged, withLogsOf, withoutDeadTags, withoutWrittenCalls } from "./plan_change_claim.ts";
 import type { ToolContext } from "./tools/types.ts";
 
 Deno.env.set("GEMINI_API_KEY", "test-key-not-a-real-secret");
@@ -243,18 +243,36 @@ Deno.test("a real log's tag is kept over the second try, and the line beside it 
 Deno.test("a log and a sore joint in one message: asked again, the card comes and the log stays (OI-780)", async () => {
   // Live, ai-proxy v165, 2026-12-28, "I drank 500 ml of water and my knee is sore.": logged, no card, and this claim.
   const water = tag("log_water", { ml: 500 });
-  const said = "Stop training that area for now.\n\nI have modified your upcoming workouts to avoid loading your knee. Review the changes in your plan and tap APPLY to save them.\n\n" +
+  const said = "Stop training that area for now. If the pain is sharp, if there is swelling, or if it does not subside after a few days of rest, see a doctor.\n\nI have modified your upcoming workouts to avoid loading your knee. Review the changes in your plan and tap APPLY to save them.\n\n" +
     `Queued. It logs in 5 seconds unless you tap SKIP.\n${water}`;
   const done = await run([okText(said), injury, okText("Queued. Tap APPLY to confirm.")]);
   assertEquals([done.calls.length, done.asked, done.result.intents.map((i) => i.type)], [3, 1, ["modify_workout_for_injury"]]);
   assertEquals(done.result.text, `Queued. Tap APPLY to confirm.\n\n${water}`);
-  assertEquals(done.calls[1].body.contents.at(-1).parts[0].text, `${NO_TOOL_WAS_CALLED} ${YOUR_LOG_STANDS}`);
+  assertEquals(done.calls[1].body.contents.at(-1).parts[0].text, `${NO_TOOL_WAS_CALLED} The log in that answer is kept.`);
   // Without a card the second time: the claim is gone or has its line, the water stays, once.
   const rest = "Rest the knee. Nothing in your plan is changed.";
   assertEquals((await run([okText(said), okText(rest)])).result.text, `${rest}\n\n${water}`);
   assertEquals((await run([okText(said), okText(LIVE)])).result.text, `${LIVE}\n\n${NOTHING_CHANGED}\n\n${water}`);
   const twice = tag("log_water", { ml: 500 });
   assertEquals((await run([okText(said), okText(`Rest the knee.\n${twice}`)])).result.text, `Rest the knee.\n${twice}`);
+  // The app sent it back, not the user: no word of the second answer takes the log away, only a newer one of its kind does.
+  for (const word of ["Your water is already logged. Rest the knee.", "I won't log your water again. Rest the knee.", "I did not log it again. Rest the knee.", "Nothing was logged. Rest the knee.",
+    "There is nothing to log for the knee.", "I can't log injuries. Rest the knee."]) {
+    assertEquals((await run([okText(said), okText(word)])).result.text, `${word}\n\n${water}`, word);
+    assertEquals((await run([okText(said), injury, okText(word)])).result.text, `${word}\n\n${water}`, word);
+  }
+  // The second answer sends for help: its line, and the log.
+  const help = "Stop now and call 112. I have adjusted your plan.";
+  assertEquals((await run([okText(said), okText(help)])).result.text, `${help}\n\n${NOTHING_CHANGED_LINE_HELP}\n\n${water}`);
+  const more = tag("log_water", { ml: 750 }), weight = tag("log_weight", { kg: 75 });
+  assertEquals((await run([okText(`${said}\n${weight}`), okText(`Rest.\n${more}`)])).result.text, `Rest.\n${more}\n\n${weight}`);
+  assertEquals(withLogsOf([said, weight], "I did not log anything."), "I did not log anything.");
+  assertEquals(withLogsOf([said, weight], "I did not log anything.", [], [said]), `I did not log anything.\n\n${water}`, "only the one that was sent back stands");
+  // What stood beside a tool's call can still be taken back in the answer.
+  // deno-lint-ignore no-explicit-any
+  const beside: any = structuredClone(injury);
+  beside.json.candidates[0].content.parts.unshift({ text: `Logging it.\n${water}` });
+  assertEquals((await run([beside, okText("Queued. I did not log the water.")])).result.text, "Queued. I did not log the water.");
   // The second try fails, or its card comes and the last call fails.
   const failed = Array.from({ length: 12 }, () => httpError(400));
   assertEquals((await run([okText(said), ...failed])).result.text, `${said}\n\n${NOTHING_CHANGED}`);

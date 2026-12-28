@@ -379,6 +379,8 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
   let unbacked: string | null = null;
   /** What the model wrote beside a tool's call: no answer, but a log's tag in it is one (withLogsOf). */
   const saidBeside: string[] = [];
+  /** OI-780: those of them that were an answer and were sent back by the check. */
+  const sentBack: string[] = [];
 
   // Coach workout parity S3 (requestCompletionTile): the tile is never queued
   // inside the loop. A call only records the request; after the loop ONE
@@ -529,7 +531,8 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
         unbacked = resp.text;
         // OI-780: "I drank 500 ml of water and my knee is sore" was logged, claimed a change and got no card (live, 2026-12-28).
         const logged = hasLogTag(resp.text);
-        if (logged) saidBeside.push(resp.text);
+        saidBeside.push(resp.text);
+        sentBack.push(resp.text);
         forcedNext = named;
         namedAsked ||= named !== undefined;
         messages.push({ role: "model", parts: resp.parts });
@@ -920,7 +923,7 @@ export async function runToolLoop(opts: ToolLoopOptions): Promise<ToolLoopResult
   }
 
   return {
-    text: hadHardFailure ? finalText : withLogsOf(saidBeside, finalText, intents.map((i) => i.type)),
+    text: hadHardFailure ? finalText : withLogsOf(saidBeside, finalText, intents.map((i) => i.type), sentBack),
     intents,
     toolCallsLog,
     tokensUsed,

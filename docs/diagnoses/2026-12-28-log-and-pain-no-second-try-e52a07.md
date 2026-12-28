@@ -10,9 +10,9 @@ symptom: >
 concept: Whether an answer that claims a change without a card is sent back to the model once more.
 sot_registry_entry: coach_write_claim_wording
 writers:
-  - { file: supabase/functions/_shared/tool-loop.ts, method: "runToolLoop, the second try", line: 532 }
+  - { file: supabase/functions/_shared/tool-loop.ts, method: "runToolLoop, the second try", line: 535 }
 readers:
-  - { file: supabase/functions/_shared/tool-loop.ts, method_or_widget: "runToolLoop, the text it returns (withLogsOf)", line: 923 }
+  - { file: supabase/functions/_shared/tool-loop.ts, method_or_widget: "runToolLoop, the text it returns (withLogsOf)", line: 926 }
   - { file: supabase/functions/ai-proxy/index.ts, method_or_widget: "extractLogActions of the loop's text", line: 1608 }
 hive_key_prefix: null
 hive_key_formula: null
@@ -31,9 +31,9 @@ telemetry_op_types: none.
 forbidden_patterns_checked: >
   An answer that sends for help is still never sent back. No sentence of the model is cut out.
 proposed_fix: >
-  The exception goes. The answer with the log is kept beside, so its tag stands under the last answer, and the request says that the log stands.
+  The exception goes. The answer with the log is kept beside, so its tag stands under the last answer whatever that one says, and the request says that the log is kept.
 regression_test_planned: >
-  supabase/functions/_shared/plan_change_claim_test.ts, the live answer word for word; 5 breaks on a copy, each red.
+  supabase/functions/_shared/plan_change_claim_test.ts, the live answer; 11 breaks on a copy, each red.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: verified, evidence: "ai_coach_provider.dart read: a tag of water makes a card whatever text stands before it, and the plan\'s card comes from the intents. No app code changes." }
   - { tier: 2, name: hive_local_state, status: not_applicable, evidence: "none involved." }

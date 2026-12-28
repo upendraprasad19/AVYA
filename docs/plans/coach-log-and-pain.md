@@ -11,18 +11,20 @@ Live on `ai-proxy` v165, 2026-12-28, 06:51 IST, one of eight messages of the che
 ## 2. The change
 
 `_shared/tool-loop.ts`:
-1. An answer with a log's tag is asked again like every other one. It goes into `saidBeside`, so its tags are put under the last answer (once: a newer tag of the same kind wins; none when the last answer takes the log back).
-2. The request that sends it back says one sentence more, `YOUR_LOG_STANDS`: the log is kept, do not log it again and do not take it back.
+1. An answer with a log's tag is asked again like every other one. It goes into `saidBeside`, so its tags are put under the last answer, once: a newer tag of the same kind wins. No word of the last answer takes such a log back (`sentBack`, the fourth argument of `withLogsOf`): the app asked again, not the user, and the likely words ("your water is already logged") would have made the log vanish while the user reads that it was made. What stood beside a tool's call can still be taken back, as before.
+2. The request that sends it back says one sentence more, `YOUR_LOG_STANDS`: "The log in that answer is kept."
 3. The line under an answer that still claims is the one without an offer (`NOTHING_CHANGED`) when any answer of the turn held a log, not only the last one.
 
-Unchanged: an answer that sends for help is never sent back; one second try, never a third; a free user is not forced to a tool they lack; `DISABLE_COACH_PLAN_CLAIM_CHECK` takes the whole check away.
+Unchanged: an answer that sends for help is never sent back; it is asked again once, and once more only when it writes a tool's call out as text (that call is then forced), as before; a free user is not forced to a tool they lack; `DISABLE_COACH_PLAN_CLAIM_CHECK` takes the whole check away.
 
-**Cost:** one more request to the model, only for an answer that claims a change it did not make beside a log.
+**Cost:** one more request to the model (two when it writes the call out), only for an answer with a log that reads as a claimed change. Some of these are about the log itself ("I've updated your day"): they had the code's line under them before, now they are asked once more.
+
+**Accepted:** the second answer may say that nothing was logged while the log's card stands under it. The card is right and has SKIP. When the second answer logs the same kind with another amount, the newer one counts, as it does beside a tool's call.
 
 ## 3. Tests
 
-`_shared/plan_change_claim_test.ts`: the live answer word for word (card and water; no card the second time; the claim again; the log written again; the second try fails; the card comes and the last call fails; a free user), and the older test of a log's tag, which now sees two requests. Five breaks on a copy, each red.
+`_shared/plan_change_claim_test.ts`: the live answer (card and water; no card the second time; the claim again; the log written again; the second try fails; the card comes and the last call fails; a free user; six second answers that speak of the log or of logging; one that sends for help; two kinds of log), and the older test of a log's tag, which now sees two requests. Eleven breaks on a copy, each red.
 
 ## 4. Before and after the deploy
 
-The sentence `YOUR_LOG_STANDS` is new to the model. It is only read in this one case. The deploy waits for its own go and is checked with that message, twice, from one throwaway PRO account. Bar: the water is logged, and either the card comes or nothing is claimed without the code's line. Way back: `v165_6a0259b.json` with `false` for the login check.
+The sentence `YOUR_LOG_STANDS` is new to the model and only read in this one case; what the model makes of it cannot lose the log any more. The deploy waits for its own go and is checked with four messages from one throwaway PRO account: water and a knee (twice), a weight and a shoulder, sleep and a knee. Bar: each log is there once, and either the card comes or nothing is claimed without the code's line. Way back: `v165_6a0259b.json` with `false` for the login check.
