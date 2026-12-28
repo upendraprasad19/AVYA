@@ -12835,7 +12835,7 @@ concepts:
       key_formula: |
         Not Hive-backed. Pure in-memory Map<String, void Function()>.
         Registry state is intentionally not persisted — every cold start
-        the eight singletons re-register from their private constructors.
+        the seven singletons re-register from their private constructors.
     cloud:
       table: null
       columns: []

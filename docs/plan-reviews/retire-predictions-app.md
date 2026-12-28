@@ -6,7 +6,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
-bpass: pending
+bpass: accepted
+bpass_review: docs/reviews/87c0c82b5-review.md
 ---
 
 # Plan-review record: the old Predictions leave the app (AS6f, the app's half; OI-430)
@@ -17,3 +18,4 @@ bpass: pending
 **Carried** onto the main of 2026-12-28 (plan, section 10): no change of what the app does.
 
 **Live:** nothing on the server; older app versions keep their row until they are updated (OI-210). The app's part is live in the web app with the merge.
+**Code review** (87c0c82b5, all checks of GitHub green): converged, 7 P3: three sentences, the date of the closed entry, three things no test held. All answered; four more breaks, each red.

@@ -30,6 +30,7 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
+import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/profile/screens/edit_profile_screen.dart';
 import 'package:icanbefitter/features/profile/services/profile_write_service.dart';
@@ -335,8 +336,14 @@ void main() {
     'body_fat_range': '16-20%',
   };
 
-  testWidgets('a target change closed right after SAVE is stored', (tester) async {
+  testWidgets('a target change closed right after SAVE is stored, and the '
+      'screens that show the targets read the new ones', (tester) async {
     await boot(tester, _profile());
+    final container = appContainer(tester);
+    final before = container.read(macroTargetsProvider)['calories'];
+    final height = find.widgetWithText(TextField, 'Height (cm)');
+    await tester.ensureVisible(height);
+    await tester.enterText(height, '190');
     final target = find.widgetWithText(TextField, 'Target Weight (kg)');
     await tester.ensureVisible(target);
     await tester.enterText(target, '72.0');
@@ -348,7 +355,10 @@ void main() {
     await settle(tester);
 
     expect(saveFailures(), isEmpty);
-    expect((await storedProfile(tester))['target_weight_kg'], 72.0);
+    final stored = await storedProfile(tester);
+    expect(stored['target_weight_kg'], 72.0);
+    expect(stored['daily_calories'], isNot(before), reason: 'the height moves them');
+    expect(container.read(macroTargetsProvider)['calories'], stored['daily_calories']);
   });
 
   testWidgets('a body-fat result is stored even after the screen has closed',

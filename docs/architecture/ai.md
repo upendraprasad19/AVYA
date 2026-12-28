@@ -162,7 +162,7 @@ The unit of `food_text_analysis`, `scan_meal` and `cart_auditor` is spent by the
 ## Client-Side Context Compaction (`AiService._compactContext`)
 - **Target:** <9,500 bytes (buffer under 10KB server limit for JSON overhead).
 - **Trim order** (least load-bearing first): `step_history_7d` → `weight_trend` → `nutrition_trend` → `exercise_history` → `personal_records` → `coach_notices` → truncate `coaching_notes` (1,500 char cap) → drop `fitness_summary`.
-- Applied on EVERY AI call (`chat`, `chatWithMedia`, `predict`, direct-HTTP fallbacks). Without this, historical queries that trigger `enrichContextForQuery` get rejected with a 400 from the server.
+- Applied on EVERY AI call (`chat`, `chatWithMedia`, direct-HTTP fallbacks). Without this, historical queries that trigger `enrichContextForQuery` get rejected with a 400 from the server.
 
 ## Client-Side Error Extraction (`AiService._extractError`)
 - Parses `{"error": "..."}` out of non-200 responses on all AI Edge Functions.

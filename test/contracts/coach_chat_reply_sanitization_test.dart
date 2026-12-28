@@ -77,6 +77,13 @@ void main() {
           said);
     });
 
+    test('one sentence under any key a reply may use', () {
+      const said = 'Three sets are enough for today.';
+      for (final key in ['summary', 'tagline', 'text', 'prediction']) {
+        expect(detectAndStripJsonShapedReply(jsonEncode({key: said})), said, reason: key);
+      }
+    });
+
     test('a bare JSON list → its first sentence', () {
       const said = 'Three sets are enough for today.';
       expect(detectAndStripJsonShapedReply(jsonEncode([said, 'And sleep.'])), said);

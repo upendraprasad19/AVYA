@@ -1,5 +1,5 @@
 // Tech-debt audit 2026-05-20 finding A7 — behavioral contract for
-// SingletonLifecycleRegistry + the 8 wired singletons.
+// SingletonLifecycleRegistry + the 7 wired singletons.
 //
 // A7 (score 14): seven `static .instance` services hold mutable state
 // that leaks across HiveUserSession swaps. Full Riverpod conversion is
@@ -15,7 +15,7 @@
 //   2. Multiple registers all fire on a single notify (insertion order).
 //   3. A throwing callback doesn't stop the others (H-42 contract).
 //   4. Idempotent re-register replaces the previous callback.
-//   5. Source-grep: every one of the 8 named singletons registers itself.
+//   5. Source-grep: every one of the 7 named singletons registers itself.
 //   6. Source-grep: HiveUserSession.dart calls notifyUserChanged after
 //      every user-flip (open / close / delete).
 //
