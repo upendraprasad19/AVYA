@@ -127,6 +127,13 @@ List<Map<String, dynamic>> rankedSetRows(
   return sorted.sublist(0, count);
 }
 
+/// OI-782: a [cloud] summary that says it has several sets, of which fewer came
+/// ([setsCame]). Its reps are the total of all sets, so stored without them it
+/// reads as one set, and the first push from it makes the server delete the rest
+/// (migration 155). It is not restored until its sets come.
+bool lacksItsSets(Map<String, dynamic> cloud, int setsCame) =>
+    _count(cloud) > 1 && setsCame < _count(cloud);
+
 /// L1a-3 (B-pass B F3): true only when the push bundle built from a RESTORED
 /// log would put exactly the cloud's content back, so recording its
 /// fingerprint can never hide a cloud row that differs (gapped per-set

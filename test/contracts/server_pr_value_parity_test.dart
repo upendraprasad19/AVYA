@@ -62,6 +62,9 @@ void main() {
       setUp(() async {
         await h.setUp();
         setTestClockTo(noonIst);
+        // The fixture holds logs with totals but too few set rows: the server reads them as they are. The app's restore
+        // leaves such a log out until its sets come (OI-782), so that rule is off here: this file compares values.
+        await HiveService.instance.configBox.put('disable_exlog_keep_sets', true);
         h.server.pagedTables['workout_log_exercises'] = _cloudRows(c['summaries'] as List);
         h.server.pagedTables['workout_log_sets'] = _cloudRows(c['sets'] as List);
         h.server.clear();

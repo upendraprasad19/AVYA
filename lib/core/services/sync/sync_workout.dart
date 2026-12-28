@@ -1096,6 +1096,8 @@ extension SyncServiceWorkout on SyncService {
       // `sets_detail` list without a per-exercise round-trip.
       final restoredFingerprints = <String, String>{};
       final setsByLogExercise = <String, List<Map<String, dynamic>>>{};
+      // OI-782: a log is restored with all its sets or not at all.
+      final keepSets = SyncFlags.exlogKeepSetsEnabled;
       try {
         final setRows = identical(preFetchedSets, _kNoInject)
             ? await _fetchAllRows(
@@ -1114,7 +1116,7 @@ extension SyncServiceWorkout on SyncService {
               .add(m);
         }
       } catch (e, st) {
-        // Non-fatal — falls back to summary-only restore.
+        // Non-fatal by itself: a log of one set needs no set row.
         debugPrint('[SyncService._restoreExerciseLogs] per-set fetch failed: $e');
         // audit-2026-05-11 H-42 — telemetry pair.
         unawaited(ErrorTelemetry.recordNonFatal(e, st,
@@ -1132,6 +1134,7 @@ extension SyncServiceWorkout on SyncService {
       final dedupe = SyncFlags.exlogRestoreDedupeEnabled;
       final Iterable<dynamic> toRestore =
           dedupe ? selectLiveSummaries(rows) : rows;
+      var withoutSets = 0;
       final dayByLogId = dedupe
           ? ExlogWorkoutDays.forToday(WorkoutWriteService.istDateStr(DateTime.now()))
           : const <String, String>{};
@@ -1309,6 +1312,10 @@ extension SyncServiceWorkout on SyncService {
           }
         }
         if (_hive.workoutBox.get(logId) == null) {
+          if (keepSets && lacksItsSets(map, setsForThisExercise?.length ?? 0)) {
+            withoutSets++;
+            continue;
+          }
           processed++;
           await _hive.workoutBox.put(logId, logMap);
           // D2e: the row now equals the cloud's, so record the push
@@ -1352,10 +1359,19 @@ extension SyncServiceWorkout on SyncService {
         restoredFingerprints,
         ownerChangedNow: () => ownerChangedSince(userId),
       );
+      // Not one set came, whether the read failed or was empty: the history is
+      // not back, and the parts that wait for it must not take it for whole.
+      if (withoutSets > 0 && setsByLogExercise.isEmpty) {
+        throw StateError('exercise logs came without any of their sets');
+      }
       } finally {
         if (processed > 0) exlogT.markDirty();
         exlogT.exit(exlogRestoreId);
         _maybeFireExlogFollowUp(exlogT);
+        if (withoutSets > 0) {
+          unawaited(ErrorTelemetry.logEvent('exlog_left_without_sets',
+              message: 'logs=$withoutSets'));
+        }
       }
     } catch (e, st) {
       debugPrint('[SyncService._restoreExerciseLogs] $e');

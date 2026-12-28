@@ -2650,3 +2650,10 @@ added, false of the flip being performed.
 - **Root-cause shape:** a "one run at a time, rerun flag" worker awaits a request nobody bounded. `RequestGate` gives a time limit to background requests only, so a foreground write can wait for ever and every later call just sets the flag.
 - **Fix pattern:** bound every await inside the run (`.timeout`), and let a time-out take the same path as no signal.
 - **Test:** hold the stub's reply, call again, and expect the run to end: `test/contracts/user_open_days_writer_to_reader_test.dart` ("no answer").
+
+### 2.218 Totals read as one item, and the repair sends it as the truth (NEW 2026-12-28, diagnose `c7d18e`, plan `docs/plans/lost-sets.md`)
+
+- **Telltale:** an impossible set ("70 kg x 20"): the sum of all sets under the weight of the best one. In the cloud many rows carry one identical time stamp: a migrator wrote them, not the user.
+- **Root-cause shape:** a parent row arrives without its children (read failed, or came back empty). A migrator fills the gap by making one child out of the totals, the push sends it, and the server, which takes a smaller count for a deletion, removes the real children. The same shape was known and booked as "costs one more upload" (`b9e4d7`); it became a loss when the server learned to delete.
+- **Fix pattern:** do not store an incomplete parent; leave it out, count the read as failed when no child came at all, and take it whole the next time. Storing it with a mark means a guard in every writer: the first version of this fix had two and the reviewers found more places. Judge an accepted leftover again whenever the other side's rule changes.
+- **Test:** restore with a failing and with an empty child read, then the migrator, then the push, and read the count on the wire: `test/contracts/restored_log_keeps_its_sets_writer_to_reader_test.dart`.

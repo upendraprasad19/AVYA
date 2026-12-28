@@ -5487,7 +5487,8 @@ To plan (full diagnose template, recurrence class): keep `durationSec` for `card
 - **Blocked on**: founder-sequenced follow-on (D10, 2026-10-22); planned on its own branch after OI-389 Batch 1a
 - **Verified**: never
 - **Identified**: 2026-10-22 · filed via mint_oi.sh from branch `cardio-duration-distance`
-- **Notes**: Split out of OI-389 Batch 1a under §4.12.1 (plan rev 6). Today `logExercise` rebuilds the entry from the merged sets, so a restore-shaped row's top-level aggregates reset; the move merge's mixed shape (restore-shaped side with km beside a per-set side with km) loses the restore-shaped side's km; restored per-set entries get `logged_at_ms = now` on first rewrite. 0 live restore-shaped rows (2026-10-22).
+- **Notes**: Split out of OI-389 Batch 1a under §4.12.1 (plan rev 6). Today `logExercise` rebuilds the entry from the merged sets, so a restore-shaped row's top-level aggregates reset; the move merge's mixed shape (restore-shaped side with km beside a per-set side with km) loses the restore-shaped side's km; restored per-set entries get `logged_at_ms = now` on first rewrite. 0 live restore-shaped rows (2026-10-22; 264 were made on 2026-12-12, OI-782).
+- **Update 2026-12-28** (`c7d18e`, OI-782): the restore no longer stores a row of several sets without them, so a new restore-shaped row has one set at most. What is left weighs more than a reset of totals: since migration 155 the server deletes the sets above the pushed `set_number`. A device that does not hold today's log of an exercise yet (failed restore, or another device wrote it a moment ago) and logs one more set of it sends 1, and the sets in the cloud are gone. A fix has to read the cloud's row before the first push of such a log, or to add sets on the server.
 
 ## OI-394 — Exlog type heal is dead on disk rows: fix the cast in _healMismatchedExerciseLogs behind kill switch disable_exlog_type_heal, with aggregate recompute, sets_detail, updated_at_ms
 
@@ -7814,3 +7815,16 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Fix**: the button is re-read when the pull has written a weight (the pull signals it, or it joins Home's refresh list), with a test that reads the provider before and after a pull. Look at the other Home quick actions for the same gap. Related: OI-279 (pull on resume).
 - **Not part of this**: today's progress photo can reach a second device up to 6 hours late (`progressPhotoIndexMaxAge`, a chosen setting); tapping Weight on Home fetches it.
 - **Tier**: L (sync)
+
+## OI-783 — Diet plan: USE MY FOODS changes the plan but the user cannot see it (foods not marked, mixed vegetables find no match, lunch and dinner mains stay foreign)
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-28, measured with the app's own generator (60 seeds) on a tester's log and targets
+- **Identified**: 2026-12-28 · filed via mint_oi.sh from branch `lost-sets`
+
+The tester accepted the card and saw hardly any change. Measured, share of foods they often eat, without and with the card: breakfast 47 and 92 percent, mid-morning snack 48 and 97, lunch 8 and 47, evening snack 38 and 79, dinner 9 and 5, the whole day 23 and 52. The main dish of lunch and dinner is one of theirs on 2 and 0 of 60 days.
+
+Three causes: (1) nothing on the screen says which foods are theirs; (2) "Mix Veg" and "Mixed vegetables" match no food of the plan's list although it has Mixed Sabzi and Mixed Veg Curry (`usual_foods.dart` `usualCatalogFoods`); (3) lunch and dinner take their protein from chicken, fish, egg dishes or paneer whatever the user eats (`diet_plan_slot_needs.dart`, the roles of `diet_plan_catalog.dart`). Whey is no food of the plan, only the evening shake.
+
+**Done when.** The plan marks the user's foods and says how many of its foods they are; mixed vegetables match; an egg eater gets their eggs as a main dish where the protein target allows it; measured again with the same method.
