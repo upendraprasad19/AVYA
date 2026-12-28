@@ -151,11 +151,14 @@ esac
     (String, String) run({Map<String, String> env = const {}, List<String> flags = const []}) {
       final e = {'GITHUB_REPOSITORY': 'o/r', 'GITHUB_SHA': git(['rev-parse', 'HEAD']), 'PUSH_BEFORE': main_,
         'GITHUB_STEP_SUMMARY': '${root.path}/summary', ...env};
+      final retries = lostStatusRetriesSeen;
       final r = runSpawn(dartBin(), [File('scripts/ci_already_tested.dart').absolute.path, '--gh', '${root.path}/gh', '--retry-ms', '10', ...flags],
           why: 'ci_already_tested', workingDirectory: '${root.path}/w', extraEnv: e, allowControl: e.keys.toSet());
       expect(r.exitCode, 0, reason: 'it never fails the job');
       final summary = File('${root.path}/summary');
-      expect(summary.readAsStringSync().trim(), '${r.stderr}'.trim(), reason: 'the reason is in the job summary on every path');
+      // The runner sometimes loses the exit status, and the helper runs the command again: each run writes its line.
+      expect(summary.readAsStringSync().trim().split('\n'), List.filled(1 + lostStatusRetriesSeen - retries, '${r.stderr}'.trim()),
+          reason: 'the reason is in the job summary on every path');
       summary.deleteSync();
       return ('${r.stdout}', '${r.stderr}');
     }
