@@ -20,6 +20,7 @@ paths:
   - "providers/week_offer_provider.dart"
   - "widgets/week_offer_card.dart"
   - "widgets/next_workout_card.dart"
+  - "widgets/rank_streak_row.dart"
   - "services/finish_moments.dart"
   - "services/finish_summary.dart"
   - "widgets/finish_medal.dart"

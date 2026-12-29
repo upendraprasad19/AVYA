@@ -17,6 +17,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/home/widgets/weekly_aim_card.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/screens/week_recap_screen.dart';
+import 'package:icanbefitter/features/profile/services/week_recap.dart';
 import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
 import 'package:icanbefitter/features/train/providers/finish_rank_provider.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
@@ -117,8 +118,9 @@ void main() {
     for (final (d, n) in [(mon, 'Push'), (wed, 'Pull'), (fri, 'Legs')]) {
       await put(workout(d, n, done: true));
     }
-    await lift(mon, 'Bench Press', [(35, 10), (40, 6), (40, 8)]);
-    await lift(wed, 'Push-ups', [(null, 15)]);
+    await lift(mon, 'Air Squat', [(null, 12)]);
+    await lift(mon, 'Bench Press', [(35, 10), (40, 8), (40, 6)]);
+    await lift(wed, 'Push-ups', [(null, 45)]);
     await eat(mon, 126);
     await eat(tue, 125);
     await eat(wed, 90);
@@ -195,6 +197,7 @@ void main() {
     expect(find.text('Protein on 4 days'), findsOneWidget);
     expect(find.text('You are at 2 so far this week. Your daily 140 g stays the same.'), findsOneWidget,
         reason: "Sunday's own food does not count yet");
+    notificationsAllowed = () => true;
     await tap(t, "I'LL AIM FOR THIS");
     expect(store.aims[next]!.toJson(), {'k': 'protein', 'g': 4});
     expect(find.text("IT'S SET"), findsOneWidget);
@@ -234,6 +237,18 @@ void main() {
     await end(t);
   });
 
+  testWidgets('a workout begun and not finished is still a quiet week: no best lift', (t) async {
+    await t.runAsync(() async {
+      await put(workout(mon, 'Push'));
+      await lift(mon, 'Bench Press', [(20, 5)]);
+      await eat(tue, 60);
+    });
+    await recap(t);
+    expect(said(), contains('A quiet week. Your plan is still here.'));
+    expect(find.textContaining('Bench Press'), findsNothing);
+    await end(t);
+  });
+
   testWidgets('body weight only, and a workout still open today', (t) async {
     await t.runAsync(() async {
       await put(workout(mon, 'Push', done: true));
@@ -254,6 +269,7 @@ void main() {
       store.take(next, const WeeklyAim(kind: AimKind.protein, goal: 4));
       await put(workout(next, 'Push', done: true, week: 2));
       await put(workout(nextWed, 'Pull', done: true, week: 2));
+      await lift(fri, 'Deadlift', [(60, 5)]);
       await lift(next, 'Bench Press', [(42.5, 8)]);
       for (final d in [next, '2031-06-17', nextWed, '2031-06-19', '2031-06-20']) {
         await eat(d, 130);
@@ -273,6 +289,23 @@ void main() {
     expect(find.text('Finish Monday and Seaman 1st Class is yours.'), findsOneWidget);
     expect(store.aims['2031-06-23']!.workout, 'Legs');
     await end(t);
+  });
+
+  testWidgets('a full week that is not the first', (t) async {
+    await t.runAsync(() async {
+      await goodWeek();
+      await lift('2031-06-04', 'Bench Press', [(30, 8)]);
+    });
+    await recap(t);
+    expect(said(), contains('3 of 3. A full week.'));
+    await end(t);
+  });
+
+  test('a workout aim: that workout on another day, or that day under another name', () {
+    const aim = WeeklyAim(kind: AimKind.workout, goal: 1, day: next, workout: 'Push');
+    bool met(Map<String, String> done) => aimResultOf(
+        aim, (days: const [], done: done.length, planned: 3, meals: 0, protein: null, doneNames: done)).met;
+    expect([met({nextWed: 'Push'}), met({next: 'Full Body A'}), met({nextWed: 'Pull'})], [true, true, false]);
   });
 
   testWidgets('not met: said without red, and a smaller aim', (t) async {
@@ -311,6 +344,9 @@ void main() {
     expect(find.text('Your first recap comes on Sunday'), findsOneWidget);
     await t.runAsync(() => hive.configBox.delete(WeeklyAimStore.killSwitch));
     clock(wed);
+    for (var i = 2; i < 9; i++) {
+      await t.runAsync(() => put({...rest('2031-06-0$i'), 'reason': 'pre_onboarding'}));
+    }
     await recap(t);
     expect(find.text('Your first recap comes on Sunday'), findsOneWidget, reason: 'joined this week');
     await end(t);

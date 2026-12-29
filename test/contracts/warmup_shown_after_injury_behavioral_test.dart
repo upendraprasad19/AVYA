@@ -311,6 +311,7 @@ void main() {
       'lib/core/services/day_card_recorder.dart',
       'lib/core/services/swap_service.dart',
       'lib/features/home/screens/home_screen.dart',
+      'lib/features/profile/providers/week_recap_provider.dart',
       'lib/features/train/providers/train_provider.dart',
       'lib/shared/repositories/plan_engine/session_budget.dart',
       'lib/shared/repositories/plan_engine/session_estimate.dart',

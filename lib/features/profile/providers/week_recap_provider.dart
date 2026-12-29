@@ -40,7 +40,7 @@ typedef WeekRecap = ({
   int? proteinGrams,
   AimResult? result,
 
-  /// Taken for the coming week, or else asked for it.
+  /// Taken for the coming week; else [offer] is asked.
   WeeklyAim? taken,
   WeeklyAim? offer,
 
@@ -151,9 +151,7 @@ final weekRecapProvider = Provider.autoDispose<WeekRecap?>((ref) {
     proteinGrams: grams?.round(),
     result: result,
     taken: mayAsk ? aims[coming] : null,
-    offer: mayAsk && aims[coming] == null
-        ? aimToOffer(week, last: result, next: next)
-        : null,
+    offer: mayAsk ? aimToOffer(week, last: result, next: next) : null,
     next: next,
   );
 });

@@ -107,7 +107,7 @@ Deno.test("not on a Monday, not with the switch", async () => {
 });
 
 Deno.test("a failed read: nobody is written to, the run says so, and nobody is left out elsewhere", async () => {
-  for (const table of ["users", "user_day_cards", "subscriptions", "nutrition_logs", "scheduled_workouts"]) {
+  for (const table of ["users", "user_day_cards", "user_preferences", "subscriptions", "nutrition_logs", "scheduled_workouts"]) {
     const x = world({ failWhen: (q) => q.table === table });
     await assertRejects(() => freeRecapWeeks(x.sb, x.deps, SUN), Error, undefined, table);
     const run = await sendFreeRecaps(x.sb, x.deps, { todayIST: SUN, dryRun: false });
