@@ -231,7 +231,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   void initState() {
     super.initState();
-    PushTap.typing++;
     _isMetric = UserRepository.instance.getUnitsMetric();
     final profile = ref.read(userProfileProvider);
     // goal-change-targets B3: the profile as the form OPENED, so Save's "Targets updated" dialog
@@ -439,6 +438,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       targetKg: targetKgRaw,
     );
     if (openSeed != null) _applyTargetPrefill(openSeed);
+    // Last: a throw above leaves no dispose to take it back.
+    PushTap.typing++;
   }
 
   /// Puts [kg] in the target field and records it as what the form put there.
