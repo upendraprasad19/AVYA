@@ -1907,5 +1907,14 @@
     "diagnose": "n/a",
     "slug": "user_weekly_aims",
     "note": "First month 5. New table public.user_weekly_aims and function record_weekly_aims. Founder go in chat 2026-12-29 (merges, deploys and database changes of the first month). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 to 233). Rehearsed on a local database first (0 failures) and read by a context-blind reviewer (its cap finding is in the file). Live read after: RLS on, policies select-own, insert-own and update-own for authenticated, anon no execute, SECURITY INVOKER, 0 rows. Rollback: the DROPs commented at the end of the file."
+  },
+  {
+    "migration": "235",
+    "applied_at": "2026-12-29T18:43:34+05:30",
+    "hash": "sha256:f937ccdaf1e71d049f113779540800dfcedefd0b919eb8013970fe132a870337",
+    "applier": "claude-via-node-api",
+    "diagnose": "n/a",
+    "slug": "founder_first_month_counts",
+    "note": "First month 6. New table public.test_accounts (empty, filled by the founder by hand) and function founder_first_month_counts, both for the service role only. Founder go in chat 2026-12-29 (merges, deploys and database changes of the first month). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 to 234). Rehearsed on a local database first (0 failures; 20 breaks, all red) and read by a context-blind reviewer (its findings on an older app and an empty list are in the file). Live read after: RLS on, no policy, anon and authenticated no execute and no select, SECURITY INVOKER, 0 rows, the function answers. Rollback: the DROPs commented at the end of the file."
   }
 ]
