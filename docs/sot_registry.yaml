@@ -3981,7 +3981,7 @@ concepts:
       cloud notifications_inbox table, so the in-app inbox survives reinstall.
     writers:
       - file: lib/features/profile/services/notification_inbox_service.dart
-        line_range: 69-90
+        line_range: 72-93
         method: record
         semantic: hive-write + sync
         notes: |
@@ -4001,6 +4001,29 @@ concepts:
       table: notifications_inbox
       columns: [id, user_id, title, body, type, created_at, read_at]
     sync_methods: [syncNotificationsInboxEntry]
+
+  - concept: push_tap_screen
+    domain: cross_domain
+    description: |
+      First month 2b (plan docs/plans/2026-12-29-first-month-2b-tap-opens-screen.md): the screen a push names in
+      data.screen, opened by a tap once the five tabs exist. Kept in memory only, for ten minutes, used once.
+    writers:
+      - file: supabase/functions/_shared/send_notification.ts
+        line_range: 1-9999
+        method: "sendPushNotificationDetailed (payload.data.screen); each push function names its screen"
+      - file: lib/features/profile/services/notification_inbox_service.dart
+        line_range: 1-9999
+        method: "init (the click listener passes data.screen to PushTap.tapped)"
+    reader_manifest_complete: true
+    readers:
+      - file: lib/core/router/push_tap.dart
+        line_range: 1-9999
+        method: "PushTapOpener._open (PushTap.take, kPushScreens)"
+        semantic: latest
+    behavioral_test_path: test/router/push_tap_opens_screen_test.dart
+    class_constraints: |
+      1. A screen name an Edge Function sends is a key of kPushScreens; the test scans the functions.
+      2. A tap never closes a running workout or an open Edit Profile.
 
   # audit-fixwave 2026-07-02 / F8 — daily_steps is synced + restored but had no
   # standalone concept (only a footnote in restore_completeness). Import-only
@@ -5699,7 +5722,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/core/router/app_router.dart
-        line_range: 773-891
+        line_range: 777-895
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -8864,7 +8887,7 @@ concepts:
           (restoring_screen.dart:113-114, started in parallel with resolveDestination and not awaited before it; this read sync_service.dart:454, a doc comment, until 2026-09-28) is a race.
           Kill-switch disable_local_onboarded_evidence.
       - file: lib/core/router/app_router.dart
-        line_range: 773-891
+        line_range: 777-895
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -17581,12 +17604,12 @@ concepts:
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
     readers:
       - file: lib/core/router/app_router.dart
-        line_range: 925-936
+        line_range: 929-940
         method: postSessionRedirect
         semantic: branch-order-is-the-fix
         notes: signOutInProgress MUST be tested BEFORE the onboarding read. Shifted +8 by profile-share-grow-order (the `photos` GoRoute inserted above, in the Profile branch) — repointed per the parity gate's minimum-fix convention.
       - file: lib/core/router/app_router.dart
-        line_range: 773-891
+        line_range: 777-895
         method: _authRedirect
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
@@ -17909,7 +17932,7 @@ concepts:
         method: _seedWelcomeIfFirstLaunch
         semantic: locally-seeded-row-uses-the-mint
       - file: lib/features/profile/services/notification_inbox_service.dart
-        line_range: 116-150
+        line_range: 119-153
         method: _ingestFromOsNotification
         semantic: onesignal-id-when-non-empty-else-the-same-mint
     readers:
@@ -18087,7 +18110,7 @@ concepts:
         method: reloadUrlFor
         semantic: keeps-the-address-only-while-a-confirmation-link-still-carries-its-token
       - file: lib/core/router/app_router.dart
-        line_range: 144-164
+        line_range: 145-165
         method: "/confirm GoRoute pageBuilder"
         semantic: falls-back-to-pendingConfirmTokenHash-when-query-params-empty
     hive:

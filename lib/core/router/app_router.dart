@@ -52,6 +52,7 @@ import 'package:icanbefitter/features/onboarding/screens/plan_generation_screen.
 import 'package:icanbefitter/shared/repositories/plan_generator.dart';
 import 'package:icanbefitter/features/dev/dev_panel_screen.dart';
 import 'package:icanbefitter/features/admin/screens/admin_dashboard_screen.dart';
+import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/core/router/root_navigator_key.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
 
@@ -407,7 +408,10 @@ class AppRouter {
       // ── Main shell with 5 tabs ────────────────────────────
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return _MainShell(navigationShell: navigationShell);
+          return PushTapOpener(
+            shell: navigationShell,
+            child: _MainShell(navigationShell: navigationShell),
+          );
         },
         branches: [
           // Tab 0: Home

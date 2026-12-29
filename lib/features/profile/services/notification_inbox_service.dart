@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:onesignal_flutter/onesignal_flutter.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import '../models/app_notification.dart';
@@ -20,8 +21,8 @@ import '../models/app_notification.dart';
 ///   NOT used: we still want the OS banner to show. Writes happen in
 ///   parallel with native display.
 /// * [OneSignal.Notifications.addClickListener] — fires when the user
-///   taps a background push to open the app. We save it + mark it
-///   read since the user has clearly seen it.
+///   taps a background push to open the app. We open the screen it names
+///   ([PushTap]), save it + mark it read since the user has clearly seen it.
 ///
 /// Notifications received while the app is fully killed (neither
 /// foreground nor clicked) are NOT captured — that requires a server-
@@ -51,6 +52,8 @@ class NotificationInboxService {
         _ingestFromOsNotification(n, markRead: false);
       });
       OneSignal.Notifications.addClickListener((event) {
+        // First: filing the message must not be able to stop it.
+        PushTap.instance.tapped(event.notification.additionalData?['screen']);
         _ingestFromOsNotification(event.notification, markRead: true);
       });
       _wired = true;
