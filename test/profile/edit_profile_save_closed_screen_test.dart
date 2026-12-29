@@ -731,4 +731,23 @@ void main() {
     expect(nonFatals.where((s) => s.startsWith('body_fat_assessment')), isEmpty,
         reason: 'an expected refusal is not an error report');
   });
+
+  // First month 2c: the finish screen's list, in quarter hours. A time off the quarter stays what it is until another
+  // one is picked.
+  testWidgets('the workout time: an old 6:40 is marked at 6:45, kept on a look, and replaced by a pick',
+      (WidgetTester tester) async {
+    await boot(tester, {..._profile(), 'preferred_workout_time': '06:40:00'});
+    await tester.tap(find.text('6:40 AM'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsNothing);
+    expect(tester.widget<Text>(find.text('6:45 AM')).style!.fontWeight, FontWeight.w700);
+    await tester.tapAt(const Offset(450, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('6:40 AM'), findsOneWidget);
+    await tester.tap(find.text('6:40 AM'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('7:15 AM'));
+    await tester.pumpAndSettle();
+    expect(find.text('7:15 AM'), findsOneWidget);
+  });
 }

@@ -10,9 +10,11 @@ import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
 import 'package:icanbefitter/features/train/providers/finish_rank_provider.dart';
 import 'package:icanbefitter/features/train/screens/active_workout/screen.dart';
 import 'package:icanbefitter/features/train/services/finish_summary.dart';
+import 'package:icanbefitter/core/utils/workout_times.dart';
 import 'package:icanbefitter/features/train/services/next_card.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
@@ -116,9 +118,9 @@ Future<void> _pick(WidgetTester tester, String row, String label) async {
 void main() {
   group('the words and times', () {
     test('76 choices, 4:00 AM to 10:45 PM', () {
-      expect(nextCardTimeChoices, hasLength(76));
-      expect(nextCardTimeChoices.first, '04:00');
-      expect(nextCardTimeChoices.last, '22:45');
+      expect(workoutTimeChoices, hasLength(76));
+      expect(workoutTimeChoices.first, '04:00');
+      expect(workoutTimeChoices.last, '22:45');
     });
 
     test('a stored time off the quarter marks the nearest, kept in range', () {
@@ -141,6 +143,16 @@ void main() {
       expect(nextCardGoodbye(DateTime(2031, 3, 7), 2), 'See you on Friday.');
       expect(nextCardGoodbye(DateTime(2031, 3, 6), 1), 'See you tomorrow.');
       expect(nextCardGoodbye(_today, 0), 'See you later today.');
+    });
+
+    test('a reminder is promised only when it can arrive, and never for today', () {
+      final friday = DateTime(2031, 3, 7);
+      expect(nextCardGoodbye(friday, 2, remindAt: 390),
+          "See you on Friday. I'll remind you at 6:30 AM.");
+      expect(nextCardGoodbye(friday, 2), 'See you on Friday.');
+      expect(nextCardGoodbye(_today, 0, remindAt: 390), 'See you later today.');
+      expect(nextCardGoodbye(friday, 1, remindAt: 1080),
+          "See you tomorrow. I'll remind you at 6:00 PM.");
     });
   });
 
@@ -266,6 +278,21 @@ void main() {
     await tester.pumpAndSettle();
     expect(router.routerDelegate.currentConfiguration.uri.path, '/home');
     expect(find.text('See you tomorrow.'), findsOneWidget);
+    await unmountScreen(tester);
+  });
+
+  testWidgets("I'LL BE THERE promises the reminder of the time just picked",
+      (tester) async {
+    notificationsAllowed = () => true;
+    addTearDown(() => notificationsAllowed = phoneAllowsNotifications);
+    final h = await _finished(tester, rows: _tomorrow(), time: '18:00');
+    await _routed(tester, h);
+    await _pick(tester, '6:00 PM', '6:15 PM');
+    await tester.ensureVisible(find.text("I'LL BE THERE"));
+    await tester.tap(find.text("I'LL BE THERE"));
+    await tester.pumpAndSettle();
+    expect(find.text("See you tomorrow. I'll remind you at 5:45 PM."),
+        findsOneWidget);
     await unmountScreen(tester);
   });
 

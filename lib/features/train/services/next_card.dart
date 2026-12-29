@@ -1,25 +1,10 @@
-// The words and times of the finish screen's next-workout card (first month
+// The words of the finish screen's next-workout card (first month
 // 1d, plan docs/plans/2026-12-29-first-month-1d-next-card.md). Pure.
 
 import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
-
-const _firstChoice = 4 * 60;
-const _lastChoice = 22 * 60 + 45;
-
-/// The workout times offered, `HH:MM`, 4:00 AM to 10:45 PM every 15 minutes.
-final List<String> nextCardTimeChoices = [
-  for (var m = _firstChoice; m <= _lastChoice; m += 15) clockOfMinute(m),
-];
-
-/// The choice nearest [clock] (a stored 6:40 reads as 6:45). The stored value
-/// is not changed.
-String nearestTimeChoice(String clock) {
-  final quarter = ((minuteOfClock(clock) + 7) ~/ 15) * 15;
-  return clockOfMinute(quarter.clamp(_firstChoice, _lastChoice));
-}
 
 const _weekdays = [
   'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', //
@@ -50,11 +35,23 @@ String nextCardEyebrow(int days) => switch (days) {
 String nextCardTitle(String name, DateTime date, int days) =>
     '$name, ${_day(date, days)}';
 
-String nextCardGoodbye(DateTime date, int days) => switch (days) {
-      0 => 'See you later today.',
-      1 => 'See you tomorrow.',
-      _ => 'See you on ${_day(date, days)}.',
-    };
+/// [remindAt] is the minute of the server's reminder that day, null when none
+/// can arrive: nothing is promised then, nor for a workout of today (the
+/// reminder may be gone already).
+String nextCardGoodbye(DateTime date, int days, {int? remindAt}) {
+  final day = switch (days) {
+    0 => 'See you later today.',
+    1 => 'See you tomorrow.',
+    _ => 'See you on ${_day(date, days)}.',
+  };
+  final promise = reminderPromise(days, remindAt);
+  return promise == null ? day : '$day $promise';
+}
+
+String? reminderPromise(int days, int? remindAt) =>
+    days < 1 || remindAt == null
+        ? null
+        : "I'll remind you at ${clockWords(clockOfMinute(remindAt))}.";
 
 /// `Friday 8 Jan`.
 String moveDayLabel(DateTime date) =>

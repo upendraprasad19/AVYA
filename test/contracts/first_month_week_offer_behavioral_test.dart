@@ -18,6 +18,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
 import 'package:icanbefitter/features/train/providers/finish_rank_provider.dart';
 import 'package:icanbefitter/features/train/providers/week_offer_provider.dart';
 import 'package:icanbefitter/features/train/services/finish_summary.dart';
@@ -266,11 +267,22 @@ void main() {
     expect(find.text('Your extra week is booked'), findsOneWidget);
     expect(find.text('Push, Monday'), findsOneWidget);
     expect(find.text('BACK TO HOME'), findsWidgets);
+    // No time saved: no reminder is promised.
+    expect(find.textContaining('remind you'), findsNothing);
     await unmountScreen(tester);
   });
 
   testWidgets('the Home card books too, with no Back to Home', (tester) async {
     await _ready(tester, _seed);
+    notificationsAllowed = () => true;
+    addTearDown(() => notificationsAllowed = phoneAllowsNotifications);
+    await tester.runAsync(() async {
+      final box = HiveService.instance.userBox;
+      await box.put('profile', {
+        ...?(box.get('profile') as Map?)?.cast<String, dynamic>(),
+        'preferred_workout_time': '18:00',
+      });
+    });
     final container = await _container(tester);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
@@ -285,6 +297,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your extra week is booked'), findsOneWidget);
     expect(find.text('BACK TO HOME'), findsNothing);
+    expect(find.text("I'll remind you at 5:30 PM."), findsOneWidget);
     // Home lives on: the message ends when the week starts, and for PRO.
     expect(container.read(weekBookedShownProvider(WeekSurface.home)), isTrue);
     expect(

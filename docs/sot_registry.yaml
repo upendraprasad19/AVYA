@@ -2226,7 +2226,7 @@ concepts:
           fires syncProfileNow); signed in: pushSnapshot, and the
           coach-extraction lock ONLY when the food type itself changed.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2017-2507
+        line_range: 2019-2509
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         line_range: 994-995
@@ -2262,7 +2262,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1485-1519
+        line_range: 1487-1521
         method: _buildDietPreferenceChips (FoodTypeChips; no Keto)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2359,7 +2359,7 @@ concepts:
           itself; invalidating a provider that watches userProfileProvider
           from inside it is a CircularDependencyError in debug builds).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2017-2507
+        line_range: 2019-2509
         method: _save (adds diet_strategy only with the flag on, for a chip different from the EFFECTIVE strategy, after confirmEditProfileDietStrategy; PRO re-checked at Save)
         notes: |
           PRESENCE ONLY for the screen wiring (B-pass seat C finding 3): the
@@ -4001,6 +4001,34 @@ concepts:
       table: notifications_inbox
       columns: [id, user_id, title, body, type, created_at, read_at]
     sync_methods: [syncNotificationsInboxEntry]
+
+  - concept: workout_reminder_reach
+    domain: cross_domain
+    description: |
+      First month 2c (plan docs/plans/2026-12-29-first-month-2c-quarter-hours.md): will the server's reminder before the
+      usual workout time reach this person, and at which quarter of an hour. The rule is the database function
+      workout_reminder_open; the app's copy is pinned to it by a fixture written from the real function
+      (test/sql/workout_reminder_reach_fixture.sh), which also holds the hash of the function text.
+    writers:
+      - file: lib/features/profile/services/workout_reminder_reach.dart
+        line_range: 1-9999
+        method: "workoutReminderOf (the rule), workoutReminderReaching (this phone and this person)"
+    reader_manifest_complete: true
+    readers:
+      - file: lib/features/train/widgets/next_workout_card.dart
+        line_range: 1-9999
+        method: "NextWorkoutCard.build (the goodbye)"
+        semantic: derived
+      - file: lib/features/train/widgets/week_offer_card.dart
+        line_range: 1-9999
+        method: "WeekOfferCard.build (the booked week)"
+        semantic: derived
+    behavioral_test_path: test/contracts/workout_reminder_reach_parity_test.dart
+    additional_tests:
+      - test/contracts/workout_reminder_reaching_behavioral_test.dart
+    class_constraints: |
+      1. No text promises a reminder without asking workoutReminderReaching.
+      2. A change of workout_reminder_open writes the fixture again and brings the app's copy along in the same change.
 
   - concept: push_tap_screen
     domain: cross_domain
@@ -7226,7 +7254,7 @@ concepts:
           taken back. Then the row and the snapshot
           are pushed and lib/app.dart tells the screens (onStored, showImportedWeighIn).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2204-2214
+        line_range: 2206-2216
         method: Edit Profile's Save (the weigh-in of a changed weight)
         delegate: true
         notes: "OI-713: a changed weight goes through HealthWriteService.logWeight as today's weigh-in."
@@ -8465,7 +8493,7 @@ concepts:
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2017-2507
+        line_range: 2019-2509
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
@@ -14068,7 +14096,7 @@ concepts:
         method: InjuryVocab.normalize / canonicalTokens / chipTokens / toggleChip
         notes: canonical 9-token set + read-side alias (back to lower_back, free-text to token); Ship 3 added chipTokens (single chip-UI source == none ∪ canonicalTokens) + chipLabel + pure toggleChip shared by both chip screens
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1544-1609
+        line_range: 1546-1611
         method: _buildInjuriesChips + profile reader
         notes: chips emit canonical tokens (via InjuryVocab.chipTokens/toggleChip Ship 3); reader normalizes legacy stored values
       - file: lib/features/onboarding/screens/details_screen.dart
@@ -21805,7 +21833,7 @@ concepts:
           once, a much smaller harm than blocking the profile save this
           runs alongside.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2224-2239
+        line_range: 2226-2241
         method: "_save (via the pure computeCoachExtractionFieldsToLock helper)"
         notes: |
           Locks only fields that ACTUALLY changed this save (diet_preference /
