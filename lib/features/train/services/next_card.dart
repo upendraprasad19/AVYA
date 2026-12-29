@@ -1,6 +1,8 @@
 // The words of the finish screen's next-workout card (first month
 // 1d, plan docs/plans/2026-12-29-first-month-1d-next-card.md). Pure.
 
+import 'package:icanbefitter/core/services/day_card_recorder.dart'
+    show kDayCardDays;
 import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
@@ -48,8 +50,9 @@ String nextCardGoodbye(DateTime date, int days, {int? remindAt}) {
   return promise == null ? day : '$day $promise';
 }
 
+/// None beyond the day cards either: the early message goes by them.
 String? reminderPromise(int days, int? remindAt) =>
-    days < 1 || remindAt == null
+    days < 1 || days >= kDayCardDays || remindAt == null
         ? null
         : "I'll remind you at ${clockWords(clockOfMinute(remindAt))}.";
 
