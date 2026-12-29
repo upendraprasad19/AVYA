@@ -56,6 +56,8 @@ import 'package:icanbefitter/features/profile/widgets/health_sync_sheet.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 import '../services/home_today_slot.dart';
 import '../services/rest_day_line.dart';
+import '../providers/first_week_provider.dart';
+import '../widgets/first_week_card.dart';
 import '../widgets/home_phase_slot_card.dart';
 import '../widgets/missed_question_card.dart';
 import '../widgets/sick_days_card.dart';
@@ -64,6 +66,7 @@ import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
 import '../widgets/pr_snapshot.dart';
 import '../widgets/recent_food_logs.dart';
+import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/done_day_numbers.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -549,6 +552,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           child: _buildTodayRow(context, ref),
         ),
         const SizedBox(height: 10),
+        // First month 4: a new account's first week, and its two questions.
+        const FirstWeekCard(),
         _buildQuickActions(context),
         const SizedBox(height: 10),
         // AS3a: the first open proposal, below the day's workout; one a day.
@@ -925,7 +930,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final estDuration =
         homeShownMinutes(schedule, FinisherShowContextReader.read());
 
+    // First month 4: a new account sees its workout time here, which is also
+    // what the time question says when no reminder reaches the phone.
+    final usual = ref.watch(hadFirstWeekProvider)
+        ? clockOf(ref.watch(userProfileProvider)['preferred_workout_time'])
+        : null;
+
     return TodayWorkoutCard(
+      usualTime: usual == null ? null : clockWords(usual),
       workoutTag: 'PHASE $currentPhase',
       workoutName: workoutName.toUpperCase(),
       workoutMode: modeLabel,

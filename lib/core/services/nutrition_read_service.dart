@@ -1,6 +1,8 @@
 import 'package:icanbefitter/core/utils/ist_date.dart';
 
 import 'hive_service.dart';
+import 'package:icanbefitter/core/services/sync/nutrition_slot_engine.dart'
+    show nslotIsMealRow;
 
 /// Canonical READ service for nutrition-domain Hive surfaces.
 ///
@@ -115,6 +117,16 @@ class NutritionReadService {
       rows.add(log);
     }
     return rows;
+  }
+
+  /// Was a meal ever logged on this account? The rows of [loggedRowsForDayKey],
+  /// of any day.
+  bool hasAnyLoggedRow() {
+    final box = HiveService.instance.nutritionBox;
+    return box.keys.any((key) {
+      final raw = box.get(key);
+      return nslotIsMealRow(key, raw) && (raw as Map)['is_saved_meal'] != true;
+    });
   }
 
   /// Sums every `nlog_*` row whose stamped `date` matches the IST

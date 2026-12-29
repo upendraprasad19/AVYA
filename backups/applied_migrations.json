@@ -1880,5 +1880,14 @@
     "diagnose": "n/a",
     "slug": "user_sick_days",
     "note": "First month 3b (3c and 3d store beside it). New table public.user_sick_days and function record_sick_days. Founder go in chat 2026-12-29 (merges, deploys and database changes of the first month). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 to 229). Rehearsed on a local database first (0 failures) and read by a context-blind reviewer. Live read after: RLS on, policies select-own, insert-own and update-own for authenticated, anon no execute, SECURITY INVOKER, 0 rows. Rollback: the DROPs commented at the end of the file."
+  },
+  {
+    "migration": "232",
+    "applied_at": "2026-12-29T16:55:50+05:30",
+    "hash": "sha256:113cf28791b413420b41c4b4aea7ba85dc83a536b5d0533ed91f1ec00e604b59",
+    "applier": "claude-via-node-api",
+    "diagnose": "n/a",
+    "slug": "user_first_weeks",
+    "note": "First month 4. New table public.user_first_weeks and function record_first_week. Founder go in chat 2026-12-29 (merges, deploys and database changes of the first month). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 to 231). Rehearsed on a local database first (0 failures) and read by a context-blind reviewer. Live read after: RLS on, policies select-own, insert-own and update-own for authenticated, anon no execute, SECURITY INVOKER, 0 rows. Rollback: the DROPs commented at the end of the file."
   }
 ]

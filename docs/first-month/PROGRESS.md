@@ -21,6 +21,7 @@ server's messages.
 - 7 four small fixes: PR 739, merged into develop.
 
 ## In review
+- 4 the first week (plan `docs/plans/2026-12-29-first-month-4-first-week.md`), on top of `fm-missed-workout`.
 - 3e the server's question messages (plan `docs/plans/2026-12-29-first-month-3e-question-messages.md`).
 - 3d something hurts (plan `docs/plans/2026-12-29-first-month-3d-something-hurts.md`). 3a to 3e share one pull
   request, `fm-missed-workout`.
@@ -35,6 +36,7 @@ server's messages.
   the evening, early and morning modes answered 200; nobody has the early message until a build from 55 on is out.
   Rollback sources: f275269 and 62af7eb.
 - 230 `missed_workout_questions` (3a, 3e) and 231 `user_sick_days` (3b to 3d), applied 2026-12-29 16:31 IST.
+- 232 `user_first_weeks` (4), applied 2026-12-29 16:55 IST.
 
 ## Migrations and functions written but not live
 - `workout-window-closing`, `streak-guardian` and `morning-alert` (3b, 3e), to be deployed together after the merge.

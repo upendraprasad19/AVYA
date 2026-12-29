@@ -693,7 +693,7 @@ class SwapService {
       }
       // The day was a rest day when the card offered it; nothing the user has
       // not missed may move.
-      if (origin == DaySwapOrigin.missedCard &&
+      if (!origin.spendsAllowance &&
           (!DaySwapRules.isRescueHost(live.rowB) ||
               DaySwapRules.isRest(live.rowA))) {
         refusal = DaySwapRefused(reason: DaySwapRefusal.noRow, date: dateB);
