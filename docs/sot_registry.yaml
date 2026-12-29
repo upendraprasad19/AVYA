@@ -12495,12 +12495,12 @@ concepts:
         semantic: derived-latest-end-per-user
         fields_read: [subscriptions.user_id, subscriptions.end_date, subscriptions.status]
       - file: supabase/functions/_shared/founder_digest_content.ts
-        line_range: 1031-1061
+        line_range: 1018-1048
         method: gatherDigestInput latestEndRead + expiringSoon
         semantic: one-shared-read-two-sections
         fields_read: [subscriptions.user_id, subscriptions.end_date]
       - file: supabase/functions/_shared/founder_digest_content.ts
-        line_range: 1180-1192
+        line_range: 1160-1172
         method: gatherDigestInput lapsedYesterday
         semantic: half-open-yesterday-window
         fields_read: [subscriptions.user_id, subscriptions.end_date]
@@ -25433,11 +25433,11 @@ concepts:
         method: createOrder — non-409 non-2xx -> _extractServerError(details) shown verbatim
         semantic: cloud-read
       - file: supabase/functions/_shared/founder_digest_content.ts
-        line_range: 92-144
+        line_range: 91-143
         method: DIGEST_KEYS create_order (subday, no cap)
         semantic: aggregate
       - file: supabase/functions/_shared/founder_digest_content.ts
-        line_range: 391-416
+        line_range: 309-330
         method: NON_ACTIVITY_KEYS + QUOTA_KILL_SWITCHES (create_order, promo_validate)
         semantic: aggregate
     hive:
@@ -25474,7 +25474,7 @@ concepts:
         method: _validatePromoCode — valid == true, else shows data['reason']; the call passes spendsQuotaPerCall (OI-414), so a thrown gateway error reaches the catch after one attempt
         semantic: cloud-read
       - file: supabase/functions/_shared/founder_digest_content.ts
-        line_range: 92-144
+        line_range: 91-143
         method: DIGEST_KEYS promo_validate (subday, no cap)
         semantic: aggregate
     hive:
