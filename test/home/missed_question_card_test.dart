@@ -167,6 +167,7 @@ void main() {
     await seed(t, mon, '20:05', [rest(tue)], usual: '06:30');
     await pump(t);
     await tap(t, 'Too tired, or not in the mood');
+    expect(find.textContaining('remind you'), findsNothing, reason: 'only for who forgot');
     await tap(t, "I'll do it tonight");
     expect(card, findsNothing);
     expect((store.week(mon)!.answer, store.week(mon)!.outcome), ('too_tired', 'tonight'));

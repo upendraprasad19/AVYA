@@ -353,8 +353,8 @@ class MissedQuestionStore {
       final merged = reply == null
           ? now._as(sent: true)
           : now.mergedWith(reply);
+      // An answer given meanwhile asked for a round of its own.
       _put(monday, merged);
-      if (!merged.sent) _again = true;
     }
   }
 }

@@ -188,6 +188,18 @@ void main() {
     expect(store.week(mon)!.sent, isTrue);
   });
 
+  test('what the reply does not hold yet is still to be sent', () {
+    const mine = MissedQuestionRecord(
+        missedOn: mon, partOfDay: 'morning', answer: 'no_time', outcome: 'moved');
+    MissedQuestionRecord merged({String? part = 'morning', String? answer = 'no_time', String? outcome = 'moved'}) =>
+        mine.mergedWith(MissedQuestionRecord(
+            missedOn: mon, partOfDay: part, answer: answer, outcome: outcome));
+    expect(merged().sent, isTrue);
+    for (final m in [merged(part: null), merged(answer: null, outcome: null), merged(outcome: null)]) {
+      expect((m.sent, m.partOfDay, m.answer, m.outcome), (false, 'morning', 'no_time', 'moved'));
+    }
+  });
+
   test('offline: it goes at a later call, a week later too', () async {
     reply = (_) => StubRpcReply(500, {'message': 'down'});
     store.answer(mon, MissedAnswer.noTime, outcome: MissedOutcome.notNow);
@@ -209,6 +221,7 @@ void main() {
     reply = (_) => StubRpcReply(400, {'code': '22023', 'message': 'missed_on out of range'});
     store.asked(mon);
     await store.sync();
+    setTestClockTo(DateTime.utc(2031, 3, 11, 6)); // past the wait after a failure
     await store.sync();
     expect(sent(), hasLength(1));
     expect(store.week(mon)!.missedOn, mon);
@@ -231,6 +244,7 @@ void main() {
     expect(store.week('2031-03-17'), isNull);
     expect(store.partOfDay, 'morning');
     store.asked('2031-03-17');
+    expect(store.partOfDay, 'morning');
     await store.sync();
     expect(store.partOfDay, 'morning');
   });
