@@ -249,6 +249,18 @@ void main() {
     await end(t);
   });
 
+  testWidgets('sick today: nothing is still open', (t) async {
+    await t.runAsync(() async {
+      await put(workout(mon, 'Push', done: true));
+      await put({...workout(sun, 'Pull'), 'reason': 'sick'});
+      await lift(mon, 'Bench Press', [(20, 5)]);
+    });
+    await recap(t);
+    expect(said(), contains('1 of 2.'));
+    expect(said(), isNot(contains('still open today')));
+    await end(t);
+  });
+
   testWidgets('body weight only, and a workout still open today', (t) async {
     await t.runAsync(() async {
       await put(workout(mon, 'Push', done: true));

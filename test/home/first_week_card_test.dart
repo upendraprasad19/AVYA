@@ -162,6 +162,14 @@ void main() {
     await end(t);
   });
 
+  testWidgets('sick today with the workout still there: the next one is named, not today', (t) async {
+    await t.runAsync(() => put({...workout(mon, 'Full Body A'), 'reason': 'sick'}));
+    await pump(t);
+    expect(find.textContaining('Full Body A'), findsNothing);
+    expect(find.textContaining('Full Body B'), findsOneWidget);
+    await end(t);
+  });
+
   testWidgets('the phone says no: the time shows on Home, and nothing is promised', (t) async {
     allows = false;
     await pump(t);

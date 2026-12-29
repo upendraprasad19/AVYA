@@ -65,7 +65,7 @@ ask `user_sick_days` (`_shared/sick_today.ts`). A plateau notice, a celebration 
 - Week strip and Train's week: grey-blue S / "Sick day", never red.
 
 An unprotected sick day keeps its workout, but nobody is asked to train on it: it is not the next workout (finish
-screen, rest-day line, recap, aim), and no reminder is promised for it. In "N of M this week" it counts as ever.
+screen, rest-day line, recap, aim, first week, missed-workout card), and no reminder is promised for it. In "N of M this week" it counts as ever.
 The last day without a gym is asked about also while sick, below the sick card.
 
 ## Limits, accepted

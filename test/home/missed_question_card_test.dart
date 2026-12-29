@@ -290,6 +290,19 @@ void main() {
     await end(t);
   });
 
+  testWidgets('a sick day that keeps its workout is not the day to come back on', (t) async {
+    await seed(t, tue, '09:00', [
+      rest(tue), {...workout(wed, 'Pull'), 'reason': 'sick'}, workout('2031-06-12', 'Legs'), //
+    ], usual: '18:00');
+    await pump(t);
+    await tap(t, 'Another reason');
+    await t.enterText(find.byType(TextField), 'exam');
+    await t.pump();
+    await tap(t, 'Send');
+    expect(find.text('Stay strong, Asha. Come back stronger on Thursday.'), findsOneWidget);
+    await end(t);
+  });
+
   testWidgets('something else: the words are kept, nothing moves', (t) async {
     await seed(t, tue, '09:00', [rest(tue), rest(wed), workout('2031-06-12', 'Legs')], usual: '18:00');
     await pump(t);

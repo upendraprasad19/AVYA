@@ -140,8 +140,10 @@ final weekRecapProvider = Provider.autoDispose<WeekRecap?>((ref) {
     monday: monday,
     week: week,
     running: today == sunday,
-    openToday: week.days
-        .any((d) => d.isToday && d.status == CalendarDayStatus.planned),
+    openToday: week.days.any((d) =>
+        d.isToday &&
+        d.status == CalendarDayStatus.planned &&
+        !isSickRow(d.row)),
     first: !trained.any((d) => d.compareTo(monday) < 0),
     everTrained: trained.isNotEmpty,
     seal: weekSeal(week.days),

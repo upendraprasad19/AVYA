@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/first_week_store.dart';
 import 'package:icanbefitter/core/services/nutrition_read_service.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
@@ -81,7 +82,8 @@ final firstWeekProvider = Provider<FirstWeek?>((ref) {
 
   String? day, name;
   if (calendarDayStatusOf(todayRow, isPast: false, isToday: true) ==
-      CalendarDayStatus.planned) {
+          CalendarDayStatus.planned &&
+      !isSickRow(todayRow)) {
     final own = todayRow?['workout_name'];
     day = today;
     name = own is String && own.trim().isNotEmpty ? own.trim() : 'Workout';
