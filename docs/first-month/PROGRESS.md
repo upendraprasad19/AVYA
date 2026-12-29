@@ -38,7 +38,8 @@ server's messages.
 - 232 `user_first_weeks` (4), applied 2026-12-29 16:55 IST.
 - 233 `missed_question_other_day` (3e, from the code review), applied 2026-12-29 17:19 IST.
 - 234 `user_weekly_aims` (5), applied 2026-12-29 18:01 IST.
-- 235 `founder_first_month_counts` and `test_accounts` (6), applied 2026-12-29 18:43 IST.
+- 235 `founder_first_month_counts` and `test_accounts` (6), applied 2026-12-29 18:43 IST, the function again at 20:04 after the code review.
+- 236 `workout_reminder_recap_kind` (5, from the code review), applied 2026-12-29 19:49 IST.
 - `workout-window-closing` v36, `streak-guardian` v46, `morning-alert` v56, `re-engagement` v29 and `protein-gap-alert` v30
   (3b to 3e), deployed together 2026-12-29 18:47 IST from 56512f70f. Dry runs of the first three
   answered 200. Rollback sources: 2dfdf59 (closing, morning), 62af7eb (guardian), 63d0234 (the other two).

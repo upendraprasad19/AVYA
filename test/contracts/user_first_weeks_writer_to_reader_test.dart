@@ -247,6 +247,26 @@ void main() {
     expect(store.marks, isEmpty);
   });
 
+  test('a young account on another phone: the server answers before anybody asks to notify', () async {
+    await profile('2031-03-09T10:00:00Z');
+    expect(store.takeNotifyAsk(signedUp: true), isFalse);
+    row = {'started': mon};
+    await store.sync();
+    expect(store.takeNotifyAsk(signedUp: true), isFalse, reason: 'in its first week, the time is open');
+    store.mark([FirstWeekMark.timeAsked]);
+    expect(store.takeNotifyAsk(signedUp: true), isTrue);
+    await store.sync();
+
+    store.debugReset();
+    row = {};
+    await HiveService.instance.workoutBox.delete(FirstWeekStore.key);
+    expect(store.takeNotifyAsk(signedUp: true), isFalse);
+    final was = store.revision.value;
+    await store.sync();
+    expect(store.revision.value, was + 1, reason: 'Home hears that there is no first week');
+    expect(store.takeNotifyAsk(signedUp: true), isTrue);
+  });
+
   test('one string in the box; what cannot be read is no first week', () async {
     store.begin();
     expect(HiveService.instance.workoutBox.get(FirstWeekStore.key), isA<String>());

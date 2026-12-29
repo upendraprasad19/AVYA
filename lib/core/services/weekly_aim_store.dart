@@ -133,8 +133,25 @@ class WeeklyAimStore extends OwnerExchange {
     if (HiveUserSession.currentOwnerFullId == null) return;
     final had = aims;
     if (had.containsKey(monday)) return;
-    _put({...had, monday: aim}, sent: false);
+    final name = aim.workout;
+    _put({
+      ...had,
+      monday: WeeklyAim(
+          kind: aim.kind,
+          goal: aim.goal,
+          day: aim.day,
+          // With a longer one the server leaves the aim out.
+          workout: name == null
+              ? null
+              : String.fromCharCodes(name.runes.take(nameLength))),
+    }, sent: false);
     unawaited(sync());
+  }
+
+  /// The recap is open: another phone may have taken an aim since this one asked.
+  Future<void> lookAgain() {
+    _askedIn = null;
+    return sync();
   }
 
   @override

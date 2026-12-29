@@ -84,6 +84,8 @@ abstract final class WeekRecapCopy {
   static String isWhen(String workout, String when) => '$workout is $when.';
   static const nonePlanned = 'No more workouts are planned this week.';
 
+  static const noneTitle = 'Your week is in Reports';
+  static const noneText = 'Open Reports in your profile to see it.';
   static const emptyTitle = 'Your first recap comes on Sunday';
   static const emptyText = 'It shows your workouts, meals and protein.';
   static const loadFailed = 'Could not read your week.';

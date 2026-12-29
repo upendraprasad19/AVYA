@@ -44,8 +44,7 @@ class _WeekRecapScreenState extends ConsumerState<WeekRecapScreen> {
   @override
   void initState() {
     super.initState();
-    // An aim another phone took.
-    unawaited(WeeklyAimStore.instance.sync());
+    unawaited(WeeklyAimStore.instance.lookAgain());
   }
 
   void _back() => context.canPop() ? context.pop() : context.go('/profile');
@@ -70,6 +69,16 @@ class _WeekRecapScreenState extends ConsumerState<WeekRecapScreen> {
           title: WeekRecapCopy.loadFailed,
           subtitle: 'Tap to retry',
           onRetry: () => ref.invalidate(weekRecapProvider),
+        ),
+      ]);
+    }
+    if (!ref.watch(hasWeekRecapProvider)) {
+      // PRO since the message came, or switched off.
+      return _page(null, const [
+        EmptyState(
+          icon: Icons.calendar_today,
+          title: WeekRecapCopy.noneTitle,
+          subtitle: WeekRecapCopy.noneText,
         ),
       ]);
     }

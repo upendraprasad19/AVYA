@@ -1910,11 +1910,20 @@
   },
   {
     "migration": "235",
-    "applied_at": "2026-12-29T18:43:34+05:30",
-    "hash": "sha256:f937ccdaf1e71d049f113779540800dfcedefd0b919eb8013970fe132a870337",
+    "applied_at": "2026-12-29T20:04:34+05:30",
+    "hash": "sha256:e8ae2af00481d0a1453e03684d5fc8517bd829aa76fbb6aeac778c4313f2f4d9",
     "applier": "claude-via-node-api",
     "diagnose": "n/a",
     "slug": "founder_first_month_counts",
-    "note": "First month 6. New table public.test_accounts (empty, filled by the founder by hand) and function founder_first_month_counts, both for the service role only. Founder go in chat 2026-12-29 (merges, deploys and database changes of the first month). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 to 234). Rehearsed on a local database first (0 failures; 20 breaks, all red) and read by a context-blind reviewer (its findings on an older app and an empty list are in the file). Live read after: RLS on, no policy, anon and authenticated no execute and no select, SECURITY INVOKER, 0 rows, the function answers. Rollback: the DROPs commented at the end of the file."
+    "note": "First month 6. New table public.test_accounts (empty, filled by the founder by hand) and function founder_first_month_counts, both for the service role only. Founder go in chat 2026-12-29 (merges, deploys and database changes of the first month). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 to 234). Rehearsed on a local database first (0 failures; 20 breaks, all red) and read by a context-blind reviewer (its findings on an older app and an empty list are in the file). Live read after: RLS on, no policy, anon and authenticated no execute and no select, SECURITY INVOKER, 0 rows, the function answers. First applied 18:43 IST; the whole file again at the time above, after the code review made the unknown count per person (only the function body differs). Rollback: the DROPs commented at the end of the file."
+  },
+  {
+    "migration": "236",
+    "applied_at": "2026-12-29T19:49:34+05:30",
+    "hash": "sha256:0c02b949b5373b0a6a3e758a96fe24680fd56400a5d8a7dc28d6f0d3a1b0f60e",
+    "applier": "claude-via-node-api",
+    "diagnose": "n/a",
+    "slug": "workout_reminder_recap_kind",
+    "note": "First month 5, from the code review. The check of workout_reminder_sends.kind also takes `recap`. Founder go in chat 2026-12-29 (merges, deploys and database changes of the first month). Widens a check only: no row, grant or function changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 to 234). Rehearsed on a local database first (test/sql/workout_reminder_recap_kind_local.sh, all passed). Live read after: the check lists early, morning, evening, recap and is validated. Rollback: commented at the end of the file."
   }
 ]

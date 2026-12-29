@@ -96,7 +96,7 @@ q "delete from public.user_open_days where opened_on < '2031-03-25'"
 check "not said while a next day is older than the first day recorded" "" "$(n next_day)"
 q "insert into public.user_open_days values ('$(u 99)', '2031-03-24')"
 check "said from then on" 1 "$(n next_day)"
-check "an app that never recorded a day: not known, a test account is not one of them" "3|1" "$(n next_unknown)|$(n marked)"
+check "no day recorded, or the first one after the next day: not known; a test account is not one of them" "4|1" "$(n next_unknown)|$(n marked)"
 
 q "insert into public.user_first_weeks values ('$(u 2)', '{\"started\": \"x\", \"time_set\": \"x\", \"push_on\": \"x\"}'), ('$(u 4)', '{\"time_set\": \"x\"}'), ('$(u 9)', '{\"time_set\": \"x\"}'), ('$(u 5)', '{\"time_set\": \"x\"}')"
 check "time, permission, and who has an older app" "2|1|2" "$(n time_set)|$(n push_on)|$(n older_app)"

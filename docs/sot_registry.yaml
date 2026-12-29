@@ -17375,7 +17375,7 @@ concepts:
         fields_read: [streak_alerts.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 415-418
+        line_range: 417-420
         method: inline snapshot read
         semantic: flag-check
         fields_read: [workout_reminders.enabled]
@@ -22064,7 +22064,7 @@ concepts:
         fields_read: [type, status, completed_at, template_id]
         notes: Today strip-planned, not vetoed, not a ghost, AND fresh; users sorted by last_workout_date, 100-user chunks each read over [its own earliest last_workout_date .. today] (at most 57 days).
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 217-231
+        line_range: 213-227
         method: handler (listed users, today's planned rows, vetoes)
         semantic: flag-check
         fields_read: [type, status, completed_at, workout_name, template_id]
@@ -22964,9 +22964,11 @@ concepts:
       First month 2a-2 (plan docs/plans/2026-12-29-first-month-2a2-early-message.md): the third kind `morning`, for whom
       no early reminder fits before the morning message; morning-alert sends it in place of the morning message, and the
       21:00 push may still follow it (the claim's one takeover). test/sql/workout_morning_message_local.sh.
+      First month 5 (migration 236): the kind `recap`, the free Sunday recap that was sent. No reminder follows it that
+      evening. test/sql/workout_reminder_recap_kind_local.sh.
     writers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 455-508
+        line_range: 457-510
         method: handler (claim, send, release)
         notes: The claim is last before the push; only "ok" sends; only a definite refusal ("refused") releases.
       - file: supabase/functions/morning-alert/early_workout.ts
@@ -22976,7 +22978,10 @@ concepts:
       - file: supabase/functions/_shared/workout_reminder.ts
         line_range: 57-98
         method: claimReminder / releaseReminder
-        notes: rpc workout_reminder_claim and workout_reminder_release, the only writers of the table.
+        notes: rpc workout_reminder_claim and workout_reminder_release, the only writers of the reminder kinds.
+      - file: supabase/functions/_shared/free_recap.ts
+        line_range: 1-9999
+        method: sendFreeRecaps (upsert of the kind `recap`, after the push was accepted)
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/_shared/workout_reminder.ts
@@ -22991,6 +22996,11 @@ concepts:
         semantic: flag-check
         fields_read: [user_id, sent_day, kind]
         notes: Who had the early message today (kind `morning`), in this run or an earlier quarter, gets no morning message. Another kind silences nothing.
+      - file: supabase/functions/_shared/free_recap.ts
+        line_range: 1-9999
+        method: recapSentTo (a second recap run; workout-window-closing)
+        semantic: flag-check
+        fields_read: [user_id, sent_day, kind]
     cloud:
       table: workout_reminder_sends
       columns: [user_id, sent_day, kind, claimed_at]
@@ -23101,7 +23111,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 374-374
+        line_range: 376-376
         method: handler (safeLoad call; pd -> selectWindowClosingMessage at 444 and windowClosingScreen at 474)
         semantic: aggregated
         fields_read: [left, workoutName]
@@ -28061,8 +28071,9 @@ concepts:
       - test/sql/user_weekly_aims_local.sh
     class_constraints: |
       1. An aim never changes a daily target: it only counts days or workouts.
-      2. Who hears of the recap is one rule for three functions (supabase/functions/_shared/free_recap.ts), so nobody
-         gets a second message that evening.
+      2. Whom the recap is for is one rule (supabase/functions/_shared/free_recap.ts); who had it is the kind `recap` in
+         workout_reminder_sends. Nobody gets a second message that evening, nobody loses the 21:00 one to a recap that
+         did not go.
 
   - concept: test_accounts
     domain: user

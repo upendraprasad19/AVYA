@@ -338,10 +338,10 @@ void main() {
   testWidgets('PRO, switched off, or not here that week: no numbers', (t) async {
     await t.runAsync(goodWeek);
     await recap(t, pro: true);
-    expect(find.text('Your first recap comes on Sunday'), findsOneWidget);
+    expect(find.text('Your week is in Reports'), findsOneWidget);
     await t.runAsync(() => hive.configBox.put(WeeklyAimStore.killSwitch, true));
     await recap(t);
-    expect(find.text('Your first recap comes on Sunday'), findsOneWidget);
+    expect(find.text('Your week is in Reports'), findsOneWidget);
     await t.runAsync(() => hive.configBox.delete(WeeklyAimStore.killSwitch));
     clock(wed);
     for (var i = 2; i < 9; i++) {

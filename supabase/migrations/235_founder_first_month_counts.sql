@@ -46,16 +46,16 @@ BEGIN
       SELECT w.id FROM people w WHERE w.joined BETWEEN p_today - 35 AND p_today - 29
     ), opens AS (
       SELECT min(o.opened_on) AS since FROM public.user_open_days o
-    ), unseen AS (
-      -- An app that records the days it is opened records the first one: without a single day it is an older app.
-      SELECT w.id FROM people w WHERE NOT EXISTS (SELECT 1 FROM public.user_open_days o WHERE o.user_id = w.id)
     )
     SELECT jsonb_build_object(
       'joined', (SELECT count(*) FROM week),
       'next_day', CASE WHEN (SELECT since FROM opens) <= p_today - 7 THEN
         (SELECT count(*) FROM week w WHERE EXISTS (
           SELECT 1 FROM public.user_open_days o WHERE o.user_id = w.id AND o.opened_on = w.joined + 1)) END,
-      'next_unknown', (SELECT count(*) FROM week JOIN unseen USING (id)),
+      -- An app that records the days it is opened records the first one. No day up to the next one: an older app then,
+      -- even when a newer one has recorded days since.
+      'next_unknown', (SELECT count(*) FROM week w WHERE NOT EXISTS (
+        SELECT 1 FROM public.user_open_days o WHERE o.user_id = w.id AND o.opened_on <= w.joined + 1)),
       'signed_up', (SELECT count(*) FROM week WHERE signed_up),
       -- An app from before the first month knows neither the time nor the permission.
       'older_app', (SELECT count(*) FROM week WHERE signed_up AND marks IS NULL),
@@ -72,7 +72,8 @@ BEGIN
       'month_here', CASE WHEN (SELECT since FROM opens) <= p_today - 28 THEN
         (SELECT count(*) FROM month m WHERE EXISTS (
           SELECT 1 FROM public.user_open_days o WHERE o.user_id = m.id AND o.opened_on BETWEEN p_today - 7 AND p_today)) END,
-      'month_unknown', (SELECT count(*) FROM month JOIN unseen USING (id)),
+      'month_unknown', (SELECT count(*) FROM month m WHERE NOT EXISTS (
+        SELECT 1 FROM public.user_open_days o WHERE o.user_id = m.id)),
       'marked', (SELECT count(*) FROM public.test_accounts),
       -- Why a workout was missed, seven days up to yesterday. Only how often each answer was given: never the words.
       'missed', coalesce((SELECT jsonb_object_agg(a.answer, a.n) FROM (

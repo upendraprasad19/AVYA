@@ -18,7 +18,7 @@ Tier L (migration 235, `founder-digest` and `telegram-admin-bot`). Inline, branc
 - "Last week" = joined 8 to 2 days ago by the Indian day, so everyone counted has had a whole next day.
 - "4 weeks ago" = joined 35 to 29 days ago; "still here" = opened the app in the last seven days.
 - Days of opening are recorded since 2026-12-27. Until that record is old enough the two numbers are left out, not 0.
-- Somebody without a single recorded day has an app that does not record them: "(3 not known: older app)" beside the number.
+- Somebody without a recorded day up to the day after joining had an app that does not record them: "(3 not known: older app)" beside the number.
 - An app from before the first month sends neither the time nor the permission: how many such people there are is said.
 - A failed or incomplete read says "unreadable", never zero.
 

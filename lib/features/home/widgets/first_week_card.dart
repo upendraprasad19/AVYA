@@ -48,16 +48,21 @@ class _FirstWeekCardState extends ConsumerState<FirstWeekCard> {
     _lifecycle = AppLifecycleListener(onResume: () {
       if (mounted) ref.invalidate(firstWeekProvider);
     });
-    // The splash screen saw nobody signed in.
-    if (!kIsWeb && _store.takeNotifyAsk(signedUp: true)) {
-      unawaited(askToNotify());
-    }
+    _store.revision.addListener(_mayNotify);
+    _mayNotify();
   }
 
   @override
   void dispose() {
+    _store.revision.removeListener(_mayNotify);
     _lifecycle.dispose();
     super.dispose();
+  }
+
+  /// For whoever signed in after the splash screen.
+  void _mayNotify() {
+    if (kIsWeb || _asking || !_store.takeNotifyAsk(signedUp: true)) return;
+    unawaited(askToNotify());
   }
 
   @override
@@ -143,6 +148,7 @@ class _FirstWeekCardState extends ConsumerState<FirstWeekCard> {
               ? null
               : _first(week));
       _store.mark([FirstWeekMark.timeAsked]);
+      _store.leaveNotifyAsk();
       if (time == null) return;
       if (!await saveWorkoutTime(providers, time)) {
         _say(messenger, FirstWeekCopy.notSaved);
