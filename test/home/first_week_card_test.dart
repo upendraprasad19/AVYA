@@ -16,7 +16,9 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/swap_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/home/providers/first_week_provider.dart';
 import 'package:icanbefitter/features/home/widgets/first_week_card.dart';
+import 'package:icanbefitter/features/home/widgets/today_workout_card.dart';
 import 'package:icanbefitter/features/profile/services/notification_prefs_repository.dart';
 import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
 
@@ -288,6 +290,41 @@ void main() {
     await end(t);
     await pump(t);
     expect(find.byKey(const ValueKey('first-week')), findsNothing);
+    await end(t);
+  });
+
+  testWidgets('the Today card names the time of an account with a first week', (t) async {
+    Future<void> card() async {
+      await t.runAsync(() => t.pumpWidget(ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: Consumer(
+                  builder: (_, ref, _) => TodayWorkoutCard(
+                      usualTime: ref.watch(shownWorkoutTimeProvider),
+                      workoutName: 'FULL BODY A',
+                      onStart: () {},
+                      durationMin: 45,
+                      exerciseCount: 6),
+                ),
+              ),
+            ),
+          )));
+      await frames(t);
+    }
+
+    await card();
+    expect(find.text('6:00 PM'), findsNothing);
+    await end(t);
+    await t.runAsync(() async {
+      final box = HiveService.instance.userBox;
+      await box.put('profile', {...box.get('profile') as Map, 'preferred_workout_time': '18:00'});
+    });
+    await card();
+    expect(find.text('6:00 PM'), findsOneWidget);
+    await end(t);
+    await t.runAsync(() => HiveService.instance.workoutBox.delete(FirstWeekStore.key));
+    await card();
+    expect(find.text('6:00 PM'), findsNothing);
     await end(t);
   });
 

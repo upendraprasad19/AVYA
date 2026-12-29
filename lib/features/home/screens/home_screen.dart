@@ -66,7 +66,6 @@ import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
 import '../widgets/pr_snapshot.dart';
 import '../widgets/recent_food_logs.dart';
-import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/done_day_numbers.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -930,14 +929,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final estDuration =
         homeShownMinutes(schedule, FinisherShowContextReader.read());
 
-    // First month 4: a new account sees its workout time here, which is also
-    // what the time question says when no reminder reaches the phone.
-    final usual = ref.watch(hadFirstWeekProvider)
-        ? clockOf(ref.watch(userProfileProvider)['preferred_workout_time'])
-        : null;
-
     return TodayWorkoutCard(
-      usualTime: usual == null ? null : clockWords(usual),
+      usualTime: ref.watch(shownWorkoutTimeProvider),
       workoutTag: 'PHASE $currentPhase',
       workoutName: workoutName.toUpperCase(),
       workoutMode: modeLabel,

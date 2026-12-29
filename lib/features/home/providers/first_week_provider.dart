@@ -52,6 +52,14 @@ final hadFirstWeekProvider = Provider<bool>((ref) {
       FirstWeekStore.instance.marks.containsKey(FirstWeekMark.started);
 });
 
+/// The usual workout time on the Today card, `6:00 PM`: where the time question
+/// says it shows. Only for whoever was asked it, so nobody else's card changes.
+final shownWorkoutTimeProvider = Provider<String?>((ref) {
+  if (!ref.watch(hadFirstWeekProvider)) return null;
+  final time = clockOf(ref.watch(userProfileProvider)['preferred_workout_time']);
+  return time == null ? null : clockWords(time);
+});
+
 final firstWeekProvider = Provider<FirstWeek?>((ref) {
   if (!ref.watch(hadFirstWeekProvider)) return null;
   ref.watch(_storeRevision);

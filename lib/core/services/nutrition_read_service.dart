@@ -1,8 +1,7 @@
 import 'package:icanbefitter/core/utils/ist_date.dart';
 
 import 'hive_service.dart';
-import 'package:icanbefitter/core/services/sync/nutrition_slot_engine.dart'
-    show nslotIsMealRow;
+import 'sync/nutrition_slot_engine.dart' show nslotIsMealRow;
 
 /// Canonical READ service for nutrition-domain Hive surfaces.
 ///

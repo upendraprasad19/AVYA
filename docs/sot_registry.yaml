@@ -934,7 +934,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/nutrition_read_service.dart
-        line_range: 140-162
+        line_range: 139-161
         method: totalMacrosForDate
         semantic: aggregated
         fields_read: [date, total_calories, total_protein, total_carbs, total_fat, total_fiber]
@@ -3256,7 +3256,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/nutrition_read_service.dart
-        line_range: 140-162
+        line_range: 139-161
         method: totalMacrosForDate
         semantic: aggregated
         fields_read: [date, total_calories, total_protein, total_carbs, total_fat, total_fiber]
@@ -6675,7 +6675,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 789-970
+        line_range: 788-963
         method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -7918,7 +7918,7 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 217-231
+        line_range: 216-230
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
@@ -11711,7 +11711,7 @@ concepts:
       (`kcal > 0 ? kcal : 4P+4C+9F`).
     writers:
       - file: lib/core/services/nutrition_read_service.dart
-        line_range: 1-164
+        line_range: 1-163
         method: NutritionReadService
     reader_manifest_complete: true
     readers:
@@ -23245,7 +23245,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 233-260
+        line_range: 232-259
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -24049,11 +24049,11 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 179-215
+        line_range: 178-214
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 505-505
+        line_range: 504-504
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
