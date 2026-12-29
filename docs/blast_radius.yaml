@@ -778,6 +778,11 @@ paths:
   - { glob: "lib/core/services/day_swap/day_swap_rules.dart", tier: platform }   # rules the schedule merge delegates to; writes the arranged_at_ms stamp it compares
   - { glob: "lib/core/utils/streak_freezes.dart", tier: platform }   # OI-538 L3b: streakFreezeCap, the cap the freeze writer and the restore freeze merge (above) clamp to
   - { glob: "lib/core/utils/exercise_volume.dart", tier: platform }   # OI-538 4e-ii-a1: volumeOfSetMaps, the volume_kg the exercise-log restore and the key migrator store
+  - { glob: "lib/core/services/sick_days/sick_days_rules.dart", tier: platform }   # first month 3b: the row a sick day has; day_swap_rules.dart asks it for every lock
+  - { glob: "lib/core/services/sick_days/sick_days_service.dart", tier: platform }   # 3b: rewrites planned rows of the schedule and puts them back
+  - { glob: "lib/core/services/sick_days/sick_days_store.dart", tier: platform }   # 3b: the kept workouts, their cloud row and which phone wins
+  - { glob: "lib/core/services/no_gym/no_gym_rules.dart", tier: platform }   # 3c: which planned rows change, and what they keep
+  - { glob: "lib/core/services/no_gym/no_gym_service.dart", tier: platform }   # 3c: rewrites planned rows of the schedule and puts them back
   - { glob: "lib/core/services/day_swap/missed_day_rescue_flag.dart", tier: platform }   # OI-348 P3 kill switch: decides whether settleRescueRefunds (in the freeze writer above) gives a freeze back
   - { glob: "lib/core/services/day_swap/day_swap_allowance.dart", tier: platform }   # OI-287 (diagnose 1e852c): every launch / sign-in restore and resume refreshes the swap count (refreshFromServer) from the server ledger
   - { glob: "lib/core/services/coach_chat_clear.dart", tier: platform }   # restore merge of the coach clear marker (raiseTo, max-wins; OI-479, diagnose 5970aa)

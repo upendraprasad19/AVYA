@@ -18,6 +18,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
+import 'package:icanbefitter/core/services/first_week_store.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import '../models/tool_intent_ref.dart';
@@ -150,6 +151,7 @@ class CoachInteractionRepository {
       return existing;
     }
 
+    FirstWeekStore.instance.mark(const [FirstWeekMark.coach]);
     final id = mintCoachKey();
     await _hive.coachBox.put(id, {
       'id': id,

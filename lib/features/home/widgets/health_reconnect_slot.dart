@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/shared/widgets/route_on_top.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
@@ -59,18 +60,7 @@ class _HealthReconnectSlotState extends ConsumerState<HealthReconnectSlot> {
   void _checkAfterFrame() => WidgetsBinding.instance
       .addPostFrameCallback((_) => unawaited(_check()));
 
-  /// Home's tab is in front and no page, sheet or window lies over it, in its
-  /// own navigator or in the app's.
-  bool get _onTop {
-    if (!TickerMode.valuesOf(context).enabled) return false;
-    BuildContext? at = context;
-    while (at != null) {
-      final route = ModalRoute.of(at);
-      if (route?.isCurrent == false) return false;
-      at = route?.navigator?.context;
-    }
-    return true;
-  }
+  bool get _onTop => routeOnTop(context);
 
   Future<void> _check() async {
     if (_checking || !mounted || !widget.native) return;

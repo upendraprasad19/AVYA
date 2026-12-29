@@ -9,7 +9,7 @@ int _daysTo(DateTime today, DateTime date) =>
         .inDays;
 
 /// "tomorrow", "on Monday", or from a week on "on Monday, 11 January".
-String _when(DateTime today, DateTime date) => switch (_daysTo(today, date)) {
+String whenWords(DateTime today, DateTime date) => switch (_daysTo(today, date)) {
       1 => 'tomorrow',
       < 7 => 'on ${DateFormat('EEEE').format(date)}',
       _ => 'on ${DateFormat('EEEE, d MMMM').format(date)}',
@@ -23,7 +23,7 @@ String restDayLine({
   required bool planned,
   required NextSession? next,
 }) {
-  final when = next == null ? null : _when(today, next.date);
+  final when = next == null ? null : whenWords(today, next.date);
   if (!hasTrained) {
     return next == null
         ? 'No workout planned for today.'

@@ -7,15 +7,20 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/colors.dart';
 import 'core/router/app_router.dart';
 import 'core/services/ai_service.dart';
+import 'core/services/day_card_recorder.dart';
 import 'core/services/day_rollover_service.dart';
 import 'core/services/deleted_account_watch.dart';
 import 'core/services/error_telemetry.dart';
+import 'core/services/first_week_store.dart';
+import 'core/services/weekly_aim_store.dart';
 import 'core/services/imported_weigh_in.dart';
 import 'core/services/nutrition_write_service.dart';
 import 'core/services/open_day_recorder.dart';
 import 'core/services/rank_service.dart';
 import 'core/services/razorpay_service.dart';
 import 'core/services/restore_health.dart';
+import 'core/services/sick_days/sick_days_service.dart';
+import 'core/services/sick_days/sick_days_store.dart';
 import 'core/services/subscription_service.dart';
 import 'core/services/supabase_service.dart';
 import 'core/services/sync_service.dart';
@@ -63,7 +68,10 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
     _resumeListener = AppLifecycleListener(onResume: () {
       unawaited(RestoreHealth.instance.onResumed());
       unawaited(OpenDayRecorder.instance.seen());
-    });
+      _refreshDayCards();
+    }, onHide: _refreshDayCards);
+    // A cold start gets no resume: the end of its restore is the moment.
+    SyncService.instance.restoreCompletedTick.addListener(_refreshDayCards);
     RazorpayService.navigatorKey = AppRouter.navigatorKey;
     // OI-763: the account was deleted on another phone.
     DeletedAccountWatch.onGone = (uid) async {
@@ -158,9 +166,32 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
     };
   }
 
+  void _refreshDayCards() {
+    unawaited(DayCardRecorder.instance.refresh());
+    unawaited(_bringSickDays());
+    unawaited(FirstWeekStore.instance.sync());
+    unawaited(WeeklyAimStore.instance.sync());
+  }
+
+  /// The rows a restore brought follow the sick days again, those of another
+  /// phone included (first month 3b).
+  Future<void> _bringSickDays() async {
+    try {
+      await SickDaysStore.instance.sync();
+      if (!await SickDaysService.instance.reconcile()) return;
+      if (mounted) {
+        invalidateWorkoutSurfaces(ref.invalidate, source: 'sick_days');
+      }
+      unawaited(DayCardRecorder.instance.refresh());
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'sick_days_bring'));
+    }
+  }
+
   @override
   void dispose() {
     _resumeListener?.dispose();
+    SyncService.instance.restoreCompletedTick.removeListener(_refreshDayCards);
     DayRolloverObserver.instance.dispose();
     AiService.instance.dispose();
     SubscriptionService.onStateChanged = null;

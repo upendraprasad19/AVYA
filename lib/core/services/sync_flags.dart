@@ -840,6 +840,16 @@ class SyncFlags {
     }
   }
 
+  /// Kill switch for what Home shows for the coming days, sent to the server
+  /// (first month 2a-1). `configBox['disable_day_cards'] = true` sends nothing.
+  static bool get dayCardsEnabled {
+    try {
+      return HiveService.instance.configBox.get('disable_day_cards') != true;
+    } catch (_) {
+      return true;
+    }
+  }
+
   /// Kill switch for the cloud copy of the session changes store (OI-718).
   /// `configBox['disable_session_changes_sync'] = true` stops its push and its
   /// restore; the store on the device is unaffected, and the restore stays owed

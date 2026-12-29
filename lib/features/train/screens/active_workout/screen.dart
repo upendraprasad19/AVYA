@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/copy/first_week_copy.dart';
 import 'package:icanbefitter/core/services/exercise_media/exercise_media.dart';
+import 'package:icanbefitter/core/services/first_week_store.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'package:icanbefitter/core/copy/unfinished_workout_copy.dart';
@@ -28,8 +30,12 @@ import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_sheet.
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_thumb.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/plate_flags.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import '../../providers/finish_rank_provider.dart';
+import '../../providers/next_card_provider.dart';
 import '../../providers/train_provider.dart';
 import '../../services/active_workout_persistence.dart';
+import '../../services/finish_pr_lines.dart';
+import '../../services/finish_summary.dart';
 import '../../services/chat_logged_exercises.dart';
 import '../../services/exercise_move_logic.dart';
 import '../../services/log_exercise_flags.dart';
@@ -40,8 +46,15 @@ import '../../services/swap_move_hint.dart';
 import '../../widgets/picker_chip_hint.dart';
 import '../../../home/providers/device_pr_flags_provider.dart';
 import '../../../home/providers/home_provider.dart';
+import '../../../home/widgets/weekly_calendar.dart';
+import '../../../profile/providers/profile_provider.dart' show userProfileProvider;
 import '../../widgets/create_custom_exercise_sheet.dart';
+import '../../widgets/finish_medal.dart';
 import '../../widgets/log_undo_toast.dart';
+import '../../widgets/next_workout_card.dart';
+import '../../widgets/rank_streak_row.dart';
+import '../../providers/week_offer_provider.dart';
+import '../../widgets/week_offer_card.dart';
 import '../../widgets/exercise_swap_sheet.dart';
 import '../../widgets/set_input_row.dart';
 import '../../widgets/workout_receipt_card.dart';
@@ -127,6 +140,11 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
   /// ⇄ swap / ⇅ move (docs/plans/active-workout-swap-move.md): which exercise
   /// is moving, its UNDO, and the once-per-account first-use hint. Every
   /// decision lives in the controller; this State only wires it.
+  /// First month 4: a new account finds out here how a set is logged.
+  late final bool _newHere = FirstWeekStore.enabled &&
+      inFirstWeek(FirstWeekStore.instance.marks, istTodayStr());
+  bool _helpOpen = false;
+
   late final MoveModeController _move =
       MoveModeController(hintSeen: swapMoveHintSeen());
   Timer? _justMovedTimer;
@@ -800,10 +818,27 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                     // warm-up section (inserting before it would recreate its
                     // State) and outside every card's keyed Column (removing
                     // it there would recreate the card and drop typed input).
-                    if (showHint)
+                    if (showHint || _helpOpen)
                       _SwapMoveHint(
                         key: const ValueKey('swap_move_hint'),
-                        onDismiss: () => setState(_dismissHintAndPersist),
+                        howToLog: _newHere && logMode,
+                        onDismiss: () => setState(() {
+                          _helpOpen = false;
+                          _dismissHintAndPersist();
+                        }),
+                      )
+                    else if (_newHere && !data.isSaved)
+                      Align(
+                        key: const ValueKey('how_this_works'),
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: () => setState(() => _helpOpen = true),
+                          child: Text(
+                            FirstWeekCopy.howItWorks,
+                            style: AppTypography.bodySm
+                                .copyWith(color: AppColors.accent),
+                          ),
+                        ),
                       ),
 
                     ...data.exercises.asMap().entries.map((entry) {
@@ -1051,20 +1086,23 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                         ),
                       ),
 
-                    // Finish Workout button — disabled if already saved (review mode).
+                    // Finish Workout button; once saved (review mode) it returns
+                    // to the finish screen (`completeWorkout` writes nothing).
                     // Once everything was logged it stands fixed under the list.
                     if (!finishFixed)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
                         child: WardButton(
                           label: data.isSaved
-                              ? '✓ ALREADY SAVED'
+                              ? '✓ SAVED · SEE SUMMARY'
                               : WardroomCopy.activeFinishButton,
                           variant: logMode && !data.isSaved && !allLogged
                               ? WardButtonVariant.outline
                               : WardButtonVariant.primary,
                           onPressed: data.isSaved
-                              ? null
+                              ? () => ref
+                                  .read(activeWorkoutProvider.notifier)
+                                  .completeWorkout()
                               : () => _openFinishDialog(data, logMode: logMode),
                         ),
                       ),
@@ -1099,7 +1137,10 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
 /// matching gold ring sits on the first card's icons). Non-modal: no scrim,
 /// never over the set inputs.
 class _SwapMoveHint extends StatelessWidget {
-  const _SwapMoveHint({super.key, required this.onDismiss});
+  const _SwapMoveHint(
+      {super.key, required this.onDismiss, this.howToLog = false});
+
+  final bool howToLog;
 
   final VoidCallback onDismiss;
 
@@ -1130,6 +1171,10 @@ class _SwapMoveHint extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 4),
+                    if (howToLog) ...[
+                      Text('✓  ${FirstWeekCopy.howToLog}', style: line),
+                      const SizedBox(height: 2),
+                    ],
                     Text('⇄  ${WardroomCopy.activeSwapMoveHintSwap}',
                         style: line),
                     const SizedBox(height: 2),

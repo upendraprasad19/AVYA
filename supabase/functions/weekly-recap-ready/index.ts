@@ -1,7 +1,8 @@
 /**
  * weekly-recap-ready — Sunday cron.
  *
- * Sends a push notification telling users their weekly recap is ready.
+ * Sends PRO users a push that their weekly recap is ready, then free users theirs (first month 5,
+ * `_shared/free_recap.ts`). Body `{"dry_run": true}` sends and marks nothing and answers with the counts.
  * Respects user notification_preferences.weekly_recap setting.
  *
  * Architecture (10K-safe):
@@ -22,6 +23,9 @@ import {
   isNotificationEnabled,
   type PrefsByUser,
 } from "../_shared/notification_prefs.ts";
+import { readCronRunBody } from "../_shared/cron_run_body.ts";
+import { sendFreeRecaps } from "../_shared/free_recap.ts";
+import { istDateStr } from "../_shared/ist_date.ts";
 import { fetchProUserIds } from "../_shared/subscription.ts";
 import { istWeekBounds, recapHoldsForBatch, recapMessage } from "../_shared/hold_week.ts";
 
@@ -52,6 +56,7 @@ async function processUser(
   progressMap: Map<string, { week: number; phase: number | null }>,
   holdMap: Map<string, number>,
   supabase: SupabaseClient,
+  dryRun: boolean,
 ): Promise<"sent" | "skipped" | "error"> {
   try {
     const userId = user.id;
@@ -75,6 +80,7 @@ async function processUser(
     }
 
     const currentWeek = progressMap.get(userId)?.week ?? 1;
+    if (dryRun) return "sent";
 
     // Unit 3D-a (FOB-4): a Phase-I user in a hold week reads the hold's name, not the clamped "Week 4"
     // (`_shared/hold_week.ts`; no hold or a failed read keeps today's text).
@@ -116,6 +122,15 @@ serve(async (req: Request) => {
   }
 
   const logId = await logCronStart("weekly-recap-ready");
+  const body = await readCronRunBody(req);
+  if (!body.ok) {
+    await logCronEnd(logId, "failed", { httpStatus: 400, errorSummary: `bad_request_body keys=${body.keys}` });
+    return new Response(
+      JSON.stringify({ error: "bad_request" }),
+      { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+  const dryRun = body.dryRun;
 
   try {
     const startTime = Date.now();
@@ -285,7 +300,7 @@ serve(async (req: Request) => {
         const chunk = proUsers.slice(i, i + CONCURRENCY);
         const results = await Promise.allSettled(
           chunk.map((user: ActiveUser) =>
-            processUser(user, notifPrefs, progressMap, holdMap, supabase)
+            processUser(user, notifPrefs, progressMap, holdMap, supabase, dryRun)
           ),
         );
 
@@ -303,17 +318,24 @@ serve(async (req: Request) => {
       offset += PAGE_SIZE;
     }
 
+    const free = await sendFreeRecaps(supabase, { sendPushNotification }, { todayIST: istDateStr(), dryRun });
+
     const elapsed = Date.now() - startTime;
     console.log(
       `weekly-recap-ready: completed in ${elapsed}ms, ` +
         `${totalUsers} users, ${sent} sent, ${skipped} skipped-by-pref, ${skippedNotPro} not-pro, ${errors} errors, ` +
-        `hold_read_failed=${holdReadFailed}`,
+        `hold_read_failed=${holdReadFailed} free_due=${free.due} free_sent=${free.sent}`,
     );
 
     // B-pass F3: a failed hold read is written to cron_call_log too (the run still succeeded; holders read "Week N").
-    await logCronEnd(logId, "success", {
+    const summary = [
+      ...(dryRun ? ["dry_run"] : []),
+      ...(holdReadFailed ? ["hold_read_failed"] : []),
+      ...(free.problem ? [free.problem] : []),
+    ].join("; ");
+    await logCronEnd(logId, free.problem && !dryRun ? "failed" : "success", {
       httpStatus: 200,
-      ...(holdReadFailed ? { errorSummary: "hold_read_failed" } : {}),
+      ...(summary ? { errorSummary: summary } : {}),
     });
     return new Response(
       JSON.stringify({
@@ -325,6 +347,10 @@ serve(async (req: Request) => {
         errors,
         batches: batchNum,
         hold_read_failed: holdReadFailed,
+        free_due: free.due,
+        free_sent: free.sent,
+        free_errors: free.errors,
+        ...(dryRun ? { dry_run: true } : {}),
         elapsed_ms: elapsed,
       }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },

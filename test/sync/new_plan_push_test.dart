@@ -13,6 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
+import 'package:icanbefitter/core/services/first_week_store.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
@@ -21,6 +22,7 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync/sched_week_rows.dart';
 import 'package:icanbefitter/core/services/sync/sync_skip_index.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/onboarding/providers/onboarding_provider.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -162,6 +164,7 @@ void main() {
   group('onboarding', () {
     test('sends the week rows and one plan row with its weeks, then reloads', () async {
       await finishOnboarding();
+      expect(FirstWeekStore.instance.marks, {'started': istTodayStr()}, reason: 'first month 4');
       await until(() => reloads.isNotEmpty);
       await settle();
       expect(weekWrites(), isNotEmpty);

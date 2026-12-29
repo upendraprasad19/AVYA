@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -61,6 +62,8 @@ class WeeklyCalendar extends ConsumerWidget {
         // (which uses bad-tinted minus glyph) because the user wasn't
         // on the platform — it's not a failure.
         final isPreOnboarding = isRest && reason == 'pre_onboarding';
+        // First month 3b: a sick day, protected (rest) or not, is never red.
+        final isSick = !isCompleted && reason == kSickReason;
 
         Color bgColor;
         Color borderColor;
@@ -78,6 +81,11 @@ class WeeklyCalendar extends ConsumerWidget {
           borderColor = AppColors.accent.withValues(alpha: 0.33);
           labelColor = AppColors.accent.withValues(alpha: 0.8);
           dateColor = AppColors.textPrimary;
+        } else if (isSick) {
+          bgColor = Colors.transparent;
+          borderColor = AppColors.info.withValues(alpha: 0.33);
+          labelColor = AppColors.textMute;
+          dateColor = AppColors.textDim;
         } else if (isPlanned) {
           bgColor = Colors.transparent;
           borderColor = AppColors.line2;
@@ -159,6 +167,7 @@ class WeeklyCalendar extends ConsumerWidget {
                       isRest: isRest,
                       isMissed: isMissed,
                       isPreOnboarding: isPreOnboarding,
+                      isSick: isSick,
                     ),
                   ),
                 ],
@@ -196,7 +205,17 @@ class WeeklyCalendar extends ConsumerWidget {
     required bool isRest,
     required bool isMissed,
     required bool isPreOnboarding,
+    required bool isSick,
   }) {
+    if (isSick) {
+      return Semantics(
+        label: 'Sick day',
+        excludeSemantics: true,
+        child: Text('S',
+            style: AppTypography.monoXs.copyWith(
+                color: AppColors.info, fontWeight: FontWeight.w700)),
+      );
+    }
     // Bug a9f3d2 (APK Test #13): when both isToday and isCompleted are true,
     // the full-gold today-border makes a gold checkmark invisible. Use
     // AppColors.ok (green) so the two signals are visually independent:

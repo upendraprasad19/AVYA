@@ -10,6 +10,12 @@
 const ONESIGNAL_APP_ID = Deno.env.get("ONESIGNAL_APP_ID")!;
 const ONESIGNAL_REST_API_KEY = Deno.env.get("ONESIGNAL_REST_API_KEY")!;
 
+/**
+ * The screens a tap can open. The app's half is `kPushScreens` (lib/core/router/push_tap.dart): a new name goes into
+ * both, and an app that does not know it opens nothing.
+ */
+export type PushScreen = "/home" | "/train" | "/ai_coach" | "/profile" | "/profile/reports" | "/profile/recap";
+
 export interface PushNotificationParams {
   /** Supabase user UUID (mapped to OneSignal external_id). */
   userId: string;
@@ -17,8 +23,10 @@ export interface PushNotificationParams {
   title: string;
   /** Notification body message. */
   message: string;
-  /** Optional deep-link screen path (e.g., '/train', '/profile'). */
-  screen?: string;
+  /** The screen a tap opens. */
+  screen?: PushScreen;
+  /** Give up waiting for the answer after this long (it then reads `unknown`); absent = wait. */
+  timeoutMs?: number;
 }
 
 /**
@@ -46,6 +54,7 @@ export async function sendPushNotificationDetailed({
   title,
   message,
   screen,
+  timeoutMs,
 }: PushNotificationParams): Promise<PushResult> {
   if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_API_KEY) {
     console.warn("OneSignal credentials not configured — skipping push.");
@@ -74,6 +83,7 @@ export async function sendPushNotificationDetailed({
           "Content-Type": "application/json",
         },
         body: JSON.stringify(payload),
+        ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
       },
     );
 

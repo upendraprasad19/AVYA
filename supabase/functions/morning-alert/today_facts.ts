@@ -32,7 +32,7 @@ import {
   vetoedByCloudStatus,
 } from "../_shared/schedule_vetoes.ts";
 import { STREAK_FRESH_MAX_SPAN_DAYS, streakIsCurrent } from "../_shared/streak_fresh.ts";
-import { stripDayStatusOf } from "../_shared/strip_day.ts";
+import { isMutedDay, stripDayStatusOf } from "../_shared/strip_day.ts";
 
 export type TodayLine = { kind: "workout"; name: string } | { kind: "rest" } | null;
 
@@ -146,7 +146,9 @@ export async function loadMorningFacts(
       const row = days?.get(todayIST);
       const f = facts.get(u)!;
       const status = stripDayStatusOf(row, todayIST, todayIST);
-      if (status === "planned" && !vetoedByCloudStatus(vetoes, u, todayIST) && !isGhostDay(vetoes, u, row)) {
+      if (isMutedDay(row)) {
+        // First month 3b: nothing is said about a sick day.
+      } else if (status === "planned" && !vetoedByCloudStatus(vetoes, u, todayIST) && !isGhostDay(vetoes, u, row)) {
         f.today = { kind: "workout", name: partialDayWorkoutName({ workout_name: row?.workout_name }) };
       } else if (status === "rest") {
         f.today = { kind: "rest" };

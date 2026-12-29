@@ -16,11 +16,37 @@ import 'exercise_pr_flags.dart';
 /// the name the session showed.
 typedef FinishSavedRow = ({String key, String name});
 
-/// The banner lines, in session order, at most one per (name key, day).
+/// One record this session raised: the exercise, the new value and the one it
+/// beat, printed as the PR list prints them ([earlierText] is '' when the
+/// older value cannot be printed).
+typedef FinishPrRecord = ({
+  String name,
+  String text,
+  String earlierText,
+  bool isReps,
+});
+
+/// The line a record prints as.
+String finishPrLineOf(FinishPrRecord r) => r.earlierText.isEmpty
+    ? '${r.name}: ${r.text}'
+    : '${r.name}: ${r.text} (was ${r.earlierText})';
+
+/// The banner lines: [finishPrRecords] printed.
 ///
 /// [before] / [after] are `prFlagDetailsOf` over the exercise-log rows read
 /// before the first save and after the last write of the completion.
 List<String> finishPrLines({
+  required Map<String, PrFlag> before,
+  required Map<String, PrFlag> after,
+  required Iterable<FinishSavedRow> saved,
+}) =>
+    finishPrRecords(before: before, after: after, saved: saved)
+        .map(finishPrLineOf)
+        .toList();
+
+/// The records this session raised, in session order, at most one per
+/// (name key, day).
+List<FinishPrRecord> finishPrRecords({
   required Map<String, PrFlag> before,
   required Map<String, PrFlag> after,
   required Iterable<FinishSavedRow> saved,
@@ -41,7 +67,7 @@ List<String> finishPrLines({
   final afterFlagged = flaggedByNameDay(after);
   final beforeFlagged = flaggedByNameDay(before);
   final handled = <String>{};
-  final lines = <String>[];
+  final records = <FinishPrRecord>[];
   for (final row in saved) {
     final savedFlag = after[row.key];
     final nameKey = savedFlag?.nameKey;
@@ -61,14 +87,14 @@ List<String> finishPrLines({
     // line rather than a broken one.
     final text = a.text;
     if (text.isEmpty) continue;
-    final name = row.name.trim();
     final earlier = a.earlierBest;
-    final earlierText = a.earlierBestText;
     // The rule compares within one unit (OI-761), so the "was" is in it.
-    final was = earlier != null && earlierText.isNotEmpty
-        ? ' (was $earlierText)'
-        : '';
-    lines.add('$name: $text$was');
+    records.add((
+      name: row.name.trim(),
+      text: text,
+      earlierText: earlier == null ? '' : a.earlierBestText,
+      isReps: av.unit == 'reps',
+    ));
   }
-  return lines;
+  return records;
 }

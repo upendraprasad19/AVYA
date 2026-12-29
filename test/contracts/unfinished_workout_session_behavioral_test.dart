@@ -170,7 +170,7 @@ void main() {
       final full = ActiveWorkoutData(
         workoutDay: WorkoutDayData(
           dayNumber: 3, name: 'Day', subtitle: 'sub', dateLabel: 'Fri', //
-          date: midnight(fri), isRest: true, isDone: true,
+          date: midnight(fri), isRest: true, isDone: true, isSick: true,
           exercises: const [e], warmup: const [e], cooldown: const [e],
           finisher: const [e], finisherSeconds: 540, budgetMinutes: 45,
           weekMode: 'BUILD', loggedExerciseCount: 7,

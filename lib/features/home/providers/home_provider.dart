@@ -1,3 +1,7 @@
+import 'package:icanbefitter/core/copy/sick_days_copy.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
+import 'package:icanbefitter/core/utils/clock_text.dart';
+import 'package:icanbefitter/features/train/providers/week_offer_provider.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'dart:async';
@@ -152,7 +156,7 @@ final userGreetingProvider =
 //
 // Test #10 obs 1 — header redesign decouples greeting from name. The
 // new layout stacks `GOOD EVENING,` (mono caps eyebrow) above
-// `AVYAANSH 👋` (Fraunces display) inside the avatar height. Existing
+// `AVYAANSH` (Fraunces display) inside the avatar height. Existing
 // userGreetingProvider stays intact for any other consumers; this is
 // additive.
 class UserTimeOfDayNotifier extends Notifier<String> {
@@ -581,7 +585,7 @@ class TodayWorkoutNotifier extends Notifier<Map<String, dynamic>?> {
     // A7 / B5 D9-D10 — canonical provider path.
     return ref
         .read(workoutScheduleServiceProvider)
-        .getScheduleForDate(DateTime.now());
+        .getScheduleForDate(nowWall());
   }
 }
 
@@ -714,6 +718,14 @@ class AiInsightNotifier extends Notifier<String?> {
     if (ref.watch(phaseBuildRunningProvider)) {
       return 'Your next phase is being prepared.';
     }
+    // First month 1e: the four weeks are done; the card below books one more.
+    if (ref.watch(weekOfferProvider) != null) {
+      final weekend =
+          istMidnight(nowWall()).weekday >= DateTime.saturday;
+      return weekend
+          ? 'Four weeks done. Rest this weekend. Your free extra week is below.'
+          : 'Four weeks done. Your free extra week is below.';
+    }
     return _computeScheduleInsight(
         ref.watch(todayWorkoutProvider), ref.watch(nextSessionProvider));
   }
@@ -723,11 +735,22 @@ class AiInsightNotifier extends Notifier<String?> {
   String _computeScheduleInsight(
       Map<String, dynamic>? schedule, NextSession? next) {
     if (schedule != null) {
+      if (isSickRow(schedule) && schedule['status'] != 'completed') {
+        return SickDaysCopy.homeLine;
+      }
       final type = schedule['type'] as String? ?? 'rest';
       final status = schedule['status'] as String? ?? 'planned';
       final name = schedule['workout_name'] as String? ?? 'Workout';
       final exercises = schedule['exercises'] as List? ?? [];
       if (status == 'completed') {
+        if (next != null) {
+          // The time of the finish screen's card and Edit Profile.
+          final time = clockOf(
+              ref.watch(userProfileProvider)['preferred_workout_time']);
+          final at = time == null ? '' : ' at ${clockWords(time)}';
+          return '${next.name} is next, '
+              '${whenWords(istMidnight(nowWall()), next.date)}$at.';
+        }
         return '$name completed today — ${countLabel(exercises.length, 'exercise')}. Great work 💪';
       } else if (!PlanEngineFlags.isRestDayConsideringLogged(type)) {
         return '$name is scheduled for today — ${countLabel(exercises.length, 'exercise')}. Ready when you are!';

@@ -20,6 +20,7 @@ import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'migrated_key.dart';
 import 'singleton_lifecycle_registry.dart';
+import 'sick_days/sick_days_rules.dart';
 import 'sync/template_exercise_rows.dart';
 import 'sync_service.dart';
 import 'workout_schedule_read_service.dart';
@@ -51,6 +52,9 @@ class AssignTemplateRejected extends AssignTemplateResult {
 enum AssignTemplateRejectionReason {
   alreadyCompleted,
   templateMissing,
+
+  /// First month 3b: a protected sick day keeps its rest until "I'm better".
+  sickDay,
 
   /// 7c2e91: the schedule write itself failed; nothing changed on that day.
   writeFailed,
@@ -109,6 +113,11 @@ class TemplateService {
         ));
         return const AssignTemplateRejected(
             AssignTemplateRejectionReason.alreadyCompleted);
+      }
+
+      if (isSickRow(existingMap)) {
+        return const AssignTemplateRejected(
+            AssignTemplateRejectionReason.sickDay);
       }
 
       final isAlreadyTemplate = existingMap['type'] == 'custom_template';

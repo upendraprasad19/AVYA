@@ -3,6 +3,7 @@ paths:
   - "providers/home_provider.dart"
   - "screens/home_screen.dart"
   - "widgets/streak_badge.dart"
+  - "widgets/pending_promotion_gate.dart"
   - "widgets/streak_explainer_sheet.dart"
 ---
 

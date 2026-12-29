@@ -18,10 +18,12 @@ import 'package:icanbefitter/core/services/sync_queue.dart';
 import 'package:icanbefitter/core/services/rank_service.dart';
 import 'package:icanbefitter/core/services/scheduled_workouts_resync_migrator.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/first_week_store.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/shared/services/pro_phase_advance.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/profile/services/notification_inbox_service.dart';
+import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:onesignal_flutter/onesignal_flutter.dart';
 
 /// Full-screen splash with AVYA logo, tagline, and a 3-dot loading animation.
@@ -423,12 +425,24 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // OneSignal — fire and forget; don't block navigation on OS permission dialog.
     if (!kIsWeb && !SplashScreen.skipPluginBootForTest) {
       unawaited(OneSignal.initialize(AppConstants.oneSignalAppId));
-      unawaited(OneSignal.Notifications.requestPermission(true));
+      // First month 4: a new account is asked on Home, after its workout time;
+      // whoever signs in after this screen, when Home opens.
+      if (FirstWeekStore.instance.takeNotifyAsk(signedUp: _signedUp())) {
+        unawaited(OneSignal.Notifications.requestPermission(true));
+      }
       // Wire the in-app inbox — foreground/click listeners mirror every
       // push into the Hive notificationsBox so the Notifications screen
       // has data to render. Also seeds the welcome entry on first run.
       // See NotificationInboxService for the ingest contract.
       NotificationInboxService.instance.init();
+    }
+  }
+
+  static bool _signedUp() {
+    try {
+      return UserRepository.instance.isOnboarded;
+    } catch (_) {
+      return false; // nobody's boxes are open
     }
   }
 

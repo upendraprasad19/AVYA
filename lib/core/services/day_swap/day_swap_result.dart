@@ -2,9 +2,22 @@
 //
 // Value types of the day-swap engine (spec §5.1). Pure: no Hive, no I/O.
 
-/// Where a swap request came from. Telemetry only: the rules are the same
-/// for every origin (spec §2, one engine).
-enum DaySwapOrigin { trainDrag, trainPicker, homePicker, coach }
+/// Where a swap request came from. One engine (spec §2); three origins differ:
+/// `coach` gets no missed-day rescue, `missedCard` (Home's question about a
+/// missed workout, first month 3a) neither asks nor spends the week's free
+/// move, and only moves the missed workout (dateA) onto a rest day (dateB), and `firstDay`
+/// ("Want to start today?", first month 4) does the same with the first workout.
+enum DaySwapOrigin {
+  trainDrag,
+  trainPicker,
+  homePicker,
+  coach,
+  finishCard,
+  missedCard,
+  firstDay;
+
+  bool get spendsAllowance => this != missedCard && this != firstDay;
+}
 
 /// Why a day cannot take part in a swap (spec §5.2).
 enum DaySwapRefusal {
@@ -16,6 +29,9 @@ enum DaySwapRefusal {
   started,
   rescheduled,
   skipped,
+
+  /// A sick day (first month 3b): it stays until "I'm better".
+  sick,
   allowanceSpent,
 
   /// OI-594: the week starts more than [DaySwapRules.maxWeeksAhead] weeks
@@ -29,6 +45,7 @@ enum DaySwapRefusal {
         DaySwapRefusal.past => 'PAST',
         DaySwapRefusal.rescheduled => 'RESCHEDULED',
         DaySwapRefusal.skipped => 'SKIPPED',
+        DaySwapRefusal.sick => 'SICK DAY',
         DaySwapRefusal.sameDay ||
         DaySwapRefusal.differentWeek ||
         DaySwapRefusal.noRow ||
@@ -48,6 +65,7 @@ enum DaySwapRefusal {
         DaySwapRefusal.started => 'started',
         DaySwapRefusal.rescheduled => 'rescheduled',
         DaySwapRefusal.skipped => 'skipped',
+        DaySwapRefusal.sick => 'sick',
         DaySwapRefusal.allowanceSpent => 'allowance_spent',
         DaySwapRefusal.tooFarAhead => 'too_far_ahead',
       };

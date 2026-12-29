@@ -18,7 +18,7 @@
 // from ordinary dial mode, which every real call site exposes by default.
 //
 // Writer: lib/features/profile/screens/edit_profile_screen.dart
-// `_pickWakeUpTime` / `_pickPreferredWorkoutTime` — both now pass
+// `_pickWakeUpTime` / `_pickPreferredWorkoutTime` (a list since first month 2c) — both now pass
 // `initialEntryMode: TimePickerEntryMode.dialOnly`. Flutter only renders the
 // toggle icon for `.dial`/`.input` (time_picker.dart's `actions` Row,
 // conditioned on `_entryMode.value == TimePickerEntryMode.dial ||
@@ -50,8 +50,8 @@ void main() {
   group('e2b8a4 — Edit Profile time pickers pin TimePickerEntryMode.dialOnly',
       () {
     test(
-        'source: both _pickWakeUpTime and _pickPreferredWorkoutTime pass '
-        'initialEntryMode: TimePickerEntryMode.dialOnly', () {
+        'source: _pickWakeUpTime passes initialEntryMode: '
+        'TimePickerEntryMode.dialOnly, the workout time has no dial', () {
       final source = File(
         'lib/features/profile/screens/edit_profile_screen.dart',
       ).readAsStringSync();
@@ -78,10 +78,9 @@ void main() {
               'reopens the keyboard-toggle path into the clipped, '
               'unconfirmable Enter-time layout at MobileFrame\'s narrow web '
               'width');
-      expect(workout!.group(0), contains('TimePickerEntryMode.dialOnly'),
-          reason: 'e2b8a4: _pickPreferredWorkoutTime\'s showTimePicker must '
-              'pass initialEntryMode: TimePickerEntryMode.dialOnly — same '
-              'reason as _pickWakeUpTime above');
+      // First month 2c: the workout time is a list in quarter hours, not a dial.
+      expect(workout!.group(0), contains('pickWorkoutTime('));
+      expect(workout.group(0), isNot(contains('showTimePicker')));
     });
 
     testWidgets(

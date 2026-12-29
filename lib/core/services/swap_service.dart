@@ -26,6 +26,7 @@ import 'day_swap/missed_day_rescue_flag.dart';
 import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'singleton_lifecycle_registry.dart';
+import 'sick_days/sick_days_rules.dart';
 import 'streak_progress_service.dart';
 import 'sync_service.dart';
 import 'template_service.dart' show LoggingTypeResolver;
@@ -293,7 +294,7 @@ class SwapService {
 
   // ── Day swap (spec §5) ──────────────────────────────────────────
 
-  /// Test seam: replaces the plan push that follows a successful swap.
+  /// Test seam: replaces [pushPlan], which follows a successful swap.
   @visibleForTesting
   static void Function()? debugOnPlanPushForTests;
 
@@ -401,6 +402,26 @@ class SwapService {
       hasLogs: _hasAnyLogs(date, logDates),
       inProgressDate: inProgressDate,
     );
+  }
+
+  /// Whether [date] (today or before) holds a planned workout nobody did: no
+  /// log, no session in progress, no draft that can still be finished, and not
+  /// before the user's first day.
+  bool missedOn(String date, {String? inProgressDate}) {
+    final row = _row(date);
+    if (row == null ||
+        row['status'] != 'planned' ||
+        DaySwapRules.isRest(row) ||
+        isSickRow(row)) {
+      return false;
+    }
+    if (inProgressDate == date ||
+        date == UnfinishedWorkoutStore.read()?.startDay) {
+      return false;
+    }
+    final anchor = WorkoutRepository.instance.earliestUserAnchorKey();
+    if (anchor != null && date.compareTo(anchor) < 0) return false;
+    return !_hasAnyLogs(date, _lazyLogDates());
   }
 
   /// Lazy, memoized `datesWithExerciseLogs()` for one call.
@@ -562,7 +583,9 @@ class SwapService {
       // Same precedence as swapDays' `build` (allowance, then locks), so the
       // preview never names a different reason than the confirm will
       // (B-pass R2-F4).
-      refusal: (allowance.spent ? DaySwapRefusal.allowanceSpent : null) ??
+      refusal: (allowance.spent && (origin?.spendsAllowance ?? true)
+              ? DaySwapRefusal.allowanceSpent
+              : null) ??
           lock?.reason,
       warning: DaySwapRules.restRunWarning(
           weekDates: rows.keys.toList(),
@@ -656,7 +679,8 @@ class SwapService {
     RestRunWarning? warning;
 
     ScheduledDaySwapWrite? build(ScheduledDaySwapLive live) {
-      if (DaySwapAllowance.instance.current(weekStart, isPro: isPro).spent) {
+      if (origin.spendsAllowance &&
+          DaySwapAllowance.instance.current(weekStart, isPro: isPro).spent) {
         refusal = DaySwapRefused(
             reason: DaySwapRefusal.allowanceSpent, date: dateA);
         return null;
@@ -665,6 +689,14 @@ class SwapService {
           today: today, inProgressDate: inProgressDate, rescueOn: rescueOn);
       if (lock != null) {
         refusal = lock;
+        return null;
+      }
+      // The day was a rest day when the card offered it; nothing the user has
+      // not missed may move.
+      if (!origin.spendsAllowance &&
+          (!DaySwapRules.isRescueHost(live.rowB) ||
+              DaySwapRules.isRest(live.rowA))) {
+        refusal = DaySwapRefused(reason: DaySwapRefusal.noRow, date: dateB);
         return null;
       }
       final rows = <String, Map<String, dynamic>?>{
@@ -733,13 +765,15 @@ class SwapService {
     try {
       final recordSwap =
           debugRecordSwapForTests ?? DaySwapAllowance.instance.recordSwap;
-      after = await recordSwap(weekStart, isPro: isPro);
+      after = origin.spendsAllowance
+          ? await recordSwap(weekStart, isPro: isPro)
+          : DaySwapAllowance.instance.current(weekStart, isPro: isPro);
     } catch (e, st) {
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'day_swap_record_threw'));
       after = DaySwapAllowance.instance.current(weekStart, isPro: isPro);
     }
-    _pushPlan();
+    pushPlan();
     var refunded = 0;
     if (rescuedDate != null) {
       // OI-348 P3: give back a freeze spent on the rescued day, then re-walk
@@ -779,7 +813,9 @@ class SwapService {
     return r;
   }
 
-  void _pushPlan() {
+  /// Sends the week rows the server reads (reminders); a week that did not
+  /// change is not sent.
+  static void pushPlan() {
     final hook = debugOnPlanPushForTests;
     if (hook != null) {
       hook();

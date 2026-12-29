@@ -267,7 +267,8 @@ bool isFloorRank(String? code) =>
     code != null && code == kRankLadder.first.code;
 
 /// Whether reaching [code] stamps the pending full-screen celebration that
-/// Home shows on its next mount (`RankService.evaluateAndPromote`). False only
+/// Home shows when
+/// it is in front, or on resume (`RankService.evaluateAndPromote`). False only
 /// for the floor rung.
 bool shouldStampPromotionCelebration(String code) => !isFloorRank(code);
 

@@ -38,14 +38,18 @@ import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
+import 'package:icanbefitter/features/home/providers/first_week_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart';
+import 'package:icanbefitter/features/home/providers/missed_question_provider.dart';
 import 'package:icanbefitter/features/home/providers/pr_series_provider.dart';
+import 'package:icanbefitter/features/home/providers/sick_days_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_plan_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_serving_view_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_supplements_active_provider.dart';
@@ -80,7 +84,9 @@ import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/providers/referral_eligibility_provider.dart';
 import 'package:icanbefitter/features/profile/providers/referral_summary_provider.dart';
 import 'package:icanbefitter/features/profile/providers/wake_up_time_provider.dart';
+import 'package:icanbefitter/features/profile/providers/week_recap_provider.dart';
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
+import 'package:icanbefitter/features/train/providers/next_card_provider.dart';
 import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
@@ -474,8 +480,11 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/ai_coach/services/coach_log_for_turn.dart': 1,
   'lib/features/auth/providers/auth_invalidation_provider.dart': 1,
   'lib/features/home/providers/device_pr_flags_provider.dart': 1,
+  'lib/features/home/providers/first_week_provider.dart': 1,
   'lib/features/home/providers/home_provider.dart': 19,
+  'lib/features/home/providers/missed_question_provider.dart': 1,
   'lib/features/home/providers/pr_series_provider.dart': 1,
+  'lib/features/home/providers/sick_days_provider.dart': 1,
   'lib/features/home/widgets/health_reconnect_slot.dart': 3,
   'lib/features/home/widgets/home_weight_trend_card.dart': 1,
   'lib/features/nutrition/providers/diet_plan_provider.dart': 2,
@@ -528,14 +537,20 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/referral_eligibility_provider.dart': 1,
   'lib/features/profile/providers/referral_summary_provider.dart': 6,
   'lib/features/profile/providers/wake_up_time_provider.dart': 1,
+  'lib/features/profile/providers/week_recap_provider.dart': 1,
   'lib/features/profile/providers/weekly_report_data_provider.dart': 1,
   'lib/features/profile/widgets/measurements_card.dart': 1,
   'lib/features/profile/widgets/measurements_card_frame.dart': 1,
   'lib/features/train/providers/day_swap_provider.dart': 2,
+  // First month 1d: reads schedule rows (a case below).
+  'lib/features/train/providers/next_card_provider.dart': 1,
   'lib/features/train/providers/phase_build_running_provider.dart': 1,
   'lib/features/train/providers/preview_plan_provider.dart': 1,
   'lib/features/train/providers/train_provider.dart': 7,
   'lib/features/train/providers/video_render_provider.dart': 1,
+  // First month 1e: the booked flag, forgotten with the account; reads no box
+  // (the offer itself asks ownLogsAreBack).
+  'lib/features/train/providers/week_offer_provider.dart': 1,
   'lib/features/train/widgets/swap_confirm_sheet.dart': 1,
   'lib/shared/mixins/hive_tab_scaffold.dart': 1,
   // 2 = the multi-line import's `show` line + the watch in playBuyerUidProvider
@@ -1140,6 +1155,100 @@ List<_Case> _cases() => <_Case>[
         v is DevicePrFlags && v.ruleOn && v.byKey.containsKey('exlog_${_today}_aaaa0003'),
   ),
   _Case(
+    // First month 3a. No seeded value: what it asks depends on the weekday.
+    'missedQuestionProvider',
+    missedQuestionProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(missedQuestionProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(missedQuestionProvider),
+    seed: () async {
+      await _profile({'full_name': 'Asha', 'preferred_workout_time': '07:00'});
+      for (var i = -2; i < 2; i++) {
+        final day = istDateStr(DateTime.now().add(Duration(days: i)));
+        await HiveService.instance.workoutBox.put('schedule_$day', {
+          'date': day,
+          'type': 'workout',
+          'status': 'planned',
+          'workout_name': 'Push',
+          'exercises': <Map<String, dynamic>>[],
+        });
+      }
+    },
+  ),
+  // First month 5: both hang on hasWeekRecapProvider.
+  _Case(
+    'weekRecapProvider',
+    weekRecapProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(weekRecapProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(weekRecapProvider),
+    isSeeded: (v) => v != null,
+  ),
+  _Case(
+    'homeAimProvider',
+    homeAimProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(homeAimProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(homeAimProvider),
+    seed: () => HiveService.instance.workoutBox.put('weekly_aims',
+        '{"aims":{"${dayKeyOf(mondayOfIst(nowWall()))}":{"k":"protein","g":4}}}'),
+    isSeeded: (v) => v != null,
+  ),
+  _Case(
+    // First month 4.
+    'hadFirstWeekProvider',
+    hadFirstWeekProvider,
+    isEmpty: (v) => v == false,
+    listen: (c, onError) =>
+        c.listen(hadFirstWeekProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(hadFirstWeekProvider),
+    seed: () => HiveService.instance.workoutBox
+        .put('first_week', '{"marks":{"started":"$_today"}}'),
+    isSeeded: (v) => v == true,
+  ),
+  _Case(
+    // First month 3b.
+    'sickSpanProvider',
+    sickSpanProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(sickSpanProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(sickSpanProvider),
+    seed: () => HiveService.instance.workoutBox.put(
+        'sick_days', '{"at":1,"days":{"$_today":{"p":true}}}'),
+    isSeeded: (v) => v != null,
+  ),
+  _Case(
+    // First month 3c.
+    'noGymProvider',
+    noGymProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(noGymProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(noGymProvider),
+    seed: () => HiveService.instance.workoutBox.put('sick_days',
+        '{"at":1,"days":{"gym":{"c":1,"v":{"from":"$_today","until":"$_today"}}}}'),
+    isSeeded: (v) => v != null,
+  ),
+  _Case(
+    // First month 3d.
+    'sorePartProvider',
+    sorePartProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(sorePartProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(sorePartProvider),
+    seed: () async {
+      await _profile({'injuries': ['knee']});
+      await HiveService.instance.workoutBox
+          .put('sick_days', '{"at":1,"days":{"sore":{"c":1,"v":{"knee":"2026-01-01"}}}}');
+    },
+    isSeeded: (v) => v == 'knee',
+  ),
+  _Case(
     'macroTargetsProvider',
     macroTargetsProvider,
     isEmpty: (v) =>
@@ -1405,6 +1514,21 @@ List<_Case> _cases() => <_Case>[
     listen: (c, onError) => c.listen(nextSessionProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(nextSessionProvider),
+  ),
+  _Case(
+    'nextCardProvider (first month 1d)',
+    null,
+    isEmpty: (v) => v == null,
+    seed: () => HiveService.instance.workoutBox.put('schedule_$_tomorrow', {
+      'date': _tomorrow,
+      'type': 'workout',
+      'status': 'planned',
+      'workout_name': 'Push',
+    }),
+    isSeeded: (v) => '$v'.contains('Push'),
+    listen: (c, onError) => c.listen(nextCardProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(nextCardProvider),
   ),
   _Case(
     'aiInsightProvider',
