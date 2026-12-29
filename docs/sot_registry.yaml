@@ -6624,7 +6624,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 810-980
+        line_range: 784-960
         method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 558)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -7867,7 +7867,7 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 225-230
+        line_range: 212-226
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
@@ -12671,8 +12671,8 @@ concepts:
         notes: The dispatch function itself is untouched.
     reader_manifest_complete: true
     readers:
-      - file: lib/features/home/screens/home_screen.dart
-        line_range: 243-265
+      - file: lib/features/home/widgets/pending_promotion_gate.dart
+        line_range: 70-102
         method: _maybeShowPendingPromotion
         semantic: read
         fields_read: [pending_promotion_rank_code]
@@ -12687,7 +12687,7 @@ concepts:
         fields_read: [rank_code]
         notes: Sink-side mirror of the trigger WHEN clause; 200 {skipped:"floor"}.
       - file: lib/core/services/rank_ladder_data.dart
-        line_range: 260-290
+        line_range: 260-291
         method: isFloorRank / shouldStampPromotionCelebration / pendingPromotionAction (the Dart floor rule)
         semantic: rule
         fields_read: [rank_code]
@@ -23168,7 +23168,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 267-291
+        line_range: 228-254
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -23972,11 +23972,11 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 179-215
+        line_range: 174-210
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 542-542
+        line_range: 506-506
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/features/home/widgets/pending_promotion_gate.dart';
 import 'package:icanbefitter/features/train/providers/week_offer_provider.dart';
 import 'package:icanbefitter/features/train/widgets/week_offer_card.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
@@ -15,7 +16,6 @@ import 'package:icanbefitter/shared/widgets/screen_loading_skeleton.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/widgets/pwa_install/pwa_install_banner.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
-import 'package:icanbefitter/core/services/rank_ladder_data.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/shared/widgets/error_state.dart';
 import 'package:icanbefitter/shared/widgets/sync_banner.dart';
@@ -76,7 +76,6 @@ import 'package:icanbefitter/shared/widgets/subscription_expiry_banner.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
-import 'package:icanbefitter/features/profile/screens/promotion_celebration_screen.dart';
 import 'package:icanbefitter/features/nutrition/services/protein_cheat_sheet.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -123,12 +122,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    // Theme B (diagnose 2026-05-22 9aa2c1) — pending promotion may have
-    // been stamped while the app was paused (e.g. background sync ran
-    // RankService.evaluateAndPromote). Check on resume so the celebration
-    // surfaces the next time the user returns to the app.
     if (state == AppLifecycleState.resumed) {
-      _maybeShowPendingPromotion();
       // Unit C: at most once per 6 hours (the throttle lives in the notifier).
       unawaited(ref
           .read(referralCreditNoticeProvider.notifier)
@@ -159,8 +153,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> initTab() async {
     // Check if a streak freeze was just consumed and notify the user.
     _checkStreakFreezeUsed();
-    // Theme B — check pending promotion celebration on first mount.
-    _maybeShowPendingPromotion();
     // Wait for background health sync to finish, then refresh step/weight
     // providers. This replaces the old fixed 5-second delay which was a
     // race condition — health sync could take longer than 5s or finish
@@ -233,45 +225,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     unawaited(ref.read(referralCreditNoticeProvider.notifier).check());
   }
 
-  /// Theme B (diagnose 2026-05-22 9aa2c1) — pending promotion celebration.
-  ///
-  /// RankService.evaluateAndPromote stamps userBox['pending_promotion_rank_code']
-  /// (a top-level Hive key, NOT inside the progress map) whenever a real
-  /// rank change is detected and persisted to cloud. This handler reads
-  /// + clears the slot and pushes the pre-existing
-  /// PromotionCelebrationScreen as a full-screen modal route. Survives
-  /// hot restart because the slot is durable Hive. Idempotent — only one
-  /// modal per stamp because clearPendingPromotionRankCode fires
-  /// immediately after read.
-  void _maybeShowPendingPromotion() {
-    if (!mounted) return;
-    final rankCode = UserRepository.instance.getPendingPromotionRankCode();
-    final action = pendingPromotionAction(rankCode);
-    if (rankCode == null || action == PendingPromotionAction.none) return;
-    // Clear the slot BEFORE pushing the modal — guards against re-fire
-    // if the user backgrounds the app mid-celebration (didChangeApp
-    // LifecycleState fires again on resume).
-    unawaited(UserRepository.instance.clearPendingPromotionRankCode());
-    // Diagnose 8b1f3d: a floor stamp left by an older build is cleared
-    // above and never shown (no route, no "shown" event).
-    if (action == PendingPromotionAction.clearOnly) return;
-    unawaited(ErrorTelemetry.logEvent('rank_promotion_celebration_shown',
-        message: 'rank_code=$rankCode'));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) =>
-            PromotionCelebrationScreen(newRankCode: rankCode),
-      ));
-    });
-  }
-
   void _checkStreakFreezeUsed() {
     // `takeFreezeNotice` reads the notice (the words, the count of freezes
     // spent and the LIVE number left) and CLEARS it in the same call, so
     // initTab plus the background-restore listener (see the doc on
     // [invalidateOnBackgroundRestore]) can never both show it.
+    // Taken only when it can be seen: the celebration would cover it.
+    if (PendingPromotionGate.celebrationDue) return;
     final notice = StreakProgressService.instance.takeFreezeNotice();
     if (notice == null) return;
     // Show toast
@@ -302,7 +262,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Opens an earned promotion while this tab is in front.
+    return PendingPromotionGate(
+      onClosed: _checkStreakFreezeUsed,
+      child: Scaffold(
       backgroundColor: AppColors.bg,
       body: WardFrame(
         padBottom: 0,
@@ -323,6 +286,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ),
         ),
       ),
+    ),
     );
   }
 
