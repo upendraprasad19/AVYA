@@ -567,6 +567,11 @@
       "marks",
       "updated_at"
     ],
+    "user_weekly_aims": [
+      "user_id",
+      "aims",
+      "updated_at"
+    ],
     "user_open_days": [
       "user_id",
       "opened_on",

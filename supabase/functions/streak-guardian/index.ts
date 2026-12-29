@@ -15,6 +15,8 @@
  * First month 3e: before the streak messages, whoever trains mornings and missed today's workout is asked "What got in
  * the way?" (`_shared/missed_question.ts`); whoever was asked gets no streak message. Its failure stops nothing.
  *
+ * First month 5: on a Sunday whoever gets the free recap (`_shared/free_recap.ts`) gets neither.
+ *
  * Body `{"dry_run": true}` (cron auth still required): computes and returns the counters, sends nothing and marks
  * nothing; its `cron_call_log` row carries `error_summary` `dry_run` and stays `success`. An empty body or `{}` is a
  * real run; any other body answers 400 and ends the row `failed` (`_shared/cron_run_body.ts`).
@@ -27,6 +29,7 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { sendPushNotification, sendPushNotificationDetailed } from "../_shared/send_notification.ts";
+import { freeRecapTonight } from "../_shared/free_recap.ts";
 import { askThisEvening, type EveningRun, missedQuestionOn } from "../_shared/missed_question.ts";
 import { markProactiveSent, shouldSendProactive } from "../_shared/proactive_dedup.ts";
 import {
@@ -82,6 +85,8 @@ export interface StreakGuardianDeps {
   loadScheduleDays?: typeof loadScheduleDays;
   sendDetailed?: typeof sendPushNotificationDetailed;
   eveningDeadlineMs?: number;
+  /** First month 5; absent = the real one. */
+  freeRecapTonight?: typeof freeRecapTonight;
   /** Test seam (4a B-pass seat C F2): observes every cron-log end row; absent = the real `logCronEnd`. */
   logCronEnd?: typeof logCronEndReal;
   /** Test seam (4a B-pass seat C F5/F7): the IST date key of the run; absent = the real clock. */
@@ -157,11 +162,13 @@ export const handler = async (
     const supabase = deps.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const todayIST = deps.todayIST ? deps.todayIST() : getTodayIST();
 
+    // First month 5: the Sunday recap is the one message of that evening.
+    const recap = await (deps.freeRecapTonight ?? freeRecapTonight)(supabase, todayIST);
     const asked: EveningRun = missedQuestionOn()
       ? await askThisEvening(
         supabase,
         { loadScheduleDays, sendDetailed: sendPushNotificationDetailed, ...deps },
-        { todayIST, dryRun },
+        { todayIST, dryRun, not: recap },
       )
       : { told: new Set(), sent: 0, problems: [] };
     const askedStatus = !dryRun && asked.problems.length > 0 ? "failed" : "success";
@@ -200,7 +207,8 @@ export const handler = async (
           .select("user_id, current_streak_days, last_workout_date")
           .gte("current_streak_days", STREAK_RISK_MIN_DAYS),
       { orderBy: "id", label: "streak-guardian streak-users" },
-    )).filter((u) => streakRiskEligible(u.current_streak_days as number) && !asked.told.has(u.user_id as string));
+    )).filter((u) => streakRiskEligible(u.current_streak_days as number) && !asked.told.has(u.user_id as string) &&
+      !recap.has(u.user_id as string));
 
     if (streakUsers.length === 0) {
       await logCronEnd(logId, askedStatus, { httpStatus: 200, ...(askedSummary ? { errorSummary: askedSummary } : {}) });

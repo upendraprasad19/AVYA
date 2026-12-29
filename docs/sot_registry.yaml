@@ -2850,7 +2850,7 @@ concepts:
           it is prose, per CLAUDE.md §0's own warning about exactly this
           class of count.
       - file: lib/app.dart
-        line_range: 53-205
+        line_range: 54-207
         method: ICanBeFitterApp init / dispose (registers + tears down observer)
         semantic: pass-through
         fields_read: []
@@ -5750,7 +5750,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/core/router/app_router.dart
-        line_range: 777-895
+        line_range: 783-901
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -6675,7 +6675,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 788-963
+        line_range: 791-966
         method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -6686,7 +6686,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/train/screens/active_workout/completion_sheet.dart
-        line_range: 423-448
+        line_range: 396-421
         method: _showWorkoutReceipt (flags read at the SHARE YOUR SESSION tap)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -7918,7 +7918,7 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 216-230
+        line_range: 217-231
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
@@ -8916,7 +8916,7 @@ concepts:
           (restoring_screen.dart:113-114, started in parallel with resolveDestination and not awaited before it; this read sync_service.dart:454, a doc comment, until 2026-09-28) is a race.
           Kill-switch disable_local_onboarded_evidence.
       - file: lib/core/router/app_router.dart
-        line_range: 777-895
+        line_range: 783-901
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -10498,7 +10498,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/app.dart
-        line_range: 215-282
+        line_range: 217-284
         method: ErrorWidget.builder (release crash capture)
         semantic: pass-through
         fields_read: []
@@ -17030,7 +17030,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/weekly-recap-ready/index.ts
-        line_range: 49-97
+        line_range: 53-103
         method: processUser progressMap
         semantic: pass-through
         fields_read: [current_week, current_phase]
@@ -17065,7 +17065,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - { file: supabase/functions/_shared/hold_week.ts, line_range: 1-151, method_or_widget: "fetchHoldOrdinals / holdOrdinalFromWeekNumbers / phaseOneUserIds / istWeekBounds / recapHoldsForBatch / reportWeekLineFor", semantic: latest, notes: "Never throws ({map, failed}); paged and chunked through fetchAllByIds (orderBy id). The two call-site helpers (B-pass F1/F2) are tested end to end against the stub client." }
-      - { file: supabase/functions/weekly-recap-ready/index.ts, line_range: 262-290, method_or_widget: "batch loop: recapHoldsForBatch (Phase-I holds over the IST Monday-Sunday of the run) -> holdMap -> processUser", semantic: latest, notes: "Skipped when the progress read failed; hold_read_failed in the response, the summary line and cron_call_log.error_summary. The call and the map hand-off are pinned by source (weekly-recap-ready/index_test.ts); the helper is behavioural." }
+      - { file: supabase/functions/weekly-recap-ready/index.ts, line_range: 277-305, method_or_widget: "batch loop: recapHoldsForBatch (Phase-I holds over the IST Monday-Sunday of the run) -> holdMap -> processUser", semantic: latest, notes: "Skipped when the progress read failed; hold_read_failed in the response, the summary line and cron_call_log.error_summary. The call and the map hand-off are pinned by source (weekly-recap-ready/index_test.ts); the helper is behavioural." }
       - { file: supabase/functions/weekly-report/index.ts, line_range: 264-267, method_or_widget: "reportWeekLineFor: the hold for TODAY's IST date (as the app shows it)", semantic: latest, notes: "Gated on a present progress row with current_phase 1 (inside the helper, tested end to end). The call is pinned by source (weekly-report/index_test.ts)." }
     cloud:
       table: scheduled_workouts
@@ -17363,19 +17363,19 @@ concepts:
           each function's `from "../_shared/notification_prefs.ts"` line
           (re-derived 2026-12-02).
       - file: supabase/functions/weekly-recap-ready/index.ts
-        line_range: 54-60
+        line_range: 58-65
         method: inline snapshot read
         semantic: flag-check
         fields_read: [weekly_recap.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 396-399
+        line_range: 404-407
         method: inline snapshot read
         semantic: flag-check
         fields_read: [streak_alerts.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 410-413
+        line_range: 415-418
         method: inline snapshot read
         semantic: flag-check
         fields_read: [workout_reminders.enabled]
@@ -17638,12 +17638,12 @@ concepts:
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
     readers:
       - file: lib/core/router/app_router.dart
-        line_range: 929-940
+        line_range: 935-946
         method: postSessionRedirect
         semantic: branch-order-is-the-fix
         notes: signOutInProgress MUST be tested BEFORE the onboarding read. Shifted +8 by profile-share-grow-order (the `photos` GoRoute inserted above, in the Profile branch) — repointed per the parity gate's minimum-fix convention.
       - file: lib/core/router/app_router.dart
-        line_range: 777-895
+        line_range: 783-901
         method: _authRedirect
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
@@ -17705,7 +17705,7 @@ concepts:
       raw page. Fails SAFE: an empty set sends to nobody, never to everybody.
     writers:
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 201-204
+        line_range: 208-212
         method: eligibility select + gte
         semantic: one-row-gates-and-supplies
       - file: supabase/functions/weekly-recap-ready/index.ts
@@ -17713,7 +17713,7 @@ concepts:
         method: fetchProUserIds call
         semantic: fetched-once-outside-loop
       - file: supabase/functions/weekly-recap-ready/index.ts
-        line_range: 180-181
+        line_range: 195-196
         method: proUsers filter + skipped tally
         semantic: filter-before-send
       - file: supabase/functions/_shared/subscription.ts
@@ -18144,7 +18144,7 @@ concepts:
         method: reloadUrlFor
         semantic: keeps-the-address-only-while-a-confirmation-link-still-carries-its-token
       - file: lib/core/router/app_router.dart
-        line_range: 145-165
+        line_range: 146-166
         method: "/confirm GoRoute pageBuilder"
         semantic: falls-back-to-pendingConfirmTokenHash-when-query-params-empty
     hive:
@@ -22058,13 +22058,13 @@ concepts:
         fields_read: [type, status]
         notes: Strict subset of the walk's no-decision skips (workout_repository.dart _calculateStreak 430).
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 294-320
+        line_range: 302-328
         method: handler (stripPlanned, vetoes, candidates)
         semantic: flag-check
         fields_read: [type, status, completed_at, template_id]
         notes: Today strip-planned, not vetoed, not a ghost, AND fresh; users sorted by last_workout_date, 100-user chunks each read over [its own earliest last_workout_date .. today] (at most 57 days).
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 214-228
+        line_range: 217-231
         method: handler (listed users, today's planned rows, vetoes)
         semantic: flag-check
         fields_read: [type, status, completed_at, workout_name, template_id]
@@ -22966,7 +22966,7 @@ concepts:
       21:00 push may still follow it (the claim's one takeover). test/sql/workout_morning_message_local.sh.
     writers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 450-503
+        line_range: 455-508
         method: handler (claim, send, release)
         notes: The claim is last before the push; only "ok" sends; only a definite refusal ("refused") releases.
       - file: supabase/functions/morning-alert/early_workout.ts
@@ -23101,7 +23101,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 369-369
+        line_range: 374-374
         method: handler (safeLoad call; pd -> selectWindowClosingMessage at 444 and windowClosingScreen at 474)
         semantic: aggregated
         fields_read: [left, workoutName]
@@ -23113,7 +23113,7 @@ concepts:
         fields_read: [left, workoutName]
         notes: The early workout message (first month 2a-2); the same line, /train.
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 367-367
+        line_range: 375-375
         method: handler (safeLoad call; partialDay passed to selectStreakMessage at 434)
         semantic: aggregated
         fields_read: [left, workoutName]
@@ -23245,7 +23245,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 232-259
+        line_range: 233-260
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -24049,11 +24049,11 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 178-214
+        line_range: 179-215
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 504-504
+        line_range: 505-505
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
@@ -28028,6 +28028,41 @@ concepts:
     class_constraints: |
       1. The marks name steps only: no words, no numbers of the person.
       2. The founder's numbers count this table (`time_set`, `push_on`), not client_events, which keep 30 days.
+
+  - concept: user_weekly_aims
+    domain: user
+    description: |
+      First month 5 (plan docs/plans/2026-12-29-first-month-5-sunday-recap.md): the one aim a free user took in the Sunday
+      recap for a week, by the Monday it starts. An aim that was taken stands on both sides.
+    writers:
+      - file: lib/core/services/weekly_aim_store.dart
+        line_range: 1-9999
+        method: "WeeklyAimStore.take (the recap's button); sync through OwnerExchange (rpc record_weekly_aims)"
+      - file: supabase/migrations/234_user_weekly_aims.sql
+        line_range: 1-9999
+        method: "public.record_weekly_aims (the stored aim of a week stands; the eight newest weeks, returned)"
+    reader_manifest_complete: true
+    readers:
+      - file: lib/features/profile/providers/week_recap_provider.dart
+        line_range: 1-9999
+        method: "weekRecapProvider (last week's result, the aim taken for the coming week), homeAimProvider (Home's card)"
+        semantic: latest
+        fields_read: [aims]
+    hive:
+      box: workoutBox
+      key_pattern: weekly_aims
+    cloud:
+      table: user_weekly_aims
+      columns: [user_id, aims, updated_at]
+      unique_constraint: "(user_id)"
+    behavioral_test_path: test/contracts/user_weekly_aims_writer_to_reader_test.dart
+    additional_tests:
+      - test/profile/week_recap_test.dart
+      - test/sql/user_weekly_aims_local.sh
+    class_constraints: |
+      1. An aim never changes a daily target: it only counts days or workouts.
+      2. Who hears of the recap is one rule for three functions (supabase/functions/_shared/free_recap.ts), so nobody
+         gets a second message that evening.
 
   - concept: user_sick_days
     domain: workout

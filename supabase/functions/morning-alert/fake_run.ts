@@ -37,7 +37,7 @@ export function makeFake(tables: Record<string, any[]>, rpcRows: any[] = [], fai
         head = o?.head === true;
         return b;
       };
-      for (const op of ["eq", "neq", "in", "is", "gte", "lte", "not"]) {
+      for (const op of ["eq", "neq", "in", "is", "gt", "gte", "lte", "not", "contains"]) {
         b[op] = (col: string, ...rest: unknown[]) => {
           q.filters.push([op, col, op === "not" ? rest : rest[0]]);
           return b;
@@ -74,6 +74,8 @@ export function makeFake(tables: Record<string, any[]>, rpcRows: any[] = [], fai
               case "neq": return v !== val;
               case "in": return (val as unknown[]).includes(v);
               case "is": return val === null ? v === null || v === undefined : v === val;
+              case "gt": return v !== null && v !== undefined && String(v) > String(val);
+              case "contains": return Object.keys(val as Record<string, unknown>).every((k) => v?.[k] !== undefined);
               case "gte": return v !== null && v !== undefined && String(v) >= String(val);
               case "lte": return v !== null && v !== undefined && String(v) <= String(val);
               case "not": {

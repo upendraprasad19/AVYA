@@ -21,6 +21,7 @@ server's messages.
 - 7 four small fixes: PR 739, merged into develop.
 
 ## In review
+- 5 the Sunday recap and the weekly aim (plan `docs/plans/2026-12-29-first-month-5-sunday-recap.md`), on top of `fm-first-week`.
 - 4 the first week (plan `docs/plans/2026-12-29-first-month-4-first-week.md`), on top of `fm-missed-workout`.
 - 3e the server's question messages (plan `docs/plans/2026-12-29-first-month-3e-question-messages.md`).
 - 3d something hurts (plan `docs/plans/2026-12-29-first-month-3d-something-hurts.md`). 3a to 3e share one pull
@@ -38,10 +39,12 @@ server's messages.
 - 230 `missed_workout_questions` (3a, 3e) and 231 `user_sick_days` (3b to 3d), applied 2026-12-29 16:31 IST.
 - 232 `user_first_weeks` (4), applied 2026-12-29 16:55 IST.
 - 233 `missed_question_other_day` (3e, from the code review), applied 2026-12-29 17:19 IST.
+- 234 `user_weekly_aims` (5), applied 2026-12-29 18:01 IST.
 
 ## Migrations and functions written but not live
 - `workout-window-closing`, `streak-guardian` and `morning-alert` (3b, 3e), `re-engagement` and `protein-gap-alert`
   (silent on a sick day), to be deployed together after the merge.
+- `weekly-recap-ready`, `streak-guardian` and `workout-window-closing` (5), to be deployed together after its merge.
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.

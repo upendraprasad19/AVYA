@@ -157,12 +157,12 @@ export interface EveningRun {
   problems: string[];
 }
 
-/** The 20:00 step. Never throws, and comes back when its time is up. */
+/** The 20:00 step, without who is in `not`. Never throws, and comes back when its time is up. */
 export async function askThisEvening(
   // deno-lint-ignore no-explicit-any
   supabase: any,
   deps: MissedQuestionDeps & { sendDetailed: typeof sendPushNotificationDetailed; eveningDeadlineMs?: number },
-  ask: { todayIST: string; dryRun: boolean },
+  ask: { todayIST: string; dryRun: boolean; not?: ReadonlySet<string> },
 ): Promise<EveningRun> {
   const run: EveningRun = { told: new Set(), sent: 0, problems: [] };
   const { todayIST: day, dryRun } = ask;
@@ -191,7 +191,8 @@ export async function askThisEvening(
     }
   };
   const step = async () => {
-    const users = [...await missedOn(supabase, deps, { day, evening: true, users: null })];
+    const users = [...await missedOn(supabase, deps, { day, evening: true, users: null })]
+      .filter(([id]) => !ask.not?.has(id));
     for (let i = 0; i < users.length && !up; i += AT_ONCE) {
       await Promise.allSettled(users.slice(i, i + AT_ONCE).map(([id, workout]) => askOne(id, workout)));
     }

@@ -1309,3 +1309,15 @@ Deno.test("3e: whoever was asked at 20:00 what got in the way is not nudged at 2
   assertEquals(await nudged([row("u1", "2020-01-06", "2020-01-07T01:30:00Z")]), ["u1", "u2"], "about another day");
   assertEquals(await nudged(asked, true), ["u1", "u2"], "a second message rather than none");
 });
+
+Deno.test("first month 5: whoever had the Sunday recap at 20:00 is not nudged at 21:00", async () => {
+  const t = mkDeps(makeFake(tables()));
+  const days: string[] = [];
+  (t.deps as any).freeRecapTonight = (_s: unknown, day: string) => {
+    days.push(day);
+    return Promise.resolve(new Set(["u1"]));
+  };
+  await run(t.deps, "{}");
+  assertEquals(t.sent.map((p) => p.userId), ["u2"]);
+  assertEquals(days, [TODAY]);
+});

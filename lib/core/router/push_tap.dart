@@ -12,6 +12,7 @@ const Map<String, ({int tab, String path})> kPushScreens = {
   '/ai_coach': (tab: 3, path: '/ai-coach'),
   '/profile': (tab: 4, path: '/profile'),
   '/profile/reports': (tab: 4, path: '/profile/reports'),
+  '/profile/recap': (tab: 4, path: '/profile/recap'),
 };
 
 /// The screen of the last tapped push, until the tabs take it. They exist only

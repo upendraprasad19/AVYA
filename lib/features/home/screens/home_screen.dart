@@ -58,6 +58,7 @@ import '../services/home_today_slot.dart';
 import '../services/rest_day_line.dart';
 import '../providers/first_week_provider.dart';
 import '../widgets/first_week_card.dart';
+import '../widgets/weekly_aim_card.dart';
 import '../widgets/home_phase_slot_card.dart';
 import '../widgets/missed_question_card.dart';
 import '../widgets/sick_days_card.dart';
@@ -553,6 +554,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         const SizedBox(height: 10),
         // First month 4: a new account's first week, and its two questions.
         const FirstWeekCard(),
+        // First month 5: what was aimed for in the Sunday recap.
+        const WeeklyAimCard(),
         _buildQuickActions(context),
         const SizedBox(height: 10),
         // AS3a: the first open proposal, below the day's workout; one a day.

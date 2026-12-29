@@ -7848,3 +7848,13 @@ The fix of OI-782 stops the loss; it does not bring back what was lost. Plan wit
 - **What happens**: `FirstWeekStore.enabled` reads `disable_first_week`, the switch that guards a new account's first week (CLAUDE.md §4.6).
 - **Fix**: when a new account on a phone was asked its workout time and then the permission to notify, remove the switch and its tests.
 - **Tier**: S
+
+## OI-791 — Remove the disable_week_recap switch once the Sunday recap is confirmed on phones
+
+- **Status**: OPEN
+- **Blocked on**: a build that carries first month 5, then a phone check on a Sunday
+- **Verified**: 2026-12-29, in the code of branch `fm-recap`
+- **Identified**: 2026-12-29 · filed via mint_oi.sh from branch `fm-recap`
+- **What happens**: `WeeklyAimStore.enabled` reads `disable_week_recap`, the switch that guards the free Sunday recap, its aim and Home's card (CLAUDE.md §4.6); the server's is `DISABLE_FREE_RECAP`.
+- **Fix**: when a free account on a phone got the message, opened the recap and saw its aim on Home, remove both switches and their tests.
+- **Tier**: S
