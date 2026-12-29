@@ -249,13 +249,10 @@ class FirstWeekStore {
     }
     _askedIn = session;
     final theirs = _parse(reply);
-    final now = {...theirs};
-    // The earlier day of each, as the server does it.
-    marks.forEach((name, day) => now.update(
-        name, (d) => d.compareTo(day) <= 0 ? d : day,
-        ifAbsent: () => day));
+    // The server returns the earlier day of each mark it was sent.
+    final now = {...marks, ...theirs};
     if (now.isEmpty) return;
     // A mark made during the send asked for a round of its own.
-    _put(now, sent: mapEquals(now, theirs));
+    _put(now, sent: now.length == theirs.length);
   }
 }

@@ -106,7 +106,9 @@ void main() {
     await store.sync();
     clock('${tue}T10:00');
     store.begin();
+    expect(store.marks, {'started': mon});
     store.mark([FirstWeekMark.meal, FirstWeekMark.started]);
+    expect(store.marks, {'started': mon, 'meal': tue}, reason: 'before the server says it');
     await store.sync();
     expect(row, {'started': mon, 'meal': tue});
     final n = sent().length;
