@@ -14,7 +14,7 @@
 //   C13b — No StreakBadge / FreezeBadge / WardStatusStrip on Profile.
 //   C14  — Edit Profile row appears INSIDE the SETTINGS card and
 //          does NOT appear above the SETTINGS section header.
-//   C15a — Predictions row appears under REPORTS.
+//   C15a — the list rows appear under REPORTS.
 //   C15b — No standalone YOUR PREDICTION section header anywhere.
 
 import 'dart:io';
@@ -93,18 +93,11 @@ void main() {
               'top EDIT PROFILE button hides (Plan D D-7).');
     });
 
-    test('C15a — Predictions row appears AFTER REPORTS section header', () {
-      final reportsHeaderIndex = src.indexOf("SectionHeader('REPORTS')");
-      expect(reportsHeaderIndex, greaterThan(-1),
-          reason: 'REPORTS section header must exist');
-
-      final predictionsRowIndex = src.indexOf("title: 'Predictions'");
-      expect(predictionsRowIndex, greaterThan(-1),
-          reason: 'Predictions ProfileRow must exist (Plan D D-10)');
-
-      expect(predictionsRowIndex, greaterThan(reportsHeaderIndex),
-          reason:
-              'Predictions row must appear AFTER the REPORTS header (D-10)');
+    test('C15a — the list rows appear AFTER the REPORTS section header', () {
+      final header = src.indexOf("SectionHeader('REPORTS')");
+      final row = src.indexOf("title: 'Progress Comparison'");
+      expect(header, greaterThan(-1), reason: 'REPORTS header must exist');
+      expect(row, greaterThan(header));
     });
 
     test('C15b — Standalone YOUR PREDICTION section header is gone', () {
@@ -126,16 +119,14 @@ void main() {
           reason: 'service_record_section.dart import should be removed');
     });
 
-    test('WeeklyReportCard precedes Predictions row (REPORTS ordering)', () {
-      final weeklyReportIndex = src.indexOf('WeeklyReportCard(');
-      final predictionsRowIndex = src.indexOf("title: 'Predictions'");
-      expect(weeklyReportIndex, greaterThan(-1));
-      expect(predictionsRowIndex, greaterThan(-1));
-      expect(weeklyReportIndex, lessThan(predictionsRowIndex),
-          reason:
-              'WeeklyReportCard must appear BEFORE the Predictions row inside REPORTS '
-              '(APK Test #7 ordering: Weekly Report card → 3-row card [Predictions / '
-              'Progress Comparison / Photos])');
+    test('WeeklyReportCard precedes the list rows (REPORTS ordering)', () {
+      final weekly = src.indexOf('WeeklyReportCard(');
+      expect(weekly, greaterThan(-1));
+      expect(src.indexOf("title: 'Progress Comparison'"), greaterThan(weekly));
+    });
+
+    test('the old Predictions are gone', () {
+      expect(src, isNot(contains("'Predictions'")));
     });
   });
 }

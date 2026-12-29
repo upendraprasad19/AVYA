@@ -72,7 +72,7 @@ void main() {
           .evaluate()
           .map((e) => find.byWidget(e.widget))
           .firstWhere((f) => find
-              .descendant(of: f, matching: find.text('Predictions'))
+              .descendant(of: f, matching: find.text('Progress Comparison'))
               .evaluate()
               .isNotEmpty);
       return [
@@ -85,7 +85,6 @@ void main() {
     expect(rows(), const [
       ("Captain's Log", true),
       ('Weekly Report', true),
-      ('Predictions', true),
       ('Progress Comparison', true),
       ('Photos', false),
     ]);

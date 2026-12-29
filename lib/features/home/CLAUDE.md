@@ -65,7 +65,6 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 
 | Pitfall | How to avoid | Source |
 |---|---|---|
-| Prediction card truncated | Home: maxLines 4 + "Read More →" opens full bottom sheet. Shareable: capped at 500 chars. | (relocated 2026-05-18 — see docs/diagnoses/INDEX.md, a local build: CLAUDE.md §4.1.5) |
 | A `NotifierProvider` reading a Hive value only ever rebuilds on `ref.watch(otherProvider)` dependencies — a raw Hive read has no automatic dependency tracking, so a value that changes OUTSIDE those watched providers (e.g. a weekly-refill write from `DayRolloverObserver`) leaves the cached provider stale until something explicitly `ref.invalidate`s it | Any new provider whose `build()` reads Hive directly (not just via `ref.watch`) needs an explicit `ref.invalidate(...)` at EVERY point its backing Hive value can change outside that provider's own watched dependencies — most commonly the list of `ref.invalidate` calls in `DayRolloverObserver._doRolloverWithRef` if the value is date/week-scoped. `streakFreezeProvider` and `weeklyNutritionProvider` were both missing from that list (bugs 9c8958 / bae4dd, 2026-09-28) — plain omissions, not stale-name drift. | `docs/diagnoses/2026-09-28-streak-freeze-provider-invalidation-9c8958.md` |
 
 ## Tests pinning the rules here

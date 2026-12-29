@@ -9720,3 +9720,19 @@ Three causes: (1) nothing on the screen says which foods are theirs; (2) "Mix Ve
 - **Not part of this**: today's progress photo can reach a second device up to 6 hours late (`progressPhotoIndexMaxAge`, a chosen setting); tapping Weight on Home fetches it.
 - **Tier**: L (sync)
 - **Closed**: 2026-12-28, branch `second-device` (`c9e4d1`, `docs/plans/second-device.md`): the button listens to its own key in the box, whoever writes it. The other three buttons of Home are not touched by this pull.
+
+## OI-430 — ai-proxy prediction card: 3 per day, never refunded, re-sent after a gateway error; decide cold-start recovery versus units lost (OI-414 census)
+
+- **Status**: CLOSED
+- **Blocked on**: the founder's call: cold-start recovery versus units lost (OI-414 closure ledger: `blocked_on_user`). The client change is one argument and needs no Edge Function change.
+- **Verified**: 2026-10-25 - by reading (OI-414 census, self-attested): `lib/core/services/ai_service.dart:423` `AiService.predict` sends `ai-proxy` with `type: 'prediction'` through `callFunction` (no `retryOn500`); `supabase/functions/_shared/prediction_handler.ts` consumes one unit of `prediction_daily` (3 per user per day) BEFORE Gemini and never refunds it; its header comment argues the handler's own failures answer 500, which the wrapper does not re-send, and that gateway cold starts fail BEFORE the handler so never consume. That does not cover a gateway error AFTER the handler ran.
+- **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `oi414-promo-no-gateway-retry`
+
+**The defect.** With a cap of 3 per day and no refund, four sends from one tap (initial plus re-sends at 2 s, 6 s and 12 s) can spend the whole day's budget when the gateway answers 502/503/504 after the handler ran. The handler's comment is right about its own 500s and about cold starts; the gap is the gateway error that comes after a completed handler.
+
+**Mitigations already there.** Automatic refreshes get ONE attempt per IST day (`PredictionAttemptGate`), so the cost is paid mostly on a manual refresh; a 429 with `code: RATE_LIMITED` reads as the daily limit.
+
+**The question for the founder.** Pass `spendsQuotaPerCall: true` in `AiService.predict`: a cold-start gateway error then shows the prediction card's error state with no automatic retry (the card already allows one attempt per day automatically, so the recovery being lost is small) and the day's 3 units can no longer be spent by one tap. Or leave it: rare, and a cold start is then absorbed. Recommendation: flag it.
+
+**Done when.** The founder decides; if yes, the one-argument change plus a source pin and a mutation, and the `supabase/functions/CLAUDE.md` prediction paragraph names the rule.
+- **Closed**: 2026-12-29, branch `retire-predictions-app` (plan `docs/plans/retire-predictions-app.md`): the app no longer asks for a prediction, so no tap can spend the day's units. Older app versions still can, until the server's half (OI-210).

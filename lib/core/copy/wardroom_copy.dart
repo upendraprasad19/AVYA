@@ -541,10 +541,6 @@ class WardroomCopy {
   static const profileTargetsCalories = 'CALORIES';
   static const profileTargetsProtein = 'PROTEIN';
 
-  /// Forecast / Prediction card.
-  static const profileForecastChip = 'FORECAST';
-  static const profileForecastRefreshCta = '⟲ REFRESH';
-
   /// Reports row.
   static const profileReportsTitle = 'Weekly Report';
   static const profileReportsReadyTemplate = 'WEEK {n} · READY SUNDAY';

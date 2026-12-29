@@ -12,9 +12,11 @@ week-4 headline and rank row, 1d next-workout card and Move day, 1e after week 4
 - 1c first-workout medal, four-weeks headline, rank row: PR 730, merged into develop (a82edbf48).
 - 1d next-workout card: PR 731, merged into develop (495653230).
 - 1d second slice, Move day: PR 732, merged into develop (a8c32e3d1).
+- 1e after week 4: PR 733, merged into develop (24de24ce5).
 
 ## In review
-- 1e after week 4 (plan `docs/plans/2026-12-29-first-month-1e-after-week-four.md`).
+- 1f promotion after the finish screen (plan `docs/plans/2026-12-29-first-month-1f-promotion.md`).
+  Done in Home, so every way from the finish screen to Home opens it.
 
 ## Migrations and functions written but not live
 None.
@@ -40,3 +42,4 @@ None.
   the next one from the Monday. A reinstalled PRO user can see it until PRO is verified.
 - Leaving a workout before Complete: PR 707 already keeps it on the phone with Resume, so nothing
   to build. Not checked on a phone.
+- 1f: the rank check needs the network, so the promotion can open a moment after Home appears.

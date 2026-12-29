@@ -990,8 +990,13 @@ class UserRepository {
     return _hive.userBox.get(_pendingPromotionKey) as String?;
   }
 
+  /// Bumped with each stamp: the rank check is slow (network), so it can land
+  /// when Home is already in front and nothing else would make it look.
+  static final ValueNotifier<int> pendingPromotionTick = ValueNotifier<int>(0);
+
   Future<void> setPendingPromotionRankCode(String rankCode) async {
     await _hive.userBox.put(_pendingPromotionKey, rankCode);
+    pendingPromotionTick.value++;
   }
 
   Future<void> clearPendingPromotionRankCode() async {

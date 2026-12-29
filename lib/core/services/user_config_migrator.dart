@@ -67,12 +67,11 @@ class UserConfigMigrator {
     'pro_lapsed_at', 'expiry_banner_dismissed_date',
 
     // ----- Test #11.1 sweep (25 keys) -----
-    // AI prediction card (per-user AI-generated text)
+    // The AI prediction card, gone since docs/plans/retire-predictions-app.md
+    // (per-user AI-generated text). No reader or writer any more; kept so that
+    // an old value still leaves the shared box.
     'prediction_text', 'prediction_date', 'prediction_stale',
     'prediction_generated_at',
-    // IST day of the last AUTOMATIC prediction attempt (PredictionAttemptGate,
-    // Hermes 2026-09-26). Per-user: leaked, it would skip another account's
-    // refresh for a day. New key, never in configBox — no _flagKey bump.
     'prediction_auto_attempt_day',
     // AI behavior + chat (per-user trial window)
     'pattern_insights', 'last_ai_greeting_date', 'ai_trial_start',

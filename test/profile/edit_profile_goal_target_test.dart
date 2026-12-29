@@ -21,7 +21,6 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
-import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -144,7 +143,6 @@ void main() {
         ...profile,
         'units_system': metric ? 'metric' : 'imperial',
       });
-      await MigratedKey.delete('prediction_stale');
     });
     SyncService.pausedForSimulation = true;
     DietStrategyFlags.debugEnabledOverride = false;
@@ -204,8 +202,8 @@ void main() {
   Future<void> tapSave(WidgetTester tester) async {
     await tester.ensureVisible(find.text('SAVE'));
     await tester.tap(find.text('SAVE'));
-    // The Save leaves fire-and-forget work behind (profile sync, snapshot push,
-    // prediction refresh). Drain it in real time AND pump the fake clock, so no
+    // The Save leaves fire-and-forget work behind (profile sync, snapshot
+    // push). Drain it in real time AND pump the fake clock, so no
     // operation on the user box is still pending when the next test re-opens it.
     for (var i = 0; i < 8; i++) {
       await tester.runAsync(
@@ -297,8 +295,7 @@ void main() {
     expect(p['daily_calories'], expected['daily_calories'],
         reason: 'the targets follow the goal (the same recompute Edit Profile has always run)');
     expect(p['daily_calories'], isNot(2000));
-    expect(MigratedKey.read<bool>('prediction_stale'), isTrue,
-        reason: 'a goal-only change marks the free prediction stale');
+    expect(p['goal_changed_at'], isNotNull, reason: 'the goal changed');
   });
 
   testWidgets('imperial: an untouched Save of a valid Maintain 75 / 78 kg pair neither refuses nor drifts',
@@ -318,7 +315,7 @@ void main() {
       (tester) async {
     await boot(tester, _profile(goal: 'strength', target: 80.0));
     await tapSave(tester);
-    expect(MigratedKey.read<bool>('prediction_stale'), isNot(true));
+    expect((await storedProfile(tester))['goal_changed_at'], isNull);
   });
   testWidgets('imperial: the prefill shows pounds, saves the exact seed kg, and Build -> Cut restores the stored target',
       (tester) async {

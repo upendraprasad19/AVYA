@@ -15,14 +15,18 @@
 //     'pending_promotion_rank_code'] when a real rank change is detected.
 //   - UserRepository owns getPendingPromotionRankCode /
 //     setPendingPromotionRankCode / clearPendingPromotionRankCode helpers.
-//   - HomeScreen reads + clears + pushes the modal on initTab() AND on
-//     AppLifecycleState.resumed.
+//   - PendingPromotionGate (round Home) reads + clears + pushes the modal
+//     when the Home tab comes to the front AND on AppLifecycleState.resumed
+//     (behaviour: first_month_promotion_gate_behavioral_test.dart).
 //
 // Source-grep with comment-stripping per
 // `feedback_source_grep_strip_comments_first.md`.
 
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/rank_service.dart';
+
+import '../helpers/hive_test_setup.dart';
 
 String _stripComments(String src) => src
     .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
@@ -136,6 +140,28 @@ void main() {
       );
     });
 
+    // a27f04: the check awaits the network, so it can outlive a sign-out.
+    test("nothing local is written into another account's boxes", () async {
+      final dir = await setUpHiveForTests();
+      expect(RankService.localBoxesBelongTo(kTestUserId), isTrue);
+      expect(RankService.localBoxesBelongTo('someone-else'), isFalse);
+      await tearDownHiveForTests(dir);
+      expect(RankService.localBoxesBelongTo(kTestUserId), isFalse);
+
+      final guard =
+          stripped.indexOf('if (!localBoxesBelongTo(user.id)) return;');
+      final cloud = stripped.indexOf(".from('user_profile').update(");
+      expect(cloud, isNonNegative);
+      expect(guard, greaterThan(cloud));
+      expect(
+          stripped.indexOf('updateProfileFields('), greaterThan(guard));
+      expect(
+          RegExp(r'shouldStampPromotionCelebration\(qualified\.code\)\)\s*\{'
+                  r'\s*if \(!localBoxesBelongTo\(user\.id\)\) return;')
+              .hasMatch(stripped),
+          isTrue);
+    });
+
     test('emits rank_promotion_pending_stamped telemetry', () {
       expect(
         stripped.contains("'rank_promotion_pending_stamped'"),
@@ -147,17 +173,17 @@ void main() {
     });
   });
 
-  group('HomeScreen reads + clears + pushes modal', () {
-    final src = File('lib/features/home/screens/home_screen.dart')
+  group('the Home gate reads + clears + pushes modal', () {
+    final src = File('lib/features/home/widgets/pending_promotion_gate.dart')
         .readAsStringSync();
     final stripped = _stripComments(src);
 
     test('mixes in WidgetsBindingObserver', () {
       expect(
-        RegExp(r'with\s+HiveTabScaffoldMixin<HomeScreen>\s*,\s*WidgetsBindingObserver')
+        RegExp(r'class _PendingPromotionGateState[\s\S]{0,80}?with\s+WidgetsBindingObserver')
             .hasMatch(stripped),
         isTrue,
-        reason: 'HomeScreen must register WidgetsBindingObserver to catch '
+        reason: 'the gate must register WidgetsBindingObserver to catch '
             'AppLifecycleState.resumed — pending promotion may be stamped '
             'while the app is paused (background sync running RankService).',
       );
@@ -188,11 +214,30 @@ void main() {
       );
     });
 
-    test('initTab also fires _maybeShowPendingPromotion', () {
+    test('becoming visible also fires _maybeShowPendingPromotion', () {
       expect(
-        stripped.contains('_maybeShowPendingPromotion()'),
+        RegExp(r'void didChangeDependencies\(\)[\s\S]{0,120}?'
+                r'_maybeShowPendingPromotion\(\)')
+            .hasMatch(stripped),
         isTrue,
-        reason: 'first-mount path (initTab) must also check the slot.',
+        reason: 'first mount and every return to the tab must check the slot.',
+      );
+      expect(
+        _stripComments(
+                File('lib/features/home/screens/home_screen.dart')
+                    .readAsStringSync())
+            .contains('return PendingPromotionGate('),
+        isTrue,
+        reason: 'Home must be wrapped in the gate.',
+      );
+      expect(
+        RegExp(r'takeWhenClear\(\s*'
+                r'StreakProgressService\.instance\.takeFreezeNotice\)')
+            .hasMatch(_stripComments(
+                File('lib/features/home/screens/home_screen.dart')
+                    .readAsStringSync())),
+        isTrue,
+        reason: 'the one-time freeze notice is not taken under a celebration.',
       );
     });
 
@@ -201,9 +246,9 @@ void main() {
       // double-render the modal.
       final idx = stripped.indexOf('void _maybeShowPendingPromotion()');
       expect(idx, greaterThan(-1));
-      final body = stripped.substring(idx, idx + 1500);
+      final body = stripped.substring(idx);
       final clearIdx = body.indexOf('clearPendingPromotionRankCode');
-      final pushIdx = body.indexOf('Navigator.of(context).push');
+      final pushIdx = body.indexOf('navigator.push(');
       expect(clearIdx, greaterThan(-1));
       expect(pushIdx, greaterThan(-1));
       expect(clearIdx < pushIdx, isTrue,
@@ -213,7 +258,7 @@ void main() {
 
     test('pushes PromotionCelebrationScreen with newRankCode', () {
       expect(
-        RegExp(r'PromotionCelebrationScreen\s*\(\s*newRankCode:\s*rankCode')
+        RegExp(r'PromotionCelebrationScreen\s*\(\s*newRankCode:\s*widget\.rankCode')
             .hasMatch(stripped),
         isTrue,
         reason: 'must instantiate PromotionCelebrationScreen with '

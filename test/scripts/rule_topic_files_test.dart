@@ -42,7 +42,6 @@ const _generalOnly = <String, Map<String, String>>{
     'widgets/coach_suggested_actions.dart': 'no topic rule names it',
     'widgets/compass_tools_sheet.dart': 'only opens the forms; the forms load their topics',
     'widgets/context_chip.dart': 'looks only',
-    'widgets/prediction_card.dart': 'no topic rule names it',
   },
   'lib/features/home': {
     'widgets/ai_insight_card.dart': 'no topic rule names it',
@@ -64,8 +63,6 @@ const _generalOnly = <String, Map<String, String>>{
     'screens/profile/launch_url.dart': 'opens a link',
     'screens/profile/open_instagram.dart': 'opens a link',
     'screens/profile/perform_sign_out.dart': 'the sign-out rules are in lib/core/services and lib/features/auth',
-    'screens/profile/prediction_card.dart': 'the old Predictions, no topic rule names it',
-    'screens/profile/prediction_sheet.dart': 'the old Predictions, no topic rule names it',
     'screens/profile/privacy_dialog.dart': 'no topic rule names it',
     'screens/profile/sign_out_dialog.dart': 'the sign-out rules are in lib/core/services and lib/features/auth',
     'screens/settings_screen.dart': 'its rule is in CLAUDE.md (Screens)',

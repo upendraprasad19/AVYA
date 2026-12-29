@@ -56,7 +56,6 @@ const _grandfathered = <String>{
   //   seed_service.dart                            (H-42 7ad0e0 cohort 3)
   // Cohort 4 retrofitted (NOT grandfathered):
   //   ai_service.dart                              (H-42 7ad0e0 cohort 4)
-  //   prediction_service.dart                      (H-42 7ad0e0 cohort 4)
   //   barcode_service.dart                         (H-42 7ad0e0 cohort 4)
   // Cohort 5 retrofitted (NOT grandfathered):
   //   sync_service.dart                            (H-42 7ad0e0 cohort 5)

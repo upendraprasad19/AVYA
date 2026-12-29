@@ -71,10 +71,6 @@ class PurchaseCopy {
   /// `Upgrade for weekly reports` / `Upgrade for Reports`).
   static const String weeklyReportsLocked = 'Weekly reports are a PRO feature';
 
-  static String predictionLocked({required bool purchaseUi}) => purchaseUi
-      ? 'Prediction refresh is a PRO feature. Upgrade in Profile \u2192 Subscription'
-      : 'Prediction refresh is a PRO feature.';
-
   static String foodAnalysisLimit({required bool purchaseUi}) => purchaseUi
       ? 'Daily food analysis limit reached. Try again tomorrow or upgrade to PRO.'
       : 'Daily food analysis limit reached. Try again tomorrow.';

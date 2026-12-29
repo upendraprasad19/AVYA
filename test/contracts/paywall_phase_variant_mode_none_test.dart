@@ -114,5 +114,7 @@ void main() {
         findsNothing);
     expect(find.textContaining('UPGRADE TO PRO'), findsOneWidget);
     expect(find.textContaining('/ month'), findsOneWidget);
+    expect(find.text('A written Progress Review every month'), findsOneWidget);
+    expect(find.textContaining('rediction'), findsNothing);
   });
 }

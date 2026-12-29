@@ -2967,10 +2967,8 @@ Unit 2's blocked question — what a regeneration does when the plan window is E
 ## OI-210 — future-prediction Edge Function has no live caller anywhere in the shipped app -- decide: wire it up to replace ai-proxy's predict path, or delete it
 
 - **Status**: OPEN
-- **Blocked on**: landing L4 of `docs/superpowers/specs/2026-10-03-progress-review-design.md` (order
-  L1 → L2 → L3 → L4 approved by the founder 2026-10-06; see "Founder direction" below). L4 needs
-  L3 (OI-299/OI-300) merged first, its own §4.12 ×2 plan review per part, and a founder go for the
-  server stub and for deleting the deployed function.
+- **Blocked on**: the server's half alone (October L4-server): `ai-proxy` `type: "prediction"` answers a fixed sentence and spends nothing, the digest's `prediction_daily` row and the quota switch go, and the `future-prediction` code and its deployed function are deleted. After most phones have the app version without Predictions (`docs/plans/retire-predictions-app.md`); the founder says when, and each live step has its own go.
+- **Note (the app's half)**: what stands below about the app (`AiService.predict`, `futurePredictionFunction`, `prediction_service.dart`) is history; `docs/plans/retire-predictions-app.md` deleted it. With the server's half go four sentences that still name it: `supabase/functions/CLAUDE.md` (the row of `prediction`), `_shared/prediction_handler.ts` (its head, and the comment on `retryOn500`) and `ai-proxy/index.ts` (one comment).
 - **Verified**: 2026-09-16, B-pass on the cron-ai-removal batch
   (`docs/reviews/247d945d1ba0-review.md` Finding 1), independently
   re-verified before acting: `grep -rn "futurePredictionFunction" lib/`
@@ -5847,21 +5845,6 @@ Filed by the sync-storm-first-sweep batch (A1 = W1 migrator fix, W2 save progres
 
 **Done when.** The founder picks an option. For A/B: a behavioural test that the web loop honours the switch, a test that the storage-race 400 is still re-sent, and the source pin for the call site.
 
-## OI-430 — ai-proxy prediction card: 3 per day, never refunded, re-sent after a gateway error; decide cold-start recovery versus units lost (OI-414 census)
-
-- **Status**: OPEN
-- **Blocked on**: the founder's call: cold-start recovery versus units lost (OI-414 closure ledger: `blocked_on_user`). The client change is one argument and needs no Edge Function change.
-- **Verified**: 2026-10-25 - by reading (OI-414 census, self-attested): `lib/core/services/ai_service.dart:423` `AiService.predict` sends `ai-proxy` with `type: 'prediction'` through `callFunction` (no `retryOn500`); `supabase/functions/_shared/prediction_handler.ts` consumes one unit of `prediction_daily` (3 per user per day) BEFORE Gemini and never refunds it; its header comment argues the handler's own failures answer 500, which the wrapper does not re-send, and that gateway cold starts fail BEFORE the handler so never consume. That does not cover a gateway error AFTER the handler ran.
-- **Identified**: 2026-10-25 · filed via mint_oi.sh from branch `oi414-promo-no-gateway-retry`
-
-**The defect.** With a cap of 3 per day and no refund, four sends from one tap (initial plus re-sends at 2 s, 6 s and 12 s) can spend the whole day's budget when the gateway answers 502/503/504 after the handler ran. The handler's comment is right about its own 500s and about cold starts; the gap is the gateway error that comes after a completed handler.
-
-**Mitigations already there.** Automatic refreshes get ONE attempt per IST day (`PredictionAttemptGate`), so the cost is paid mostly on a manual refresh; a 429 with `code: RATE_LIMITED` reads as the daily limit.
-
-**The question for the founder.** Pass `spendsQuotaPerCall: true` in `AiService.predict`: a cold-start gateway error then shows the prediction card's error state with no automatic retry (the card already allows one attempt per day automatically, so the recovery being lost is small) and the day's 3 units can no longer be spent by one tap. Or leave it: rare, and a cold start is then absorbed. Recommendation: flag it.
-
-**Done when.** The founder decides; if yes, the one-argument change plus a source pin and a mutation, and the `supabase/functions/CLAUDE.md` prediction paragraph names the rule.
-
 ## OI-432 — weekly-report: a re-send after a gateway error meets 403 NOT_PRO or spends after generation, so a free user's only report becomes a paywall (OI-414 census)
 
 - **Status**: OPEN
@@ -6830,6 +6813,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 
 - **Status**: OPEN
 - **Blocked on**: the founder's scheduling, no technical blocker (OI-564 scope call 2026-12-03, as OI-571)
+- **Note**: `predict` is gone (`docs/plans/retire-predictions-app.md`); `chat` and `chatWithMedia` stand
 - **Verified**: 2026-12-03 · read from the code (OI-564 plan section 3, rows 4-5): `ai_service.dart` `chat`, `chatWithMedia` and `predict` go through `callFunction`, which takes the token at send time; the coach call can last up to ~75 s
 - **Identified**: 2026-12-03 · filed via mint_oi.sh from branch `oi564-push-snapshot-owner`
 - **What**: a swap during a coach call posts A's message and snapshot under B's token (B's quota, B's server-side history) and the reply is then written into whichever chat is open. Fix: pin the sender's token (`callFunction(..., headers: {'Authorization': ...})`, the OI-564 pattern) and re-check the owner before writing the reply.

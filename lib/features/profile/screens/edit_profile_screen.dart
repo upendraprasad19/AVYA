@@ -21,7 +21,6 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/fitness_goals.dart';
 import 'package:icanbefitter/core/services/legacy_goal_healer.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
-import 'package:icanbefitter/core/services/prediction_service.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/features/onboarding/widgets/target_weight_dialog.dart';
 import 'package:icanbefitter/features/profile/providers/profile_surface_invalidation.dart';
@@ -51,7 +50,6 @@ import 'package:icanbefitter/features/nutrition/services/diet_strategy_actions.d
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
-import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import '../providers/profile_provider.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
@@ -199,9 +197,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   bool _applyingNameHeal = false;
   ProviderSubscription<Map<String, dynamic>>? _nameHealSub;
 
-  // Track original target weight for prediction invalidation (Bug #12)
-  late double _originalTargetWeight;
-
   // OI-191: what the form itself put in the weight and target fields, and the
   // exact kg behind that text. `_save` reads a field whose text still equals its
   // initial text as the stored kg (imperial fields show whole pounds, so
@@ -217,10 +212,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   double? _originalStoredTargetKg;
   /// The target field still holds a value the form prefilled, not a typed one.
   bool _targetIsPriorPrefill = false;
-  /// The goal the form OPENED on (healed from a legacy goal): the baseline for
-  /// "did the user change the goal", so a legacy `strength` profile's untouched
-  /// Save does not look like a goal change.
-  late String _initialHealedGoal;
 
   // Unit 3B (founder d69 / d73): the goals a user can choose, named from the one
   // FitnessGoals table (Build / Cut / Maintain). Strength and Recomposition are
@@ -430,13 +421,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _originalFoodType = _foodType;
     _originalDietStrategy = _dietStrategy;
     _originalLifestyleActivity = _lifestyleActivity;
-    _originalTargetWeight = targetKgRaw ?? 0.0;
 
     // OI-191: remember what the form shows, then prefill the target when the
     // stored one cannot stand beside the goal the form opened on (a legacy 0.0, a
     // legacy-healed goal, a pair an older coach switch left contradictory).
     // Visible in the field, never silent in what is saved.
-    _initialHealedGoal = _goal;
     _storedWeightKg = weightKgRaw;
     _storedTargetKg = targetKgRaw;
     _originalStoredTargetKg = targetKgRaw;
@@ -2474,30 +2463,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         unawaited(SyncService.instance.syncProfileNow(userId));
       }
       unawaited(SyncService.instance.pushSnapshot());
-
-      // Bug #12 / OI-191: the prediction follows the goal AND the target weight.
-      // The refresh itself (PRO: one automatic regenerate, marked stale when it
-      // does not land; free: marked stale) is shared with the coach
-      // `switchGoal`: `PredictionService.refreshAfterProfileChange`.
-      // `goalChanged` is judged against the goal the form OPENED on (healed), so a
-      // legacy `strength` profile's untouched Save is not a goal change.
-      final targetWeightChanged = targetWeight != null &&
-          (targetWeight - _originalTargetWeight).abs() > 0.1;
-      final goalChanged = _goal != _initialHealedGoal;
-      if (goalChanged || targetWeightChanged) {
-        unawaited(PredictionService.instance
-            .refreshAfterProfileChange(
-                isPro: SubscriptionService.instance.isPro())
-            .whenComplete(() {
-          // Through the container: a closed screen's card must refresh too.
-          try {
-            container.invalidate(predictionProvider);
-          } catch (e, st) {
-            unawaited(ErrorTelemetry.recordNonFatal(e, st,
-                reason: 'edit_profile_prediction_invalidate'));
-          }
-        }));
-      }
 
       if (mounted && targetImpact != null && !impactShown) {
         await showTargetImpactDialog(context,

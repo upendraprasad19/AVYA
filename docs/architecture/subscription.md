@@ -19,7 +19,6 @@ scan_meal_pro          → 3 scans/day (free = 3/month)
 cart_auditor_pro       → 3 scans/day (free = 1/month)
 ai_text_log_pro        → 10 text logs/day (free = 3/day)
 morning_alert_pro      → AI-personalised morning message (free = generic push)
-prediction_monthly     → fresh prediction card every month (free = once at onboarding)
 adaptive_workouts      → AI workout adjustments from biometrics (Phase 2)
 weekly_check           → the suggestion cards of the user's own log (free = the two open ones: calories back toward the formula, workout reminder time). Local PRO check
 ```
@@ -46,7 +45,6 @@ Upgrade affordances show again (`showsPurchaseUi`); prices, promo and website st
 ## Shareable Cards (ALL FREE — growth engine)
 ```
 workout_receipt        → PNG after every completed workout + viewable later via "View Card"
-future_prediction      → AI forecast card (once free, monthly PRO)
 video_share            → Remotion/Lambda video render (DEFERRED — hidden until post-launch)
 ```
 All shareable cards include: ICANBEFITTER wordmark + QR code → www.icanbefitter.com

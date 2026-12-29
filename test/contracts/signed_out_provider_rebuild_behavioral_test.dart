@@ -467,7 +467,7 @@ const _otherUser = 'aaaaaaaa-1111-2222-3333-444444444444';
 const _kTokenWatchSites = <String, int>{
   'lib/core/services/service_providers.dart': 1,
   'lib/features/admin/providers/admin_dashboard_provider.dart': 1,
-  'lib/features/ai_coach/providers/ai_coach_provider.dart': 8,
+  'lib/features/ai_coach/providers/ai_coach_provider.dart': 7,
   // AS6b-1b: reads no box; it only forgets with the account.
   'lib/features/ai_coach/providers/coach_shown_suggestion_provider.dart': 1,
   'lib/features/ai_coach/providers/pending_tool_intents_provider.dart': 1,
@@ -1328,7 +1328,6 @@ List<_Case> _cases() => <_Case>[
   _Case('referrerSummaryProvider', referrerSummaryProvider),
   _Case('referralEligibilityProvider', referralEligibilityProvider),
   _Case('notificationsInboxProvider', notificationsInboxProvider),
-  _Case('predictionProvider', predictionProvider),
   _Case('pendingLogActionsProvider', pendingLogActionsProvider),
   // OI-664: two in-memory key sets (one notifier class); they read no box.
   _Case('coachTagExpectedProvider', coachTagExpectedProvider),

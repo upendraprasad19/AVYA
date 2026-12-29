@@ -162,8 +162,6 @@ void main() {
 
   group('BEHAVIOURAL: copy functions', () {
     test('purchase wording is the ORIGINAL text, byte for byte', () {
-      expect(PurchaseCopy.predictionLocked(purchaseUi: true),
-          'Prediction refresh is a PRO feature. Upgrade in Profile → Subscription');
       expect(PurchaseCopy.foodAnalysisLimit(purchaseUi: true),
           'Daily food analysis limit reached. Try again tomorrow or upgrade to PRO.');
       expect(PurchaseCopy.photoAnalysisProRequired(purchaseUi: true),
@@ -176,7 +174,6 @@ void main() {
 
     test('no-purchase wording has no upgrade verb, price or arrow to buy', () {
       final all = <String>[
-        PurchaseCopy.predictionLocked(purchaseUi: false),
         PurchaseCopy.foodAnalysisLimit(purchaseUi: false),
         PurchaseCopy.photoAnalysisProRequired(purchaseUi: false),
         PurchaseCopy.featureProRequired(purchaseUi: false),
@@ -277,8 +274,6 @@ void main() {
       // file -> [old text that must be gone, expected number of
       // `purchaseUi: showsUpgradeAffordance()` arguments].
       const gone = <String, (String, int)>{
-        'lib/features/profile/screens/profile/prediction_card.dart':
-            ('Upgrade in Profile', 1),
         'lib/features/nutrition/providers/nutrition_provider.dart':
             ('or upgrade to PRO.', 1),
         'lib/features/ai_coach/providers/ai_coach_provider.dart':
