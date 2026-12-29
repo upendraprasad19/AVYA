@@ -250,7 +250,8 @@ void main() {
       final client = SupabaseService.instance.client;
       final sw = Stopwatch()..start();
       await expectLater(client.from('weight_logs').select().eq('user_id', kTestUserId), throwsA(isA<Exception>()));
-      expect(wire.sent.where((s) => s.startsWith('GET')), List.filled(status == 504 ? 1 : 3, 'GET weight_logs'));
+      // This read's own requests: a background restore may send others in between.
+      expect(wire.count('GET weight_logs'), status == 504 ? 1 : 3);
       expect(sw.elapsed, lessThan(const Duration(seconds: 1)), reason: "the library's own waits are 1, 2 and 4 s");
     });
   }

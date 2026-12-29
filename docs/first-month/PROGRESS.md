@@ -47,10 +47,13 @@ privacy sentence on the website (`docs/operations/GO_LIVE_CHECKLIST.md`, row 3.8
 - `founder-digest` v24 and `telegram-admin-bot` v21 (6), deployed together 2026-12-29 21:09 IST from 9ca0deaff. The digest
   refuses an unsigned call (401); it has no dry run, so its first real text is the scheduled one, 08:00 IST.
   Rollback source: ed2d7a8.
+- `morning-alert` v57, `weekly-recap-ready` v39, `streak-guardian` v48 and `workout-window-closing` v38 (the final review's
+  fixes), deployed 2026-12-29 22:58 IST from 5171532, by mistake BEFORE the release PR was merged: one unrelated app
+  test was red on that commit, its Deno tests were green. Dry runs answered 200; kept. Rollback sources: 56512f7
+  (morning), 9822cdc (the other three).
 
 ## Migrations and functions written but not live
-- `morning-alert`, `weekly-recap-ready`, `streak-guardian` and `workout-window-closing` with the fixes of the final review, to
-  be deployed together after the release's merge.
+- None.
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.
