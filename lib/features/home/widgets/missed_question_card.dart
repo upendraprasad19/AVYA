@@ -6,9 +6,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/missed_question_copy.dart';
+import 'package:icanbefitter/core/copy/sick_days_copy.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/missed_question_store.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_service.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_store.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -17,7 +20,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show restoreCompletedTickProvider;
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
-    show userProfileProvider;
+    show subscriptionInfoProvider, userProfileProvider;
 import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
 import 'package:icanbefitter/features/profile/services/workout_time_save.dart';
 import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
@@ -26,6 +29,7 @@ import 'package:icanbefitter/shared/widgets/workout_time_sheet.dart';
 
 import '../providers/missed_question_provider.dart';
 import '../services/missed_question.dart';
+import 'sick_days_card.dart';
 
 /// Nothing while there is nothing to ask. What was answered comes from the
 /// store, so a closed app goes on where it was; only what is being typed or
@@ -45,6 +49,7 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
   /// The day the fields below belong to.
   String? _day;
   bool _otherOpen = false;
+  bool _sickOpen = false;
   bool _timeSettled = false;
   bool _choosingTime = false;
   bool _busy = false;
@@ -91,7 +96,7 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
     if (q == null) return const SizedBox.shrink();
     if (_day != q.day) {
       _day = q.day;
-      _otherOpen = _timeSettled = _choosingTime = false;
+      _otherOpen = _sickOpen = _timeSettled = _choosingTime = false;
       _note.clear();
     }
     if (q.record == null) {
@@ -155,7 +160,13 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
             () => _store.answerPartOfDay(q.day, 'evening')),
       ]);
     }
-    if (answer == null) return _otherOpen ? _other(q) : _question(q);
+    if (answer == null) {
+      return _sickOpen
+          ? _sick(q)
+          : _otherOpen
+              ? _other(q)
+              : _question(q);
+    }
     if (answer == MissedAnswer.forgot && !_timeSettled) return _time(q);
     if (answer == MissedAnswer.other) {
       return (
@@ -179,6 +190,9 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
 
   (String, List<Widget>) _other(MissedQuestion q) =>
       (MissedQuestionCopy.whatWasIt, [
+        if (SickDaysStore.enabled)
+          _choice(MissedQuestionCopy.sickOrHurt,
+              () => setState(() => _sickOpen = true)),
         const SizedBox(height: 10),
         TextField(
           key: const ValueKey('missed-question-note'),
@@ -202,6 +216,20 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
                       note: _note.text.trim())),
         ),
       ]);
+
+  (String, List<Widget>) _sick(MissedQuestion q) {
+    final isPro = ref.watch(subscriptionInfoProvider.select((s) => s.isPro));
+    Widget line(String text) => Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(text,
+              style: AppTypography.body.copyWith(color: AppColors.textDim)),
+        );
+    return (SickDaysCopy.noTraining, [
+      line(SickDaysCopy.doctor),
+      line(SickDaysCopy.offer(SickDaysService.instance.next(isPro: isPro))),
+      _button(SickDaysCopy.imSick, () => _startSick(q, isPro: isPro)),
+    ]);
+  }
 
   (String, List<Widget>) _time(MissedQuestion q) {
     final usual = q.usual;
@@ -368,6 +396,16 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
       _busy = false;
       if (saved) _timeSettled = true;
     });
+  }
+
+  Future<void> _startSick(MissedQuestion q, {required bool isPro}) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    // The answer closes this card; the sick days' own card takes its place.
+    _store.answer(q.day, MissedAnswer.sick, outcome: MissedOutcome.done);
+    await changeSickDays(ProviderScope.containerOf(context, listen: false),
+        () => SickDaysService.instance.add(isPro: isPro));
+    if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _move(MissedQuestion q, String target) async {

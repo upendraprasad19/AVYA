@@ -37,7 +37,7 @@ import { STREAK_RISK_MIN_DAYS, streakRiskEligible } from "../_shared/streak_risk
 import { addDaysToKey, loadScheduleRequests, SCHEDULE_ROWS_MAX_USERS } from "../_shared/schedule_rows.ts";
 import { completedInCloud, isGhostDay, loadDayVetoes, vetoedByCloudStatus } from "../_shared/schedule_vetoes.ts";
 import { readCronRunBody } from "../_shared/cron_run_body.ts";
-import { stripDayStatusOf } from "../_shared/strip_day.ts";
+import { isMutedDay, stripDayStatusOf } from "../_shared/strip_day.ts";
 import { STREAK_FRESH_MAX_SPAN_DAYS, streakIsCurrent } from "../_shared/streak_fresh.ts";
 import { selectStreakMessage } from "./message.ts";
 
@@ -271,8 +271,8 @@ export const handler = async (
     // H-1 / H-2: today's and the last workout day's `scheduled_workouts` status, and the deleted templates, for the
     // users whose today the week row draws planned.
     const stripPlanned = schedule.failed ? [] : readable.filter((x) => {
-      const days = schedule.days.get(x.u.user_id as string);
-      return stripDayStatusOf(days?.get(todayIST), todayIST, todayIST) === "planned";
+      const today = schedule.days.get(x.u.user_id as string)?.get(todayIST);
+      return !isMutedDay(today) && stripDayStatusOf(today, todayIST, todayIST) === "planned";
     });
     const vetoes = await loadDayVetoes(
       supabase,

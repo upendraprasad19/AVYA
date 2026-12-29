@@ -19,6 +19,7 @@ abstract final class MissedQuestionCopy {
   static const pickTime = 'Pick a time';
   static const timeNotSaved = 'Could not save the time.';
 
+  static const sickOrHurt = 'Sick or hurt';
   static const whatWasIt = 'What was it?';
   static const tellUs = 'Something else? Tell us';
   static const send = 'Send';

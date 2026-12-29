@@ -8,6 +8,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/auth/providers/auth_provider.dart' show AuthNotifier;
@@ -47,6 +48,7 @@ Map<String, dynamic> dayCardsOf(
     final date = DateTime(today.year, today.month, today.day + i);
     final row = rowFor(date);
     if (row == null ||
+        isSickRow(row) ||
         calendarDayStatusOf(row, isPast: false, isToday: i == 0) !=
             CalendarDayStatus.planned) {
       continue;

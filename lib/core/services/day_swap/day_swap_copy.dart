@@ -250,6 +250,7 @@ class DaySwapCopy {
       DaySwapRefusal.past => 'has already passed',
       DaySwapRefusal.rescheduled => 'was rescheduled',
       DaySwapRefusal.skipped => 'was skipped',
+      DaySwapRefusal.sick => 'is a sick day',
       DaySwapRefusal.noRow => 'has no workout planned',
       DaySwapRefusal.tooFarAhead => 'is more than 8 weeks ahead',
       DaySwapRefusal.sameDay ||

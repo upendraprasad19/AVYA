@@ -1,11 +1,11 @@
 /**
  * Whose day today is `planned` on the app's week strip, with 4a's vetoes (OI-538 Landing 4a, diagnose 85e99f): the one
- * server answer to "is there still a workout to do today", for both workout reminders. A day logged under
+ * server answer to "is there still a workout to do today", for both workout reminders. A sick day has none. A day logged under
  * `workout_logs` is the caller's own question.
  */
 import type { loadScheduleDays, ScheduleDayRow } from "./schedule_rows.ts";
 import { isGhostDay, loadDayVetoes, vetoedByCloudStatus } from "./schedule_vetoes.ts";
-import { stripDayStatusOf } from "./strip_day.ts";
+import { isMutedDay, stripDayStatusOf } from "./strip_day.ts";
 
 export interface PlannedToday {
   /** Today's row of every user whose day is planned and not vetoed. */
@@ -44,7 +44,7 @@ export async function loadPlannedToday(
   const stripPlanned = new Map<string, ScheduleDayRow>();
   for (const [uid, days] of schedule.days) {
     const row = days.get(todayIST);
-    if (row && stripDayStatusOf(row, todayIST, todayIST) === "planned") stripPlanned.set(uid, row);
+    if (row && !isMutedDay(row) && stripDayStatusOf(row, todayIST, todayIST) === "planned") stripPlanned.set(uid, row);
   }
   // H-2: today's `scheduled_workouts` status and the deleted templates (pushed at once; the week row lags).
   const vetoes = await (deps.loadDayVetoes ?? loadDayVetoes)(

@@ -527,6 +527,8 @@ for (const [name, today] of [
   ["a logged row", row("planned", "logged")],
   ["a completed row (another device)", row("completed")],
   ["a pending row", row("pending")],
+  ["a sick day that keeps its workout (3b)", { ...row("planned"), reason: "sick" }],
+  ["a protected sick day (3b)", { ...row("rest", "rest"), reason: "sick" }],
   ["no row", undefined],
 ] as const) {
   Deno.test(`4a: today is ${name} -> nobody is sent`, async () => {

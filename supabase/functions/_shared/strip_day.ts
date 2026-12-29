@@ -29,6 +29,14 @@ export type CalendarDayStatus = "planned" | "completed" | "rest" | "missed" | "n
 /** The app's training types with `enable_logged_counts_as_phase_training_day` OFF (its shipped default). */
 export const STRIP_TRAINING_TYPES: ReadonlySet<string> = new Set(["workout", "custom_template"]);
 
+/**
+ * A sick day (first month 3b): the app writes `reason: "sick"` on its row, a rest row when the day keeps the streak, else
+ * the planned workout. Nobody is reminded of a workout, or of anything about the day, on it.
+ */
+export function isMutedDay(row: { reason?: string | null } | null | undefined): boolean {
+  return row?.reason === "sick";
+}
+
 /** `WorkoutScheduleService.terminalScheduleStatuses`. */
 export const TERMINAL_SCHEDULE_STATUSES: ReadonlySet<string> = new Set(["moved", "dropped"]);
 

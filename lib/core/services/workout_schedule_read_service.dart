@@ -25,6 +25,7 @@ import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'migrated_key.dart';
 import 'seed_service.dart';
+import 'sick_days/sick_days_service.dart';
 import 'singleton_lifecycle_registry.dart';
 import 'sync_service.dart';
 import 'sync_flags.dart';
@@ -785,7 +786,8 @@ class WorkoutScheduleReadService {
   }) {
     if (!PlanEngineFlags.adherenceGateEnabled) return null;
     final stored = MigratedKey.read<Map>('last_phase_profile');
-    final weeks = _withoutAutoAppendedCustoms(_variantAWeek(), getWeek(2));
+    final weeks =
+        _withoutAutoAppendedCustoms(_variantAWeek(), _plannedWeek(2));
     return repeatPinsFrom(
       stored: stored, // user-scoped (userBox); null (absent) → fresh
       week1: weeks.week1, // just-finished phase, variant A (weeks 1/3)
@@ -806,15 +808,20 @@ class WorkoutScheduleReadService {
     );
   }
 
+  /// [getWeek] with the workouts of protected sick days, which rest there.
+  List<Map<String, dynamic>> _plannedWeek(int week) => [
+        for (final r in getWeek(week)) SickDaysService.instance.asPlanned(r),
+      ];
+
   /// The sessions of variant A: week 1, and from week 3 (the same exercises) those of the days before the user joined.
   /// Somebody who joined on a Wednesday has no Monday session in their first week. A session that was moved or replaced
   /// has no stand-in.
   List<Map<String, dynamic>> _variantAWeek() {
-    final week1 = getWeek(1);
+    final week1 = _plannedWeek(1);
     final before = {for (final r in week1) if (r['reason'] == 'pre_onboarding') r['day_of_week']};
     return [
       ...week1,
-      for (final r in getWeek(3))
+      for (final r in _plannedWeek(3))
         if (before.contains(r['day_of_week'])) r,
     ];
   }
@@ -1003,7 +1010,8 @@ class WorkoutScheduleReadService {
     // Ship-dark, service-layer gate: flag OFF → no getWeek reads, empty avoid-set
     // → the picker is byte-identical. The callers pass this only when pins==null.
     if (!PlanEngineFlags.crossPhaseVarietyEnabled) return const {};
-    return previousPhaseNamesFrom(week1: _variantAWeek(), week2: getWeek(2));
+    return previousPhaseNamesFrom(
+        week1: _variantAWeek(), week2: _plannedWeek(2));
   }
 
   /// PURE core of [previousPhaseNamesByDay] (visible for testing — no Hive/clock/

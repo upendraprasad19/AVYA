@@ -7818,3 +7818,13 @@ The fix of OI-782 stops the loss; it does not bring back what was lost. Plan wit
 - **What happens**: `MissedQuestionStore.enabled` guards Home's question about a missed workout (CLAUDE.md §4.6).
 - **Fix**: when phones show the card and rows in `missed_workout_questions` as expected, remove the switch and its test.
 - **Tier**: S
+
+## OI-788 — Remove the disable_sick_days switch once sick days are confirmed on phones
+
+- **Status**: OPEN
+- **Blocked on**: a build that carries first month 3b, then a phone check
+- **Verified**: 2026-12-29, in the code of branch `fm-sick-days`
+- **Identified**: 2026-12-29 · filed via mint_oi.sh from branch `fm-sick-days`
+- **What happens**: `SickDaysStore` reads `disable_sick_days`, the switch that guards sick days (CLAUDE.md §4.6).
+- **Fix**: when phones show sick days, "I'm better" and the rows in `user_sick_days` as expected, remove the switch and its test.
+- **Tier**: S

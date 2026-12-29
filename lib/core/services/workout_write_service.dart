@@ -22,6 +22,8 @@ import 'pending_exlog_deletes.dart';
 import 'sync_flags.dart';
 import 'pending_template_deletes.dart';
 import 'sync_service.dart';
+import 'sick_days/sick_days_rules.dart';
+import 'sick_days/sick_days_service.dart';
 import 'template_identity.dart';
 import 'workout_read_service.dart';
 import 'write_result.dart';
@@ -1059,8 +1061,18 @@ class WorkoutWriteService {
         return WriteResult.fail(rowChangedMessage);
       }
 
+      // First month 3b: a sick day stays one through every rebuild.
+      final sick = source == WriteSource.restore
+          ? null
+          : SickDaysService.instance.onWrite(dateStr, entry,
+              rebuild: source == WriteSource.planGenerator ||
+                  source == WriteSource.schedSwap);
+      if (sick != null && sick.refused) {
+        return WriteResult.fail(sickDayRefusedMessage);
+      }
+
       final nowMs = DateTime.now().millisecondsSinceEpoch;
-      entry = pgSafeRow(entry);
+      entry = pgSafeRow(sick?.row ?? entry);
       final stamped = <String, dynamic>{
         ...entry,
         'date': dateStr,
@@ -1101,6 +1113,38 @@ class WorkoutWriteService {
     }
   }
 
+  /// Replaces the row of [date] by what [build] makes of the live one, under
+  /// the date's lock; null writes nothing. For sick days, whose row follows
+  /// `SickDaysStore`.
+  Future<WriteResult> rewriteScheduled({
+    required DateTime date,
+    required Map<String, dynamic>? Function(Map<String, dynamic>? live) build,
+  }) async {
+    final dateStr = istDateStr(date);
+    final c = await _acquireLock(dateStr);
+    try {
+      final box = HiveService.instance.workoutBox;
+      final key = scheduleKey(date);
+      final raw = box.get(key);
+      final row = build(raw is Map ? _swapDeepCopyMap(raw) : null);
+      if (row == null) return WriteResult.ok(key);
+      await box.put(key, {
+        ...pgSafeRow(row),
+        'date': dateStr,
+        'updated_at_ms': DateTime.now().millisecondsSinceEpoch,
+      });
+      unawaited(SyncService.instance.syncWorkoutData());
+      unawaited(SyncService.instance.pushSnapshot());
+      return WriteResult.ok(key);
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'workout_write_service_rewrite_scheduled'));
+      return WriteResult.fail(e.toString());
+    } finally {
+      _releaseLock(dateStr, c);
+    }
+  }
+
   /// Spec §5.7 carry-forward. `daySwap` sets the stamp itself; `restore`
   /// copies the source row's. Pure; extracted for behavioural coverage.
   @visibleForTesting
@@ -1125,6 +1169,10 @@ class WorkoutWriteService {
   /// overwrite a completed day from [WriteSource.planGenerator].
   static const String completedDayRefusedMessage =
       'refusing to overwrite completed day from planGenerator';
+
+  /// [WriteResult.errorMessage] when [upsertScheduled] refuses a protected sick
+  /// day to anything but a rebuild of the plan.
+  static const String sickDayRefusedMessage = 'a sick day';
 
   /// [WriteResult.errorMessage] when [upsertScheduled]'s `ifUnchangedFrom`
   /// row is no longer the stored one (another writer got there first).
@@ -1199,6 +1247,10 @@ class WorkoutWriteService {
           live.rowB?['status'] == 'completed') {
         unawaited(ErrorTelemetry.logEvent('day_swap_completed_guard',
             message: 'a=$aStr b=$bStr'));
+        return WriteResult.fail(daySwapRefusedMessage);
+      }
+      // Not every caller asks `DaySwapRules.lockOf` (the training days mover).
+      if (isSickRow(live.rowA) || isSickRow(live.rowB)) {
         return WriteResult.fail(daySwapRefusedMessage);
       }
 

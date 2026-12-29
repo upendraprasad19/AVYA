@@ -22,6 +22,9 @@ abstract final class NotAppliedReason {
   /// workout was moved away after the preview.
   static const rescheduledElsewhere = 'rescheduled_elsewhere';
 
+  /// Template: a sick day keeps its rest until "I'm better" (first month 3b).
+  static const sickDay = 'sick_day';
+
   /// Move or drop: the source row is gone.
   static const sourceMissing = 'source_missing';
 
@@ -144,6 +147,8 @@ String reasonText(String code) {
       return 'already completed';
     case NotAppliedReason.rescheduledElsewhere:
       return 'that day was changed by an earlier reschedule';
+    case NotAppliedReason.sickDay:
+      return 'a sick day';
     case NotAppliedReason.sourceMissing:
       return 'no workout found on that day';
     case NotAppliedReason.sourceNotCleared:

@@ -27,6 +27,9 @@ enum DaySwapRefusal {
   started,
   rescheduled,
   skipped,
+
+  /// A sick day (first month 3b): it stays until "I'm better".
+  sick,
   allowanceSpent,
 
   /// OI-594: the week starts more than [DaySwapRules.maxWeeksAhead] weeks
@@ -40,6 +43,7 @@ enum DaySwapRefusal {
         DaySwapRefusal.past => 'PAST',
         DaySwapRefusal.rescheduled => 'RESCHEDULED',
         DaySwapRefusal.skipped => 'SKIPPED',
+        DaySwapRefusal.sick => 'SICK DAY',
         DaySwapRefusal.sameDay ||
         DaySwapRefusal.differentWeek ||
         DaySwapRefusal.noRow ||
@@ -59,6 +63,7 @@ enum DaySwapRefusal {
         DaySwapRefusal.started => 'started',
         DaySwapRefusal.rescheduled => 'rescheduled',
         DaySwapRefusal.skipped => 'skipped',
+        DaySwapRefusal.sick => 'sick',
         DaySwapRefusal.allowanceSpent => 'allowance_spent',
         DaySwapRefusal.tooFarAhead => 'too_far_ahead',
       };

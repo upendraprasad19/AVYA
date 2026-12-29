@@ -26,6 +26,7 @@ import 'day_swap/missed_day_rescue_flag.dart';
 import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'singleton_lifecycle_registry.dart';
+import 'sick_days/sick_days_rules.dart';
 import 'streak_progress_service.dart';
 import 'sync_service.dart';
 import 'template_service.dart' show LoggingTypeResolver;
@@ -408,7 +409,10 @@ class SwapService {
   /// before the user's first day.
   bool missedOn(String date, {String? inProgressDate}) {
     final row = _row(date);
-    if (row == null || row['status'] != 'planned' || DaySwapRules.isRest(row)) {
+    if (row == null ||
+        row['status'] != 'planned' ||
+        DaySwapRules.isRest(row) ||
+        isSickRow(row)) {
       return false;
     }
     if (inProgressDate == date ||

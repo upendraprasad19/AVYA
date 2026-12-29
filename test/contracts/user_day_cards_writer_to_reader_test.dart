@@ -389,6 +389,6 @@ void main() {
     expect(onboarding, matches(RegExp(r'DayCardRecorder\.instance\.planMadeHere\(\);\s*'
         r'void sendDays\(\) => unawaited\(DayCardRecorder\.instance\.refresh\(\)\);\s*'
         r'unawaited\(cloudCatchUp\.then\(\(_\) => sendDays\(\),\s*onError:')));
-    expect(app, contains('_refreshDayCards() => unawaited(DayCardRecorder.instance.refresh());'));
+    expect(app, matches(RegExp(r'void _refreshDayCards\(\) \{\s*unawaited\(DayCardRecorder\.instance\.refresh\(\)\);\s*unawaited\(_bringSickDays\(\)\);\s*\}')));
   });
 }

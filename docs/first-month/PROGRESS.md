@@ -20,6 +20,7 @@ server's messages.
 - 2a-2 the early message: PR 736, merged into develop (aa26c55c5).
 
 ## In review
+- 3b sick days (plan `docs/plans/2026-12-29-first-month-3b-sick-days.md`).
 - 2b a tap opens its screen, 2c quarter-hour times and the reminder promise: one pull request (`fm-quarter-hours`).
 - 3a the missed-workout question on Home (plan `docs/plans/2026-12-29-first-month-3a-missed-card.md`).
 - 2c quarter-hour times and the reminder promise (plan `docs/plans/2026-12-29-first-month-2c-quarter-hours.md`).
@@ -34,6 +35,8 @@ server's messages.
 
 ## Migrations and functions written but not live
 - `missed_workout_questions` and `record_missed_question` (3a), number 230 reserved.
+- `user_sick_days` and `record_sick_days` (3b), number 231 reserved; with it `workout-window-closing`,
+  `streak-guardian` and `morning-alert` are deployed again.
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.
