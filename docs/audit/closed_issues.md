@@ -9735,4 +9735,4 @@ Three causes: (1) nothing on the screen says which foods are theirs; (2) "Mix Ve
 **The question for the founder.** Pass `spendsQuotaPerCall: true` in `AiService.predict`: a cold-start gateway error then shows the prediction card's error state with no automatic retry (the card already allows one attempt per day automatically, so the recovery being lost is small) and the day's 3 units can no longer be spent by one tap. Or leave it: rare, and a cold start is then absorbed. Recommendation: flag it.
 
 **Done when.** The founder decides; if yes, the one-argument change plus a source pin and a mutation, and the `supabase/functions/CLAUDE.md` prediction paragraph names the rule.
-- **Closed**: 2026-12-28, branch `retire-predictions-app` (plan `docs/plans/retire-predictions-app.md`): the app no longer asks for a prediction, so no tap can spend the day's units. Older app versions still can, until the server's half (OI-210).
+- **Closed**: 2026-12-29, branch `retire-predictions-app` (plan `docs/plans/retire-predictions-app.md`): the app no longer asks for a prediction, so no tap can spend the day's units. Older app versions still can, until the server's half (OI-210).
