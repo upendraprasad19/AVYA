@@ -49,7 +49,8 @@ privacy sentence on the website (`docs/operations/GO_LIVE_CHECKLIST.md`, row 3.8
   Rollback source: ed2d7a8.
 
 ## Migrations and functions written but not live
-- None.
+- `morning-alert`, `weekly-recap-ready`, `streak-guardian` and `workout-window-closing` with the fixes of the final review, to
+  be deployed together after the release's merge.
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.
