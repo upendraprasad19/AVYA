@@ -6,6 +6,7 @@ library;
 import '../../utils/ist_date.dart';
 import '../day_swap/day_swap_rules.dart';
 import '../hive_service.dart';
+import '../swap_service.dart';
 import '../workout_write_service.dart';
 import 'sick_days_rules.dart';
 import 'sick_days_store.dart';
@@ -102,16 +103,21 @@ class SickDaysService {
   }
 
   Future<bool> _run() async {
-    var wrote = false;
+    var wrote = false, standing = false;
     await null; // `_running` is set before the end below can clear it
     try {
       do {
         _again = false;
         final today = istTodayStr();
         for (final date in _store.all().keys.toList()..sort()) {
-          if (date.compareTo(today) >= 0 && await _bring(date)) wrote = true;
+          if (date.compareTo(today) < 0) continue;
+          standing = true;
+          if (await _bring(date)) wrote = true;
         }
       } while (_again);
+      // Also when nothing changed: the last push may have been offline, and the
+      // server reminds by these rows.
+      if (standing) SwapService.pushPlan();
       return wrote;
     } finally {
       _running = null;

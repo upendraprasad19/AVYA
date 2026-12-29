@@ -294,7 +294,7 @@ class SwapService {
 
   // ── Day swap (spec §5) ──────────────────────────────────────────
 
-  /// Test seam: replaces the plan push that follows a successful swap.
+  /// Test seam: replaces [pushPlan], which follows a successful swap.
   @visibleForTesting
   static void Function()? debugOnPlanPushForTests;
 
@@ -773,7 +773,7 @@ class SwapService {
           reason: 'day_swap_record_threw'));
       after = DaySwapAllowance.instance.current(weekStart, isPro: isPro);
     }
-    _pushPlan();
+    pushPlan();
     var refunded = 0;
     if (rescuedDate != null) {
       // OI-348 P3: give back a freeze spent on the rescued day, then re-walk
@@ -813,7 +813,9 @@ class SwapService {
     return r;
   }
 
-  void _pushPlan() {
+  /// Sends the week rows the server reads (reminders); a week that did not
+  /// change is not sent.
+  static void pushPlan() {
     final hook = debugOnPlanPushForTests;
     if (hook != null) {
       hook();

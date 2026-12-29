@@ -161,6 +161,7 @@ void main() {
     await put(_day('2031-03-23', 'Last'));
     await put(_day('2031-03-24', 'Too far'));
     await put(_day('2031-03-17', '  '));
+    await put(_day('2031-03-19', 'Sick')..['reason'] = 'sick');
     await recorder.refresh();
     expect({for (final e in sent().single.entries) e.key: (e.value as Map)['w']}, {
       '2031-03-10': 'Push',

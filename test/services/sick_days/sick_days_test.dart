@@ -366,6 +366,22 @@ void main() {
       expect(content(wed), workout(wed, 'Legs'));
     });
 
+    test('the week rows the server reads go out at once, and again until the days are over', () async {
+      var pushes = 0;
+      SwapService.debugOnPlanPushForTests = () => pushes++;
+      await service.reconcile();
+      expect(pushes, 0, reason: 'nobody is sick');
+      await service.add(isPro: false);
+      expect(pushes, 1);
+      await service.reconcile();
+      expect(pushes, 2, reason: 'the first may have been offline');
+      await service.better();
+      expect(pushes, 3);
+      clock(sat);
+      await service.reconcile();
+      expect(pushes, 3);
+    });
+
     test('a rebuild or an edit after better stands', () async {
       await service.add(isPro: false);
       await service.better();

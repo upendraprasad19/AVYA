@@ -37,6 +37,9 @@ One row per user in the cloud, the newest change wins (`record_sick_days(days, a
 Dates older than 100 days are dropped. The workout of a past day stays as long: an extra week and a repeated
 phase copy past days, and read them through `asPlanned(row)`, else they would copy the rest.
 
+The week rows are pushed after each change and at every return to the app while a day stands (`SwapService.pushPlan`;
+an unchanged week is not sent): the server's reminders read them.
+
 ## Locks
 
 `DaySwapRules.isSick(row)`: `lockOf` and `rescueLockOf` answer `sick`; `isRescueHost` and `isMissed` say no;
