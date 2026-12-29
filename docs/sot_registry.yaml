@@ -606,7 +606,7 @@ concepts:
         line_range: 1-9999
         method: WorkoutScheduleService (whole class)
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2515-2521
+        line_range: 2518-2524
         method: firstPlanStart (where the first plan of a new user starts; OI-769, diagnose 8e2f51)
         notes: "generateAndSchedule(joinedOn) writes the days before the sign-up as `reason: pre_onboarding` rest rows (_joinedLaterRow), and turns the sessions a failed first try left before the start into the same"
       - file: lib/core/services/workout_write_service.dart
@@ -1481,7 +1481,7 @@ concepts:
       - { file: lib/core/services/sync_service.dart, line: 1726, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-9-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
     reader_manifest_complete: false
     readers:
-      - { file: supabase/functions/morning-alert/index.ts, line: 473, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert (read by morningPushFor, monday_reminder.ts, since weight photo timeline slice 4)", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
+      - { file: supabase/functions/morning-alert/index.ts, line: 476, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert (read by morningPushFor, monday_reminder.ts, since weight photo timeline slice 4)", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
       - { file: lib/core/services/sync_service.dart, line_range: 3438-3475, method_or_widget: "_syncFitnessSummary", semantic: latest-that-says-something, notes: "The phone's copy of the nightly summary, asked for as the night asks (rolling-context/summary_carry.ts readSummarySoFar): up to today, the first of five rows whose summary is a text that is not blank. test/sync/fitness_summary_pull_test.dart." }
     cloud:
       table: user_daily_snapshots
@@ -6191,7 +6191,7 @@ concepts:
     restore_methods: [_restoreScheduleWeeks, _restoreScheduledWorkouts, _restoreScheduleCompletions]
     provider_invalidation_set: [currentPlanProvider, calendarWeekProvider, todayWorkoutProvider, streakProvider]
     ist_sites:
-      - { file: lib/core/services/workout_schedule_read_service.dart, line: 413, fn: generateAndScheduleFromDate }
+      - { file: lib/core/services/workout_schedule_read_service.dart, line: 414, fn: generateAndScheduleFromDate }
     forbidden_legacy_patterns:
       - { pattern: "workoutBox\\.put.*schedule.*status.*planned", reason: "Never overwrite status=completed; check guard first" }
     class_constraints: |
@@ -8038,7 +8038,7 @@ concepts:
         method: phaseStartAfterGap
         notes: the ONE start-date rule; pure.
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2376-2415
+        line_range: 2377-2416
         method: nextPhaseStartDate
         notes: delegates to phaseStartAfterGap (gapStart false = the original rule, used by the graduation unlock).
       - file: lib/shared/services/pro_phase_advance.dart
@@ -13154,7 +13154,7 @@ concepts:
       getCurrentPlanMap, hasPlan, getCurrentCalendarWeek.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 138-2546
+        line_range: 139-2549
         method: WorkoutScheduleReadService
     reader_manifest_complete: false  # progressive caller migration; @Deprecated lint surfaces remaining
     readers:
@@ -13236,7 +13236,7 @@ concepts:
       surfaces render their pre-batch strings.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1294-1318
+        line_range: 1295-1319
         method: activeHoldWeeks / activeHoldOrdinalFor / weekIdentity — the seam (no gate since Unit 3D-b; the covered rule lives in _holdDatesByOrdinal / holdOrdinalForDate)
       - file: lib/core/services/workout_schedule_write_service.dart
         line_range: 119-475
@@ -13415,7 +13415,7 @@ concepts:
         method: holdWeek → stamps is_hold (bool) + hold_ordinal (int, gap-proof max+1)
     readers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1160-1405
+        line_range: 1161-1406
         method: isDeloadHold / _holdDatesByOrdinal / holdOrdinalForDate / holdWeeks / holdWeekSessionProgress
         semantic: latest
         fields_read: [schedule_<date>.is_hold, schedule_<date>.hold_ordinal, schedule_<date>.status, schedule_<date>.type]
@@ -14513,7 +14513,7 @@ concepts:
       that says LESS the more the user has logged, while still looking present.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1320-1376
+        line_range: 1321-1377
         method: holdSnapshotBlock
         notes: |
           Returns null off a hold day. Reads activeHoldOrdinalFor/activeHoldWeeks
@@ -14854,7 +14854,7 @@ concepts:
           it only READS this stamped field.
       - file: lib/core/services/workout_schedule_read_service.dart
         method: "generateAndScheduleFromDate — current_plan blob splice (OI-166 Unit 2)"
-        line: 492
+        line: 493
         notes: >
           Replaces the pre-existing unconditional current_plan write. Splices
           contentFlavorIndex-cycled content into week_plans starting at
@@ -16979,7 +16979,7 @@ concepts:
           "don't touch" via the RPC's own COALESCE), same value + same
           projection helper, only the transport changed.
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1733-1745
+        line_range: 1734-1746
         method: currentWeekColumnProjection
         notes: pure helper deciding frozen-passthrough (disabled) vs program week (enabled); behaviorally tested.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
@@ -17449,15 +17449,15 @@ concepts:
       That shared walk is the drift guard.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1976-1997
+        line_range: 1977-1998
         method: _scheduleRowsBefore
         semantic: shared-row-walk
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1952-1974
+        line_range: 1953-1975
         method: pastPhaseBlocks
         semantic: strict-set
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1999-2060
+        line_range: 2000-2061
         method: pastPhaseBlocksForDisplay
         semantic: display-recovery
         notes: |
@@ -17521,16 +17521,16 @@ concepts:
       4 chips and the strict-index label verbatim.
     writers:
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2143-2245
+        line_range: 2144-2246
         method: bucketPastRowsForDisplay (+ _sameMonSunWeek)
         semantic: display-buckets
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1999-2060
+        line_range: 2000-2061
         method: pastPhaseBlocksForDisplay
         semantic: display-buckets
         notes: both branches (strict non-empty, and the c9e4b7 recovery) bucket through bucketPastRowsForDisplay while the switch is on.
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2247-2259
+        line_range: 2248-2260
         method: pastPhaseDisplayRunsEnabled (kill switch, unreadable box = on)
         semantic: flag-check
     reader_manifest_complete: true
@@ -17541,7 +17541,7 @@ concepts:
         semantic: render
         notes: chip loop `for (var w = 1; w <= past.weekCount; w++)`; extendWeeks read once per build.
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 2261-2344
+        line_range: 2262-2345
         method: phaseForDate -> phaseForDateDisplay
         semantic: display-only
         notes: the current-window short-circuit runs BEFORE any block walk (test T11); the chip slice is implemented independently of _toPastPhases and pinned equal by the Hive agreement test.
@@ -19913,7 +19913,7 @@ concepts:
         semantic: flag-check
         fields_read: [type]
       - file: lib/core/services/workout_schedule_read_service.dart
-        line_range: 1493-1553
+        line_range: 1494-1554
         method: currentPhaseCompletionRate
         semantic: flag-check
         fields_read: [type]
@@ -21428,7 +21428,8 @@ concepts:
       suggest it: the mean of the good logging days (weekdays and weekends weighed
       5 to 2) minus the weight trend in kcal a day, over the longest of 56, 42 and
       28 days that meets its bars. Derived at read time; nothing stored or sent.
-      In LOGGED calories, never compared with the stored tdee here. Plan
+      In LOGGED calories, never compared with the stored tdee here (the coming
+      card names that tdee until there is a number, soFar). Plan
       docs/plans/athlete-state-as4a1-daily-burn.md.
     writers:
       - file: lib/features/profile/services/daily_burn.dart
@@ -21441,7 +21442,7 @@ concepts:
         notes: days, weigh-ins and today from nutritionHistoryProvider; the profile through one select; the newest weight from goalForecastProvider
       - file: lib/features/profile/providers/captains_log_provider.dart
         method: captainsLogProvider (dailyBurnEntry in captains_log.dart)
-        notes: the words are captains_log_text.dart and captains_log_copy.dart
+        notes: the words are captains_log_text.dart and captains_log_copy.dart; until there is a number the card names the stored tdee (plannedBurnOf, target_inputs.dart)
     regression_test: test/contracts/daily_burn_writer_to_reader_test.dart
   - concept: schedule_arrangement_stamp
     domain: workout

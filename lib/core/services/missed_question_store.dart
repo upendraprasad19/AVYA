@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../features/auth/providers/auth_provider.dart' show AuthNotifier;
 import '../utils/ist_date.dart';
+import '../utils/pg_text.dart';
 import 'day_swap/day_swap_rules.dart';
 import 'deleted_account_watch.dart';
 import 'error_telemetry.dart';
@@ -40,7 +41,17 @@ abstract final class MissedOutcome {
   static const done = 'done';
 }
 
+/// Code points, as the server counts them (a Hindi letter with its vowel sign
+/// is two).
 const int kMissedNoteLength = 200;
+
+/// [text] as the server takes it: a row it refuses would lose the answer too.
+String? missedNote(String? text) {
+  if (text == null) return null;
+  final clean = pgSafeText(text).trim();
+  final cut = String.fromCharCodes(clean.runes.take(kMissedNoteLength)).trim();
+  return cut.isEmpty ? null : cut;
+}
 
 @immutable
 class MissedQuestionRecord {
@@ -237,7 +248,7 @@ class MissedQuestionStore {
                   missedOn: day,
                   partOfDay: r.partOfDay,
                   answer: answer,
-                  note: note,
+                  note: missedNote(note),
                   outcome: outcome));
 
   void finish(String day, String outcome) => _change(

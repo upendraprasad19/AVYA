@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show TextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/missed_question_copy.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
@@ -223,6 +224,14 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
           key: const ValueKey('missed-question-note'),
           controller: _note,
           maxLength: kMissedNoteLength,
+          inputFormatters: [
+            TextInputFormatter.withFunction(_noteLimit),
+          ],
+          buildCounter: (_,
+                  {required currentLength, required isFocused, maxLength}) =>
+              Text('${_note.text.runes.length}/$kMissedNoteLength',
+                  style: AppTypography.bodySm
+                      .copyWith(color: AppColors.textDim)),
           minLines: 1,
           maxLines: 4,
           style: AppTypography.body,
@@ -241,6 +250,21 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
                       note: _note.text.trim())),
         ),
       ]);
+
+  /// As `LengthLimitingTextInputFormatter`, in the server's code points: a full
+  /// field takes no more, a long paste is cut.
+  static TextEditingValue _noteLimit(
+      TextEditingValue before, TextEditingValue after) {
+    final runes = after.text.runes;
+    if (runes.length <= kMissedNoteLength) return after;
+    if (before.text.runes.length == kMissedNoteLength &&
+        before.selection.isCollapsed) {
+      return before;
+    }
+    final cut = String.fromCharCodes(runes.take(kMissedNoteLength));
+    return TextEditingValue(
+        text: cut, selection: TextSelection.collapsed(offset: cut.length));
+  }
 
   bool get _mayHaveNoGym =>
       NoGymService.enabled &&

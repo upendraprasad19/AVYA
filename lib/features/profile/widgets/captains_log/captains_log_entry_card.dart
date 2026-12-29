@@ -8,7 +8,7 @@ import '../../services/captains_log_text.dart';
 
 /// One entry of the Captain's Log: title, what the logs say, one detail line
 /// and how much data stands behind it. One that cannot be shown yet (AS4a-2):
-/// what it will tell, a bar while it counts days, and how far it is. One
+/// what it will tell, the number known so far, a bar while it counts days, and how far it is. One
 /// semantics node wherever it is drawn.
 class CaptainsLogEntryCard extends StatelessWidget {
   const CaptainsLogEntryCard(
@@ -29,6 +29,7 @@ class CaptainsLogEntryCard extends StatelessWidget {
     final unsure = !logsBack && tells != null && (progress?.have ?? 0) == 0;
     final lines = unsure ? const <String>[] : text.lines;
     final detail = unsure ? null : text.detail;
+    final soFar = unsure ? null : text.soFar;
     final chip = text.chip;
     return MergeSemantics(
       child: WardCard(
@@ -52,6 +53,17 @@ class CaptainsLogEntryCard extends StatelessWidget {
                 ),
               ),
               if (!unsure) const SizedBox(height: 8),
+            ],
+            if (soFar != null) ...[
+              Text(
+                soFar,
+                style: AppTypography.bodyM.copyWith(
+                  color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
+                  height: 1.4,
+                ),
+              ),
+              const SizedBox(height: 8),
             ],
             if (progress != null && progress.have > 0) ...[
               WardBar(pct: progress.have / progress.need),

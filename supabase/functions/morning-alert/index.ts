@@ -51,6 +51,7 @@ import {
   isNotificationEnabled,
 } from "../_shared/notification_prefs.ts";
 import { sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
+import { fetchSickToday } from "../_shared/sick_today.ts";
 import { generateFreeAlert, generateProLightAlert } from "./message.ts";
 import { readCronRunBody } from "../_shared/cron_run_body.ts";
 import { loadScheduleDays, loadScheduleRequests } from "../_shared/schedule_rows.ts";
@@ -450,7 +451,9 @@ async function deliverAlerts(
       const group = snapshots.slice(i, i + CONCURRENCY) as MorningSnapRow[];
       // Whoever got the early workout message today has had the morning message (and the Monday sentence) in it.
       const told = await earlyTold.among(group.map((r) => r.user_id));
-      const chunk = group.filter((r) => !told.has(r.user_id));
+      // Written at 02:00: whoever has said since that they are sick was told "my reminders stop" (first month 3b).
+      const sick = await fetchSickToday(supabaseClient, group.map((r) => r.user_id), todayIST);
+      const chunk = group.filter((r) => !told.has(r.user_id) && !sick.has(r.user_id));
       if (chunk.length === 0) continue;
       // Preferences for THIS chunk, latest-desc. Fetched HERE — in deliver
       // mode — because this is the branch that actually pushes. An earlier

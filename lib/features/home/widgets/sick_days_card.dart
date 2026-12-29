@@ -42,7 +42,7 @@ class SickDaysCard extends ConsumerWidget {
       final service = SickDaysService.instance;
       final isPro = ref.watch(subscriptionInfoProvider.select((s) => s.isPro));
       final last = span.daysLeft == 0;
-      return DaysAwayCard(
+      final sick = DaysAwayCard(
         key: const ValueKey('sick-days'),
         eyebrow: SickDaysCopy.eyebrow,
         title: last
@@ -59,6 +59,9 @@ class SickDaysCard extends ConsumerWidget {
             : null,
         end: (SickDaysCopy.better, () => change(service.better)),
       );
+      // Not asked again tomorrow: the gym workouts would just come back.
+      final gym = _noGym(ref, change, onlyTheQuestion: true);
+      return gym == null ? sick : Column(children: [sick, gym]);
     }
 
     final gym = _noGym(ref, change);
@@ -93,11 +96,13 @@ class SickDaysCard extends ConsumerWidget {
   }
 
   Widget? _noGym(WidgetRef ref,
-      Future<void> Function(Future<void> Function()) change) {
+      Future<void> Function(Future<void> Function()) change,
+      {bool onlyTheQuestion = false}) {
     final period = ref.watch(noGymProvider);
     if (period == null) return null;
     final service = NoGymService.instance;
     final last = period.asks && period.until == istTodayStr();
+    if (onlyTheQuestion && !last) return null;
     return DaysAwayCard(
       key: const ValueKey('no-gym'),
       eyebrow: NoGymCopy.eyebrow,

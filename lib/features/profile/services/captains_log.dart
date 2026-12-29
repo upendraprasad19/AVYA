@@ -6,7 +6,8 @@
 // athlete-state-as2d4-bonus-entries.md (usual sleep, usual steps);
 // athlete-state-as5a2-lift-progress.md, D4 (lift progress);
 // athlete-state-as4a1-daily-burn.md, D4 (daily burn);
-// athlete-state-as4a2-whats-coming.md, D1 (how far an entry is).
+// athlete-state-as4a2-whats-coming.md, D1 (how far an entry is);
+// captains-log-early-numbers.md (what is known until then).
 
 import 'dart:math' show max, min;
 
@@ -204,6 +205,16 @@ class UsualStepsReading extends CaptainsLogReading {
   final int days;
 }
 
+/// The burn the calorie target stands on today: the formula's, or the user's own
+/// accepted correction ([learned]). Early only, never a reading of the logs.
+class PlannedBurnReading extends CaptainsLogReading {
+  const PlannedBurnReading({required this.kcal, required this.learned});
+
+  /// To the nearest hundred.
+  final int kcal;
+  final bool learned;
+}
+
 /// How far an entry is from its first reading: [have] of the [need] days its own
 /// rule asks for, always fewer. [slot]: the meal those days are of (usual foods).
 typedef CaptainsLogProgress = ({int have, int need, String? slot});
@@ -226,6 +237,7 @@ class CaptainsLogEntry {
     this.reading,
     this.idle = false,
     this.progress,
+    this.soFar,
   });
 
   const CaptainsLogEntry.failed(this.kind)
@@ -233,7 +245,8 @@ class CaptainsLogEntry {
         confidence = FactConfidence.notEnoughData,
         reading = null,
         idle = false,
-        progress = null;
+        progress = null,
+        soFar = null;
 
   final CaptainsLogKind kind;
   final CaptainsLogState state;
@@ -249,6 +262,11 @@ class CaptainsLogEntry {
   /// Only for [CaptainsLogState.needsMore], and null there for an entry that
   /// waits for time or compares one stretch with another.
   final CaptainsLogProgress? progress;
+
+  /// Only for [CaptainsLogState.needsMore]: what is known so far, for its card
+  /// alone. Not in [reading], which the coach and the Progress Review repeat as
+  /// a fact.
+  final CaptainsLogReading? soFar;
 }
 
 class CaptainsLog {
@@ -385,8 +403,10 @@ CaptainsLogEntry weightDirectionEntry(WeightTrend trend,
 }
 
 /// [burn] null: a user the app shows no such number. [floorKcal], the least the
-/// app ever plans for them: no number under it is handed out.
-CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn, {required double floorKcal}) {
+/// app ever plans for them: no number under it is handed out. [planned]: what the
+/// target stands on until the logs give a number.
+CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn,
+    {required double floorKcal, ({int kcal, bool learned})? planned}) {
   if (burn == null) return null;
   final kcal = burn.kcal, error = burn.errorKcal;
   int hundreds(double x) => (x / 100).round() * 100;
@@ -410,6 +430,12 @@ CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn, {required double floorKcal}) {
     progress: burn.state == DailyBurnState.needsMore
         ? _furtherBehind((burn.foodDays, kBurnMinFoodDays),
             (burn.weighInDays, kBurnMinWeighIns))
+        : null,
+    soFar: burn.state == DailyBurnState.needsMore &&
+            planned != null &&
+            planned.kcal >= floorKcal &&
+            planned.kcal <= kBurnMaxKcal
+        ? PlannedBurnReading(kcal: planned.kcal, learned: planned.learned)
         : null,
     reading: DailyBurnReading(
       state: burn.state,
@@ -526,6 +552,7 @@ CaptainsLogEntry? usualSleepEntry(UsualFact? fact) => _usualEntry(
           nights: f.count,
         );
       },
+      most: 24,
     );
 
 /// Null without any day to count.
@@ -539,10 +566,13 @@ CaptainsLogEntry? usualStepsEntry(UsualFact? fact) => _usualEntry(
             : (f.middle / 100).round() * 100,
         days: f.count,
       ),
+      most: 100000,
     );
 
+/// [most]: the largest middle that can be true.
 CaptainsLogEntry? _usualEntry(CaptainsLogKind kind, UsualFact? fact, int need,
-    CaptainsLogReading Function(UsualFact fact) read) {
+    CaptainsLogReading Function(UsualFact fact) read,
+    {required double most}) {
   if (fact == null) return null;
   final usable = fact.confidence.usable;
   return CaptainsLogEntry(
@@ -551,5 +581,9 @@ CaptainsLogEntry? _usualEntry(CaptainsLogKind kind, UsualFact? fact, int need,
     confidence: fact.confidence,
     reading: usable ? read(fact) : null,
     progress: usable ? null : _progress(fact.count, need),
+    // A damaged stored value is no middle to round, and no reason to fail.
+    soFar: usable || !(fact.middle > 0 && fact.middle <= most)
+        ? null
+        : read(fact),
   );
 }

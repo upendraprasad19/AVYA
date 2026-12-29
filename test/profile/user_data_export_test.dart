@@ -61,6 +61,23 @@ void main() {
     expect(jsonEncode(data), isNot(contains('own_logs_back')));
   });
 
+  test('what the user told Home goes along; a damaged one is left out', () async {
+    final box = HiveService.instance.workoutBox;
+    await box.put('missed_question', jsonEncode({'weeks': {'2031-03-03': {'missed_on': '2031-03-04', 'answer': 'other', 'note': 'my words'}}}));
+    await box.put('sick_days', jsonEncode({'days': {'2031-03-05': {'p': true}}}));
+    await box.put('weekly_aims', jsonEncode({'aims': {'2031-03-03': {'k': 'protein', 'g': 4}}}));
+    await box.put('first_week', 'not json');
+    final data = export();
+    expect(data['missed_question'], {
+      'weeks': {
+        '2031-03-03': {'missed_on': '2031-03-04', 'answer': 'other', 'note': 'my words'}
+      }
+    });
+    expect(data['sick_days'], {'days': {'2031-03-05': {'p': true}}});
+    expect(data['weekly_aims'], {'aims': {'2031-03-03': {'k': 'protein', 'g': 4}}});
+    expect(data.containsKey('first_week'), isFalse);
+  });
+
   test('a phone without anything: an empty export, not an error', () {
     expect(export(), {
       'exported_at': '2031-03-05T06:00:00.000Z',

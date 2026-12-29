@@ -131,6 +131,15 @@ void main() {
     await h.tearDown();
   });
 
+  test('a note is stored as the server takes it: clean, and 200 code points at most', () {
+    store.answer(mon, MissedAnswer.other, note: ' a\u0000b${String.fromCharCode(0xD83D)} ${'की' * 150}');
+    final note = store.week(mon)!.note!;
+    expect(note.startsWith('ab की'), isTrue);
+    expect(note.runes.length, 200);
+    expect(missedNote('  '), isNull);
+    expect(missedNote('exam'), 'exam');
+  });
+
   test('asked, answered, finished: each step reaches the server once', () async {
     store.asked(mon);
     expect(store.week(mon)!.missedOn, mon, reason: 'on the phone at once');

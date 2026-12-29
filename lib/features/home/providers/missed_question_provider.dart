@@ -5,6 +5,7 @@ import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/missed_question_store.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
 import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -102,9 +103,10 @@ final missedQuestionProvider = Provider<MissedQuestion?>((ref) {
           null;
   int? nextInDays;
   for (var i = from; i < from + 14 && nextInDays == null; i++) {
-    final status = calendarDayStatusOf(schedule.getScheduleForDate(ahead(i)),
-        isPast: false, isToday: i == 0);
-    if (status == CalendarDayStatus.planned) nextInDays = i;
+    final row = schedule.getScheduleForDate(ahead(i));
+    final status =
+        calendarDayStatusOf(row, isPast: false, isToday: i == 0);
+    if (status == CalendarDayStatus.planned && !isSickRow(row)) nextInDays = i;
   }
   final name = schedule
       .getScheduleForDate(asked.evening ? midnight : ahead(-1))?['workout_name'];

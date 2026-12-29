@@ -249,6 +249,18 @@ void main() {
     await end(t);
   });
 
+  testWidgets('sick today: nothing is still open', (t) async {
+    await t.runAsync(() async {
+      await put(workout(mon, 'Push', done: true));
+      await put({...workout(sun, 'Pull'), 'reason': 'sick'});
+      await lift(mon, 'Bench Press', [(20, 5)]);
+    });
+    await recap(t);
+    expect(said(), contains('1 of 2.'));
+    expect(said(), isNot(contains('still open today')));
+    await end(t);
+  });
+
   testWidgets('body weight only, and a workout still open today', (t) async {
     await t.runAsync(() async {
       await put(workout(mon, 'Push', done: true));
@@ -404,6 +416,22 @@ void main() {
     await home(t);
     expect(find.text('1/1'), findsOneWidget, reason: 'done on another day');
     expect(find.text('Done. Well kept.'), findsOneWidget);
+    await end(t);
+  });
+
+  testWidgets('a sick day that keeps its workout is not offered, nor named', (t) async {
+    await t.runAsync(() async {
+      await put({...workout(next, 'Push', week: 2), 'reason': 'sick'});
+      await eat(tue, 60);
+    });
+    await recap(t);
+    expect(find.text('One workout, Wednesday'), findsOneWidget);
+    await t.runAsync(() async =>
+        store.take(next, const WeeklyAim(kind: AimKind.workout, goal: 1, day: nextWed, workout: 'Pull')));
+    clock(next, '09:00');
+    await home(t);
+    expect(find.textContaining('Push is'), findsNothing);
+    expect(find.text('Pull is on Wednesday.'), findsOneWidget);
     await end(t);
   });
 

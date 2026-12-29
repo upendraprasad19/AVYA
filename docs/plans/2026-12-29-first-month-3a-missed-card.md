@@ -59,6 +59,10 @@ Row security: own rows, no delete. Weeks from five weeks back to this one. Offli
 start or return to the app. Readers later: the server's evening and morning messages (3e), the founder's
 numbers (piece 6). The note never goes to Telegram.
 
+The typed note is cleaned (`pgSafeText`) and cut to 200 code points on the phone, as the server's check counts them:
+a refused row would take the answer with it. The profile's data export holds these answers, the sick days, the weekly
+aims and the first-week marks.
+
 ## Tests
 
 - Pure: every rule of "When" and of the offer, with the week's edges.

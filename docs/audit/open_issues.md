@@ -7858,3 +7858,13 @@ The fix of OI-782 stops the loss; it does not bring back what was lost. Plan wit
 - **What happens**: `WeeklyAimStore.enabled` reads `disable_week_recap`, the switch that guards the free Sunday recap, its aim and Home's card (CLAUDE.md §4.6); the server's is `DISABLE_FREE_RECAP`.
 - **Fix**: when a free account on a phone got the message, opened the recap and saw its aim on Home, remove both switches and their tests.
 - **Tier**: S
+
+## OI-792 — The once-a-day check of proactive messages takes any chat with the coach for a message sent today
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-29, by reading `supabase/functions/_shared/proactive_dedup.ts` (`shouldSendProactive`) and migration 027
+- **Identified**: 2026-12-29 · filed via mint_oi.sh from branch `fm-release` · found by the code review of the free Sunday recap (first month 5)
+- **What happens**: the helper compares `coach_memory.last_proactive_type` with the day of `coach_memory.updated_at`. Any write to that row (a chat, an extraction) moves `updated_at` to today, so a message whose type is still the last one is taken for already sent today and skipped without a word. It needs that no other message went to the person in between: the PRO Sunday Brief after a week without any other message, a second evening of the same kind in a row.
+- **Fix**: keep the time of the send in a column or row of its own (the free recap does: the kind `recap` in `workout_reminder_sends`) and compare with that, for every caller of `shouldSendProactive`; a test with a chat between two sends.
+- **Tier**: M
