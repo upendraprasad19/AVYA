@@ -27,7 +27,8 @@ abstract final class FirstWeekMark {
   /// "Want to start today?" was answered.
   static const restAsked = 'rest_asked';
 
-  /// "When will you train?" was answered, "Later" included.
+  /// "When will you train?" was answered, "Later" included, or can no longer
+  /// come.
   static const timeAsked = 'time_asked';
 
   /// A usual workout time is saved.
@@ -75,15 +76,20 @@ class FirstWeekStore extends OwnerExchange {
   void debugReset() {
     super.debugReset();
     _askedIn = null;
+    _notifyTaken = false;
   }
 
-  /// May the splash screen ask to notify? Not before somebody has signed up, and
-  /// not before Home has asked a new account's workout time.
-  bool splashMayAskToNotify({required bool signedUp}) {
-    if (!enabled) return true;
+  bool _notifyTaken = false;
+
+  /// May the phone ask to notify now? True once in a run of the app: the splash
+  /// screen asks, or Home for whoever signed in after it. Not before somebody has
+  /// signed up, and not before Home has asked a new account's workout time.
+  bool takeNotifyAsk({required bool signedUp}) {
+    if (_notifyTaken) return false;
+    if (!enabled) return _notifyTaken = true;
     if (HiveUserSession.currentOwnerFullId == null || !signedUp) return false;
     final had = marks;
-    return !inFirstWeek(had, istTodayStr()) ||
+    return _notifyTaken = !inFirstWeek(had, istTodayStr()) ||
         had.containsKey(FirstWeekMark.timeAsked);
   }
 

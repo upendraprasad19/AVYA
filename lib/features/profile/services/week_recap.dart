@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/weekly_aim_store.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
+import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart'
@@ -150,7 +151,7 @@ BestLift? bestLiftOf(
       date: DateTime(2000),
       unit: best.value.unit,
     ).formattedValue,
-    note: reps > 0 ? '$name, ${reps == 1 ? '1 rep' : '$reps reps'}' : name,
+    note: reps > 0 ? '$name, ${countLabel(reps, 'rep')}' : name,
   );
 }
 

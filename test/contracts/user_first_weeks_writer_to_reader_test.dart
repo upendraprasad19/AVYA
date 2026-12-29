@@ -256,8 +256,13 @@ void main() {
     }
   });
 
-  test('the splash screen asks to notify: whom', () async {
-    bool asks({bool signedUp = true}) => store.splashMayAskToNotify(signedUp: signedUp);
+  test('the splash screen, or Home after a sign-in, asks to notify once: whom', () async {
+    var fresh = true;
+    bool asks({bool signedUp = true}) {
+      if (fresh) store.debugReset();
+      return store.takeNotifyAsk(signedUp: signedUp);
+    }
+
     expect(asks(), isTrue, reason: 'an account from before');
     expect(asks(signedUp: false), isFalse, reason: 'still in the questions');
     store.begin();
@@ -271,8 +276,16 @@ void main() {
     expect(asks(), isTrue);
     await HiveUserSession.closeAll();
     expect(asks(), isFalse, reason: 'nobody signed in');
+    fresh = false;
+    await HiveUserSession.openForUser(kTestUserId);
+    expect(asks(), isTrue, reason: 'signed in after the splash screen');
+    expect(asks(), isFalse, reason: 'once in a run');
+    fresh = true;
+    await HiveUserSession.closeAll();
     await HiveService.instance.configBox.put(FirstWeekStore.killSwitch, true);
     expect(asks(), isTrue, reason: 'as before');
+    fresh = false;
+    expect(asks(), isFalse, reason: 'switched off too: once');
     await HiveService.instance.configBox.delete(FirstWeekStore.killSwitch);
     await HiveUserSession.openForUser(kTestUserId);
   });
