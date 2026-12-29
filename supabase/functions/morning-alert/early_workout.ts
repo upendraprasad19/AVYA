@@ -230,7 +230,7 @@ async function tellEverybody(
       await releaseReminder(supabase, of);
     }
   };
-  for (let i = 0; i < users.length; i += AT_ONCE) {
+  for (let i = 0; i < users.length && !clock.up; i += AT_ONCE) {
     const done = await Promise.allSettled(users.slice(i, i + AT_ONCE).map(tell));
     const threw = done.filter((d) => d.status === "rejected").length;
     if (threw > 0) run.problems.push(`early_user_failed users=${threw}`);

@@ -400,11 +400,19 @@ const hang = () => new Promise<never>(() => {});
 
 Deno.test("2a-2: a hung read, claim or push holds the morning messages back only until the deadline, and claims nothing later", async () => {
   const many = Array.from({ length: 21 }, (_, i) => ({ user_id: `d${String(i).padStart(2, "0")}`, usual_minute: 450 }));
-  // u1's push hangs: told, perhaps. d20 is in the second group of 20 and is never claimed.
-  const push = world({ due: many, morning: ["d00", "d20", "u2"], result: (u) => u === "d00" ? hang() : "sent", deps: { earlyDeadlineMs: 30 } });
+  // The first push answers only after the deadline: the second group must then not begin.
+  const late = new Promise((r) => setTimeout(() => r("sent"), 80));
+  // d00's push hangs: told, perhaps. d20 is in the second group of 20 and is never claimed.
+  const push = world({ due: many, morning: ["d00", "d20", "u2"], result: (u) => u === "d00" ? late : "sent", deps: { earlyDeadlineMs: 30 } });
   await push.run();
   assertEquals(push.told(), ["d20", "u2"]);
   assert(!push.order.includes("claim:d20"));
+  // Nor is anything read for them while the morning messages go out.
+  const reads = () => push.fake.queries.filter((q) => q.table === "coach_memory").length;
+  const before = reads();
+  await late;
+  await new Promise((r) => setTimeout(r, 10));
+  assertEquals(reads(), before);
   assertEquals(push.ends, [{ status: "failed", summary: "early_deadline" }]);
   const read = world({ rpc: (n) => n === "workout_morning_due" ? hang() : null, deps: { earlyDeadlineMs: 30 } });
   await read.run();

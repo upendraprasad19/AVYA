@@ -73,7 +73,9 @@ those users out of the morning count. `error_summary` names `early_due_read_fail
 Whoever was surely not told (a refused push, a claim that answered an error) gets the morning message even when the
 release fails.
 
-Accepted as rare: a wake-up time or the morning switch changed within the same quarter can bring both.
+Accepted as rare: a claim that was written while its answer was an error, or a refused push, AND a release that
+fails too: this run still sends the morning message, but a person whose morning quarter comes later gets
+neither. A wake-up time or the morning switch changed within the same quarter can bring both.
 
 The deliver jobs need no longer timeout: `pg_net` only stops waiting for the answer after its default, the
 function runs on; nothing reads that answer (`cron_call_log` is written by the function).
