@@ -18,14 +18,14 @@ one rule for who a reminder reaches.
 - 2a-1 day cards: PR 735, merged into develop (c04f5da60).
 
 ## In review
-- 2a-2 the early message (plan `docs/plans/2026-12-29-first-month-2a2-early-message.md`).
+- 2a-2 the early message: PR 736 into develop (plan `docs/plans/2026-12-29-first-month-2a2-early-message.md`).
 
 ## Migrations and functions live
 - 228 `user_day_cards` and `record_day_cards`, applied 2026-12-29 11:25 IST.
+- 229 `workout_morning_message` (the kind `morning`, `workout_morning_due`), applied 2026-12-29 13:06 IST.
 
 ## Migrations and functions written but not live
-- `workout_morning_message` (the kind `morning`, `workout_morning_due`), then `workout-window-closing` and
-  `morning-alert`, deployed together after it.
+- `workout-window-closing` and `morning-alert` (2a-2), to be deployed together after the merge.
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.
