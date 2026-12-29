@@ -182,7 +182,7 @@ class _FirstWeekCardState extends ConsumerState<FirstWeekCard> {
         () => context.go('/train')
       ),
       (FirstWeekCopy.logMeal, list.meal, () => context.go('/nutrition')),
-      (FirstWeekCopy.askCoach, list.coach, () => context.go('/ai_coach')),
+      (FirstWeekCopy.askCoach, list.coach, () => context.go('/ai-coach')),
     ];
     final done = rows.where((r) => r.$2).length;
     // The workout is the main one; then whatever is open.

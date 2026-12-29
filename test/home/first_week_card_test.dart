@@ -114,7 +114,7 @@ void main() {
     final router = GoRouter(routes: [
       ShellRoute(builder: (_, _, child) => child, routes: [
         GoRoute(path: '/', builder: (_, _) => const Scaffold(body: SingleChildScrollView(child: FirstWeekCard()))),
-        for (final p in ['/train', '/nutrition', '/ai_coach'])
+        for (final p in ['/train', '/nutrition', '/ai-coach'])
           GoRoute(path: p, builder: (_, _) => Scaffold(body: Text('at $p'))),
       ]),
     ]);
@@ -305,11 +305,12 @@ void main() {
     for (final (label, path) in [
       ('Finish your first workout', '/train'),
       ('Log a meal', '/nutrition'),
-      ('Ask the coach', '/ai_coach'),
+      ('Ask the coach', '/ai-coach'),
     ]) {
       await pump(t);
       await tap(t, label);
       expect(find.text('at $path'), findsOneWidget);
+      expect(File('lib/core/router/app_router.dart').readAsStringSync(), contains("path: '$path',"));
       await end(t);
     }
     await t.runAsync(() async {
