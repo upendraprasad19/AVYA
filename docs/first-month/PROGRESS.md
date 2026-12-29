@@ -3,8 +3,9 @@
 Spec and taskboard live on the board page the founder shared. No user numbers or private data here.
 
 ## Current
-All seven pieces are complete and in develop. What is left: the release, which waits for the
-privacy sentence on the website (`docs/operations/GO_LIVE_CHECKLIST.md`, row 3.8) before anything goes to main.
+Finished: in `main` since 2026-12-30 (PR 745, 257cc93f7), the web app with it. The privacy sentences were live on the website
+before that. Open, all with the founder: the build (55 or later) and the Play Console answers
+(`docs/operations/GO_LIVE_CHECKLIST.md`, row 3.8), the checks on a phone, and which accounts go into `test_accounts`.
 
 ## Done
 - 1a share card fixes: PR 728, merged into develop (a7f3a2862).
@@ -23,9 +24,7 @@ privacy sentence on the website (`docs/operations/GO_LIVE_CHECKLIST.md`, row 3.8
 - 4 the first week: PR 741, merged into develop.
 - 5 the Sunday recap and the weekly aim: PR 742, merged into develop (9822cdc57).
 - 6 who comes back, in the founder's digest: PR 743, merged into develop (9ca0deaff).
-
-## In review
-- The release (`fm-release`): the privacy sentence in the app, and the checklist row for the website.
+- The release (the privacy sentence in the app, the final review of all pieces): PR 744 into develop, PR 745 into main.
 
 ## Migrations and functions live
 - 228 `user_day_cards` and `record_day_cards`, applied 2026-12-29 11:25 IST.
