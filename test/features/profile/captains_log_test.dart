@@ -9,6 +9,7 @@ import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
 import 'package:icanbefitter/features/nutrition/services/nutrition_history_views.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/services/captains_log_text.dart';
+import 'package:icanbefitter/features/profile/services/coach_block.dart';
 import 'package:icanbefitter/features/profile/services/daily_burn.dart';
 import 'package:icanbefitter/features/profile/services/health_habits.dart';
 import 'package:icanbefitter/features/train/services/training_pattern.dart';
@@ -434,7 +435,7 @@ void main() {
     });
 
     group('what the app plans with until then', () {
-      String? early(double kcal,
+      String? early(int kcal,
               {bool learned = false,
               double floor = 1200,
               DailyBurnState state = DailyBurnState.needsMore}) =>
@@ -447,31 +448,33 @@ void main() {
                           : null),
                   floorKcal: floor,
                   planned: (kcal: kcal, learned: learned))!)
-              .early;
+              .soFar;
 
       test('the words, to the nearest hundred', () {
         expect(
-            early(2684),
+            early(2700),
             'For now the app plans with about 2,700 kcal a day, from your '
             'height, weight, age and activity. Your own number comes from your '
-            'logs.');
+            'logs. This is not your calorie target.');
         expect(
-            early(2449, learned: true),
+            early(2400, learned: true),
             'For now the app plans with about 2,400 kcal a day, learned from '
-            'your earlier logs.');
-        expect(more(DailyBurnGap.foodDays).early, isNull, reason: 'none known');
+            'your earlier logs. This is not your calorie target.');
+        expect(more(DailyBurnGap.foodDays).soFar, isNull, reason: 'none known');
       });
 
-      test('never under the least the app plans', () {
-        expect(early(1149), isNull);
-        expect(early(1150), contains('1,200'));
-        expect(early(1449, floor: 1500), isNull);
+      test('never under the least the app plans, nor over what nobody burns', () {
+        expect(early(1100), isNull);
+        expect(early(1200), contains('1,200'));
+        expect(early(1400, floor: 1500), isNull);
         expect(early(1500, floor: 1500), contains('1,500'));
+        expect(early(6000), contains('6,000'));
+        expect(early(6100), isNull);
       });
 
       test('gone with the first number, and none beside logs that fail', () {
         for (final s in DailyBurnState.values) {
-          expect(early(2684, state: s),
+          expect(early(2700, state: s),
               s == DailyBurnState.needsMore ? isNotNull : isNull,
               reason: s.name);
         }
@@ -483,11 +486,11 @@ void main() {
           'burn_correction_pct': -10,
           'burn_correction_basis': 'desk_job|light|mifflin',
         };
-        expect(plannedBurnOf({'tdee': 2684}), (kcal: 2684.0, learned: false));
+        expect(plannedBurnOf({'tdee': 2684}), (kcal: 2700, learned: false));
         expect(plannedBurnOf({...corrected, 'lifestyle_activity': 'desk_job'}),
-            (kcal: 2415.0, learned: true));
+            (kcal: 2400, learned: true));
         expect(plannedBurnOf({...corrected, 'lifestyle_activity': 'active_job'}),
-            (kcal: 2415.0, learned: false),
+            (kcal: 2400, learned: false),
             reason: 'at rest: the formula again');
         for (final bad in [null, 0, -5, '2684', double.nan, double.infinity]) {
           expect(plannedBurnOf({'tdee': bad}), isNull, reason: '$bad');
@@ -772,26 +775,52 @@ void main() {
         usualSleepEntry((count: nights, middle: hours, confidence: none))!);
 
     test('the middle so far, rounded as the reading is', () {
-      expect(steps(3, 950).early, 'So far about 950 a day, from 3 days.');
-      expect(steps(1, 8249).early, 'So far about 8,200 a day, from 1 day.');
-      expect(sleep(3, 6.83).early, 'So far about 6h 50m a night, from 3 nights.');
-      expect(sleep(1, 7).early, 'So far about 7h a night, from 1 night.');
+      expect(steps(3, 950).soFar, 'So far about 950 a day, from 3 days.');
+      expect(steps(1, 8249).soFar, 'So far about 8,200 a day, from 1 day.');
+      expect(sleep(3, 6.83).soFar, 'So far about 6h 50m a night, from 3 nights.');
+      expect(sleep(1, 7).soFar, 'So far about 7h a night, from 1 night.');
     });
 
     test('also with a full count that is still shut', () {
-      expect(steps(12, 7000).early, 'So far about 7,000 a day, from 12 days.');
+      expect(steps(12, 7000).soFar, 'So far about 7,000 a day, from 12 days.');
     });
 
     test('never in the reading, which the coach and the review repeat', () {
       final e = usualStepsEntry((count: 3, middle: 950, confidence: none))!;
       expect(e.reading, isNull);
-      expect(e.early, isNotNull);
+      expect(e.soFar, isNotNull);
+    });
+
+    test('the coach is told finished entries only, never a number so far', () {
+      const planned = PlannedBurnReading(kcal: 2700, learned: false);
+      Map<String, List<String>> told(CaptainsLogState state) =>
+          coachBlockOf(CaptainsLog([
+            CaptainsLogEntry(
+                kind: CaptainsLogKind.trainingDays,
+                state: state,
+                reading: const TrainingDaysReading(weekdays: [1], hour: null),
+                soFar: planned),
+          ]));
+      expect(told(CaptainsLogState.needsMore), isEmpty);
+      expect(told(CaptainsLogState.known), {
+        'TRAINING DAYS': ['Mon'],
+      });
+    });
+
+    test('a damaged middle is left out and fails nothing', () {
+      for (final bad in [double.infinity, double.nan, 1e300, 200000.0]) {
+        final t = steps(3, bad);
+        expect(t.soFar, isNull, reason: '$bad');
+        expect(t.lines, ['3 of 10 days with steps.']);
+        expect(sleep(3, bad).soFar, isNull, reason: '$bad');
+      }
+      expect(steps(3, 199999).soFar, isNotNull);
     });
 
     test('a known entry has none', () {
       final e = usualStepsEntry((count: 12, middle: 950, confidence: medium))!;
-      expect(e.early, isNull);
-      expect(captainsLogTextOf(e).early, isNull);
+      expect(e.soFar, isNull);
+      expect(captainsLogTextOf(e).soFar, isNull);
     });
   });
 

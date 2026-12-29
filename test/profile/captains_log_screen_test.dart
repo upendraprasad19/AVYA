@@ -57,7 +57,7 @@ CaptainsLogEntry more(CaptainsLogKind kind) => CaptainsLogEntry(
       CaptainsLogKind.usualSleep => (have: 9, need: 14, slot: null),
       _ => null,
     },
-    early: switch (kind) {
+    soFar: switch (kind) {
       CaptainsLogKind.dailyBurn =>
         const PlannedBurnReading(kcal: 2700, learned: false),
       CaptainsLogKind.usualSleep =>

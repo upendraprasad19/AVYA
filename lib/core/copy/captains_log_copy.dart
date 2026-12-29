@@ -203,10 +203,11 @@ class CaptainsLogCopy {
   /// Under a coming burn: what the calorie target stands on until then.
   static String burnPlanned(int kcal) =>
       'For now the app plans with about ${grouped(kcal)} kcal a day, from your '
-      'height, weight, age and activity. Your own number comes from your logs.';
+      'height, weight, age and activity. Your own number comes from your logs. '
+      'This is not your calorie target.';
   static String burnPlannedLearned(int kcal) =>
       'For now the app plans with about ${grouped(kcal)} kcal a day, learned '
-      'from your earlier logs.';
+      'from your earlier logs. This is not your calorie target.';
   static const String burnFoodDay =
       'A food day has food at two or more different meals.';
   static const String burnFromGoal =

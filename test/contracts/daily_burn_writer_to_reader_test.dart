@@ -270,12 +270,12 @@ void main() {
 
     // What the target stands on until then, from the stored profile; it follows
     // a correction being accepted.
-    expect(burnOf(sub.read())!.early, isNull);
+    expect(burnOf(sub.read())!.soFar, isNull);
     final yesterday = {'goal_changed_at': '${daysAgo(1)}T06:30:00.000Z'};
     await profile({...yesterday, 'tdee': 2684});
     c.invalidate(userProfileProvider);
     await c.pump();
-    expect(burnOf(sub.read())!.early,
+    expect(burnOf(sub.read())!.soFar,
         startsWith('For now the app plans with about 2,700 kcal a day, from'));
     await profile({
       ...yesterday,
@@ -286,9 +286,9 @@ void main() {
     });
     c.invalidate(userProfileProvider);
     await c.pump();
-    expect(burnOf(sub.read())!.early,
+    expect(burnOf(sub.read())!.soFar,
         'For now the app plans with about 2,400 kcal a day, learned from your '
-        'earlier logs.');
+        'earlier logs. This is not your calorie target.');
 
     // Under 18: no such entry, not even its progress.
     await profile({'date_of_birth': '${DateTime.now().year - 17}-01-01'});

@@ -244,14 +244,15 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile, DateTime now) 
   return null;
 }
 
-/// The burn the stored targets of [profile] were made with, or null.
-({double kcal, bool learned})? plannedBurnOf(Map<dynamic, dynamic> profile) {
+/// The burn the stored targets of [profile] were made with, to the nearest
+/// hundred, or null.
+({int kcal, bool learned})? plannedBurnOf(Map<dynamic, dynamic> profile) {
   final tdee = profile['tdee'];
   if (tdee is! num || !tdee.isFinite || tdee <= 0) return null;
   final correction = storedBurnCorrection(
       profile['burn_correction_pct'], profile['burn_correction_basis']);
   return (
-    kcal: tdee.toDouble(),
+    kcal: (tdee / 100).round() * 100,
     learned: burnCorrectionInForce(correction,
             lifestyle: profile['lifestyle_activity']) !=
         null,

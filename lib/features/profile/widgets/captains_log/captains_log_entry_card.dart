@@ -29,7 +29,7 @@ class CaptainsLogEntryCard extends StatelessWidget {
     final unsure = !logsBack && tells != null && (progress?.have ?? 0) == 0;
     final lines = unsure ? const <String>[] : text.lines;
     final detail = unsure ? null : text.detail;
-    final early = unsure ? null : text.early;
+    final soFar = unsure ? null : text.soFar;
     final chip = text.chip;
     return MergeSemantics(
       child: WardCard(
@@ -54,11 +54,12 @@ class CaptainsLogEntryCard extends StatelessWidget {
               ),
               if (!unsure) const SizedBox(height: 8),
             ],
-            if (early != null) ...[
+            if (soFar != null) ...[
               Text(
-                early,
-                style: AppTypography.titleS.copyWith(
+                soFar,
+                style: AppTypography.bodyM.copyWith(
                   color: AppColors.textPrimary,
+                  fontWeight: FontWeight.w600,
                   height: 1.4,
                 ),
               ),

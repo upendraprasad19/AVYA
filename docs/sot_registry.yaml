@@ -21338,7 +21338,8 @@ concepts:
       suggest it: the mean of the good logging days (weekdays and weekends weighed
       5 to 2) minus the weight trend in kcal a day, over the longest of 56, 42 and
       28 days that meets its bars. Derived at read time; nothing stored or sent.
-      In LOGGED calories, never compared with the stored tdee here. Plan
+      In LOGGED calories, never compared with the stored tdee here (the coming
+      card names that tdee until there is a number, soFar). Plan
       docs/plans/athlete-state-as4a1-daily-burn.md.
     writers:
       - file: lib/features/profile/services/daily_burn.dart
