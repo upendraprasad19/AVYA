@@ -506,11 +506,15 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
   Future<void> _startSick(MissedQuestion q, {required bool isPro}) async {
     if (_busy) return;
     setState(() => _busy = true);
-    // The answer closes this card, and only once the sick days stand.
-    await changeSickDays(ProviderScope.containerOf(context, listen: false),
-        () => SickDaysService.instance.add(isPro: isPro));
-    _store.answer(q.day, MissedAnswer.sick, outcome: MissedOutcome.done);
-    if (mounted) setState(() => _busy = false);
+    try {
+      await changeSickDays(ProviderScope.containerOf(context, listen: false),
+          () => SickDaysService.instance.add(isPro: isPro));
+    } finally {
+      // Closes this card, and only now. Also when the plan could not follow:
+      // the days are stored, and asked again it would add three more.
+      _store.answer(q.day, MissedAnswer.sick, outcome: MissedOutcome.done);
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _startNoGym(MissedQuestion q, String from, int days) async {
@@ -525,13 +529,20 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
           dateA: q.day,
           dateB: target,
           origin: DaySwapOrigin.missedCard) is DaySwapDone;
-      if (!moved) _say(messenger, MissedQuestionCopy.notMoved);
+      if (!moved) {
+        _say(messenger, MissedQuestionCopy.notMoved);
+        if (mounted) setState(() => _busy = false);
+        return;
+      }
     }
-    await changeSickDays(
-        providers, () => NoGymService.instance.start(from, days));
-    _store.answer(q.day, MissedAnswer.noGym,
-        outcome: moved ? MissedOutcome.moved : MissedOutcome.done);
-    if (mounted) setState(() => _busy = false);
+    try {
+      await changeSickDays(
+          providers, () => NoGymService.instance.start(from, days));
+    } finally {
+      _store.answer(q.day, MissedAnswer.noGym,
+          outcome: moved ? MissedOutcome.moved : MissedOutcome.done);
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   Future<void> _workAround(MissedQuestion q, String part) async {

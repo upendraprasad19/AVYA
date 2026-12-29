@@ -3,6 +3,7 @@
 
 import '../../../shared/repositories/plan_engine/equipment_capability.dart';
 import '../../../shared/repositories/plan_engine/models.dart';
+import '../../utils/day_key.dart';
 import '../../utils/equipment_vocab.dart';
 import '../day_swap/day_swap_rules.dart';
 
@@ -24,7 +25,7 @@ class NoGym {
     if (raw is! Map) return null;
     final (from, until) = (raw['from'], raw['until']);
     if (from is! String || until is! String) return null;
-    if (DateTime.tryParse(from) == null || DateTime.tryParse(until) == null) {
+    if (parseDayKey(from) == null || parseDayKey(until) == null) {
       return null;
     }
     return NoGym(from: from, until: until, asks: raw['ask'] == true);

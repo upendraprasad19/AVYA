@@ -16,7 +16,9 @@ import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/missed_question_store.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_service.dart';
+import 'package:icanbefitter/core/services/no_gym/no_gym_rules.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_store.dart';
+import 'package:icanbefitter/features/profile/services/plan_change.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
@@ -254,6 +256,13 @@ void main() {
     expect(days('shoulder'), [mon], reason: 'built from Tuesday on');
     clock('2031-06-20', '09:00');
     expect(sorePartToAsk(), 'shoulder');
+    await t.runAsync(() async => SickDaysStore.instance.changeSore({'shoulder': tue, 'hip': 'last week', 'neck': '20310610'}));
+    expect(SickDaysStore.instance.sore, {'shoulder': tue}, reason: 'what is no day is left out');
+    expect(NoGym.parse({'from': '20310610', 'until': '2031-06-12'}), isNull);
+    // A change that breaks is a no, and does not stop the next one.
+    final broken = await t.runAsync(() => changePlanProfile(providers, (_) => throw StateError('x'), from: nowWall()));
+    expect(broken, isFalse);
+    expect(await t.runAsync(() => workAroundSorePart(providers, 'knee', from: istMidnight(nowWall()))), isTrue);
     await t.runAsync(() => HiveService.instance.configBox.put(SickDaysStore.killSwitch, true));
     expect(sorePartToAsk(), isNull);
     await t.runAsync(() => HiveService.instance.configBox.delete(SickDaysStore.killSwitch));
