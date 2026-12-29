@@ -38,6 +38,7 @@ import 'package:icanbefitter/core/utils/equipment_vocab.dart';
 import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/core/utils/name_format.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
+import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/shared/widgets/diet_strategy_chips.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import 'package:icanbefitter/shared/widgets/diet_strategy_notes.dart';
@@ -230,6 +231,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   void initState() {
     super.initState();
+    PushTap.typing++;
     _isMetric = UserRepository.instance.getUnitsMetric();
     final profile = ref.read(userProfileProvider);
     // goal-change-targets B3: the profile as the form OPENED, so Save's "Targets updated" dialog
@@ -478,6 +480,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   @override
   void dispose() {
+    PushTap.typing--;
     _nameHealSub?.close();
     _bodyFatSub?.close();
     _nameController.dispose();

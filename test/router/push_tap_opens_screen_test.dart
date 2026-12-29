@@ -13,7 +13,7 @@ import 'package:icanbefitter/core/router/push_tap.dart';
 GoRouter _router(String start) {
   GoRoute at(String path, [List<RouteBase> below = const []]) => GoRoute(
         path: path,
-        builder: (_, state) => _Screen(state.uri.path),
+        builder: (_, state) => _Screen(state.matchedLocation),
         routes: below,
       );
   StatefulShellBranch tab(String path, [List<RouteBase> below = const []]) =>
@@ -43,8 +43,18 @@ class _Screen extends StatefulWidget {
 }
 
 class _ScreenState extends State<_Screen> {
+  /// As EditProfileScreen does (edit_profile_save_closed_screen_test.dart).
+  bool get _isForm => widget.path == '/profile/edit';
+
+  @override
+  void initState() {
+    super.initState();
+    if (_isForm) PushTap.typing++;
+  }
+
   @override
   void dispose() {
+    if (_isForm) PushTap.typing--;
     _Screen.gone.add(widget.path);
     super.dispose();
   }
@@ -77,7 +87,7 @@ void main() {
 
   testWidgets('each name the server can send opens its screen', (tester) async {
     await open(tester, '/home');
-    for (final MapEntry(key: name, value: path) in kPushScreens.entries) {
+    for (final MapEntry(key: name, value: (tab: _, :path)) in kPushScreens.entries) {
       router.go('/nutrition');
       await tester.pumpAndSettle();
       await tap(tester, name);
@@ -145,26 +155,35 @@ void main() {
     expect(_Screen.gone, isEmpty);
   });
 
-  testWidgets('Edit Profile is not closed by a message for Profile, in front or behind another tab', (tester) async {
-    await open(tester, '/profile/edit');
-    for (final screen in ['/profile', '/profile/reports']) {
-      await tap(tester, screen);
-      expect(here(), '/profile/edit');
+  testWidgets('Edit Profile is never closed: however it was opened, a tap is then a touch on the tab', (tester) async {
+    // By its path (Profile), or pushed over Home (the nudge card) or over a Profile screen (the progress review).
+    for (final (from, pushed) in [('/profile/edit', false), ('/home', true), ('/profile/settings', true)]) {
+      await open(tester, from);
+      if (pushed) {
+        unawaited(router.push('/profile/edit'));
+        await tester.pumpAndSettle();
+      }
+      expect(PushTap.typing, 1, reason: from);
+      _Screen.gone.clear();
+      for (final screen in ['/profile', '/profile/reports', '/ai_coach', '/home', '/train', '/profile']) {
+        await tap(tester, screen);
+        expect(PushTap.typing, 1, reason: '$from: $screen');
+      }
+      expect(_Screen.gone, isEmpty, reason: from);
+      await tap(tester, '/ai_coach');
+      expect(find.text('/ai-coach'), findsOneWidget, reason: from);
+      await tap(tester, pushed && from == '/home' ? '/home' : '/profile');
+      expect(find.text('/profile/edit'), findsOneWidget, reason: 'and it leads back to the form ($from)');
+      await tester.pumpWidget(const SizedBox());
+      expect(PushTap.typing, 0);
     }
+  });
+
+  testWidgets('with no form open a tab opens at its screen, not as it was left', (tester) async {
+    await open(tester, '/profile/settings');
     await tap(tester, '/home');
-    expect(here(), '/home');
-    // Behind another tab it is still open: the tap leads back to it.
-    for (final screen in ['/profile', '/profile/reports']) {
-      router.go('/nutrition');
-      await tester.pumpAndSettle();
-      await tap(tester, screen);
-      expect(here(), '/profile/edit', reason: screen);
-    }
-    expect(_Screen.gone, isEmpty);
-    router.go('/profile/settings');
-    await tester.pumpAndSettle();
-    await tap(tester, '/profile/reports');
-    expect(here(), '/profile/reports');
+    await tap(tester, '/profile');
+    expect(here(), '/profile');
   });
 
   testWidgets('a dialog that is open stays, with the screen behind it', (tester) async {
@@ -193,10 +212,11 @@ void main() {
     }
 
     walk(AppRouter.router.configuration.routes, '');
-    expect(kPushScreens.values.toSet().difference(paths), isEmpty);
+    expect({for (final to in kPushScreens.values) to.path}.difference(paths), isEmpty);
     final shell = AppRouter.router.configuration.routes.whereType<StatefulShellRoute>().single;
-    expect((shell.branches[PushTapOpener.trainBranch].routes.single as GoRoute).path, '/train');
-    expect((shell.branches[PushTapOpener.profileBranch].routes.single as GoRoute).path, '/profile');
+    for (final to in kPushScreens.values) {
+      expect(to.path, startsWith((shell.branches[to.tab].routes.single as GoRoute).path));
+    }
   });
 
   test('the app wraps its tabs, and the click listener passes the screen on before it files the message', () {
