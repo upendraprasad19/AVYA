@@ -27,7 +27,7 @@ GoRouter _router(String start) {
         tab('/train', [at('active-workout')]),
         tab('/nutrition'),
         tab('/ai-coach'),
-        tab('/profile', [at('edit'), at('reports'), at('settings')]),
+        tab('/profile', [at('edit'), at('recap'), at('reports'), at('settings')]),
       ],
     ),
   ]);

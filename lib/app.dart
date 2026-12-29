@@ -12,6 +12,7 @@ import 'core/services/day_rollover_service.dart';
 import 'core/services/deleted_account_watch.dart';
 import 'core/services/error_telemetry.dart';
 import 'core/services/first_week_store.dart';
+import 'core/services/weekly_aim_store.dart';
 import 'core/services/imported_weigh_in.dart';
 import 'core/services/nutrition_write_service.dart';
 import 'core/services/open_day_recorder.dart';
@@ -169,6 +170,7 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
     unawaited(DayCardRecorder.instance.refresh());
     unawaited(_bringSickDays());
     unawaited(FirstWeekStore.instance.sync());
+    unawaited(WeeklyAimStore.instance.sync());
   }
 
   /// The rows a restore brought follow the sick days again, those of another

@@ -48,7 +48,7 @@ Deno.test("weekly-recap-ready builds the push text with recapMessage and the hol
   );
   assert(!code.includes("debrief ready. Stand to.`"), "no hand-built debrief text may remain in index.ts");
   assert(
-    code.includes("processUser(user, notifPrefs, progressMap, holdMap, supabase)"),
+    code.includes("processUser(user, notifPrefs, progressMap, holdMap, supabase, dryRun)"),
     "processUser must receive the hold map",
   );
 });
@@ -58,7 +58,14 @@ Deno.test("weekly-recap-ready reports a failed hold read in its response and sum
   assert(code.includes("hold_read_failed: holdReadFailed,"), "the response JSON must carry hold_read_failed");
   assert(code.includes("hold_read_failed=${holdReadFailed}"), "the summary line must carry hold_read_failed");
   assert(
-    code.includes('...(holdReadFailed ? { errorSummary: "hold_read_failed" } : {}),'),
+    code.includes('...(holdReadFailed ? ["hold_read_failed"] : []),') && code.includes("{ errorSummary: summary }"),
     "cron_call_log must carry the failed hold read (B-pass F3)",
   );
+});
+
+Deno.test("a dry run tells before it sends or marks; free users come after PRO (first month 5)", () => {
+  const dry = code.indexOf('if (dryRun) return "sent";');
+  assert(dry > 0 && dry < code.indexOf("await sendPushNotification({"), "before the PRO push");
+  assert(code.indexOf("await sendFreeRecaps(") > code.indexOf("processUser(user, notifPrefs"), "after the PRO loop");
+  assert(code.indexOf("await readCronRunBody(req)") < code.indexOf("fetchProUserIds(supabase)"), "the body is read first");
 });

@@ -14,7 +14,7 @@ const ONESIGNAL_REST_API_KEY = Deno.env.get("ONESIGNAL_REST_API_KEY")!;
  * The screens a tap can open. The app's half is `kPushScreens` (lib/core/router/push_tap.dart): a new name goes into
  * both, and an app that does not know it opens nothing.
  */
-export type PushScreen = "/home" | "/train" | "/ai_coach" | "/profile" | "/profile/reports";
+export type PushScreen = "/home" | "/train" | "/ai_coach" | "/profile" | "/profile/reports" | "/profile/recap";
 
 export interface PushNotificationParams {
   /** Supabase user UUID (mapped to OneSignal external_id). */

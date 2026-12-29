@@ -246,3 +246,11 @@ Deno.test("3e evening: without a name the title says workout", async () => {
   await x.run();
   assertEquals(x.questions[0].title, "No workout yet today");
 });
+
+Deno.test("first month 5: whoever gets the Sunday recap gets neither the question nor the streak message", async () => {
+  const x = world({ due: ["u1", "u3"], streak: ["u1", "u2", "u3"], deps: { freeRecapTonight: () => Promise.resolve(new Set(["u1"])) } });
+  await x.run();
+  assertEquals(x.questions.map((q) => q.userId), ["u3"]);
+  assertEquals(x.streaks, ["u2"]);
+  assertEquals(x.order.filter((o) => o.includes("u1")), []);
+});

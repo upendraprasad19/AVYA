@@ -21,9 +21,10 @@ server's messages.
 - 7 four small fixes: PR 739, merged into develop.
 - 3a to 3e the missed workout (question, sick days, no gym, something hurts, the server's messages): PR 740, merged into
   develop (56512f70f).
+- 4 the first week: PR 741, merged into develop.
 
 ## In review
-- 4 the first week (plan `docs/plans/2026-12-29-first-month-4-first-week.md`), on top of `fm-missed-workout`.
+- 5 the Sunday recap and the weekly aim (plan `docs/plans/2026-12-29-first-month-5-sunday-recap.md`).
 
 ## Migrations and functions live
 - 228 `user_day_cards` and `record_day_cards`, applied 2026-12-29 11:25 IST.
@@ -34,12 +35,14 @@ server's messages.
 - 230 `missed_workout_questions` (3a, 3e) and 231 `user_sick_days` (3b to 3d), applied 2026-12-29 16:31 IST.
 - 232 `user_first_weeks` (4), applied 2026-12-29 16:55 IST.
 - 233 `missed_question_other_day` (3e, from the code review), applied 2026-12-29 17:19 IST.
+- 234 `user_weekly_aims` (5), applied 2026-12-29 18:01 IST.
+- 236 `workout_reminder_recap_kind` (5, from the code review), applied 2026-12-29 19:49 IST.
 - `workout-window-closing` v36, `streak-guardian` v46, `morning-alert` v56, `re-engagement` v29 and `protein-gap-alert` v30
   (3b to 3e), deployed together 2026-12-29 18:47 IST from 56512f70f. Dry runs of the first three
   answered 200. Rollback sources: 2dfdf59 (closing, morning), 62af7eb (guardian), 63d0234 (the other two).
 
 ## Migrations and functions written but not live
-- None.
+- `weekly-recap-ready`, `streak-guardian` and `workout-window-closing` (5), to be deployed together after its merge.
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.

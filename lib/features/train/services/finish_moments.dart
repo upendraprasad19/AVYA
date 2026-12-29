@@ -70,6 +70,13 @@ FourWeeks? fourWeeksOf({
 /// The rank row: the next rank, the streak towards it and one line.
 typedef FinishRankRow = ({String title, int have, int need, String line});
 
+/// One more streak day gives the rank.
+bool isOneDayAway(FinishRankRow rank) =>
+    rank.need - rank.have == 1 && rank.line == _oneMoreDay;
+final String _oneMoreDay = _daysLine(1);
+String _daysLine(int days) =>
+    '${countLabel(days, 'more streak day')} and you are promoted.';
+
 /// Null unless the streak (with service weeks) is all that stands between the
 /// user and the next rank: the row never promises what another gate holds back.
 FinishRankRow? finishRankRow(NextRankView view) {
@@ -85,7 +92,7 @@ FinishRankRow? finishRankRow(NextRankView view) {
   final line = daysLeft <= 0
       ? 'Keep your streak: $weeks of service.'
       : weeksLeft <= 0
-          ? '$days and you are promoted.'
+          ? _daysLine(daysLeft)
           : '$days and $weeks of service.';
   return (
     title: view.entry.displayName,

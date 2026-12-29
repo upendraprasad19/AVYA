@@ -39,7 +39,7 @@ Widget _buildCompleteScreen(
                   _finishNumbers(data),
                   if (rank != null) ...[
                     const SizedBox(height: 16),
-                    _finishRank(rank),
+                    RankStreakRow(rank),
                   ],
                   const SizedBox(height: 24),
                   if (showWeek) ...[
@@ -330,33 +330,6 @@ Widget _finishWeekCell(int week, bool done) => Expanded(
     );
 
 /// The next rank, how far the streak is, and what is still needed.
-Widget _finishRank(FinishRankRow rank) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(rank.title.toUpperCase(),
-                  style: AppTypography.mono
-                      .copyWith(color: AppColors.accent, letterSpacing: 2)),
-            ),
-            Text('${rank.have} of ${rank.need}',
-                style:
-                    AppTypography.mono.copyWith(color: AppColors.textDim)),
-          ],
-        ),
-        const SizedBox(height: 6),
-        LinearProgressIndicator(
-          value: rank.have / rank.need,
-          minHeight: 4,
-          color: AppColors.accent,
-          backgroundColor: AppColors.line2,
-        ),
-        const SizedBox(height: 6),
-        _finishNote(rank.line),
-      ],
-    );
-
 /// SETS, TIME and how much was done, from what this FINISH saved.
 Widget _finishNumbers(ActiveWorkoutData data) {
   final summary = data.finishSummary;

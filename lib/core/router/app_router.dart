@@ -44,6 +44,7 @@ import 'package:icanbefitter/features/profile/screens/progress_photos_screen.dar
 import 'package:icanbefitter/features/profile/screens/saved_coach_photos_screen.dart';
 import 'package:icanbefitter/features/profile/screens/user_photos_screen.dart';
 import 'package:icanbefitter/features/profile/screens/reports_screen.dart';
+import 'package:icanbefitter/features/profile/screens/week_recap_screen.dart';
 import 'package:icanbefitter/features/profile/screens/settings_screen.dart';
 import 'package:icanbefitter/features/profile/screens/notifications_screen.dart';
 import 'package:icanbefitter/features/profile/screens/notification_settings_screen.dart';
@@ -537,6 +538,11 @@ class AppRouter {
                     path: 'reports',
                     name: 'reports',
                     builder: (context, state) => const ReportsScreen(),
+                  ),
+                  GoRoute(
+                    path: 'recap',
+                    name: 'recap',
+                    builder: (context, state) => const WeekRecapScreen(),
                   ),
                   // Hub behind the single Profile "Photos" row; pushes to
                   // progress-photos / saved-coach-photos below.
