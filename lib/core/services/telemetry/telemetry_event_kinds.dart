@@ -164,6 +164,7 @@ const Set<String> kErrorEvents = {
   'finish_four_weeks_failed',
   'finish_pr_scan_failed',
   'finish_time_save_failed',
+  'week_offer_write_failed',
   'food_ai_call_failed',
   'food_log_unknown_name',
   'graduation_phase2_preview_failed',

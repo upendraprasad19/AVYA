@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/features/train/providers/week_offer_provider.dart';
+import 'package:icanbefitter/features/train/widgets/week_offer_card.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -604,6 +606,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
           child: _buildAiInsight(ref),
+        ),
+        const WeekOfferCard(
+          surface: WeekSurface.home,
+          margin: EdgeInsets.fromLTRB(
+              AppSpacing.screenPadding, 12, AppSpacing.screenPadding, 0),
         ),
         const SizedBox(height: 10),
         // Bug #14 — Future Prediction card moved to ProfileScreen.

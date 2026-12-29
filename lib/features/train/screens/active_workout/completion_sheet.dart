@@ -15,6 +15,10 @@ Widget _buildCompleteScreen(
   final firstName = _finishFirstName(ref.watch(userProfileProvider));
   final rank = ref.watch(finishRankProvider);
   final next = ref.watch(nextCardProvider);
+  // Both watched: the booked state must outlive the offer.
+  final booked = ref.watch(weekBookedShownProvider(WeekSurface.finish));
+  final showWeek = ref.watch(weekOfferProvider) != null || booked;
+  final hasCard = showWeek || next != null;
   final reviewLink = _finishLink('REVIEW WORKOUT',
       () => ref.read(activeWorkoutProvider.notifier).reopenWorkout());
 
@@ -38,7 +42,12 @@ Widget _buildCompleteScreen(
                     _finishRank(rank),
                   ],
                   const SizedBox(height: 24),
-                  if (next != null) ...[
+                  if (showWeek) ...[
+                    WeekOfferCard(
+                        surface: WeekSurface.finish,
+                        onDone: () => _leaveFinishForHome(context, ref)),
+                    const SizedBox(height: AppSpacing.inlineGap),
+                  ] else if (next != null) ...[
                     NextWorkoutCard(
                       next: next,
                       onThere: (goodbye) =>
@@ -57,7 +66,7 @@ Widget _buildCompleteScreen(
                   ),
                   // With a next-workout card its button is the one gold
                   // button, and these two are links.
-                  if (next == null) ...[
+                  if (!hasCard) ...[
                     const SizedBox(height: AppSpacing.inlineGap),
                     WardButton(
                       label: 'BACK TO HOME',

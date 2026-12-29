@@ -17,6 +17,8 @@ paths:
   - "providers/finish_rank_provider.dart"
   - "providers/next_card_provider.dart"
   - "services/next_card.dart"
+  - "providers/week_offer_provider.dart"
+  - "widgets/week_offer_card.dart"
   - "widgets/next_workout_card.dart"
   - "services/finish_moments.dart"
   - "services/finish_summary.dart"

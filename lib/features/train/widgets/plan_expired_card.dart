@@ -129,6 +129,7 @@ class _PlanExpiredCardState extends ConsumerState<PlanExpiredCard> {
     final currentPhase =
         (UserRepository.instance.getProgress()?['current_phase'] as int?) ?? 1;
     final nextPhase = currentPhase + 1;
+    final sells = showsUpgradeAffordance();
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
       padding: const EdgeInsets.all(18),
@@ -147,20 +148,26 @@ class _PlanExpiredCardState extends ConsumerState<PlanExpiredCard> {
           ),
           const SizedBox(height: 6),
           Text(
-            'Phase $nextPhase: new drills, supersets, progressive overload — your orders are ready.',
+            sells
+                ? 'Phase $nextPhase: new drills, supersets, progressive overload — your orders are ready.'
+                : 'Hold the line for one more free week.',
             style: AppTypography.body.copyWith(fontSize: 13, color: AppColors.textDim, height: 1.4),
           ),
           const SizedBox(height: 18),
 
-          // Primary — Upgrade to PRO
-          _primaryCta(nextPhase),
+          // While PRO cannot be bought the free week leads (first month 1e).
+          if (!sells) ...[
+            _holdTheLineCta(filled: true),
+            const SizedBox(height: 12),
+          ],
+          _primaryCta(nextPhase, filled: sells),
           const SizedBox(height: 12),
 
           // Holding is a REAL second door (an indefinite, correctly-periodized
           // free path), an accented pill beside the upgrade CTA: the locked
           // mockup's two-door wall. Unit 3D-b deleted the old three-link
           // "Run Week 4 again" layout with the `enable_hold_weeks` flag.
-          _holdTheLineCta(),
+          if (sells) _holdTheLineCta(filled: false),
           const SizedBox(height: 14),
           const Divider(height: 1, color: AppColors.border),
           const SizedBox(height: 12),
@@ -172,32 +179,34 @@ class _PlanExpiredCardState extends ConsumerState<PlanExpiredCard> {
 
   /// Outlined gold pill — the free door, weighted to read as a genuine choice
   /// next to the gold-filled upgrade CTA rather than a consolation link.
-  Widget _holdTheLineCta() {
+  Widget _holdTheLineCta({required bool filled}) {
     return GestureDetector(
       onTap: _redoing ? null : _handleHoldWeek,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 13),
         decoration: BoxDecoration(
-          color: AppColors.accent.withValues(alpha: 0.10),
+          color: filled
+              ? AppColors.accent
+              : AppColors.accent.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(AppRadius.pill),
           border: Border.all(color: AppColors.accent, width: 1.5),
         ),
         child: Center(
           child: _redoing
-              ? const SizedBox(
+              ? SizedBox(
                   width: 16,
                   height: 16,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColors.accent,
+                    color: filled ? Colors.black : AppColors.accent,
                   ),
                 )
               : Text(
                   'Hold the line — another week',
                   style: AppTypography.body.copyWith(
                     fontWeight: FontWeight.w800,
-                    color: AppColors.accent,
+                    color: filled ? Colors.black : AppColors.accent,
                   ),
                 ),
         ),
@@ -244,16 +253,19 @@ class _PlanExpiredCardState extends ConsumerState<PlanExpiredCard> {
     );
   }
 
-  Widget _primaryCta(int nextPhase) {
+  Widget _primaryCta(int nextPhase, {required bool filled}) {
     return GestureDetector(
       onTap: _handleUpgrade,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(vertical: 14),
         decoration: BoxDecoration(
-          color: AppColors.accent,
+          color: filled
+              ? AppColors.accent
+              : AppColors.accent.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(AppRadius.pill),
-          boxShadow: [
+          border: Border.all(color: AppColors.accent, width: 1.5),
+          boxShadow: !filled ? null : [
             BoxShadow(
               color: AppColors.accent.withValues(alpha: 0.3),
               blurRadius: 12,
@@ -265,7 +277,9 @@ class _PlanExpiredCardState extends ConsumerState<PlanExpiredCard> {
           child: Text(
             PurchaseCopy.deployToPhase(nextPhase,
                 purchaseUi: showsUpgradeAffordance()),
-            style: AppTypography.body.copyWith(fontWeight: FontWeight.w900, color: Colors.black),
+            style: AppTypography.body.copyWith(
+                fontWeight: FontWeight.w900,
+                color: filled ? Colors.black : AppColors.accent),
           ),
         ),
       ),
