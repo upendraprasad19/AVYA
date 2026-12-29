@@ -29,6 +29,7 @@ abstract final class MissedAnswer {
   static const other = 'other';
   static const noGym = 'no_gym';
   static const sick = 'sick';
+  static const hurt = 'hurt';
   static const closed = 'closed';
 }
 

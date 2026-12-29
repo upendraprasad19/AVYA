@@ -144,6 +144,37 @@ void main() {
     await end(t);
   });
 
+  Future<void> evening(WidgetTester t, String length) async {
+    await t.runAsync(() async {
+      final box = HiveService.instance.userBox;
+      await box.put('profile', {...box.get('profile') as Map, 'preferred_workout_time': '07:00'});
+    });
+    clock(mon, '20:30');
+    await pump(t);
+    await tap(t, 'Another reason');
+    await tap(t, 'No gym');
+    await tap(t, length);
+    await tap(t, 'Yes, switch');
+    for (var i = 0; i < 40 && answered().$2 == null; i++) {
+      await frames(t);
+    }
+  }
+
+  testWidgets('asked in the evening: a day without a gym is tomorrow', (t) async {
+    await evening(t, '1 day');
+    final period = NoGymService.instance.current()!;
+    expect((period.from, period.until, period.asks), (tue, tue, false));
+    expect(answered(), ('no_gym', 'moved'));
+    expect(row(tue).containsKey(kGymDayKey), isTrue);
+    await end(t);
+  });
+
+  testWidgets('asked in the evening, from now on: today is not built again', (t) async {
+    await evening(t, 'From now on');
+    expect(gymDays(), [mon]);
+    await end(t);
+  });
+
   testWidgets('no: nothing changes', (t) async {
     clock(tue, '09:00');
     await pump(t);

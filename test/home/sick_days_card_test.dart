@@ -172,7 +172,9 @@ void main() {
     await pump(t);
     await tap(t, 'Another reason');
     expect(find.text('What was it?'), findsOneWidget);
-    expect(find.text('Sick or hurt'), findsNothing);
+    await tap(t, 'Sick or hurt');
+    expect(find.text("I'M SICK"), findsNothing);
+    expect(find.text('Where?'), findsOneWidget, reason: 'what hurts can still be said');
     await end(t);
   });
 

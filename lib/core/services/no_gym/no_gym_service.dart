@@ -145,10 +145,10 @@ class NoGymService {
     final index = row['workout_day_index'];
     final byName = days.indexWhere(
         (d) => d['workout_name'] == row['workout_name']);
-    final day = byName >= 0
-        ? byName
-        : index is int
-            ? index
+    final day = index is int
+        ? index
+        : byName >= 0
+            ? byName
             : DaySwapRules.utcDate(row['date'] as String).weekday - 1;
     return days[day % days.length];
   }

@@ -1,5 +1,6 @@
 // Home while the user is on sick days (first month 3b, plan
-// docs/plans/2026-12-29-first-month-3b-sick-days.md) or without a gym (3c).
+// docs/plans/2026-12-29-first-month-3b-sick-days.md), without a gym (3c), or
+// asked whether something still hurts (3d).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,9 +9,11 @@ import 'package:icanbefitter/core/copy/sick_days_copy.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/no_gym/no_gym_service.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_service.dart';
+import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
     show subscriptionInfoProvider;
+import 'package:icanbefitter/features/profile/services/sore_part.dart';
 import 'package:icanbefitter/features/train/providers/workout_surface_invalidation.dart';
 
 import '../providers/sick_days_provider.dart';
@@ -58,8 +61,41 @@ class SickDaysCard extends ConsumerWidget {
       );
     }
 
+    final gym = _noGym(ref, change);
+    final sore = _sore(context, ref);
+    if (gym == null && sore == null) return const SizedBox.shrink();
+    return Column(children: [?gym, ?sore]);
+  }
+
+  /// Once a week, about what the user said on Home hurts (first month 3d).
+  Widget? _sore(BuildContext context, WidgetRef ref) {
+    final part = ref.watch(sorePartProvider);
+    if (part == null) return null;
+    return DaysAwayCard(
+      key: const ValueKey('sore-part'),
+      eyebrow: SoreCopy.eyebrow,
+      title: SoreCopy.question(InjuryVocab.chipLabel(part).toLowerCase()),
+      lines: const [SoreCopy.fineLine],
+      more: (SoreCopy.stillSore, () async => stillSore(part)),
+      end: (
+        SoreCopy.fine,
+        () async {
+          final messenger = ScaffoldMessenger.of(context);
+          final done = await sorePartIsFine(
+              ProviderScope.containerOf(context, listen: false), part);
+          if (!done) {
+            messenger
+                .showSnackBar(const SnackBar(content: Text(SoreCopy.failed)));
+          }
+        }
+      ),
+    );
+  }
+
+  Widget? _noGym(WidgetRef ref,
+      Future<void> Function(Future<void> Function()) change) {
     final period = ref.watch(noGymProvider);
-    if (period == null) return const SizedBox.shrink();
+    if (period == null) return null;
     final service = NoGymService.instance;
     final last = period.asks && period.until == istTodayStr();
     return DaysAwayCard(

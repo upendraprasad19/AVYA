@@ -57,7 +57,6 @@ bool goesBodyweight(Map<String, dynamic> row) {
   final exercises = row['exercises'];
   return row['type'] == 'workout' &&
       row['status'] == 'planned' &&
-      row['reason'] != 'sick' &&
       row['template_id'] == null &&
       row['generated_via'] != 'ai_coach_hotel' &&
       row[kGymDayKey] == null &&

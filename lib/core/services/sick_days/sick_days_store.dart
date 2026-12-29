@@ -129,30 +129,59 @@ class SickDaysStore {
 
   /// The days without a gym (first month 3c). Beside the dates in the same
   /// value, so the newest change wins for both.
-  NoGym? get noGym => _noGymOf(_read()['days']);
-  static NoGym? _noGymOf(Object? days) =>
-      NoGym.parse(days is Map ? days[_noGymKey] : null);
+  NoGym? get noGym => NoGym.parse(_others(_read()['days'])[_noGymKey]);
   static const String _noGymKey = 'gym';
 
+  /// The injuries said on Home (first month 3d), each with the day it was last
+  /// spoken of. Those of Edit Profile are not here.
+  Map<String, String> get sore {
+    final raw = _others(_read()['days'])[_soreKey];
+    return {
+      if (raw is Map)
+        for (final e in raw.entries)
+          if (e.key is String && e.value is String)
+            e.key as String: e.value as String,
+    };
+  }
+
+  static const String _soreKey = 'sore';
+
+  /// What [days] holds beside the dates.
+  static Map<String, dynamic> _others(Object? days) => {
+    if (days is Map)
+      for (final e in days.entries)
+        if (e.key is String && DateTime.tryParse(e.key as String) == null)
+          e.key as String: e.value,
+  };
+
   /// Writes [days] as this phone's newest change and sends it.
-  void change(Map<String, SickDay> days) => _change(days, noGym);
+  void change(Map<String, SickDay> days) =>
+      _change(days, _others(_read()['days']));
 
   /// As [change], for the days without a gym; null ends them.
-  void changeNoGym(NoGym? period) => _change(all(), period);
+  void changeNoGym(NoGym? period) => _with(_noGymKey, period?.toMap());
 
-  void _change(Map<String, SickDay> days, NoGym? period) {
+  void changeSore(Map<String, String> parts) =>
+      _with(_soreKey, parts.isEmpty ? null : parts);
+
+  void _with(String key, Object? value) => _change(all(), {
+    ..._others(_read()['days'])..remove(key),
+    key: ?value,
+  });
+
+  void _change(Map<String, SickDay> days, Map<String, dynamic> others) {
     if (HiveUserSession.currentOwnerFullId == null) return;
     final before = _read()['at'];
     final now = nowWall().millisecondsSinceEpoch;
     // Later than what is stored, whatever the clock did.
     final at = before is int && before >= now ? before + 1 : now;
-    _put(days, period, at: at, sent: false);
+    _put(days, others, at: at, sent: false);
     unawaited(sync());
   }
 
   void _put(
     Map<String, SickDay> days,
-    NoGym? period, {
+    Map<String, dynamic> others, {
     required int at,
     required bool sent,
   }) {
@@ -164,7 +193,7 @@ class SickDaysStore {
           // The workout of a past day stays too: an extra week and a repeated
           // phase copy the days as they were planned.
           date: days[date]!.toMap(),
-      _noGymKey: ?period?.toMap(),
+      ...others,
     };
     // Readable at once: Hive fills the box before it writes the file.
     unawaited(
@@ -279,7 +308,7 @@ class SickDaysStore {
     if (now['at'] != mine['at']) return false; // changed during the send
     if (reply['kept'] == true) {
       // The server took this phone's days, at a time its own clock allows.
-      _put(_parseDays(now['days']), _noGymOf(now['days']), at: at, sent: true);
+      _put(_parseDays(now['days']), _others(now['days']), at: at, sent: true);
       return false;
     }
     if (now['at'] == at) return false; // both hold the same
@@ -294,7 +323,7 @@ class SickDaysStore {
             e.value.original ?? own[e.key]?.original,
           ),
       },
-      _noGymOf(reply['days']),
+      _others(reply['days']),
       at: at,
       sent: true,
     );

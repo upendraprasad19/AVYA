@@ -20,6 +20,8 @@ server's messages.
 - 2a-2 the early message: PR 736, merged into develop (aa26c55c5).
 
 ## In review
+- 3d something hurts (plan `docs/plans/2026-12-29-first-month-3d-something-hurts.md`). 3a to 3d share one pull
+  request, `fm-missed-workout`.
 - 3c no gym (plan `docs/plans/2026-12-29-first-month-3c-no-gym.md`).
 - 3b sick days (plan `docs/plans/2026-12-29-first-month-3b-sick-days.md`).
 - 2b a tap opens its screen, 2c quarter-hour times and the reminder promise: one pull request (`fm-quarter-hours`).

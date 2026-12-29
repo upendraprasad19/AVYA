@@ -110,7 +110,10 @@ void main() {
       }
     }
     expect((service.current()!.until, service.current()!.asks), (day(2), true));
+    var pushes = 0;
+    SwapService.debugOnPlanPushForTests = () => pushes++;
     expect(await sick.reconcile(), isFalse, reason: 'nothing left to do');
+    expect(pushes, 1, reason: 'the first may have been offline');
 
     await service.gymAgain();
     expect(plan(), before);
@@ -228,6 +231,56 @@ void main() {
         date: DaySwapRules.utcDate(later), entry: before, source: WriteSource.restore);
     expect(r.success, isTrue);
     expect(row(later)['exercises'], before['exercises'], reason: 'the restore replays as it is');
+  });
+
+  test('asked in the evening it starts tomorrow; what needs nothing and what was edited stay', () async {
+    final days = workoutsIn(0, 7);
+    clock(days[0], 21);
+    final before = content(days[0]);
+    await service.start(DaySwapRules.addDays(days[0], 1), 6);
+    expect(content(days[0]), before);
+    // An exercise with equipment put into the bodyweight workout by hand.
+    final mine = row(days[1]);
+    await put({
+      ...mine,
+      'exercises': [
+        ...mine['exercises'] as List,
+        {'exercise_name': 'Bar Curl', 'equipment_needed': ['barbell']},
+      ],
+    });
+    expect(await sick.reconcile(), isFalse);
+    await service.gymAgain();
+    await put({
+      ...row(days[1]),
+      'exercises': [
+        {'exercise_name': 'Push Up', 'equipment_needed': ['bodyweight']},
+      ],
+    });
+    expect([for (final r in service.preview(days[1], 1)) r['date']], isEmpty);
+    await service.start(days[0], 7);
+    clock(DaySwapRules.addDays(days[0], 1));
+    expect(service.onWrite(days[0], before), isNull, reason: 'a day gone by is not made another');
+  });
+
+  test('what needs a bar at home is taken out; the day of the split is found by its name too', () {
+    expect(
+        bareContent({
+          'workout_name': 'Pull',
+          'exercises': [
+            {'exercise_name': 'Pull Up', 'equipment_needed': ['pull-up bar']},
+            {'exercise_name': 'Superman', 'equipment_needed': ['bodyweight']},
+          ],
+        }),
+        {
+          'workout_name': 'Pull',
+          'exercises': [
+            {'exercise_name': 'Superman', 'equipment_needed': ['bodyweight']},
+          ],
+        });
+    final last = workoutsIn(0, 7).last;
+    final whole = service.preview(last, 1).single['exercises'];
+    HiveService.instance.workoutBox.put('schedule_$last', row(last)..remove('workout_day_index'));
+    expect(service.preview(last, 1).single['exercises'], whole);
   });
 
   test('switched off: nothing new is changed, and the gym workouts come back', () async {

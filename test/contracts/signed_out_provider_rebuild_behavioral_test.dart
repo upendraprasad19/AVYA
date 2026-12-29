@@ -1196,6 +1196,21 @@ List<_Case> _cases() => <_Case>[
     isSeeded: (v) => v != null,
   ),
   _Case(
+    // First month 3d.
+    'sorePartProvider',
+    sorePartProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(sorePartProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(sorePartProvider),
+    seed: () async {
+      await _profile({'injuries': ['knee']});
+      await HiveService.instance.workoutBox
+          .put('sick_days', '{"at":1,"days":{"sore":{"knee":"2026-01-01"}}}');
+    },
+    isSeeded: (v) => v == 'knee',
+  ),
+  _Case(
     'macroTargetsProvider',
     macroTargetsProvider,
     isEmpty: (v) =>

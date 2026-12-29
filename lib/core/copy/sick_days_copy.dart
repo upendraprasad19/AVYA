@@ -47,3 +47,35 @@ abstract final class SickDaysCopy {
         'follows the normal rules. $planEnd';
   }
 }
+
+/// The words of a place that hurts (first month 3d).
+abstract final class SoreCopy {
+  static const hurts = 'Something hurts';
+  static const where = 'Where?';
+  static const elsewhere = 'Somewhere else';
+
+  /// Asked first; the others stand behind [elsewhere].
+  static const first = ['knee', 'lower_back', 'shoulder'];
+  static const others = [
+    'hip', 'wrist', 'ankle', 'elbow', 'neck', 'hamstring', //
+  ];
+
+  static const workAround = 'Work around it from now?';
+  static const how =
+      'Your next workouts are built again without exercises that load it.';
+  static const doctor =
+      "If it's sharp, swollen or not getting better, see a doctor before you "
+      'train.';
+  static const yes = 'Yes, do it';
+  static const notNow = 'Not now';
+  static const failed = 'Could not change your plan. Please try again.';
+
+  static const eyebrow = 'CHECK-IN';
+  static const stillSore = 'Still sore';
+  static const fine = "It's fine now";
+  static const fineLine =
+      'If it is fine now, those exercises come back from tomorrow.';
+
+  /// [part] as in the middle of a sentence.
+  static String question(String part) => 'Is your $part still sore?';
+}

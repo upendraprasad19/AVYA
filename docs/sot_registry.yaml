@@ -14100,6 +14100,9 @@ concepts:
         line_range: 1550-1615
         method: _buildInjuriesChips + profile reader
         notes: chips emit canonical tokens (via InjuryVocab.chipTokens/toggleChip Ship 3); reader normalizes legacy stored values
+      - file: lib/features/profile/services/sore_part.dart
+        line_range: 1-9999
+        method: "workAroundSorePart / sorePartIsFine (first month 3d, through changePlanProfile)"
       - file: lib/features/onboarding/screens/details_screen.dart
         line_range: 53-654
         method: _InjuriesSection chip + _toggleInjury + initState seed + _onContinue extras
@@ -28059,6 +28062,35 @@ concepts:
     class_constraints: |
       1. `gym_day` is content: it moves with the workout in a day swap, and `bring` puts each date right.
       2. A template, a done day, a sick day and a rest day are never changed.
+
+  - concept: sore_parts
+    domain: profile
+    description: |
+      First month 3d (plan docs/plans/2026-12-29-first-month-3d-something-hurts.md): the injuries said on Home, each with
+      the day it was last spoken of, kept beside the sick days (key `sore` of user_sick_days.days). Home asks about each
+      again after seven days while the profile holds it too.
+    writers:
+      - file: lib/features/profile/services/sore_part.dart
+        line_range: 1-9999
+        method: "workAroundSorePart / stillSore / sorePartIsFine (SickDaysStore.changeSore; injuries through changePlanProfile)"
+    reader_manifest_complete: true
+    readers:
+      - file: lib/features/profile/services/sore_part.dart
+        line_range: 1-9999
+        method: "sorePartToAsk (Home: sorePartProvider)"
+        semantic: latest
+        fields_read: [sore, injuries]
+    hive:
+      box: workoutBox
+      key_pattern: sick_days
+    cloud:
+      table: user_sick_days
+      columns: [days]
+      unique_constraint: "(user_id)"
+    behavioral_test_path: test/home/sore_part_card_test.dart
+    class_constraints: |
+      1. An injury of Edit Profile is never asked about.
+      2. The part leaves `sore` only after the profile change was saved.
 
   - concept: user_day_cards
     domain: workout

@@ -20,12 +20,14 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/equipment_vocab.dart';
+import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show restoreCompletedTickProvider;
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
     show subscriptionInfoProvider, userProfileProvider;
 import 'package:icanbefitter/features/profile/services/plan_change.dart';
+import 'package:icanbefitter/features/profile/services/sore_part.dart';
 import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
 import 'package:icanbefitter/features/profile/services/workout_time_save.dart';
 import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
@@ -56,6 +58,11 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
   bool _otherOpen = false;
   bool _sickOpen = false;
   bool _gymOpen = false;
+
+  /// "Something hurts": where, and whether the longer list is open.
+  bool _hurtOpen = false;
+  bool _hurtElsewhere = false;
+  String? _hurtPart;
 
   /// Days without a gym; `days` null is "from now on".
   ({int? days})? _gymFor;
@@ -105,7 +112,8 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
     if (q == null) return const SizedBox.shrink();
     if (_day != q.day) {
       _day = q.day;
-      _otherOpen = _sickOpen = _gymOpen = false;
+      _otherOpen = _sickOpen = _gymOpen = _hurtOpen = _hurtElsewhere = false;
+      _hurtPart = null;
       _timeSettled = _choosingTime = false;
       _gymFor = null;
       _note.clear();
@@ -172,7 +180,9 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
       ]);
     }
     if (answer == null) {
-      return _gymOpen
+      return _hurtOpen
+          ? _hurt(q)
+          : _gymOpen
           ? _gym(q)
           : _sickOpen
           ? _sick(q)
@@ -206,9 +216,8 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
         if (_mayHaveNoGym)
           _choice(MissedQuestionCopy.noGym,
               () => setState(() => _gymOpen = true)),
-        if (SickDaysStore.enabled)
-          _choice(MissedQuestionCopy.sickOrHurt,
-              () => setState(() => _sickOpen = true)),
+        _choice(MissedQuestionCopy.sickOrHurt,
+            () => setState(() => _sickOpen = true)),
         const SizedBox(height: 10),
         TextField(
           key: const ValueKey('missed-question-note'),
@@ -288,11 +297,36 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
   }
 
   (String, List<Widget>) _sick(MissedQuestion q) {
+    if (!SickDaysStore.enabled) return _hurt(q);
     final isPro = ref.watch(subscriptionInfoProvider.select((s) => s.isPro));
     return (SickDaysCopy.noTraining, [
       _line(SickDaysCopy.doctor),
       _line(SickDaysCopy.offer(SickDaysService.instance.next(isPro: isPro))),
       _button(SickDaysCopy.imSick, () => _startSick(q, isPro: isPro)),
+      _button(SoreCopy.hurts, () => setState(() => _hurtOpen = true),
+          variant: WardButtonVariant.ghost),
+    ]);
+  }
+
+  (String, List<Widget>) _hurt(MissedQuestion q) {
+    final part = _hurtPart;
+    if (part != null) {
+      return (SoreCopy.workAround, [
+        _line(SoreCopy.how),
+        _line(SoreCopy.doctor),
+        _button(SoreCopy.yes, () => _workAround(q, part)),
+        _button(SoreCopy.notNow,
+            () => _store.answer(q.day, MissedAnswer.hurt,
+                outcome: MissedOutcome.notNow),
+            variant: WardButtonVariant.ghost),
+      ]);
+    }
+    return (SoreCopy.where, [
+      for (final p in _hurtElsewhere ? SoreCopy.others : SoreCopy.first)
+        _choice(InjuryVocab.chipLabel(p), () => setState(() => _hurtPart = p)),
+      if (!_hurtElsewhere)
+        _choice(
+            SoreCopy.elsewhere, () => setState(() => _hurtElsewhere = true)),
     ]);
   }
 
@@ -495,6 +529,32 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
         outcome: moved ? MissedOutcome.moved : MissedOutcome.done);
     await changeSickDays(
         providers, () => NoGymService.instance.start(from, days));
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _workAround(MissedQuestion q, String part) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final swaps = ref.read(daySwapControllerProvider);
+    // From the missed day on: its workout is built around the place too, and
+    // moves as it is then.
+    final done = await workAroundSorePart(
+        ProviderScope.containerOf(context, listen: false), part,
+        from: istMidnight(DaySwapRules.utcDate(q.day)));
+    if (!done) {
+      _say(messenger, SoreCopy.failed);
+      if (mounted) setState(() => _busy = false);
+      return;
+    }
+    final target = q.target;
+    final moved = target != null &&
+        await swaps.swap(
+            dateA: q.day,
+            dateB: target,
+            origin: DaySwapOrigin.missedCard) is DaySwapDone;
+    _store.answer(q.day, MissedAnswer.hurt,
+        outcome: moved ? MissedOutcome.moved : MissedOutcome.done);
     if (mounted) setState(() => _busy = false);
   }
 
