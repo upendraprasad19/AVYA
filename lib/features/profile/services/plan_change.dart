@@ -35,9 +35,16 @@ Future<bool> changePlanProfile(
   final run = _last.then((_) async {
     // Somebody else's boxes by now.
     if (HiveUserSession.currentOwnerFullId != owner) return false;
-    return _change(providers, change, from: from, locks: locks, owner: owner);
+    try {
+      return await _change(providers, change,
+          from: from, locks: locks, owner: owner);
+    } catch (e, st) {
+      unawaited(
+          ErrorTelemetry.recordNonFatal(e, st, reason: 'plan_change_card'));
+      return false;
+    }
   });
-  _last = run.then((_) {}, onError: (_) {});
+  _last = run;
   return run;
 }
 

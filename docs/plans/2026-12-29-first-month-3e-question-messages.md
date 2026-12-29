@@ -40,8 +40,11 @@ begun but not finished, a rest, moved or sick day; not with workout reminders of
 ## Accepted
 
 - A phone that was offline with a finished workout can be asked about it; the card does not stand then.
-- A phone that already asked about Monday without network, and a message about Tuesday: the server's day wins, as for
-  two phones in 3a.
+- A phone that already asked about Monday without network, and a message about Tuesday: an answer given on the phone
+  takes the week (migration 233); without one the server's day keeps it.
+- A part of the day alone ("when do you train?") does not travel while the server holds another day; the answer brings it.
+- A claim whose answer never came is given back, so a second run the same evening can ask once more: rather that than a
+  week taken without a word.
 
 ## Tests
 

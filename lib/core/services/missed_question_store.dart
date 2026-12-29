@@ -100,7 +100,9 @@ class MissedQuestionRecord {
       // The server only asked about its day: this one's answer takes the week.
       // Asked here and not answered, there is nothing to send yet.
       if (reply.answer == null && reply.outcome == null) {
-        return _as(sent: answer == null && outcome == null);
+        return _as(
+            sent: answer == null && outcome == null,
+            partOfDay: reply.partOfDay);
       }
       return reply._as(sent: true);
     }
@@ -118,9 +120,10 @@ class MissedQuestionRecord {
             out.partOfDay == reply.partOfDay);
   }
 
-  MissedQuestionRecord _as({required bool sent}) => MissedQuestionRecord(
+  MissedQuestionRecord _as({required bool sent, String? partOfDay}) =>
+      MissedQuestionRecord(
         missedOn: missedOn,
-        partOfDay: partOfDay,
+        partOfDay: partOfDay ?? this.partOfDay,
         answer: answer,
         note: note,
         outcome: outcome,

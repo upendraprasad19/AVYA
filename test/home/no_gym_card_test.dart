@@ -130,6 +130,25 @@ void main() {
     await end(t);
   });
 
+  testWidgets('the missed workout could not move: said, nothing begins, and it can be tried again', (t) async {
+    clock(tue, '09:00');
+    await pump(t);
+    await tap(t, 'Another reason');
+    await tap(t, 'No gym');
+    await tap(t, '3 days');
+    final free = row(tue);
+    // Another screen finished something on that day meanwhile.
+    Future<void> put(Map<String, dynamic> r) => t.runAsync(() => HiveService.instance.workoutBox.put('schedule_$tue', r));
+    await put({...free, 'status': 'completed', 'completed_at': '${tue}T08:00:00'});
+    await tap(t, 'Yes, switch');
+    expect(find.text('Could not move it. Please try again.'), findsOneWidget);
+    expect((NoGymService.instance.current(), MissedQuestionStore.instance.week(mon)?.answer), (null, null));
+    await put(free);
+    await tap(t, 'Yes, switch');
+    expect(answered(), ('no_gym', 'moved'));
+    await end(t);
+  });
+
   testWidgets('the last day asks for more; a single day does not', (t) async {
     await t.runAsync(() => NoGymService.instance.start(mon, 3));
     clock(wed, '09:00');

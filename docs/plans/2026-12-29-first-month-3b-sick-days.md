@@ -33,7 +33,8 @@ lose a sick day or its workout:
 
 Two phones merge day by day (from the review: a phone that stayed open used to undo "I'm better" of the other): the
 later word on a day wins (`c`), and so does the later copy of its workout (`r`); what stands beside the days carries
-its own time. A phone looks at the server before it sends, and again after an hour. One row per user in the cloud
+its own time, the sore places together as one value. The time is the phone's own clock: one that runs a day ahead wins
+that day. A phone looks at the server before it sends, and again after an hour. One row per user in the cloud
 (`record_sick_days(days, at)`, the server's clock caps `at`). The kept workouts go along, so a second phone or a reinstall can put a day back.
 Dates older than 100 days are dropped. The workout of a past day stays as long: an extra week and a repeated
 phase copy past days, and read them through `asPlanned(row)`, else they would copy the rest.
