@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -99,7 +100,7 @@ class _ProgressComparisonScreenState
         context: context,
         backgroundColor: AppColors.card,
         showDragHandle: true,
-        builder: (_) => _BaselineSheet(snapshot: base),
+        builder: (_) => ViewOnlyRoute(child: _BaselineSheet(snapshot: base)),
       );
       return;
     }
@@ -109,7 +110,7 @@ class _ProgressComparisonScreenState
       backgroundColor: AppColors.card,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) => _DiffSheet(diff: diff),
+      builder: (_) => ViewOnlyRoute(child: _DiffSheet(diff: diff)),
     );
   }
 

@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -147,7 +148,7 @@ class PrSnapshot extends ConsumerWidget {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => DraggableScrollableSheet(
+      builder: (_) => ViewOnlyRoute(child: DraggableScrollableSheet(
         initialChildSize: 0.65,
         maxChildSize: 0.92,
         minChildSize: 0.4,
@@ -222,7 +223,7 @@ class PrSnapshot extends ConsumerWidget {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }

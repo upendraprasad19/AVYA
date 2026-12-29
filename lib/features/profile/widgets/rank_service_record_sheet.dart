@@ -15,6 +15,7 @@
 //
 // Source: docs/superpowers/specs/2026-05-02-apk-test-8-design.md §4.
 
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:icanbefitter/core/utils/streak_freezes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -43,7 +44,7 @@ class RankServiceRecordSheet extends ConsumerWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => const RankServiceRecordSheet(),
+      builder: (_) => ViewOnlyRoute(child: const RankServiceRecordSheet()),
     );
   }
 

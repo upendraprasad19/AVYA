@@ -177,6 +177,7 @@ extension _DietPlanSwapFlow on _DietPlanScreenState {
         setState(() {
           _mealPlans[mealIndex].items[itemIndex] = newItem;
           _saved = false;
+          _changedByUser = true;
         });
         return;
       }
@@ -209,6 +210,7 @@ extension _DietPlanSwapFlow on _DietPlanScreenState {
       setState(() {
         _mealPlans[mealIndex].items[itemIndex] = newItem;
         _saved = false;
+        _changedByUser = true;
         _droppedFrom ??= from;
         _planStrategy = next;
         _requestedStrategy = planStrategyFor(next, _foodType);
@@ -268,6 +270,7 @@ extension _DietPlanSwapFlow on _DietPlanScreenState {
         _planStrategy = target;
         _requestedStrategy = planStrategyFor(target, _foodType);
         _saved = false;
+        _changedByUser = true;
         if (_droppedFrom == target) _droppedFrom = null;
       });
       committed = true;
@@ -382,6 +385,7 @@ extension _DietPlanSwapFlow on _DietPlanScreenState {
   void _regenerateFromBanner() {
     _regenerations++;
     _generateFreshPlan();
+    _changedByUser = true;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(

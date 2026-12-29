@@ -27,6 +27,7 @@
 // separate test so its own pumpAndSettle genuinely drains it.
 import 'dart:io';
 
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/constants/food_types.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +52,9 @@ class _FakePathProvider extends PathProviderPlatform
   @override
   Future<String?> getTemporaryPath() async => _tmp;
 }
+
+bool unsaved(WidgetTester tester) =>
+    tester.widget<UnsavedChanges>(find.byType(UnsavedChanges)).isUnsaved();
 
 void main() {
   late Directory tempDir;
@@ -392,5 +396,24 @@ void main() {
     expect(find.textContaining('Plan rebuilt for Pescatarian'), findsNothing);
     expect(find.textContaining("Couldn't change the food type"), findsOneWidget);
     expect(find.text('EGGETARIAN'), findsOneWidget);
+  });
+
+  testWidgets('the tab bar asks after a regenerate, not after opening (plan '
+      'tab-bar-home)', (tester) async {
+    const testUserId = 'cdcd8888-cdcd-cdcd-cdcd-cdcdcdcdcdcd';
+    await tester.runAsync(() => HiveUserSession.openForUser(testUserId));
+    await tester.pumpWidget(
+      ProviderScope(child: MaterialApp(home: DietPlanScreen())),
+    );
+    await tester.pumpAndSettle();
+    expect(unsaved(tester), isFalse);
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pumpAndSettle();
+    expect(unsaved(tester), isTrue);
+    await tester.runAsync(() async {
+      await tester.tap(find.byIcon(Icons.save_outlined));
+    });
+    await tester.pumpAndSettle();
+    expect(unsaved(tester), isFalse);
   });
 }

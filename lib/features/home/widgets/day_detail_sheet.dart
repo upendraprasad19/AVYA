@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -56,8 +57,8 @@ class DayDetailSheet extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => DayDetailSheet(
-          date: date, schedule: schedule, onStart: onStart, prFlags: prFlags),
+      builder: (_) => ViewOnlyRoute(child: DayDetailSheet(
+          date: date, schedule: schedule, onStart: onStart, prFlags: prFlags)),
     );
   }
 

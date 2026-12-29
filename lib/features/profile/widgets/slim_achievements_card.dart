@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/services/badge_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -171,12 +172,12 @@ class SlimAchievementsCard extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
-      builder: (_) => const SafeArea(
+      builder: (_) => ViewOnlyRoute(child: const SafeArea(
         child: Padding(
           padding: EdgeInsets.only(top: 12, bottom: 12),
           child: SingleChildScrollView(child: BadgesGrid()),
         ),
-      ),
+      )),
     );
   }
 }

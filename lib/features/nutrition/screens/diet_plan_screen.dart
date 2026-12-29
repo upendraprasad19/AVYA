@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -87,6 +88,9 @@ class DietPlanScreen extends ConsumerStatefulWidget {
 class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
   late List<_MealPlan> _mealPlans;
   bool _saved = false;
+  // The user swapped or regenerated and has not saved: a tap on the Nutrition
+  // tab asks before that is thrown away.
+  bool _changedByUser = false;
   late bool _checkedSaved = widget.fresh;
   // Cached so _swapItem applies the SAME food-type rule as generation (a veg
   // user could be offered chicken). Read through the one normaliser.
@@ -453,6 +457,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
     // so a freshly-saved plan shows up on empty meal slots immediately.
     ref.invalidate(dietPlanProvider);
 
+    _changedByUser = false;
     setState(() => _saved = true);
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -516,6 +521,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
     _planSupplements =
         DietSupplementsFlags.enabled && planData['diet_supplements'] == true;
     _planStamp = dietTargetStampOfSaved(planData);
+    _changedByUser = false;
     _planEpoch++;
     if (mounted) setState(() => _saved = true);
   }
@@ -595,7 +601,10 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      UnsavedChanges(isUnsaved: () => _changedByUser, child: _page(context));
+
+  Widget _page(BuildContext context) {
     final targets = ref.watch(macroTargetsProvider);
     _healSupplementsState();
     ref.watch(dietServingViewProvider); // rows below read it (OI-517)
@@ -636,6 +645,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
             onPressed: () {
               _regenerations++;
               _generateFreshPlan();
+              _changedByUser = true;
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(

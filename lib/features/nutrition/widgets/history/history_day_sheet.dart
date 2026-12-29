@@ -1,6 +1,7 @@
 // Day drill-down of the Nutrition History screen: one day's totals, target,
 // status and meals.
 
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/services/nutrition_read_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -21,10 +22,10 @@ Future<void> showHistoryDaySheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
     ),
-    builder: (_) => HistoryDaySheet(
+    builder: (_) => ViewOnlyRoute(child: HistoryDaySheet(
       day: day,
       meals: NutritionRepository.instance.mealsForDay(day.date),
-    ),
+    )),
   );
 }
 

@@ -434,7 +434,7 @@ extension _ProfileContent on _ProfileScreenState {
                   showBorder: false,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const CreditsLicensesScreen(),
+                      builder: (_) => ViewOnlyRoute(child: const CreditsLicensesScreen()),
                     ),
                   ),
                 ),

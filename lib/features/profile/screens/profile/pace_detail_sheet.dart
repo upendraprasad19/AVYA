@@ -19,7 +19,7 @@ extension _PaceDetailSheet on _ProfileScreenState {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
-      builder: (ctx) => SafeArea(
+      builder: (ctx) => ViewOnlyRoute(child: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(20),
           child: Column(
@@ -82,7 +82,7 @@ extension _PaceDetailSheet on _ProfileScreenState {
             ],
           ),
         ),
-      ),
+      )),
     ));
   }
 

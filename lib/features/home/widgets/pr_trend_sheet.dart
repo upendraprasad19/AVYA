@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -109,7 +110,7 @@ Future<void> showPrTrendSheet(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    builder: (_) => PrTrendSheet(pr: pr, series: series),
+    builder: (_) => ViewOnlyRoute(child: PrTrendSheet(pr: pr, series: series)),
   );
 }
 
