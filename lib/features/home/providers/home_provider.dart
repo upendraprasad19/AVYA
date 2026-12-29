@@ -718,7 +718,8 @@ class AiInsightNotifier extends Notifier<String?> {
     }
     // First month 1e: the four weeks are done; the card below books one more.
     if (ref.watch(weekOfferProvider) != null) {
-      final weekend = istNow().weekday >= DateTime.saturday;
+      final weekend =
+          istMidnight(nowWall()).weekday >= DateTime.saturday;
       return weekend
           ? 'Four weeks done. Rest this weekend. Your free extra week is below.'
           : 'Four weeks done. Your free extra week is below.';
