@@ -57,6 +57,15 @@ CaptainsLogEntry more(CaptainsLogKind kind) => CaptainsLogEntry(
       CaptainsLogKind.usualSleep => (have: 9, need: 14, slot: null),
       _ => null,
     },
+    soFar: switch (kind) {
+      CaptainsLogKind.dailyBurn =>
+        const PlannedBurnReading(kcal: 2700, learned: false),
+      CaptainsLogKind.usualSleep =>
+        const UsualSleepReading(minutes: 410, nights: 9),
+      CaptainsLogKind.usualSteps =>
+        const UsualStepsReading(steps: 950, days: 3),
+      _ => null,
+    },
     reading: switch (kind) {
       CaptainsLogKind.weightDirection => weight(WeightMovement.unknown),
       CaptainsLogKind.dailyBurn =>
@@ -255,6 +264,10 @@ void main() {
         ['PROTEIN BY MEAL', 'How your protein spreads over your meals.']);
     expect(await textsOf(tester, CaptainsLogKind.weightDirection),
         hasLength(2));
+    // The profile may be the old phone's too: no number the app plans with, and
+    // none of days that may not be all.
+    expect(await textsOf(tester, CaptainsLogKind.dailyBurn), hasLength(2));
+    expect(await textsOf(tester, CaptainsLogKind.usualSteps), hasLength(2));
     expect(await textsOf(tester, CaptainsLogKind.trainingDays), [
       'TRAINING DAYS',
       'Which days you usually train.',
@@ -297,6 +310,27 @@ void main() {
       'Starts with your next full day of food.',
     ]);
     expect(bar(CaptainsLogKind.proteinMeal), isNull);
+    // What is known so far stands between what it will tell and the count.
+    expect((await textsOf(tester, CaptainsLogKind.usualSleep)).take(4), [
+      'USUAL SLEEP',
+      'How long you usually sleep.',
+      'So far about 6h 50m a night, from 9 nights.',
+      '9 of 14 nights.',
+    ]);
+    final soFar = find.text('So far about 6h 50m a night, from 9 nights.');
+    expect(
+        tester.getTopLeft(soFar).dy,
+        lessThan(tester
+            .getTopLeft(find.descendant(
+                of: card(CaptainsLogKind.usualSleep),
+                matching: find.byType(WardBar)))
+            .dy));
+    final handle = tester.ensureSemantics();
+    expect(tester.getSemantics(card(CaptainsLogKind.usualSleep)).label,
+        contains('So far about 6h 50m a night, from 9 nights.'));
+    handle.dispose();
+    expect((await textsOf(tester, CaptainsLogKind.dailyBurn))[2],
+        startsWith('For now the app plans with about 2,700 kcal a day'));
     for (final k in CaptainsLogKind.values) {
       expect(await textsOf(tester, k), hasLength(greaterThan(2)),
           reason: k.name);

@@ -83,6 +83,8 @@ void main() {
     expect(entry(_sleep), isNull);
     await night(0, 5);
     expect(entry(_sleep)!.state, CaptainsLogState.needsMore);
+    expect(captainsLogTextOf(entry(_sleep)!).soFar,
+        'So far about 5h a night, from 1 night.');
     for (var ago = 1; ago <= 6; ago++) {
       await night(ago, 5);
     }
@@ -111,6 +113,9 @@ void main() {
       await walked(ago, ago == 1 ? 90000 : 7000 + ago);
     }
     expect(entry(_steps)!.state, CaptainsLogState.needsMore);
+    // Not checked by a phone yet (the web app never is): the middle so far.
+    expect(captainsLogTextOf(entry(_steps)!).soFar,
+        'So far about 7,000 a day, from 11 days.');
     await checked(1);
     // Yesterday was not a whole day at that pass: ten days, 7,002 to 7,011.
     final r = entry(_steps)!.reading! as UsualStepsReading;

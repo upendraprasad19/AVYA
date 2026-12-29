@@ -13,13 +13,14 @@ import 'captains_log.dart';
 import 'daily_burn.dart';
 
 /// [tells] is set only for an entry that cannot be shown yet: what it will say
-/// one day (AS4a-2).
+/// one day (AS4a-2). [soFar]: what is known so far, only beside [tells].
 /// [chip] is null for such an entry (the part of the screen it stands in says
 /// it), for one that could not be read, and for a weight that moved too fast to
 /// be a pace, or a burn that is no number: the app does not vouch for those.
 typedef CaptainsLogText = ({
   String title,
   String? tells,
+  String? soFar,
   List<String> lines,
   String? detail,
   String? chip,
@@ -50,11 +51,23 @@ CaptainsLogText captainsLogTextOf(CaptainsLogEntry entry) {
     title: title,
     tells:
         entry.state == CaptainsLogState.needsMore ? _tells(entry.kind) : null,
+    soFar: _soFar(entry.soFar),
     lines: lines,
     detail: detail,
     chip: _chip(entry),
   );
 }
+
+String? _soFar(CaptainsLogReading? soFar) => switch (soFar) {
+      PlannedBurnReading(:final kcal, :final learned) => learned
+          ? CaptainsLogCopy.burnPlannedLearned(kcal)
+          : CaptainsLogCopy.burnPlanned(kcal),
+      UsualSleepReading(:final minutes, :final nights) =>
+        CaptainsLogCopy.sleepSoFar(minutes, nights),
+      UsualStepsReading(:final steps, :final days) =>
+        CaptainsLogCopy.stepsSoFar(steps, days),
+      _ => null,
+    };
 
 String _tells(CaptainsLogKind kind) => switch (kind) {
       CaptainsLogKind.trainingDays => CaptainsLogCopy.trainingTells,
@@ -278,6 +291,7 @@ String _liftLine(String name, LiftProgress progress) {
       DailyBurnReading() => _burnKnown(entry),
       // Only ever a reading of `needsMore`.
       TrainingSoFarReading() => ([CaptainsLogCopy.trainingNeedsMore], null),
+      PlannedBurnReading() => ([CaptainsLogCopy.burnFoodDay], null),
       TrainingDaysReading(:final weekdays, :final hour) => (
           [CaptainsLogCopy.trainingDays(weekdays)],
           hour == null ? null : CaptainsLogCopy.trainingHour(hour),
