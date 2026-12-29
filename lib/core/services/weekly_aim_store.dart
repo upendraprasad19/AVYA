@@ -78,10 +78,14 @@ class WeeklyAimStore extends OwnerExchange {
   /// The opening of the account's boxes in which the server was asked.
   int? _askedIn;
 
+  /// Asked for by [lookAgain], also while an exchange is under way.
+  bool _look = false;
+
   @override
   void debugReset() {
     super.debugReset();
     _askedIn = null;
+    _look = false;
   }
 
   static bool get enabled {
@@ -128,6 +132,10 @@ class WeeklyAimStore extends OwnerExchange {
     revision.value++;
   }
 
+  /// A workout's name as an aim holds it.
+  static String shortName(String name) =>
+      String.fromCharCodes(name.runes.take(nameLength));
+
   /// [aim] for the week from [monday] on. An aim that was taken stands.
   void take(String monday, WeeklyAim aim) {
     if (HiveUserSession.currentOwnerFullId == null) return;
@@ -141,16 +149,14 @@ class WeeklyAimStore extends OwnerExchange {
           goal: aim.goal,
           day: aim.day,
           // With a longer one the server leaves the aim out.
-          workout: name == null
-              ? null
-              : String.fromCharCodes(name.runes.take(nameLength))),
+          workout: name == null ? null : shortName(name)),
     }, sent: false);
     unawaited(sync());
   }
 
   /// The recap is open: another phone may have taken an aim since this one asked.
   Future<void> lookAgain() {
-    _askedIn = null;
+    _look = true;
     return sync();
   }
 
@@ -166,9 +172,12 @@ class WeeklyAimStore extends OwnerExchange {
   Future<void> exchange(String uid) async {
     final session = HiveUserSession.sessionOpenGeneration;
     final stored = _read();
-    if (_askedIn == session && (stored.isEmpty || stored['sent'] == true)) {
+    if (!_look &&
+        _askedIn == session &&
+        (stored.isEmpty || stored['sent'] == true)) {
       return;
     }
+    _look = false;
     final reply = await call(uid, 'record_weekly_aims', {
       'p_aims': {for (final e in aims.entries) e.key: e.value.toJson()}
     });

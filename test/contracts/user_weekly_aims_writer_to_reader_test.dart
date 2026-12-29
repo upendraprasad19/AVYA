@@ -137,6 +137,18 @@ void main() {
     expect(mine(), isEmpty);
     await store.lookAgain();
     expect(mine(), {mon: pushJson});
+    // While another exchange is under way.
+    store.debugReset();
+    final n = sent().length;
+    reply = (r) {
+      reply = server;
+      unawaited(store.lookAgain());
+      return server(r);
+    };
+    await store.sync();
+    expect(sent(), hasLength(n + 2));
+    await store.sync();
+    expect(sent(), hasLength(n + 2), reason: 'looked once');
   });
 
   test('a name longer than the server takes is cut, never inside a character', () async {

@@ -306,6 +306,9 @@ void main() {
     bool met(Map<String, String> done) => aimResultOf(
         aim, (days: const [], done: done.length, planned: 3, meals: 0, protein: null, doneNames: done)).met;
     expect([met({nextWed: 'Push'}), met({next: 'Full Body A'}), met({nextWed: 'Pull'})], [true, true, false]);
+    final long = 'a' * 100;
+    final cut = WeeklyAim(kind: AimKind.workout, goal: 1, day: next, workout: WeeklyAimStore.shortName(long));
+    expect(aimResultOf(cut, (days: const [], done: 1, planned: 3, meals: 0, protein: null, doneNames: {nextWed: long})).met, isTrue);
   });
 
   testWidgets('not met: said without red, and a smaller aim', (t) async {
