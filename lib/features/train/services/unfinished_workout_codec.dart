@@ -15,6 +15,7 @@ const Set<String> kNotStoredSessionFields = {
   'isComplete',
   'isSaved',
   'detectedPRs',
+  'finishSummary',
   'supersetGroupingSourceIndex',
   'isSupersetGroupMode',
   'lastBeforeSave',

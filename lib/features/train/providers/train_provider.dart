@@ -5,7 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:uuid/uuid.dart';
+import 'package:icanbefitter/core/services/badge_service.dart';
+import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/shared/models/achievement_badge.dart';
 import 'package:icanbefitter/core/utils/assisted_lift.dart';
 import 'package:icanbefitter/core/utils/exercise_volume.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -57,6 +60,8 @@ import '../services/coach_day_completion.dart';
 import '../services/log_exercise_flags.dart';
 import '../services/past_week_days.dart';
 import '../services/session_changes.dart';
+import '../services/finish_moments.dart';
+import '../services/finish_summary.dart';
 import '../services/unfinished_workout_codec.dart';
 import '../services/exercise_pr_flags.dart';
 import '../services/finish_pr_lines.dart';
@@ -1632,6 +1637,9 @@ class ActiveWorkoutData {
   final bool isComplete;
   final bool isSaved; // true once completeWorkout() has written to Hive
   final List<String> detectedPRs; // PR descriptions detected on save
+
+  /// What the FINISH that saved this session wrote; null until then.
+  final FinishSummary? finishSummary;
   // Superset manual grouping (session-only override, not persisted)
   final int? supersetGroupingSourceIndex; // exercise index being grouped
   final bool isSupersetGroupMode; // true when user is picking a partner
@@ -1711,6 +1719,7 @@ class ActiveWorkoutData {
     this.isComplete = false,
     this.isSaved = false,
     this.detectedPRs = const [],
+    this.finishSummary,
     this.supersetGroupingSourceIndex,
     this.isSupersetGroupMode = false,
     this.sessionDetrainingFactor = 1.0,
@@ -1738,6 +1747,7 @@ class ActiveWorkoutData {
     bool? isComplete,
     bool? isSaved,
     List<String>? detectedPRs,
+    FinishSummary? finishSummary,
     int? Function()? supersetGroupingSourceIndex,
     bool? isSupersetGroupMode,
     double? sessionDetrainingFactor,
@@ -1760,6 +1770,7 @@ class ActiveWorkoutData {
       isComplete: isComplete ?? this.isComplete,
       isSaved: isSaved ?? this.isSaved,
       detectedPRs: detectedPRs ?? this.detectedPRs,
+      finishSummary: finishSummary ?? this.finishSummary,
       supersetGroupingSourceIndex: supersetGroupingSourceIndex != null
           ? supersetGroupingSourceIndex()
           : this.supersetGroupingSourceIndex,
@@ -2151,6 +2162,64 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
 
   /// The day a session is saved under: the day it STARTED, never the plan's
   /// day (diagnose a3c8e2) and never the day it was finished.
+  /// Test seam: the signed-in account's creation date (ISO); null = the live
+  /// one. Reset it in `tearDown`.
+  @visibleForTesting
+  static String? debugAccountCreatedAt;
+
+  static bool _hasFirstRepBadge() {
+    try {
+      return BadgeService.instance
+          .getAllWithStatus()
+          .any((b) => b.id == BadgeId.firstWorkout && b.unlockedAt != null);
+    } catch (_) {
+      return true; // unreadable: claim nothing
+    }
+  }
+
+  /// One completed day on record, on a phone that can know it: the user's own
+  /// logs are back, or the account is under 14 days old (a new user training
+  /// offline still gets the medal). Any read that fails means no medal.
+  static bool _isFirstWorkoutEver() {
+    try {
+      if (WorkoutReadService.instance.completedWorkoutDayCount() != 1) {
+        return false;
+      }
+      if (SyncService.instance.ownLogsBackForCurrentUser) return true;
+      final created = DateTime.tryParse(debugAccountCreatedAt ??
+          SupabaseService.instance.currentUser?.createdAt ??
+          '');
+      return created != null &&
+          nowWall().difference(created) < const Duration(days: 14);
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Week 4 of phase 1, when [sessionDate] closes it. Shown once while signed
+  /// in; never from a history that is not back (the counts would be short).
+  static FourWeeks? _takeFourWeeks(DateTime sessionDate) {
+    try {
+      if (!SyncService.instance.ownLogsBackForCurrentUser) return null;
+      final box = HiveService.instance.userBox;
+      if (box.get(kFourWeeksShownKey) == true) return null;
+      // ignore: deprecated_member_use — ref-free path, as the save above
+      final schedule = WorkoutScheduleReadService.instance;
+      final phase = UserRepository.instance.getProgress()?['current_phase'];
+      final result = fourWeeksOf(
+        sessionDate: sessionDate,
+        weeks: [for (var w = 1; w <= 4; w++) schedule.getWeek(w)],
+        currentPhase: phase is num ? phase.toInt() : null,
+      );
+      if (result != null) unawaited(box.put(kFourWeeksShownKey, true));
+      return result;
+    } catch (e) {
+      unawaited(ErrorTelemetry.logEvent('finish_four_weeks_failed',
+          message: e.runtimeType.toString()));
+      return null;
+    }
+  }
+
   static DateTime _sessionDate(DateTime? scheduledDate, DateTime? startedAt) =>
       resolveSessionDate(
         scheduledDate: scheduledDate,
@@ -3093,6 +3162,11 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     final prBeforeRows =
         WorkoutReadService.keyedExlogRows(hive.workoutBox).toList();
     final prSaved = <FinishSavedRow>[];
+    // The finish screen's numbers: only what a write below accepted.
+    var savedSetCount = 0;
+    var savedVolumeKg = 0.0;
+    var savedReps = 0;
+    var savedSeconds = 0;
 
     // A session is dated by WHEN IT WAS PERFORMED — never by the plan-day being
     // performed. `state.workoutDay.date` can be a PAST date: `todayWorkout`
@@ -3196,6 +3270,20 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
       if (result.success && savedKey != null) {
         prSaved.add((key: savedKey, name: exercise.name));
       }
+      if (result.success && savedKey != null) {
+        savedSetCount += exerciseSets.length;
+        // As STORED (the writer re-types and strips by the library's type),
+        // and only this FINISH's own sets, told apart by their times.
+        final row = WorkoutWriteService.storedSetsOf(savedKey,
+            times: {for (final s in exerciseSets) s.loggedAtMs});
+        savedVolumeKg += volumeOfSetMaps([for (final s in row.sets) s.toMap()]);
+        final carries =
+            row.loggingType == 'cardio' || row.loggingType == 'distance';
+        for (final s in row.sets) {
+          if (!carries) savedReps += s.reps;
+          savedSeconds += s.durationSec ?? 0;
+        }
+      }
       if (!result.success) {
         sessionFinals[finalIndex] =
             finalEntryWithWriteFailed(sessionFinals[finalIndex]);
@@ -3212,6 +3300,10 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
 
     final markGate = debugBeforeMarkGate;
     if (markGate != null) await markGate.future;
+
+    // First month 1c: read before the mark, so "BADGE EARNED" is never said
+    // of a badge the user already had.
+    final hadFirstRep = _hasFirstRepBadge();
 
     // Plan A Task A-13: schedule completion + wlog_<date> via service.
     // Replaces repo.saveWorkoutLog + repo.markWorkoutCompleted.
@@ -3281,6 +3373,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
     // walk gives no banner (the after-walk is skipped when the before-walk
     // threw), never a failed completion.
     var prDescriptions = const <String>[];
+    var prRecords = const <FinishPrRecord>[];
     if (HiveUserSession.currentOwnerFullId == owner) {
       try {
         final afterRows =
@@ -3288,17 +3381,40 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         final prBefore = await debugFinishPrScan(prBeforeRows);
         final prAfter = await debugFinishPrScan(afterRows);
         if (HiveUserSession.currentOwnerFullId == owner) {
-          prDescriptions =
-              finishPrLines(before: prBefore, after: prAfter, saved: prSaved);
+          prRecords = finishPrRecords(
+              before: prBefore, after: prAfter, saved: prSaved);
+          prDescriptions = prRecords.map(finishPrLineOf).toList();
         }
       } catch (e) {
         prDescriptions = const <String>[];
+        prRecords = const <FinishPrRecord>[];
         unawaited(ErrorTelemetry.logEvent('finish_pr_scan_failed',
             message: e.runtimeType.toString()));
       }
     }
 
-    state = state.copyWith(isComplete: true, isSaved: true, detectedPRs: prDescriptions);
+    final completedNow = mark.success &&
+        mark.newlyCompleted &&
+        HiveUserSession.currentOwnerFullId == owner;
+    final firstEver = completedNow && !hadFirstRep && _isFirstWorkoutEver();
+    state = state.copyWith(
+      isComplete: true,
+      isSaved: true,
+      detectedPRs: prDescriptions,
+      finishSummary: FinishSummary(
+        sessionDate: workoutDate,
+        sets: savedSetCount,
+        time: state.timerFormatted,
+        volumeKg: savedVolumeKg,
+        reps: savedReps,
+        seconds: savedSeconds,
+        records: prRecords,
+        firstWorkout: firstEver,
+        // The medal wins the headline: the four weeks are not spent unseen.
+        fourWeeks:
+            completedNow && !firstEver ? _takeFourWeeks(workoutDate) : null,
+      ),
+    );
 
     // Refresh all affected providers. Riverpod batches invalidations within
     // the same synchronous frame — these won't cause separate rebuilds.

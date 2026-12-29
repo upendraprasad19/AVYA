@@ -2356,6 +2356,28 @@ class WorkoutWriteService {
   ///
   /// The key of the stored text ([pgSafeText], OI-751): for a name with nothing
   /// to take out, the key it always had.
+  /// The sets of the exercise-log row [key] as stored, those whose time is in
+  /// [times], and the row's logging type. Empty when the row is unreadable.
+  static ({List<ExerciseSet> sets, String? loggingType}) storedSetsOf(
+    String key, {
+    required Set<int?> times,
+  }) {
+    try {
+      final row = HiveService.instance.workoutBox.get(key);
+      if (row is! Map) return (sets: const [], loggingType: null);
+      return (
+        sets: [
+          for (final m in (row['sets'] as List? ?? const []).whereType<Map>())
+            if (times.contains((m['logged_at_ms'] as num?)?.toInt()))
+              ExerciseSet.fromMap(m),
+        ],
+        loggingType: row['logging_type'] as String?,
+      );
+    } catch (_) {
+      return (sets: const [], loggingType: null);
+    }
+  }
+
   static String exlogKey(DateTime date, String exerciseName) {
     final d = istDateStr(date);
     final h = _exlogUuidGen
