@@ -1,173 +1,11 @@
 // OI-538 Landing 4c: morning-alert's handler through its deps seam: the strict body, the dry run in both modes, the
-// facts reaching the stored text. The table fake and the request helpers are copied from weekly-recalc/index_test.ts.
+// facts reaching the stored text.
 // deno-lint-ignore-file no-explicit-any
 import { assert, assertEquals, assertStringIncludes } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { handler, type MorningAlertDeps } from "./index.ts";
 import type { ScheduleDayRow } from "../_shared/schedule_rows.ts";
 import { MONDAY_REMINDER_TEXT } from "./monday_reminder.ts";
-
-const TEST_CRON_SECRET = "test-cron-secret-12345678901234567890";
-
-interface FakeQuery {
-  table: string;
-  select: string;
-  filters: Array<[string, string, unknown]>;
-}
-interface FakeWrite {
-  table: string;
-  op: "insert" | "upsert" | "update";
-  payload: any;
-  filters: Array<[string, string, unknown]>;
-}
-
-function makeFake(tables: Record<string, any[]>, rpcRows: any[] = [], failWhen: (q: FakeQuery) => boolean = () => false) {
-  const queries: FakeQuery[] = [];
-  const writes: FakeWrite[] = [];
-  const tablesClient = {
-    from(table: string) {
-      const q: FakeQuery = { table, select: "", filters: [] };
-      let wantCount = false;
-      let head = false;
-      let write: FakeWrite | null = null;
-      let rangeFrom = 0;
-      let rangeTo = Number.MAX_SAFE_INTEGER;
-      let limitN: number | null = null;
-      const orders: Array<[string, boolean]> = [];
-      const b: any = {};
-      b.select = (c?: string, o?: { count?: string; head?: boolean }) => {
-        q.select = c ?? "";
-        wantCount = o?.count === "exact";
-        head = o?.head === true;
-        return b;
-      };
-      for (const op of ["eq", "neq", "in", "is", "gte", "lte", "not"]) {
-        b[op] = (col: string, ...rest: unknown[]) => {
-          q.filters.push([op, col, op === "not" ? rest : rest[0]]);
-          return b;
-        };
-      }
-      for (const op of ["insert", "upsert", "update"] as const) {
-        b[op] = (payload: unknown) => {
-          write = { table, op, payload, filters: q.filters };
-          writes.push(write);
-          return b;
-        };
-      }
-      b.order = (c: string, o?: { ascending?: boolean }) => {
-        orders.push([c, o?.ascending ?? true]);
-        return b;
-      };
-      b.range = (f: number, t: number) => {
-        rangeFrom = f;
-        rangeTo = t;
-        return b;
-      };
-      b.limit = (n: number) => {
-        limitN = n;
-        return b;
-      };
-      const run = () => {
-        if (failWhen(q)) return { data: null, error: { message: "injected failure" }, count: null };
-        if (write) return { data: null, error: null };
-        let rows = (tables[table] ?? []).filter((r) =>
-          q.filters.every(([op, col, val]) => {
-            const v = r[col];
-            switch (op) {
-              case "eq": return v === val;
-              case "neq": return v !== val;
-              case "in": return (val as unknown[]).includes(v);
-              case "is": return val === null ? v === null || v === undefined : v === val;
-              case "gte": return v !== null && v !== undefined && String(v) >= String(val);
-              case "lte": return v !== null && v !== undefined && String(v) <= String(val);
-              case "not": {
-                const [nop, nval] = val as [string, string];
-                if (nop !== "in") return true;
-                const set = String(nval).replace(/^\(|\)$/g, "").split(",");
-                return !set.includes(String(v));
-              }
-              default: return true;
-            }
-          })
-        );
-        for (const [c, asc] of [...orders].reverse()) {
-          rows = [...rows].sort((a, z) => (a[c] < z[c] ? -1 : a[c] > z[c] ? 1 : 0) * (asc ? 1 : -1));
-        }
-        const total = rows.length;
-        let end = Math.min(rangeTo + 1, rangeFrom + 1000);
-        if (limitN !== null) end = Math.min(end, rangeFrom + limitN);
-        return { data: head ? null : rows.slice(rangeFrom, end), error: null, count: wantCount ? total : null };
-      };
-      b.maybeSingle = () => {
-        queries.push(q);
-        const r: any = run();
-        return Promise.resolve({ data: r.data?.[0] ?? null, error: r.error });
-      };
-      b.single = b.maybeSingle;
-      b.then = (resolve: (r: unknown) => void, reject?: (e: unknown) => void) => {
-        queries.push(q);
-        return Promise.resolve(run()).then(resolve, reject);
-      };
-      return b;
-    },
-  };
-  const client: any = {
-    ...tablesClient,
-    rpc(name: string, args: Record<string, unknown>) {
-      queries.push({ table: `rpc:${name}`, select: "", filters: [["rpc", name, args]] });
-      const p = Promise.resolve({ data: name === "morning_alert_pick_quarter" && (args.p_offset as number) === 0 ? rpcRows : [], error: null });
-      return Object.assign(p, { limit: () => p, range: () => p });
-    },
-  };
-  return { sb: client, queries, writes };
-}
-
-async function withFetchStub<T>(fn: (urls: string[]) => Promise<T>): Promise<T> {
-  const orig = globalThis.fetch;
-  const urls: string[] = [];
-  globalThis.fetch = ((input: unknown) => {
-    urls.push(typeof input === "string" ? input : input instanceof Request ? input.url : String(input));
-    return Promise.resolve(new Response("[]", { status: 201 }));
-  }) as typeof fetch;
-  try {
-    return await fn(urls);
-  } finally {
-    globalThis.fetch = orig;
-  }
-}
-
-function assertNoStrayRequests(urls: string[]) {
-  for (const u of urls) {
-    if (!u.includes("/rest/v1/cron_call_log")) throw new Error(`unexpected outbound request: ${u}`);
-    if (u.toLowerCase().includes("onesignal")) throw new Error(`push sent: ${u}`);
-  }
-}
-
-async function withCronSecret<T>(fn: () => Promise<T>): Promise<T> {
-  const prev = Deno.env.get("CRON_SECRET");
-  Deno.env.set("CRON_SECRET", TEST_CRON_SECRET);
-  try {
-    return await fn();
-  } finally {
-    if (prev === undefined) Deno.env.delete("CRON_SECRET");
-    else Deno.env.set("CRON_SECRET", prev);
-  }
-}
-
-async function quiet<T>(fn: () => Promise<T>): Promise<{ out: T; logs: string[]; errors: string[] }> {
-  const logs: string[] = [];
-  const errors: string[] = [];
-  const o = { log: console.log, warn: console.warn, error: console.error };
-  console.log = (...a: unknown[]) => void logs.push(a.join(" "));
-  console.warn = () => {};
-  console.error = (...a: unknown[]) => void errors.push(a.join(" "));
-  try {
-    return { out: await fn(), logs, errors };
-  } finally {
-    console.log = o.log;
-    console.warn = o.warn;
-    console.error = o.error;
-  }
-}
+import { assertNoStrayRequests, makeFake, quiet, TEST_CRON_SECRET, withCronSecret, withFetchStub } from "./fake_run.ts";
 
 // ── the run under test ──────────────────────────────────────────────────────────────────────────────────────────
 
@@ -237,6 +75,9 @@ function depsFor(
       seen.messages[p.userId] = p.message;
       return true;
     }) as any,
+    loadScheduleDays: (() => { throw new Error("nobody is due for the early message in these tests"); }) as any,
+    loadPartialDays: (() => { throw new Error("nobody is due for the early message in these tests"); }) as any,
+    sendDetailed: (() => { throw new Error("nobody is due for the early message in these tests"); }) as any,
     logCronEnd: (async (_id: unknown, status: string, opts: any) => { seen.ends.push({ status, opts }); }) as any,
     now: () => o.now ?? NOW,
   };

@@ -19,6 +19,8 @@ export interface PushNotificationParams {
   message: string;
   /** Optional deep-link screen path (e.g., '/train', '/profile'). */
   screen?: string;
+  /** Give up waiting for the answer after this long (it then reads `unknown`); absent = wait. */
+  timeoutMs?: number;
 }
 
 /**
@@ -46,6 +48,7 @@ export async function sendPushNotificationDetailed({
   title,
   message,
   screen,
+  timeoutMs,
 }: PushNotificationParams): Promise<PushResult> {
   if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_API_KEY) {
     console.warn("OneSignal credentials not configured — skipping push.");
@@ -74,6 +77,7 @@ export async function sendPushNotificationDetailed({
           "Content-Type": "application/json",
         },
         body: JSON.stringify(payload),
+        ...(timeoutMs ? { signal: AbortSignal.timeout(timeoutMs) } : {}),
       },
     );
 
