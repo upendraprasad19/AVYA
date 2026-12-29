@@ -31,9 +31,10 @@ lose a sick day or its workout:
   in the store until the row is back.
 - A row is only put back while it still is the sick row, never over a completed one.
 
-A newer change from another phone is taken over; a day only this phone knows is ended, so its workout comes back.
-One row per user in the cloud, the newest change wins (`record_sick_days(days, at)`, the server's clock caps
-`at`). The kept workouts go along, so a second phone or a reinstall can put a day back.
+Two phones merge day by day (from the review: a phone that stayed open used to undo "I'm better" of the other): the
+later word on a day wins (`c`), and so does the later copy of its workout (`r`); what stands beside the days carries
+its own time. A phone looks at the server before it sends, and again after an hour. One row per user in the cloud
+(`record_sick_days(days, at)`, the server's clock caps `at`). The kept workouts go along, so a second phone or a reinstall can put a day back.
 Dates older than 100 days are dropped. The workout of a past day stays as long: an extra week and a repeated
 phase copy past days, and read them through `asPlanned(row)`, else they would copy the rest.
 
@@ -51,7 +52,8 @@ first." while a sick day stands. No question about a missed sick day.
 
 `isMutedDay(row)` (`_shared/strip_day.ts`, `reason === "sick"`) takes a day out of `loadPlannedToday` (9 PM nudge,
 early reminder, early message), out of `streak-guardian`, and out of the morning message's line about today (rest
-line included). The app's day cards leave sick days out too.
+line included). The app's day cards leave sick days out too. `re-engagement` and `protein-gap-alert`, which read no schedule,
+ask `user_sick_days` (`_shared/sick_today.ts`). A plateau notice, a celebration and a payment message are no reminders.
 
 ## Screens
 

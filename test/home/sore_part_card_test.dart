@@ -238,6 +238,28 @@ void main() {
     await end(t);
   });
 
+  testWidgets('two at once: the second sees what the first stored; switched off nothing is asked', (t) async {
+    await t.runAsync(() => HiveService.instance.userBox.put('profile', {...profile(), 'injuries': ['knee']}));
+    SickDaysStore.instance.changeSore({'knee': mon});
+    clock(tue, '09:00');
+    await pump(t);
+    final providers = ProviderScope.containerOf(t.element(find.byType(MissedQuestionCard)));
+    final done = await t.runAsync(() => Future.wait([
+          workAroundSorePart(providers, 'shoulder', from: istMidnight(nowWall())),
+          sorePartIsFine(providers, 'knee'),
+        ]));
+    expect(done, [true, true]);
+    expect(profile()['injuries'], ['shoulder']);
+    expect(SickDaysStore.instance.sore, {'shoulder': tue});
+    expect(days('shoulder'), [mon], reason: 'built from Tuesday on');
+    clock('2031-06-20', '09:00');
+    expect(sorePartToAsk(), 'shoulder');
+    await t.runAsync(() => HiveService.instance.configBox.put(SickDaysStore.killSwitch, true));
+    expect(sorePartToAsk(), isNull);
+    await t.runAsync(() => HiveService.instance.configBox.delete(SickDaysStore.killSwitch));
+    await end(t);
+  });
+
   testWidgets('sick days come first, and a narrow phone with large text', (t) async {
     await t.runAsync(() => HiveService.instance.userBox.put('profile', {...profile(), 'injuries': ['lower_back']}));
     SickDaysStore.instance.changeSore({'lower_back': mon});

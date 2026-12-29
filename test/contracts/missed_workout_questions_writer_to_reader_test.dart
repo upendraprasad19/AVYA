@@ -48,8 +48,8 @@ String _session(String uid) {
   });
 }
 
-/// `record_missed_question` as the migration writes it: the first day, answer
-/// and outcome of a week win.
+/// `record_missed_question` as migration 233 writes it: the first day, answer
+/// and outcome of a week win; an answer takes the week of a day only asked about.
 class _Server {
   final rows = <String, Map<String, dynamic>>{};
   Map<String, dynamic> call(Map<String, dynamic> p) {
@@ -59,7 +59,9 @@ class _Server {
       rows[week] = {
         for (final k in ['missed_on', 'part_of_day', 'answer', 'note', 'outcome']) k: p['p_$k'],
       };
-    } else if (had['missed_on'] == p['p_missed_on']) {
+    } else if (had['missed_on'] == p['p_missed_on'] ||
+        had['answer'] == null && had['outcome'] == null && (p['p_answer'] ?? p['p_outcome']) != null) {
+      had['missed_on'] = p['p_missed_on'];
       final first = had['answer'] == null;
       if (first || had['answer'] == p['p_answer']) had['outcome'] ??= p['p_outcome'];
       if (first) had['note'] = p['p_note'];
@@ -175,6 +177,20 @@ void main() {
     expect((store.week(mon)!.missedOn, store.week(mon)!.outcome), (wed, 'done'));
     expect(changes, greaterThan(0), reason: 'the card hears of it');
     expect(store.partOfDay, 'evening');
+  });
+
+  test('the server asked by a message about another day: the answer given here takes the week', () async {
+    server.rows[mon] = {'missed_on': mon, 'part_of_day': null, 'answer': null, 'note': null, 'outcome': null};
+    store.asked(tue);
+    await store.sync();
+    expect((store.week(mon)!.missedOn, store.week(mon)!.sent), (tue, true), reason: 'the card stays, nothing to send');
+    expect(server.rows[mon]!['missed_on'], mon);
+    store.answer(tue, MissedAnswer.noTime);
+    store.finish(tue, MissedOutcome.moved);
+    await store.sync();
+    expect((store.week(mon)!.answer, store.week(mon)!.outcome), ('no_time', 'moved'));
+    expect(server.rows[mon]!['missed_on'], tue);
+    expect((server.rows[mon]!['answer'], server.rows[mon]!['outcome']), ('no_time', 'moved'));
   });
 
   test('another phone answered the same day first', () async {

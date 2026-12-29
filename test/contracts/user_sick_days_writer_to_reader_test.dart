@@ -152,8 +152,8 @@ void main() {
     await store.sync();
     server.row = {
       'days': {
-        mon: {'p': true, 'o': workout(mon)},
-        tue: {'p': false},
+        mon: {'p': true, 'o': workout(mon), 'c': 1},
+        tue: {'p': false, 'c': 1},
       },
       'at': DateTime.utc(2031, 3, 10, 6).millisecondsSinceEpoch,
     };
@@ -167,8 +167,8 @@ void main() {
 
     server.row = {
       'days': {
-        mon: {'p': true, 'e': true, 'o': workout(mon)},
-        tue: {'p': false, 'e': true},
+        mon: {'p': true, 'e': true, 'o': workout(mon), 'c': 2},
+        tue: {'p': false, 'e': true, 'c': 2},
       },
       'at': DateTime.utc(2031, 3, 10, 7).millisecondsSinceEpoch,
     };
@@ -180,7 +180,13 @@ void main() {
   });
 
   test('a newer change of another phone wins over an unsent older one', () async {
-    server.row = {'days': <String, dynamic>{}, 'at': DateTime.utc(2031, 3, 10, 6).millisecondsSinceEpoch};
+    final later = DateTime.utc(2031, 3, 10, 6).millisecondsSinceEpoch;
+    server.row = {
+      'days': {
+        for (final d in [mon, tue, '2031-03-12']) d: {'p': true, 'e': true, 'c': later},
+      },
+      'at': later,
+    };
     await service.add(isPro: false); // 05:00
     await store.sync();
     expect(service.current(), isNull);
@@ -198,7 +204,8 @@ void main() {
       'at': DateTime.utc(2031, 3, 10, 6).millisecondsSinceEpoch,
     };
     store.debugReset();
-    expect(await store.sync(), isTrue);
+    await store.sync();
+    expect(((server.row!['days'] as Map)[mon] as Map)['o'], isNotNull, reason: 'and the server gets it back');
     await service.better();
     expect(row(mon)['workout_name'], 'Push');
   });
@@ -206,21 +213,97 @@ void main() {
   test('the days without a gym go with it, and come from the other phone', () async {
     await NoGymService.instance.start(mon, 3);
     await store.sync();
-    expect((server.row!['days'] as Map)['gym'], {'from': mon, 'until': '2031-03-12', 'ask': true});
+    expect(((server.row!['days'] as Map)['gym'] as Map)['v'], {'from': mon, 'until': '2031-03-12', 'ask': true});
     expect(store.noGym!.until, '2031-03-12', reason: 'still here after the answer');
     server.row = {
       'days': {
-        'gym': {'from': mon, 'until': tue},
+        'gym': {
+          'c': DateTime.utc(2031, 3, 10, 6).millisecondsSinceEpoch,
+          'v': {'from': mon, 'until': tue},
+        },
       },
       'at': DateTime.utc(2031, 3, 10, 6).millisecondsSinceEpoch,
     };
     store.debugReset();
     expect(await store.sync(), isTrue);
     expect((store.noGym!.until, store.noGym!.asks), (tue, false));
-    server.row = {'days': <String, dynamic>{}, 'at': DateTime.utc(2031, 3, 10, 7).millisecondsSinceEpoch};
+    server.row = {
+      'days': {
+        'gym': {'c': DateTime.utc(2031, 3, 10, 7).millisecondsSinceEpoch},
+      },
+      'at': DateTime.utc(2031, 3, 10, 7).millisecondsSinceEpoch,
+    };
     store.debugReset();
     expect(await store.sync(), isTrue);
     expect(store.noGym, isNull);
+  });
+
+  /// What another phone stores: [edit] on the days the server has.
+  void elsewhere(int hour, void Function(Map<String, dynamic> days, int at) edit) {
+    final at = DateTime.utc(2031, 3, 10, hour).millisecondsSinceEpoch;
+    final days = jsonDecode(jsonEncode(server.row!['days'])) as Map<String, dynamic>;
+    edit(days, at);
+    server.row = {'days': days, 'at': at};
+  }
+
+  test("better on the other phone stands, whatever this one, still open, does later", () async {
+    await service.add(isPro: false);
+    await store.sync();
+    elsewhere(6, (days, at) {
+      for (final d in days.values.cast<Map<String, dynamic>>()) {
+        d.addAll({'e': true, 'c': at});
+      }
+    });
+    setTestClockTo(DateTime.utc(2031, 3, 10, 7));
+    // A plan built again keeps the new workout of the day; then a period without a gym.
+    final kept = service.onWrite(mon, {...workout(mon), 'workout_name': 'Legs'}, rebuild: true);
+    expect(isSickRestRow(kept.row!), isTrue, reason: 'this phone does not know yet');
+    await NoGymService.instance.start(tue, 2);
+    await store.sync();
+    expect(service.current(), isNull);
+    final days = server.row!['days'] as Map;
+    expect(((days[mon] as Map)['e'], ((days[mon] as Map)['o'] as Map)['workout_name']), (true, 'Legs'));
+    expect(days['gym'], isNotNull);
+    await service.reconcile();
+    expect(row(mon)['workout_name'], 'Legs');
+  });
+
+  test('days added on both phones are all kept', () async {
+    await service.add(isPro: false);
+    await store.sync();
+    elsewhere(6, (days, at) => days['2031-03-13'] = {'p': false, 'c': at});
+    setTestClockTo(DateTime.utc(2031, 3, 10, 7));
+    store.change({...store.all(), '2031-03-14': const SickDay(isProtected: false)});
+    await store.sync();
+    expect(store.all().keys, [mon, tue, '2031-03-12', '2031-03-13', '2031-03-14']);
+    expect((server.row!['days'] as Map).keys, containsAll(store.all().keys));
+    expect(service.current()!.last, '2031-03-14');
+  });
+
+  test('a phone that stays open asks again after an hour', () async {
+    await store.sync();
+    final n = sent().length;
+    server.row = {
+      'days': {
+        mon: {'p': true, 'c': 1},
+      },
+      'at': DateTime.utc(2031, 3, 10, 5).millisecondsSinceEpoch,
+    };
+    setTestClockTo(DateTime.utc(2031, 3, 10, 5, 59));
+    expect(await store.sync(), isFalse);
+    expect(sent(), hasLength(n));
+    setTestClockTo(DateTime.utc(2031, 3, 10, 6));
+    expect(await store.sync(), isTrue);
+    expect(service.current(), isNotNull);
+  });
+
+  test('the workout of a day that was ended and is over goes', () async {
+    await service.add(isPro: false);
+    await service.better();
+    setTestClockTo(DateTime.utc(2031, 3, 11, 5));
+    await NoGymService.instance.start(tue, 1);
+    expect((store.all()[mon]!.ended, store.all()[mon]!.original), (true, null));
+    expect(store.all()[tue]!.original!['workout_name'], 'Push', reason: 'today: its row may still have to come back');
   });
 
   test('a phone clock far ahead: the server says when, and the next change still goes', () async {
@@ -283,11 +366,11 @@ void main() {
     expect(sent(), isEmpty);
     await HiveService.instance.configBox.delete(SickDaysStore.killSwitch);
     await store.sync();
-    expect(sent(), hasLength(1));
+    expect(sent().map((r) => r['p_days'] == null), [true, false], reason: 'it looks, then sends');
     store.debugReset();
     final revision = store.revision.value;
     expect(await store.sync(), isFalse);
-    expect(sent(), hasLength(2));
+    expect(sent(), hasLength(3));
     expect(store.revision.value, revision);
   });
 
