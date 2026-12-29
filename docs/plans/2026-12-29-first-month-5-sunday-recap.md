@@ -48,6 +48,8 @@ the founder 2026-12-28. No model call anywhere. PRO keeps its Sunday Brief and w
 - An aim that was taken cannot be changed that week.
 - At 20:00 `streak-guardian` cannot see yet who had the recap: it asks the same rule at the same minute. Somebody whose
   recap then fails has no streak message, and still the 21:00 nudge.
+- Two runs of `weekly-recap-ready` in the same minute would both send: the row is written after the push, so that a
+  refused push keeps the 21:00 nudge. pg_cron runs a job once and does not repeat it.
 - Somebody who trains around 20:00 on a Sunday can have the early reminder before it and the recap: they are about
   different things. After the recap there is no reminder.
 - Protein "makes it 3" does not look at the calorie floor of a full day (25 % of the target).

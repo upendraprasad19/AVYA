@@ -21,12 +21,12 @@ server's messages.
 - 7 four small fixes: PR 739, merged into develop.
 - 3a to 3e the missed workout (question, sick days, no gym, something hurts, the server's messages): PR 740, merged into
   develop (56512f70f).
+- 4 the first week: PR 741, merged into develop.
 
 ## In review
 - 6 who comes back, in the founder's digest (plan `docs/plans/2026-12-29-first-month-6-who-comes-back.md`), on top of
   `fm-recap`.
-- 5 the Sunday recap and the weekly aim (plan `docs/plans/2026-12-29-first-month-5-sunday-recap.md`), on top of `fm-first-week`.
-- 4 the first week (plan `docs/plans/2026-12-29-first-month-4-first-week.md`), on top of `fm-missed-workout`.
+- 5 the Sunday recap and the weekly aim (plan `docs/plans/2026-12-29-first-month-5-sunday-recap.md`).
 
 ## Migrations and functions live
 - 228 `user_day_cards` and `record_day_cards`, applied 2026-12-29 11:25 IST.
