@@ -18,6 +18,7 @@ one rule for who a reminder reaches.
 - 2a-1 day cards: PR 735, merged into develop (c04f5da60).
 
 ## In review
+- 7 four small fixes: readable small labels, a gold tab glow, the unused badge pop-up removed, two emoji removed.
 - 2a-2 the early message: PR 736 into develop (plan `docs/plans/2026-12-29-first-month-2a2-early-message.md`).
 
 ## Migrations and functions live
