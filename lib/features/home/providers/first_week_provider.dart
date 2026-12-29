@@ -92,9 +92,9 @@ final firstWeekProvider = Provider<FirstWeek?>((ref) {
 
   // Today's row is not to be believed while a phase is being built (OI-646).
   final building = ref.watch(phaseBuildRunningProvider);
+  // Within the week: a swap across two is refused.
   final canMove = day != null &&
       day != today &&
-      DaySwapRules.mondayOf(day) == DaySwapRules.mondayOf(today) &&
       DaySwapRules.isRescueHost(ref
           .read(workoutScheduleReadServiceProvider)
           .getScheduleForDate(istMidnight(nowWall()))) &&

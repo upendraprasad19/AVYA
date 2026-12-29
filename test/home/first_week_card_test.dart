@@ -4,6 +4,7 @@
 @Timeout(Duration(minutes: 3))
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -21,6 +22,7 @@ import 'package:icanbefitter/features/home/widgets/first_week_card.dart';
 import 'package:icanbefitter/features/home/widgets/today_workout_card.dart';
 import 'package:icanbefitter/features/profile/services/notification_prefs_repository.dart';
 import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
+import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 
 import '../helpers/hive_test_setup.dart';
 
@@ -51,7 +53,7 @@ Map<String, dynamic> rest(String date) => {
 void main() {
   late Directory dir;
   final events = <String>[];
-  var allowed = false, allows = true;
+  var allowed = false, allows = true, building = false;
   final store = FirstWeekStore.instance;
 
   Future<void> put(Map<String, dynamic> row) => HiveService.instance.workoutBox.put('schedule_${row['date']}', row);
@@ -64,7 +66,7 @@ void main() {
     SyncService.pausedForSimulation = true;
     store.debugReset();
     events.clear();
-    allowed = false;
+    allowed = building = false;
     allows = true;
     notificationsAllowed = () => allowed;
     askToNotify = () async {
@@ -108,13 +110,17 @@ void main() {
     t.view.devicePixelRatio = 1;
     t.view.physicalSize = Size(width, 1400);
     addTearDown(t.view.reset);
+    // As in the app: the tabs have a navigator of their own.
     final router = GoRouter(routes: [
-      GoRoute(path: '/', builder: (_, _) => const Scaffold(body: SingleChildScrollView(child: FirstWeekCard()))),
-      for (final p in ['/train', '/nutrition', '/ai_coach'])
-        GoRoute(path: p, builder: (_, _) => Scaffold(body: Text('at $p'))),
+      ShellRoute(builder: (_, _, child) => child, routes: [
+        GoRoute(path: '/', builder: (_, _) => const Scaffold(body: SingleChildScrollView(child: FirstWeekCard()))),
+        for (final p in ['/train', '/nutrition', '/ai_coach'])
+          GoRoute(path: p, builder: (_, _) => Scaffold(body: Text('at $p'))),
+      ]),
     ]);
     addTearDown(router.dispose);
     await t.runAsync(() => t.pumpWidget(ProviderScope(
+          overrides: [phaseBuildRunningProvider.overrideWith((ref) => building)],
           child: MaterialApp.router(
             routerConfig: router,
             builder: (context, child) => MediaQuery(
@@ -211,7 +217,45 @@ void main() {
     await tap(t, 'Start today');
     expect((row(tue)['workout_name'], row(wed)['type']), ('Full Body B', 'rest'));
     expect(events, isEmpty);
+    expect(find.textContaining('Could not move'), findsNothing);
     expect(find.text('Your first workout is Full Body B, today. When will you train?'), findsOneWidget);
+    await end(t);
+  });
+
+  testWidgets('a move that fails says so', (t) async {
+    clock(tue);
+    await t.runAsync(() async {
+      await put(rest(mon));
+      await HiveService.instance.workoutBox.put(FirstWeekStore.key, '{"marks":{"started":"$tue"}}');
+    });
+    SwapService.debugSwapWriteForTests = ({required dateA, required dateB, required build}) => throw StateError('disk');
+    addTearDown(() => SwapService.debugSwapWriteForTests = null);
+    await pump(t);
+    await tap(t, 'Start today');
+    expect(find.text('Could not move it. It stays on Wednesday.'), findsOneWidget);
+    expect(row(wed)['workout_name'], 'Full Body B');
+    await end(t);
+  });
+
+  testWidgets('never over something else, nor while a plan is being built', (t) async {
+    building = true;
+    await pump(t);
+    final question = find.textContaining('When will you train?');
+    expect(question, findsNothing);
+    final home = t.element(find.byType(FirstWeekCard));
+    final providers = ProviderScope.containerOf(home);
+    unawaited(showDialog<void>(context: home, builder: (_) => const Text('OVER')));
+    await frames(t);
+    building = false;
+    providers.invalidate(phaseBuildRunningProvider);
+    await frames(t);
+    expect(find.text('OVER'), findsOneWidget);
+    expect(question, findsNothing);
+    await t.runAsync(() async => Navigator.of(home, rootNavigator: true).pop());
+    await frames(t);
+    providers.invalidate(firstWeekProvider);
+    await frames(t);
+    expect(question, findsOneWidget);
     await end(t);
   });
 
