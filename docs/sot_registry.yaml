@@ -1914,7 +1914,7 @@ concepts:
         semantic: display-only
         fields_read: [waterNumbersProvider (own, else a rest day's)]
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 513-520
+        line_range: 514-521
         method: completeOnboarding (seed water_target_ml on profile)
         semantic: pass-through
         fields_read: [via WaterTargetService.computeFromProfile(profile-like map)]
@@ -2229,7 +2229,7 @@ concepts:
         line_range: 2017-2507
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 986-987
+        line_range: 994-995
         method: resolveOnboardingDietPreference (non_veg when absent)
       - file: lib/features/onboarding/screens/plan_screen.dart
         line_range: 578-593
@@ -2282,7 +2282,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 901-947
+        line_range: 909-955
         method: _syncOnboardingToSupabase (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2560,7 +2560,7 @@ concepts:
         line_range: 15-21
         method: setDietServingView (the toggle's door: one updateProfile, no-op on an equal stored value)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 550-556
+        line_range: 551-557
         method: completeOnboarding profile map (diet_serving_view grams for a new user; saveProfile is a whole-map write, so a re-onboarding resets it)
     readers:
       - file: lib/features/nutrition/providers/diet_serving_view_provider.dart
@@ -8438,7 +8438,7 @@ concepts:
       APK Test #12.8 / Bug #2 root cause.
     writers:
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 398-750
+        line_range: 399-758
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
@@ -8684,7 +8684,7 @@ concepts:
       completeOnboarding() stamps both Hive and cloud.
     writers:
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 351-732
+        line_range: 352-740
         method: completeOnboarding
         notes: |
           Stamps onboarding_completed_at in the Hive profile map (durable BEFORE
@@ -8707,7 +8707,7 @@ concepts:
           screen, a false positive would block every genuine new signup.
           Kill-switch disable_onboarding_overwrite_guard.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 790-864
+        line_range: 798-872
         method: _syncOnboardingAndPostActions
         notes: |
           Background cloud catch-up (a1f9c4) — syncs the profile (incl.
@@ -8910,7 +8910,7 @@ concepts:
           where Hive flag got cleared but cloud carries truth) is now
           inside AuthSessionBootstrapper.hydrateFromCloud.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 186-208
+        line_range: 187-209
         method: OnboardingNotifier.completeOnboarding
         semantic: flag-check
         fields_read: [onboarding_completed, onboarding_completed_at]
@@ -11432,7 +11432,7 @@ concepts:
           weight_logs, body_measurements, water_logs, daily_steps).
           Restore writes back with IST-anchored keys.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 462-466
+        line_range: 463-467
         method: OnboardingNotifier weight seed
         semantic: pass-through
         fields_read: []
@@ -12113,7 +12113,7 @@ concepts:
           at sign-in, which ran before the users row existed and never ran
           when email confirmation returned no session.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 790-864
+        line_range: 798-872
         method: _syncOnboardingAndPostActions
         notes: |
           The one client redeem point for new users, AFTER the users upsert.
@@ -16926,7 +16926,7 @@ concepts:
         method: currentWeekColumnProjection
         notes: pure helper deciding frozen-passthrough (disabled) vs program week (enabled); behaviorally tested.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 653-653
+        line_range: 654-654
         method: onboarding completion (initial + step)
         notes: |
           Writes current_week:1 at onboarding — correct-BY-CONSTRUCTION (a new
@@ -26822,7 +26822,7 @@ concepts:
       where the cron can be louder: an ABSENT cloud stamp falls back to users.created_at.
     writers:
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 398-576
+        line_range: 399-577
         method: completeOnboarding
         notes: profile.onboarding_completed_at (UTC ISO), Hive + user_profile.
       - file: lib/features/train/services/workout_completion_bookkeeping.dart

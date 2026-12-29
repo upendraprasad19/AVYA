@@ -18,7 +18,7 @@ pair Home's strip uses: `{"2026-12-30": {"w": "Push", "m": 48, "x": "Bench Press
 - `w`: the row's `workout_name` as stored. 2a-2 uses an entry only when it equals today's stored name.
 - `m`: Home's minutes; left out unless 1 to 300.
 - `x`: `exercise_name` (else `name`) of the first exercise that is a map; left out when blank.
-- `w` and `x` pass `pgSafeText` and are cut by `cutText` at 80 characters; a cut `w` matches nothing.
+- `w` and `x` pass `pgSafeText`, control characters become blanks, and they are cut by `cutText` at 80 characters; a cut `w` matches nothing.
   Fourteen such days fit the check (`octet_length(days::text) <= 8192`).
 
 Written through `record_day_cards(p_days jsonb)`, caller's rights, account from `auth.uid()`. A user can
@@ -31,14 +31,19 @@ Policies: own row for select, insert and update; column grants without `user_id`
 `DayCardRecorder.refresh()`, shaped like `OpenDayRecorder`. Sends nothing: on web; with
 `configBox['disable_day_cards']`; signed out or while a sign-out or account deletion runs; before this run's
 restore came back (`restoreSettledForCurrentUser`, which also says the open boxes are this account's), so an
-old copy never replaces another phone's; while a phase is being built; when the profile cannot be read (that
-counts as every injury and would shorten the days). What was confirmed is kept in memory by account, compared
-before any network: every start of the app sends once, later only a change does. The account is checked
+old copy never replaces another phone's (a new account's restore is cancelled and never settles, so
+onboarding says `planMadeHere()` for the open boxes instead); while a phase is being built; when the profile cannot be read (that
+counts as every injury and would shorten the days). What was confirmed is kept in memory for this
+opening of the account's boxes, compared before any network: every start and every sign-in sends once,
+later only a change does. The account is checked
 again after the token; the request carries that token.
 
-Called from `app.dart`: on resume, on leaving the screen, and at the end of a restore (the cold start).
+Called from `app.dart`: on resume, on leaving the screen, and at the end of a restore (the cold start); and
+from onboarding once its first cloud write is over, whichever way it ended.
 Leaving the screen is best effort (the system may cut the request); the next open sends it. Until then the
-message can name an exercise swapped away or old minutes: accepted, as the week row lags the same way.
+message can name an exercise swapped away or old minutes: accepted, as the week row lags the same way. Two more, accepted: a request that timed
+out can still land after a newer one, and leaving the app while a plan is being repaired can send half of
+it; the next open or change sends the right days.
 
 `homeShownMinutes(row, context)` in `session_estimate.dart` now holds Home's two inputs; Home calls it.
 
@@ -48,5 +53,5 @@ message can name an exercise swapped away or old minutes: accepted, as the week 
 server), the shared fixture `supabase/functions/_shared/testdata/day_cards_fixture.json` (2a-2's Deno test reads
 it too), `test/sql/user_day_cards_local.sh`. Two source pins on Home's minutes follow the shared function.
 
-Breaks: 22 in Dart, each red (one more showed a doubled owner check, removed); 13 in SQL, 12 red, the
+Breaks: 32 in Dart, each red (one more showed a doubled owner check, removed); 13 in SQL, 12 red, the
 last is no break (Postgres checks the size before it compresses).

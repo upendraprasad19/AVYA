@@ -194,6 +194,52 @@ void main() {
     expect(utf8.encode(asText).length, lessThanOrEqualTo(8192));
   });
 
+  test('control characters are blanks, so they cannot fill the table', () async {
+    await put(_day('2031-03-10', 'Pu\u0001sh', lifts: ['\n\t', 'Row']));
+    await recorder.refresh();
+    expect((sent().single['2031-03-10'] as Map)['w'], 'Pu sh');
+    expect((sent().single['2031-03-10'] as Map).containsKey('x'), isFalse);
+  });
+
+  test('a new account: onboarding made the plan, no restore ever settles', () async {
+    SyncService.instance.debugSetRestoreSettledUserIdForTest(null);
+    await recorder.refresh();
+    expect(requests(), isEmpty);
+    recorder.planMadeHere();
+    await recorder.refresh();
+    expect(sent().single.keys, ['2031-03-10', '2031-03-12']);
+
+    // The next account on this phone is not covered by it.
+    await signIn(_otherUserId);
+    await put(_day('2031-03-10', 'Not theirs'));
+    await recorder.refresh();
+    expect(requests(), hasLength(1), reason: 'the boxes are still the first account\'s');
+    await HiveUserSession.openForUser(_otherUserId);
+    await profile(const []);
+    await put(_day('2031-03-10', 'Legs'));
+    await recorder.refresh();
+    expect(requests(), hasLength(1));
+  });
+
+  test('a call that finds nobody signed in does not block the next one', () async {
+    await client.auth.signOut(scope: SignOutScope.local);
+    await recorder.refresh();
+    await signIn(kTestUserId);
+    SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+    await recorder.refresh();
+    expect(sent(), hasLength(1));
+  });
+
+  test('signed in again: sent again, another phone may have sent meanwhile', () async {
+    await recorder.refresh();
+    await HiveUserSession.closeAll();
+    await HiveUserSession.openForUser(kTestUserId);
+    SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
+    await recorder.refresh();
+    expect(sent(), hasLength(2));
+    expect(sent().last, sent().first);
+  });
+
   test('a day without exercises or with a broken list still has its name', () async {
     await put({..._day('2031-03-10', 'Push'), 'exercises': ['junk', {'name': 'Dips'}]});
     await put(_day('2031-03-12', 'Pull', lifts: const []));
@@ -339,6 +385,11 @@ void main() {
     expect(app, matches(RegExp(r'OpenDayRecorder\.instance\.seen\(\)\);\s*_refreshDayCards\(\);\s*\}, onHide: _refreshDayCards\);')));
     expect(app, contains('restoreCompletedTick.addListener(_refreshDayCards)'));
     expect(app, contains('restoreCompletedTick.removeListener(_refreshDayCards)'));
+    final onboarding = stripDartComments(
+        File('lib/features/onboarding/providers/onboarding_provider.dart').readAsStringSync());
+    expect(onboarding, matches(RegExp(r'DayCardRecorder\.instance\.planMadeHere\(\);\s*'
+        r'void sendDays\(\) => unawaited\(DayCardRecorder\.instance\.refresh\(\)\);\s*'
+        r'unawaited\(cloudCatchUp\.then\(\(_\) => sendDays\(\),\s*onError:')));
     expect(app, contains('_refreshDayCards() => unawaited(DayCardRecorder.instance.refresh());'));
   });
 }

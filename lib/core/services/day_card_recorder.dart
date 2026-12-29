@@ -21,6 +21,7 @@ import '../utils/ist_date.dart';
 import '../utils/pg_text.dart';
 import 'deleted_account_watch.dart';
 import 'error_telemetry.dart';
+import 'hive_user_session.dart';
 import 'supabase_service.dart';
 import 'sync_flags.dart';
 import 'sync_service.dart';
@@ -71,9 +72,11 @@ String? _firstExercise(Object? exercises) {
   return null;
 }
 
+/// Control characters go too: the table counts each as six bytes.
 String? _text(Object? raw) {
-  if (raw is! String || raw.trim().isEmpty) return null;
-  return cutText(pgSafeText(raw), kDayCardNameLength);
+  if (raw is! String) return null;
+  final clean = pgSafeText(raw).replaceAll(RegExp(r'[\x00-\x1f]'), ' ');
+  return clean.trim().isEmpty ? null : cutText(clean, kDayCardNameLength);
 }
 
 class DayCardRecorder {
@@ -90,9 +93,13 @@ class DayCardRecorder {
   bool _serverHasNoFunction = false;
   final Map<String, DateTime> _failedAt = {};
 
-  /// What the server confirmed in this run of the app, by account. Not stored:
-  /// every start sends once, so what another phone sent is replaced.
-  final Map<String, String> _sent = {};
+  /// What the server confirmed, and in which opening of the account's boxes
+  /// (`HiveUserSession.sessionOpenGeneration`). Not stored: every start and
+  /// every sign-in sends once, so what another phone sent is replaced.
+  ({int session, String text})? _sent;
+
+  /// The opening of the boxes in which onboarding made the plan.
+  int? _planMadeIn;
 
   @visibleForTesting
   void debugReset() {
@@ -101,7 +108,8 @@ class DayCardRecorder {
     _reported = false;
     _serverHasNoFunction = false;
     _failedAt.clear();
-    _sent.clear();
+    _sent = null;
+    _planMadeIn = null;
     debugIsWeb = kIsWeb;
   }
 
@@ -115,10 +123,23 @@ class DayCardRecorder {
       _again = true;
       return _running!;
     }
-    return _running = _run().whenComplete(() => _running = null);
+    return _running = _run();
   }
 
+  /// Onboarding just made this account's plan on this phone. Its restore was
+  /// cancelled, so nothing else says before the next start that the plan here
+  /// is whole.
+  void planMadeHere() => _planMadeIn = HiveUserSession.sessionOpenGeneration;
+
+  /// The plan on this phone is this account's and whole: this run's restore
+  /// came back, or onboarding made it here.
+  bool _planIsWhole(String uid) =>
+      SyncService.instance.restoreSettledForCurrentUser ||
+      (HiveUserSession.currentOwnerFullId == uid &&
+          _planMadeIn == HiveUserSession.sessionOpenGeneration);
+
   Future<void> _run() async {
+    await null; // `_running` is set before the end below can clear it
     do {
       _again = false;
       String? uid;
@@ -129,13 +150,15 @@ class DayCardRecorder {
         if (e.code == 'PGRST202' || e.code == '404') {
           // Not on this server yet: quiet for the rest of this run.
           _serverHasNoFunction = true;
-          return;
+          continue;
         }
         _failed(uid, e, st);
       } catch (e, st) {
         _failed(uid, e, st);
       }
     } while (_again);
+    // In one step with the last look at `_again`: no call falls in between.
+    _running = null;
   }
 
   /// One report per run of the app: a phone with no signal fails often.
@@ -162,13 +185,9 @@ class DayCardRecorder {
     if (debugIsWeb || _serverHasNoFunction || !SyncFlags.dayCardsEnabled) {
       return;
     }
-    // This run's restore came back, so an old copy of the plan is not sent
-    // over what another phone sent; the open boxes are this account's (the
-    // same getter says both); and no phase is half written.
-    if (!SyncService.instance.restoreSettledForCurrentUser ||
-        phaseBuildRunningFor(uid)) {
-      return;
-    }
+    // An old copy of the plan is not sent over what another phone sent, nor a
+    // phase that is half written.
+    if (!_planIsWhole(uid) || phaseBuildRunningFor(uid)) return;
     final failed = _failedAt[uid];
     if (failed != null && nowWall().difference(failed).abs() < retryGap) {
       return;
@@ -180,7 +199,8 @@ class DayCardRecorder {
     final days = dayCardsOf(WorkoutScheduleReadService.instance.getScheduleForDate,
         istMidnight(nowWall()), context);
     final text = jsonEncode(days);
-    if (_sent[uid] == text) return;
+    final now = (session: HiveUserSession.sessionOpenGeneration, text: text);
+    if (_sent == now) return;
 
     // Bound to this account: null once the session is somebody else's, and the
     // header keeps a later switch from giving them these days.
@@ -192,6 +212,6 @@ class DayCardRecorder {
         .setHeader('Authorization', bearer)
         .timeout(_sendTimeout);
     if (reply != true) throw StateError('record_day_cards said $reply');
-    _sent[uid] = text;
+    _sent = now;
   }
 }
