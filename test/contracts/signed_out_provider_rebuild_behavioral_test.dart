@@ -1206,7 +1206,7 @@ List<_Case> _cases() => <_Case>[
         c.listen(noGymProvider, (_, _) {}, onError: (e, _) => onError(e)),
     read: (c) => c.read(noGymProvider),
     seed: () => HiveService.instance.workoutBox.put('sick_days',
-        '{"at":1,"days":{"gym":{"from":"$_today","until":"$_today"}}}'),
+        '{"at":1,"days":{"gym":{"c":1,"v":{"from":"$_today","until":"$_today"}}}}'),
     isSeeded: (v) => v != null,
   ),
   _Case(
@@ -1220,7 +1220,7 @@ List<_Case> _cases() => <_Case>[
     seed: () async {
       await _profile({'injuries': ['knee']});
       await HiveService.instance.workoutBox
-          .put('sick_days', '{"at":1,"days":{"sore":{"knee":"2026-01-01"}}}');
+          .put('sick_days', '{"at":1,"days":{"sore":{"c":1,"v":{"knee":"2026-01-01"}}}}');
     },
     isSeeded: (v) => v == 'knee',
   ),
