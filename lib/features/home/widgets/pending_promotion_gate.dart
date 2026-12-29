@@ -21,12 +21,18 @@ class PendingPromotionGate extends StatefulWidget {
   /// The celebration was closed: what Home held back can be said now.
   final VoidCallback? onClosed;
 
-  static bool _showing = false;
+  static bool _opening = false;
+  static int _open = 0;
 
-  /// A celebration is open or waits to be: a one-time line said now would be
-  /// covered and lost.
+  /// [take] (reads a one-time line and forgets it) when it can be seen; null,
+  /// and nothing taken, while a celebration is open or waits to be: it would
+  /// cover the line.
+  static String? takeWhenClear(String? Function() take) =>
+      celebrationDue ? null : take();
+
+  /// A celebration is open or waits to be.
   static bool get celebrationDue {
-    if (_showing) return true;
+    if (_opening || _open > 0) return true;
     try {
       return pendingPromotionAction(
               UserRepository.instance.getPendingPromotionRankCode()) ==
@@ -46,11 +52,19 @@ class _PendingPromotionGateState extends State<PendingPromotionGate>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    UserRepository.pendingPromotionTick.addListener(_onStamp);
+  }
+
+  /// After the frame: the stamp can come from anywhere.
+  void _onStamp() {
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _maybeShowPendingPromotion())
+      ..ensureVisualUpdate();
   }
 
   @override
   void dispose() {
-    PendingPromotionGate._showing = false;
+    UserRepository.pendingPromotionTick.removeListener(_onStamp);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -86,21 +100,65 @@ class _PendingPromotionGateState extends State<PendingPromotionGate>
     if (action == PendingPromotionAction.clearOnly) return;
     unawaited(ErrorTelemetry.logEvent('rank_promotion_celebration_shown',
         message: 'rank_code=$rankCode'));
-    PendingPromotionGate._showing = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (!mounted) return;
-      await Navigator.of(context, rootNavigator: true)
-          .push(MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        // Its own messenger: the app's snack bars stay on the screens below.
-        builder: (_) => ScaffoldMessenger(
-            child: PromotionCelebrationScreen(newRankCode: rankCode!)),
-      ));
-      PendingPromotionGate._showing = false;
-      if (mounted) widget.onClosed?.call();
+    PendingPromotionGate._opening = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      try {
+        if (!mounted) return;
+        unawaited(Navigator.of(context, rootNavigator: true)
+            .push(MaterialPageRoute<void>(
+          fullscreenDialog: true,
+          builder: (_) => _Celebration(rankCode: rankCode!, onGone: _onGone),
+        )));
+      } finally {
+        // From here the screen itself says whether it is there.
+        WidgetsBinding.instance.addPostFrameCallback(
+            (_) => PendingPromotionGate._opening = false);
+        WidgetsBinding.instance.ensureVisualUpdate();
+      }
     });
+    // Home may be idle: without a frame this would wait for the next touch.
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  void _onGone() {
+    if (mounted) widget.onClosed?.call();
   }
 
   @override
   Widget build(BuildContext context) => widget.child;
+}
+
+/// The celebration, counted while it exists, so however its route goes (closed,
+/// timed out, taken away by a sign-out) nothing is held back for longer. Its own
+/// messenger: the app's snack bars stay on the screens below.
+class _Celebration extends StatefulWidget {
+  const _Celebration({required this.rankCode, required this.onGone});
+
+  final String rankCode;
+  final VoidCallback onGone;
+
+  @override
+  State<_Celebration> createState() => _CelebrationState();
+}
+
+class _CelebrationState extends State<_Celebration> {
+  @override
+  void initState() {
+    super.initState();
+    PendingPromotionGate._open++;
+  }
+
+  @override
+  void dispose() {
+    PendingPromotionGate._open--;
+    final gone = widget.onGone;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => gone())
+      ..ensureVisualUpdate();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ScaffoldMessenger(
+      child: PromotionCelebrationScreen(newRankCode: widget.rankCode));
 }

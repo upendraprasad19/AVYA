@@ -230,9 +230,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // spent and the LIVE number left) and CLEARS it in the same call, so
     // initTab plus the background-restore listener (see the doc on
     // [invalidateOnBackgroundRestore]) can never both show it.
-    // Taken only when it can be seen: the celebration would cover it.
-    if (PendingPromotionGate.celebrationDue) return;
-    final notice = StreakProgressService.instance.takeFreezeNotice();
+    // Taken only when it can be seen: a celebration would cover it.
+    final notice = PendingPromotionGate.takeWhenClear(
+        StreakProgressService.instance.takeFreezeNotice);
     if (notice == null) return;
     // Show toast
     if (!mounted) return;
@@ -251,6 +251,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         duration: const Duration(seconds: 4),
       ));
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _retry() {

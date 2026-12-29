@@ -8,6 +8,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/services/rank_ladder_data.dart';
+import 'package:icanbefitter/features/home/widgets/pending_promotion_gate.dart';
+import 'package:icanbefitter/features/profile/screens/promotion_celebration_screen.dart';
+import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/utils/calendar_day_status.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
@@ -453,6 +457,72 @@ void main() {
     await _finished(tester,
         summary: _summary(records: const [_bench, _pushUp]));
     expect(tester.takeException(), isNull);
+    await unmountScreen(tester);
+  });
+
+  testWidgets('a promotion earned in the workout opens as BACK TO HOME lands on Home',
+      (tester) async {
+    final h = await _finished(tester);
+    final router = GoRouter(
+      initialLocation: '/train/active-workout',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (context, state, shell) => Scaffold(
+            body: shell,
+            bottomNavigationBar: TextButton(
+              onPressed: () => shell.goBranch(1),
+              child: const Text('TRAIN TAB'),
+            ),
+          ),
+          branches: [
+            StatefulShellBranch(routes: [
+              GoRoute(
+                  path: '/home',
+                  builder: (_, _) => const PendingPromotionGate(
+                      child: Text('HOME SCREEN'))),
+            ]),
+            StatefulShellBranch(routes: [
+              GoRoute(
+                path: '/train',
+                builder: (_, _) => const Text('TRAIN ROOT'),
+                routes: [
+                  GoRoute(
+                      path: 'active-workout',
+                      builder: (_, _) => const ActiveWorkoutScreen()),
+                ],
+              ),
+            ]),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: h.container,
+      child: MaterialApp.router(routerConfig: router),
+    ));
+    await tester.pump();
+    // Home was built once before, as in the app.
+    await tester.runAsync(() async {
+      router.go('/home');
+      await tester.pump();
+      router.go('/train/active-workout');
+      await tester.pump();
+      await UserRepository.instance
+          .setPendingPromotionRankCode(kRankLadder[1].code);
+      await tester.pump();
+    });
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(PromotionCelebrationScreen), findsNothing);
+    await tester.ensureVisible(find.text('BACK TO HOME'));
+    await tester.runAsync(() async {
+      await tester.tap(find.text('BACK TO HOME'));
+      for (var n = 0; n < 6; n++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+    });
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(PromotionCelebrationScreen), findsOneWidget);
     await unmountScreen(tester);
   });
 

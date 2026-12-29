@@ -11,7 +11,7 @@ sot_registry_entry: rank_floor_never_announced
 writers:
   - { file: lib/core/services/rank_service.dart, method_or_widget: "evaluateAndPromote stamps the slot", line: 227 }
 readers:
-  - { file: lib/features/home/widgets/pending_promotion_gate.dart, method_or_widget: "_maybeShowPendingPromotion", line: 70 }
+  - { file: lib/features/home/widgets/pending_promotion_gate.dart, method_or_widget: "_maybeShowPendingPromotion", line: 84 }
 hive_key_prefix: "userBox['pending_promotion_rank_code']"
 hive_key_formula: "unchanged"
 sync_methods: []
@@ -28,11 +28,11 @@ cross_account_guard: "a closed session reads as no stamp."
 forbidden_patterns_checked:
   - { pattern: "a one-shot stamp consumed by a screen that is not visible", absent: true }
 proposed_fix: |
-  A gate round Home checks only while Home is in front with nothing over it (the tab, and every route above it), when that changes and on resume, and pushes on the root navigator with its own messenger. Home does not take the one-time freeze notice while a celebration is due; it says it after.
+  A gate round Home checks only while Home is in front with nothing over it (the tab, and every route above it), when that changes and on resume, and pushes on the root navigator with its own messenger. Home does not take the one-time freeze notice while a celebration is due; it says it after. Each stamp bumps a tick the gate hears, since the rank check can finish after Home is in front.
 regression_test_planned: |
   test/contracts/first_month_promotion_gate_behavioral_test.dart: behind another tab, under a sheet, under a dialog the stamp stays; Home opens it over the tab bar; a snack bar is neither drawn on it nor dropped.
 mutation_proof: |
-  Twelve breaks (on-top check, tab check, route walk, walk past the own navigator, slot not cleared, branch navigator, floor rank, app messenger, check on becoming visible, showing flag, onClosed, freeze notice taken anyway), each turned a test red (2026-12-29). The last is held by a source pin: no test pumps HomeScreen.
+  Seventeen breaks on the final code (on-top check, tab check, walk past the own navigator, slot not cleared, branch navigator, floor rank, app messenger, check on becoming visible, tick not bumped, tick not heard, no frame asked, not counted open, count never falls, opening not set, onClosed, notice taken anyway, Home bypassing the hold), each turned a test red (2026-12-29). The last is held by a source pin: no test pumps HomeScreen.
 impact_analysis: |
   Home's celebration only.
 touched_layers_checked:

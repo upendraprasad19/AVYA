@@ -19,9 +19,12 @@ health-reconnect slot already uses, now shared): when its dependencies change (f
 the tab, a sheet of its own navigator closing) and on app resume. Same order as before: read,
 `pendingPromotionAction`, clear the slot, log, push after the frame, on the ROOT navigator, with its
 own `ScaffoldMessenger` so app snack bars are not drawn on it. Home does not take the one-time
-streak-freeze notice while a celebration is due, and says it when the celebration closes. The finish
-screen is not changed. A stamp that arrives after Home is already in front, or a window of the app's
-navigator that closes over Home, waits for the next return to Home or resume.
+streak-freeze notice while a celebration is due, and says it when the celebration is gone. The finish
+screen is not changed. The rank check needs the network, so the stamp may land after Home is already
+in front: each stamp bumps `UserRepository.pendingPromotionTick`, which the gate hears. Whether a
+celebration is up is counted by the celebration itself, so a route taken away without being closed
+holds nothing back. Limit: a window of the app's navigator that closes over Home is not noticed; the
+stamp then waits for the next return to Home or resume.
 
 ## Tests
 
@@ -31,3 +34,6 @@ over the tab bar; it does not reopen; a snack bar is neither drawn on it nor dro
 or a dialog the stamp stays; the floor rank is cleared. Source pins move to the gate. Mutations: the
 on-top check; the route walk; the slot not cleared; the root navigator; the floor rank; the own
 messenger; the check on becoming visible; the freeze-notice hold.
+Added after review 3: a stamp landing while Home is in front; the freeze notice on first mount, with
+Home's own order of calls and the real stored notice; a celebration removed with its navigator; and
+the real finish screen's `BACK TO HOME` over a Home already built.

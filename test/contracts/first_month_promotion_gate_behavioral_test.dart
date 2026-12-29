@@ -9,7 +9,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/rank_ladder_data.dart';
+import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/features/home/widgets/pending_promotion_gate.dart';
 import 'package:icanbefitter/features/profile/screens/promotion_celebration_screen.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -51,6 +53,36 @@ Future<GoRouter> _app(WidgetTester tester, {required String at}) async {
   await tester.pumpWidget(MaterialApp.router(routerConfig: router));
   await _settle(tester);
   return router;
+}
+
+/// Home's order of things: the one-time freeze notice is asked for in
+/// initState, before the gate below it has looked for a stamp.
+class _HomeLike extends StatefulWidget {
+  const _HomeLike();
+  @override
+  State<_HomeLike> createState() => _HomeLikeState();
+}
+
+class _HomeLikeState extends State<_HomeLike> {
+  String? said;
+
+  void _check() {
+    final notice = PendingPromotionGate.takeWhenClear(
+        StreakProgressService.instance.takeFreezeNotice);
+    if (notice != null) said = notice;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  @override
+  Widget build(BuildContext context) => PendingPromotionGate(
+        onClosed: () => setState(_check),
+        child: Scaffold(body: Text('SAID: ${said ?? 'nothing'}')),
+      );
 }
 
 /// The celebration holds a 30 s timer, so no pumpAndSettle.
@@ -133,9 +165,6 @@ void main() {
 
     Navigator.of(tester.element(find.byType(PromotionCelebrationScreen))).pop();
     await _settle(tester);
-    // The push was made in the real zone, so its end is heard there.
-    await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 50)));
     expect(find.text('Freeze used.'), findsOneWidget);
     expect(PendingPromotionGate.celebrationDue, isFalse);
     expect(_closed, 1);
@@ -177,6 +206,64 @@ void main() {
       await _done(tester);
     });
   }
+
+  testWidgets('a stamp that lands while Home is in front opens it',
+      (tester) async {
+    await _app(tester, at: '/home');
+    await tester.runAsync(() async {
+      await UserRepository.instance.setPendingPromotionRankCode(earned);
+      await tester.pump();
+      // The stamp is used and the screen not built yet: still due.
+      expect(_slot(), isNull);
+      expect(find.byType(PromotionCelebrationScreen), findsNothing);
+      expect(PendingPromotionGate.celebrationDue, isTrue);
+    });
+    await _settle(tester);
+    expect(find.byType(PromotionCelebrationScreen), findsOneWidget);
+    await _done(tester);
+  });
+
+  testWidgets('first mount: the freeze notice waits for the celebration',
+      (tester) async {
+    await tester.runAsync(() async {
+      await HiveService.instance.userBox.put('progress', <String, dynamic>{
+        'streak_freeze_just_used': true,
+        'streak_freeze_just_used_count': 1,
+        'streak_freezes_available': 1,
+      });
+      await UserRepository.instance.setPendingPromotionRankCode(earned);
+      await tester.pumpWidget(const MaterialApp(home: _HomeLike()));
+      await tester.pump();
+    });
+    await _settle(tester);
+    expect(find.byType(PromotionCelebrationScreen), findsOneWidget);
+    final progress = HiveService.instance.userBox.get('progress') as Map;
+    expect(progress['streak_freeze_just_used'], isTrue,
+        reason: 'not taken while nobody could read it');
+
+    await tester.runAsync(() async {
+      Navigator.of(tester.element(find.byType(PromotionCelebrationScreen)))
+          .pop();
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await _settle(tester);
+    expect(find.textContaining('Streak Freeze'), findsOneWidget);
+    await _done(tester);
+  });
+
+  testWidgets('a celebration taken away by its navigator holds nothing back',
+      (tester) async {
+    await _app(tester, at: '/home');
+    await _stamp(tester, earned);
+    await tester.runAsync(() async => tester.pump());
+    await _settle(tester);
+    expect(PendingPromotionGate.celebrationDue, isTrue);
+    await _done(tester);
+    expect(PendingPromotionGate.celebrationDue, isFalse);
+  });
 
   testWidgets('the floor rank is cleared and nothing opens', (tester) async {
     final router = await _app(tester, at: '/train');

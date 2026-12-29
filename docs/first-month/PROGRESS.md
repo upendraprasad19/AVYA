@@ -42,5 +42,4 @@ None.
   the next one from the Monday. A reinstalled PRO user can see it until PRO is verified.
 - Leaving a workout before Complete: PR 707 already keeps it on the phone with Resume, so nothing
   to build. Not checked on a phone.
-- 1f limit, accepted: if the rank check has not finished when Home appears, the promotion opens at
-  the next return to Home or the next resume.
+- 1f: the rank check needs the network, so the promotion can open a moment after Home appears.

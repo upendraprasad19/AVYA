@@ -206,8 +206,8 @@ void main() {
         reason: 'Home must be wrapped in the gate.',
       );
       expect(
-        RegExp(r'celebrationDue\) return;\s+final notice = '
-                r'StreakProgressService\.instance\.takeFreezeNotice')
+        RegExp(r'takeWhenClear\(\s*'
+                r'StreakProgressService\.instance\.takeFreezeNotice\)')
             .hasMatch(_stripComments(
                 File('lib/features/home/screens/home_screen.dart')
                     .readAsStringSync())),
@@ -233,7 +233,7 @@ void main() {
 
     test('pushes PromotionCelebrationScreen with newRankCode', () {
       expect(
-        RegExp(r'PromotionCelebrationScreen\s*\(\s*newRankCode:\s*rankCode')
+        RegExp(r'PromotionCelebrationScreen\s*\(\s*newRankCode:\s*widget\.rankCode')
             .hasMatch(stripped),
         isTrue,
         reason: 'must instantiate PromotionCelebrationScreen with '
