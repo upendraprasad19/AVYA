@@ -17375,7 +17375,7 @@ concepts:
         fields_read: [streak_alerts.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 417-420
+        line_range: 416-419
         method: inline snapshot read
         semantic: flag-check
         fields_read: [workout_reminders.enabled]
@@ -22064,7 +22064,7 @@ concepts:
         fields_read: [type, status, completed_at, template_id]
         notes: Today strip-planned, not vetoed, not a ghost, AND fresh; users sorted by last_workout_date, 100-user chunks each read over [its own earliest last_workout_date .. today] (at most 57 days).
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 213-227
+        line_range: 215-229
         method: handler (listed users, today's planned rows, vetoes)
         semantic: flag-check
         fields_read: [type, status, completed_at, workout_name, template_id]
@@ -22968,7 +22968,7 @@ concepts:
       evening. test/sql/workout_reminder_recap_kind_local.sh.
     writers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 457-510
+        line_range: 456-509
         method: handler (claim, send, release)
         notes: The claim is last before the push; only "ok" sends; only a definite refusal ("refused") releases.
       - file: supabase/functions/morning-alert/early_workout.ts
@@ -23111,7 +23111,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 376-376
+        line_range: 375-375
         method: handler (safeLoad call; pd -> selectWindowClosingMessage at 444 and windowClosingScreen at 474)
         semantic: aggregated
         fields_read: [left, workoutName]
