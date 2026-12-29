@@ -6625,7 +6625,7 @@ concepts:
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
         line_range: 772-946
-        method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 558)
+        method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
         notes: presence-pinned (device_pr_rule_caller_wiring_test.dart); no test pumps HomeScreen.

@@ -38,10 +38,12 @@ void main() {
 
   test('no emoji beside the greeting or the rest day label', () {
     for (final (file, emoji) in [
-      ('lib/features/home/screens/home_screen.dart', r'\u{1F44B}'),
-      ('lib/features/home/widgets/today_workout_card.dart', r'\u{1F4A4}'),
+      ('lib/features/home/screens/home_screen.dart', '1F44B'),
+      ('lib/features/home/widgets/today_workout_card.dart', '1F4A4'),
     ]) {
-      expect(File(file).readAsStringSync(), isNot(contains(emoji)));
+      final source = File(file).readAsStringSync();
+      expect(source, isNot(contains('\\u{$emoji}')));
+      expect(source, isNot(contains(String.fromCharCode(int.parse(emoji, radix: 16)))));
     }
   });
 }
