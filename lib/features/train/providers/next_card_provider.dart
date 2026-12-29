@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
@@ -29,6 +30,7 @@ final nextCardProvider = Provider.autoDispose<NextCard?>((ref) {
   final ({DateTime date, String name})? session =
       calendarDayStatusOf(todayRow, isPast: false, isToday: true) ==
                   CalendarDayStatus.planned &&
+              !isSickRow(todayRow) &&
               todayName is String &&
               todayName.trim().isNotEmpty
           ? (date: today, name: todayName.trim())

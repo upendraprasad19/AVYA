@@ -328,6 +328,15 @@ void main() {
     });
   });
 
+  test('a sick day past the protected ones keeps its workout, and is not named as the next one', () async {
+    await join(7);
+    final key = 'schedule_${dayKeyOf(DateTime.utc(2032, 7, 9))}';
+    expect(service.nextPlannedSession()!.date, july(9));
+    await HiveService.instance.workoutBox
+        .put(key, {...HiveService.instance.workoutBox.get(key) as Map, 'reason': 'sick'});
+    expect(service.nextPlannedSession()!.date, july(12));
+  });
+
   test('a moved session is not the next one; a rest day is skipped', () async {
     await join(7);
     final key = 'schedule_${dayKeyOf(DateTime.utc(2032, 7, 9))}';

@@ -53,7 +53,8 @@ first." while a sick day stands. No question about a missed sick day.
 
 `isMutedDay(row)` (`_shared/strip_day.ts`, `reason === "sick"`) takes a day out of `loadPlannedToday` (9 PM nudge,
 early reminder, early message), out of `streak-guardian`, and out of the morning message's line about today (rest
-line included). The app's day cards leave sick days out too. `re-engagement` and `protein-gap-alert`, which read no schedule,
+line included). The morning message is written at 02:00, so `morning-alert` asks `user_sick_days` again when it sends:
+whoever is sick that day gets none, the Monday sentence included (from the final review). The app's day cards leave sick days out too. `re-engagement` and `protein-gap-alert`, which read no schedule,
 ask `user_sick_days` (`_shared/sick_today.ts`). A plateau notice, a celebration and a payment message are no reminders.
 
 ## Screens
@@ -62,6 +63,15 @@ ask `user_sick_days` (`_shared/sick_today.ts`). A plateau notice, a celebration 
 - Home, in the place of the streak warning: "Sick days", "Until {day}", I'M BETTER; on the last day "Still unwell?",
   3 MORE DAYS / I'M BETTER. The red banner is hidden on a sick day.
 - Week strip and Train's week: grey-blue S / "Sick day", never red.
+
+An unprotected sick day keeps its workout, but nobody is asked to train on it: it is not the next workout (finish
+screen, rest-day line, recap, aim), and no reminder is promised for it. In "N of M this week" it counts as ever.
+The last day without a gym is asked about also while sick, below the sick card.
+
+## Limits, accepted
+
+- A reinstall in the seconds between the plan's push and the sick days' own send leaves up to three rest days
+  without "I'm better"; they pass by themselves. Holding the plan back instead would let reminders through.
 
 ## Risk
 

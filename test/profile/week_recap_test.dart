@@ -407,6 +407,22 @@ void main() {
     await end(t);
   });
 
+  testWidgets('a sick day that keeps its workout is not offered, nor named', (t) async {
+    await t.runAsync(() async {
+      await put({...workout(next, 'Push', week: 2), 'reason': 'sick'});
+      await eat(tue, 60);
+    });
+    await recap(t);
+    expect(find.text('One workout, Wednesday'), findsOneWidget);
+    await t.runAsync(() async =>
+        store.take(next, const WeeklyAim(kind: AimKind.workout, goal: 1, day: nextWed, workout: 'Pull')));
+    clock(next, '09:00');
+    await home(t);
+    expect(find.textContaining('Push is'), findsNothing);
+    expect(find.text('Pull is on Wednesday.'), findsOneWidget);
+    await end(t);
+  });
+
   testWidgets('a narrow phone with large text', (t) async {
     await t.runAsync(goodWeek);
     await recap(t, width: 320, text: 1.6);

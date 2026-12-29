@@ -190,9 +190,16 @@ Deno.test("3e morning: the kill switch, and a day without a name", async () => {
   assertEquals(x.said().u1, "alert u1 Your workout didn't happen yesterday. What got in the way? Tap and tell me.");
 });
 
-Deno.test("3e morning: not of somebody who fell sick since", async () => {
+Deno.test("3b, 3e morning: sick today, said after 2 AM: no morning message at all; sick days that ended: as ever", async () => {
   const x = world({ due: ["u1", "u2"], tables: { user_sick_days: [{ user_id: "u1", days: { [T]: { p: true } } }, { user_id: "u2", days: { [Y]: { p: true, e: true } } }] } });
   await x.run();
-  assertEquals(x.said(), { u1: "alert u1", u2: `alert u2${Q}` });
+  assertEquals(x.said(), { u2: `alert u2${Q}` });
   assertEquals(x.order.filter((o) => o.startsWith("claim")), [`claim:u2:${Y}:false`]);
+  // Monday's weigh-in sentence is a reminder too.
+  const monday = world({
+    due: [], alert: null, now: new Date("2031-03-10T01:30:00Z"),
+    tables: { user_sick_days: [{ user_id: "u1", days: { "2031-03-10": { p: true } } }] },
+  });
+  await monday.run();
+  assertEquals(monday.morning.map((m) => m.userId), ["u2"]);
 });

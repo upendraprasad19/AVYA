@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
 import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'package:icanbefitter/core/services/weekly_aim_store.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
@@ -163,7 +164,7 @@ RecapWorkout? _firstWorkout(Ref ref, String monday) {
   for (var i = 0; i < 7; i++) {
     final d = stripDayOf(
         rowFor, DateTime(from.year, from.month, from.day + i), nowWall());
-    if (d.status != CalendarDayStatus.planned) continue;
+    if (d.status != CalendarDayStatus.planned || isSickRow(d.row)) continue;
     final minutes = homeShownMinutes(d.row, FinisherShowContextReader.read());
     final name = '${d.row?['workout_name'] ?? ''}'.trim();
     return (
@@ -188,7 +189,7 @@ final homeAimProvider = Provider<HomeAim?>((ref) {
   final (:week, :food) = _factsOf(ref, monday);
   ({String name, String? when})? next;
   for (final d in week.days) {
-    if (d.status != CalendarDayStatus.planned) continue;
+    if (d.status != CalendarDayStatus.planned || isSickRow(d.row)) continue;
     next = (
       name: '${d.row?['workout_name'] ?? 'Workout'}'.trim(),
       when: d.isToday ? null : whenWords(now, d.date),

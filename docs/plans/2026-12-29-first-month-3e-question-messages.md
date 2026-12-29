@@ -45,6 +45,8 @@ begun but not finished, a rest, moved or sick day; not with workout reminders of
 - A part of the day alone ("when do you train?") does not travel while the server holds another day; the answer brings it.
 - A claim whose answer never came is given back, so a second run the same evening can ask once more: rather that than a
   week taken without a word.
+- Somebody who wakes at 11:30 AM or later and trains between 12:00 and 12:15 PM has the early message instead of the
+  morning one, so their missed workout is asked about on Home only.
 
 ## Tests
 

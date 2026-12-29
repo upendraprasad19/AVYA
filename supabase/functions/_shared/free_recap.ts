@@ -13,7 +13,7 @@ import { addDaysToKey, loadScheduleDays, type ScheduleDayRow } from "./schedule_
 import { cloudRowsOf, loadDayVetoes } from "./schedule_vetoes.ts";
 import type { PushScreen, sendPushNotification } from "./send_notification.ts";
 import { fetchSickTodayOrThrow } from "./sick_today.ts";
-import { rowAsShown } from "./strip_day.ts";
+import { isMutedDay, rowAsShown } from "./strip_day.ts";
 import { fetchProUserIdsOrThrow } from "./subscription.ts";
 import { within } from "./missed_question.ts";
 
@@ -44,7 +44,10 @@ export function isSunday(dayIST: string): boolean {
   return new Date(`${dayIST}T00:00:00Z`).getUTCDay() === 0;
 }
 
-/** The workouts of the week the app's strip draws done, and all it draws as a workout, today's open one included. */
+/**
+ * The workouts of the week the app's strip draws done, and all it draws as a workout, today's open one included. A sick
+ * day that was not trained on asks for nothing, streak protected or not.
+ */
 export function weekCounts(
   rows: ReadonlyMap<string, ScheduleDayRow> | undefined,
   mondayIST: string,
@@ -53,8 +56,9 @@ export function weekCounts(
 ): { done: number; due: number } {
   let done = 0, due = 0;
   for (let d = mondayIST; d <= todayIST; d = addDaysToKey(d, 1)) {
-    const kind = classifyScheduleDay(rowAsShown(overlayVetoes(rows?.get(d), d, cloud.get(d)), d));
-    if (kind !== "excluded") due++;
+    const shown = rowAsShown(overlayVetoes(rows?.get(d), d, cloud.get(d)), d);
+    const kind = classifyScheduleDay(shown);
+    if (kind !== "excluded" && (kind === "completed" || !isMutedDay(shown))) due++;
     if (kind === "completed") done++;
   }
   return { done, due };

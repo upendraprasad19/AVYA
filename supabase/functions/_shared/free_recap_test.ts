@@ -72,6 +72,7 @@ Deno.test("whom not: PRO, an older app, away for two weeks, switched off, sick t
     ["away", { tables: { users: [{ id: "u1", full_name: null, last_active_at: "2031-05-31T18:29:00Z" }, { id: "u2", full_name: null, last_active_at: "2031-05-31T18:30:00.000Z" }] } }],
     ["switched off", { tables: { user_preferences: [{ user_id: "u1", notification_preferences: { weekly_recap: { enabled: false } } }] } }],
     ["sick today", { tables: { user_sick_days: [{ user_id: "u1", days: { [SUN]: {} } }] } }],
+    ["sick all week, not protected", { days: { u1: { [MON]: row({ reason: "sick" }), [WED]: row({ reason: "sick" }) }, u2: goodWeek } }],
     ["nothing due", { days: { u1: { [MON]: row({ type: "rest", status: "rest" }) }, u2: goodWeek } }],
   ];
   for (const [name, w] of cases) assertEquals(await world(w).who(), ["u2"], name);
@@ -85,6 +86,9 @@ Deno.test("the week as the app draws it: a day finished on the phone counts befo
     [FRI, { statuses: ["rest"], completedAts: [null] }],
   ]);
   assertEquals(weekCounts(rows, MON, SUN, cloud), { done: 1, due: 2 });
+  // A sick day whose streak was not protected keeps its workout: it is not owed, and counts when it was done.
+  const sick = new Map([[MON, row({ reason: "sick" })], [WED, { ...done(WED), reason: "sick" }]]);
+  assertEquals(weekCounts(sick, MON, SUN, new Map()), { done: 1, due: 1 });
 });
 
 Deno.test("a dry run counts, sends and writes nothing; a second run the same evening is silent", async () => {

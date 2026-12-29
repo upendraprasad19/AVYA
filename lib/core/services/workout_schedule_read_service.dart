@@ -25,6 +25,7 @@ import 'error_telemetry.dart';
 import 'hive_service.dart';
 import 'migrated_key.dart';
 import 'seed_service.dart';
+import 'sick_days/sick_days_rules.dart';
 import 'sick_days/sick_days_service.dart';
 import 'singleton_lifecycle_registry.dart';
 import 'sync_service.dart';
@@ -2480,13 +2481,15 @@ class WorkoutScheduleReadService {
 
   // ── Helpers ─────────────────────────────────────────────────────
 
-  /// The next session after today, as the week strip would draw it: planned, not moved away, not a rest day. Null when
+  /// The next session after today, as the week strip would draw it: planned, not moved away, not a rest day, and not on a
+  /// sick day (one past the protected ones keeps its workout, but nobody is asked to train on it). Null when
   /// none stands in the coming two weeks.
   ({DateTime date, String name})? nextPlannedSession() {
     final today = istMidnight(nowWall());
     for (var i = 1; i <= 14; i++) {
       final date = DateTime(today.year, today.month, today.day + i);
       final row = getScheduleForDate(date);
+      if (isSickRow(row)) continue;
       if (calendarDayStatusOf(row, isPast: false, isToday: false) != CalendarDayStatus.planned) continue;
       final name = row?['workout_name'];
       if (name is String && name.trim().isNotEmpty) return (date: date, name: name.trim());

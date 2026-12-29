@@ -182,6 +182,16 @@ void main() {
     await unmountScreen(tester);
   });
 
+  testWidgets('a sick day that keeps its workout is not the next one', (tester) async {
+    await _finished(tester, rows: {
+      _key(0): {..._row('Push'), 'reason': 'sick'},
+      _key(1): {..._row('Pull'), 'reason': 'sick'},
+      _key(2): _row('Legs'),
+    });
+    expect(find.text('Legs, Friday'), findsOneWidget);
+    await unmountScreen(tester);
+  });
+
   testWidgets('a late saved time opens the list at its end, not past it',
       (tester) async {
     await _finished(tester, rows: _tomorrow(), time: '22:45');

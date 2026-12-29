@@ -163,6 +163,28 @@ void main() {
     await end(t);
   });
 
+  testWidgets('sick on the last day without a gym: still asked, below the sick days', (t) async {
+    await t.runAsync(() async {
+      await NoGymService.instance.start(mon, 3);
+      SickDaysStore.instance.change({
+        for (final d in [tue, wed, thu]) d: const SickDay(isProtected: true),
+      });
+    });
+    clock(tue, '09:00');
+    await pump(t);
+    expect(find.text('Until Thursday, 12 Jun'), findsOneWidget);
+    expect(find.text('NO GYM'), findsNothing, reason: 'nothing to say yet');
+    clock(wed, '09:00');
+    await t.pumpWidget(const SizedBox());
+    await pump(t);
+    expect(find.text('Until Thursday, 12 Jun'), findsOneWidget);
+    expect(t.getTopLeft(find.text('Still no gym?')).dy, greaterThan(t.getTopLeft(find.text('Until Thursday, 12 Jun')).dy));
+    await tap(t, '3 more days');
+    expect(NoGymService.instance.current()!.until, '2031-06-14');
+    expect(find.text('Still no gym?'), findsNothing);
+    await end(t);
+  });
+
   Future<void> evening(WidgetTester t, String length) async {
     await t.runAsync(() async {
       final box = HiveService.instance.userBox;
