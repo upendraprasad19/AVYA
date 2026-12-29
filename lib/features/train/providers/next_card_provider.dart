@@ -1,6 +1,8 @@
 // The session the finish screen's next-workout card names (first month 1d).
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -8,6 +10,8 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show CalendarDayStatus, calendarDayStatusOf, nextSessionProvider, todayWorkoutProvider;
 
 import '../services/next_card.dart';
+import '../widgets/day_swap_row_trailing.dart' show daySwapTrainUiEnabled;
+import 'day_swap_provider.dart';
 
 typedef NextCard = ({DateTime date, String name, String focus, int days});
 
@@ -37,4 +41,38 @@ final nextCardProvider = Provider.autoDispose<NextCard?>((ref) {
     focus: focus is String ? focus.trim() : '',
     days: daysAhead(today, session.date),
   );
+});
+
+typedef MoveTarget = ({String date, RestRunWarning? warning});
+
+/// Whether the workout on [date] can still be moved from the card: it is a
+/// workout (not a rest day), the engine holds no lock on it and it is not past.
+bool isMovableSource(List<DaySwapDayState> week, String date) {
+  final state = week.where((d) => d.date == date).firstOrNull;
+  return state != null &&
+      state.lock == null &&
+      !DaySwapRules.isRest(state.row) &&
+      date.compareTo(istTodayStr()) >= 0;
+}
+
+/// The rest days of the source's own week the engine would move it to. Empty
+/// hides Move day.
+final moveDayTargetsProvider =
+    Provider.autoDispose.family<List<MoveTarget>, String>((ref, source) {
+  if (!daySwapTrainUiEnabled()) return const [];
+  final weekStart = DaySwapRules.mondayOf(source);
+  final week = ref.watch(daySwapWeekProvider(weekStart));
+  // A swap made elsewhere spends the week's allowance: ask again then.
+  ref.watch(daySwapAllowanceProvider(weekStart));
+  if (!isMovableSource(week, source)) return const [];
+  final controller = ref.read(daySwapControllerProvider);
+  final targets = <MoveTarget>[];
+  for (final day in week) {
+    if (day.date == source || !DaySwapRules.isRest(day.row)) continue;
+    final preview = controller.preview(source, day.date,
+        origin: DaySwapOrigin.finishCard);
+    if (preview.refusal != null) continue;
+    targets.add((date: day.date, warning: preview.warning));
+  }
+  return targets;
 });

@@ -15,6 +15,7 @@ paths:
   - "widgets/day_swap_allowance_line.dart"
   - "widgets/day_swap_drag_wrapper.dart"
   - "widgets/day_swap_row_trailing.dart"
+  - "widgets/move_day_sheet.dart"
   - "widgets/exercise_swap_sheet.dart"
   - "widgets/picker_chip_hint.dart"
   - "widgets/swap_confirm_sheet.dart"
