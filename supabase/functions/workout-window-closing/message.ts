@@ -1,4 +1,7 @@
 import { PARTIAL_DAY_FALLBACK_NAME, type PartialDayInfo } from "../_shared/partial_day_count.ts";
+import { clock12, partialDayLine } from "../_shared/workout_reminder.ts";
+
+export { clock12 };
 
 export function buildWindowClosingMessage(firstName: string | null, workoutName: string): string {
   const greeting = firstName ? `${firstName} — ` : "";
@@ -16,11 +19,7 @@ export function selectWindowClosingMessage(
   firstName: string | null,
   templateWorkoutName: string,
 ): string {
-  if (pd && pd.left >= 1) {
-    const greeting = firstName ? `${firstName} — ` : "";
-    return `${greeting}${pd.left} exercise${pd.left === 1 ? "" : "s"} left in ${pd.workoutName}. Finish up and tap Complete.`;
-  }
-  return buildWindowClosingMessage(firstName, templateWorkoutName);
+  return partialDayLine(pd, firstName) ?? buildWindowClosingMessage(firstName, templateWorkoutName);
 }
 
 /**
@@ -31,12 +30,6 @@ export function selectWindowClosingMessage(
  */
 export function windowClosingScreen(pd: PartialDayInfo | null): string {
   return pd && pd.left >= 1 ? "/train" : "/ai_coach";
-}
-
-/** Minutes after midnight on a 12-hour clock: 1140 is `7:00 PM`. */
-export function clock12(minute: number): string {
-  const h = Math.floor(minute / 60);
-  return `${h % 12 === 0 ? 12 : h % 12}:${String(minute % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
 }
 
 /**
