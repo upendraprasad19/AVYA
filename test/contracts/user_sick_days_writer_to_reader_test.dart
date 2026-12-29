@@ -187,6 +187,21 @@ void main() {
     expect((row(mon)['workout_name'], row(mon)['reason']), ('Push', null), reason: 'its workout is not lost');
   });
 
+  test('a day of the other phone without its workout keeps the one this phone has', () async {
+    await service.add(isPro: false);
+    await store.sync();
+    server.row = {
+      'days': {
+        mon: {'p': true},
+      },
+      'at': DateTime.utc(2031, 3, 10, 6).millisecondsSinceEpoch,
+    };
+    store.debugReset();
+    expect(await store.sync(), isTrue);
+    await service.better();
+    expect(row(mon)['workout_name'], 'Push');
+  });
+
   test('a phone clock far ahead: the server says when, and the next change still goes', () async {
     server.clock = DateTime.utc(2031, 3, 1).millisecondsSinceEpoch;
     await service.add(isPro: false);
