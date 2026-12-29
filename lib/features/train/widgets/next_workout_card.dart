@@ -13,8 +13,10 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
     show userProfileProvider;
+import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/workout_time_sheet.dart';
 
 import '../providers/next_card_provider.dart';
 import '../services/next_card.dart';
@@ -93,7 +95,9 @@ class NextWorkoutCard extends ConsumerWidget {
           ],
           WardButton(
             label: "I'LL BE THERE",
-            onPressed: () => onThere(nextCardGoodbye(next.date, next.days)),
+            onPressed: () => onThere(nextCardGoodbye(next.date, next.days,
+                remindAt:
+                    workoutReminderReaching(ref.read(userProfileProvider)))),
           ),
         ],
       ),
@@ -105,12 +109,7 @@ class NextWorkoutCard extends ConsumerWidget {
     final messenger = ScaffoldMessenger.of(context);
     // Kept past the card: the user may leave while the time is being saved.
     final providers = ProviderScope.containerOf(context, listen: false);
-    final marked = stored == null ? null : nearestTimeChoice(stored);
-    final picked = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppColors.bgRaise,
-      builder: (sheet) => SafeArea(child: _TimeList(marked: marked)),
-    );
+    final picked = await pickWorkoutTime(context, stored: stored);
     if (picked == null) return;
     void say(String text) {
       messenger
@@ -132,57 +131,4 @@ class NextWorkoutCard extends ConsumerWidget {
     unawaited(SyncService.instance.pushSnapshot());
     say('Saved. ${clockWords(picked)} is your time for every workout.');
   }
-}
-
-/// The times, opened at the marked one (else 6:00 AM).
-class _TimeList extends StatefulWidget {
-  const _TimeList({required this.marked});
-
-  final String? marked;
-
-  @override
-  State<_TimeList> createState() => _TimeListState();
-}
-
-class _TimeListState extends State<_TimeList> {
-  static const _row = 48.0;
-  ScrollController? _controller;
-
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(
-        builder: (context, box) {
-          // Never past the end: a late time would open overscrolled.
-          final at = nextCardTimeChoices.indexOf(widget.marked ?? '06:00');
-          final end = nextCardTimeChoices.length * _row - box.maxHeight;
-          _controller ??= ScrollController(
-              initialScrollOffset: (at * _row).clamp(0, end < 0 ? 0 : end));
-          return ListView.builder(
-            controller: _controller,
-            itemExtent: _row,
-            itemCount: nextCardTimeChoices.length,
-            itemBuilder: (_, i) {
-              final choice = nextCardTimeChoices[i];
-              final on = choice == widget.marked;
-              return InkWell(
-                onTap: () => Navigator.of(context).pop(choice),
-                child: Center(
-                  child: Text(
-                    clockWords(choice),
-                    style: AppTypography.body.copyWith(
-                      color: on ? AppColors.accent : AppColors.textPrimary,
-                      fontWeight: on ? FontWeight.w700 : FontWeight.w400,
-                    ),
-                  ),
-                ),
-              );
-            },
-          );
-        },
-      );
 }

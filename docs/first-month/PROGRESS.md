@@ -20,6 +20,8 @@ one rule for who a reminder reaches.
 ## In review
 - 7 four small fixes: readable small labels, a gold tab glow, the unused badge pop-up removed, two emoji removed.
 - 2a-2 the early message: PR 736 into develop (plan `docs/plans/2026-12-29-first-month-2a2-early-message.md`).
+- 2c quarter-hour times and the reminder promise (plan `docs/plans/2026-12-29-first-month-2c-quarter-hours.md`).
+- 2b a tap opens its screen (same pull request; plan `docs/plans/2026-12-29-first-month-2b-tap-opens-screen.md`).
 
 ## Migrations and functions live
 - 228 `user_day_cards` and `record_day_cards`, applied 2026-12-29 11:25 IST.

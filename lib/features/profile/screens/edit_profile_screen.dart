@@ -38,12 +38,15 @@ import 'package:icanbefitter/core/utils/equipment_vocab.dart';
 import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/core/utils/name_format.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
+import 'package:icanbefitter/core/utils/clock_text.dart';
+import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/shared/widgets/diet_strategy_chips.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import 'package:icanbefitter/shared/widgets/diet_strategy_notes.dart';
 import 'package:icanbefitter/shared/widgets/food_type_chips.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/responsive_picker_builder.dart';
+import 'package:icanbefitter/shared/widgets/workout_time_sheet.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_actions.dart';
@@ -437,6 +440,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       targetKg: targetKgRaw,
     );
     if (openSeed != null) _applyTargetPrefill(openSeed);
+    // Last: a throw above leaves no dispose to take it back.
+    PushTap.typing++;
   }
 
   /// Puts [kg] in the target field and records it as what the form put there.
@@ -478,6 +483,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   @override
   void dispose() {
+    PushTap.typing--;
     _nameHealSub?.close();
     _bodyFatSub?.close();
     _nameController.dispose();
@@ -997,15 +1003,15 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   Future<void> _pickPreferredWorkoutTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime:
-          _preferredWorkoutTime ?? const TimeOfDay(hour: 7, minute: 0),
-      // See _pickWakeUpTime's comment — same rationale, same diagnose e2b8a4.
-      initialEntryMode: TimePickerEntryMode.dialOnly,
-    );
+    final now = _preferredWorkoutTime;
+    final picked = await pickWorkoutTime(context,
+        stored: now == null
+            ? null
+            : clockOfMinute(now.hour * 60 + now.minute));
     if (picked != null && mounted) {
-      setState(() => _preferredWorkoutTime = picked);
+      final minute = minuteOfClock(picked);
+      setState(() => _preferredWorkoutTime =
+          TimeOfDay(hour: minute ~/ 60, minute: minute % 60));
     }
   }
 

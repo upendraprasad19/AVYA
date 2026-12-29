@@ -16,7 +16,7 @@ import { loadPlannedToday } from "../_shared/planned_today.ts";
 import { sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
 import type { loadScheduleDays } from "../_shared/schedule_rows.ts";
 import type { loadDayVetoes } from "../_shared/schedule_vetoes.ts";
-import type { sendPushNotificationDetailed } from "../_shared/send_notification.ts";
+import type { PushScreen, sendPushNotificationDetailed } from "../_shared/send_notification.ts";
 import { claimReminder, clock12, partialDayLine, pickDue, releaseReminder } from "../_shared/workout_reminder.ts";
 import { MONDAY_REMINDER_TEXT } from "./monday_reminder.ts";
 
@@ -76,7 +76,7 @@ export function earlyWorkoutPush(input: {
   partial: PartialDayInfo | null;
   /** IST Monday, and the weekly reminder is on. */
   weekly: boolean;
-}): { title: string; message: string; screen: string } {
+}): { title: string; message: string; screen: PushScreen } {
   const { usualMinute, firstName, storedName, partial, weekly } = input;
   const left = partialDayLine(partial, firstName);
   const name = left !== null ? partial!.workoutName : partialDayWorkoutName({ workout_name: storedName });

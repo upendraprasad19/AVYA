@@ -2226,7 +2226,7 @@ concepts:
           fires syncProfileNow); signed in: pushSnapshot, and the
           coach-extraction lock ONLY when the food type itself changed.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2017-2507
+        line_range: 2023-2513
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         line_range: 994-995
@@ -2262,7 +2262,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1485-1519
+        line_range: 1491-1525
         method: _buildDietPreferenceChips (FoodTypeChips; no Keto)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2359,7 +2359,7 @@ concepts:
           itself; invalidating a provider that watches userProfileProvider
           from inside it is a CircularDependencyError in debug builds).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2017-2507
+        line_range: 2023-2513
         method: _save (adds diet_strategy only with the flag on, for a chip different from the EFFECTIVE strategy, after confirmEditProfileDietStrategy; PRO re-checked at Save)
         notes: |
           PRESENCE ONLY for the screen wiring (B-pass seat C finding 3): the
@@ -3981,7 +3981,7 @@ concepts:
       cloud notifications_inbox table, so the in-app inbox survives reinstall.
     writers:
       - file: lib/features/profile/services/notification_inbox_service.dart
-        line_range: 69-90
+        line_range: 72-93
         method: record
         semantic: hive-write + sync
         notes: |
@@ -4001,6 +4001,57 @@ concepts:
       table: notifications_inbox
       columns: [id, user_id, title, body, type, created_at, read_at]
     sync_methods: [syncNotificationsInboxEntry]
+
+  - concept: workout_reminder_reach
+    domain: cross_domain
+    description: |
+      First month 2c (plan docs/plans/2026-12-29-first-month-2c-quarter-hours.md): will the server's reminder before the
+      usual workout time reach this person, and at which quarter of an hour. The rule is the database function
+      workout_reminder_open; the app's copy is pinned to it by a fixture written from the real function
+      (test/sql/workout_reminder_reach_fixture.sh), which also holds the hash of the function text.
+    writers:
+      - file: lib/features/profile/services/workout_reminder_reach.dart
+        line_range: 1-9999
+        method: "workoutReminderOf (the rule), workoutReminderReaching (this phone and this person)"
+    reader_manifest_complete: true
+    readers:
+      - file: lib/features/train/widgets/next_workout_card.dart
+        line_range: 1-9999
+        method: "NextWorkoutCard.build (the goodbye)"
+        semantic: derived
+      - file: lib/features/train/widgets/week_offer_card.dart
+        line_range: 1-9999
+        method: "WeekOfferCard.build (the booked week)"
+        semantic: derived
+    behavioral_test_path: test/contracts/workout_reminder_reach_parity_test.dart
+    additional_tests:
+      - test/contracts/workout_reminder_reaching_behavioral_test.dart
+    class_constraints: |
+      1. No text promises a reminder without asking workoutReminderReaching.
+      2. A change of workout_reminder_open writes the fixture again and brings the app's copy along in the same change.
+
+  - concept: push_tap_screen
+    domain: cross_domain
+    description: |
+      First month 2b (plan docs/plans/2026-12-29-first-month-2b-tap-opens-screen.md): the screen a push names in
+      data.screen, opened by a tap once the five tabs exist. Kept in memory only, for ten minutes, used once.
+    writers:
+      - file: supabase/functions/_shared/send_notification.ts
+        line_range: 1-9999
+        method: "sendPushNotificationDetailed (payload.data.screen); each push function names its screen"
+      - file: lib/features/profile/services/notification_inbox_service.dart
+        line_range: 1-9999
+        method: "init (the click listener passes data.screen to PushTap.tapped)"
+    reader_manifest_complete: true
+    readers:
+      - file: lib/core/router/push_tap.dart
+        line_range: 1-9999
+        method: "PushTapOpener._open (PushTap.take, kPushScreens)"
+        semantic: latest
+    behavioral_test_path: test/router/push_tap_opens_screen_test.dart
+    class_constraints: |
+      1. The server's type PushScreen (send_notification.ts) and the keys of kPushScreens are the same set (the test).
+      2. A tap never closes a running workout or an open Edit Profile (PushTap.typing), however and wherever it is open.
 
   # audit-fixwave 2026-07-02 / F8 — daily_steps is synced + restored but had no
   # standalone concept (only a footnote in restore_completeness). Import-only
@@ -5699,7 +5750,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/core/router/app_router.dart
-        line_range: 773-891
+        line_range: 777-895
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -7203,7 +7254,7 @@ concepts:
           taken back. Then the row and the snapshot
           are pushed and lib/app.dart tells the screens (onStored, showImportedWeighIn).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2204-2214
+        line_range: 2210-2220
         method: Edit Profile's Save (the weigh-in of a changed weight)
         delegate: true
         notes: "OI-713: a changed weight goes through HealthWriteService.logWeight as today's weigh-in."
@@ -8442,7 +8493,7 @@ concepts:
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2017-2507
+        line_range: 2023-2513
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
@@ -8864,7 +8915,7 @@ concepts:
           (restoring_screen.dart:113-114, started in parallel with resolveDestination and not awaited before it; this read sync_service.dart:454, a doc comment, until 2026-09-28) is a race.
           Kill-switch disable_local_onboarded_evidence.
       - file: lib/core/router/app_router.dart
-        line_range: 773-891
+        line_range: 777-895
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -14044,7 +14095,7 @@ concepts:
         method: InjuryVocab.normalize / canonicalTokens / chipTokens / toggleChip
         notes: canonical 9-token set + read-side alias (back to lower_back, free-text to token); Ship 3 added chipTokens (single chip-UI source == none ∪ canonicalTokens) + chipLabel + pure toggleChip shared by both chip screens
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1544-1609
+        line_range: 1550-1615
         method: _buildInjuriesChips + profile reader
         notes: chips emit canonical tokens (via InjuryVocab.chipTokens/toggleChip Ship 3); reader normalizes legacy stored values
       - file: lib/features/onboarding/screens/details_screen.dart
@@ -17580,12 +17631,12 @@ concepts:
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
     readers:
       - file: lib/core/router/app_router.dart
-        line_range: 925-936
+        line_range: 929-940
         method: postSessionRedirect
         semantic: branch-order-is-the-fix
         notes: signOutInProgress MUST be tested BEFORE the onboarding read. Shifted +8 by profile-share-grow-order (the `photos` GoRoute inserted above, in the Profile branch) — repointed per the parity gate's minimum-fix convention.
       - file: lib/core/router/app_router.dart
-        line_range: 773-891
+        line_range: 777-895
         method: _authRedirect
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
@@ -17908,7 +17959,7 @@ concepts:
         method: _seedWelcomeIfFirstLaunch
         semantic: locally-seeded-row-uses-the-mint
       - file: lib/features/profile/services/notification_inbox_service.dart
-        line_range: 116-150
+        line_range: 119-153
         method: _ingestFromOsNotification
         semantic: onesignal-id-when-non-empty-else-the-same-mint
     readers:
@@ -18086,7 +18137,7 @@ concepts:
         method: reloadUrlFor
         semantic: keeps-the-address-only-while-a-confirmation-link-still-carries-its-token
       - file: lib/core/router/app_router.dart
-        line_range: 144-164
+        line_range: 145-165
         method: "/confirm GoRoute pageBuilder"
         semantic: falls-back-to-pendingConfirmTokenHash-when-query-params-empty
     hive:
@@ -21781,7 +21832,7 @@ concepts:
           once, a much smaller harm than blocking the profile save this
           runs alongside.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2224-2239
+        line_range: 2230-2245
         method: "_save (via the pure computeCoachExtractionFieldsToLock helper)"
         notes: |
           Locks only fields that ACTUALLY changed this save (diet_preference /
