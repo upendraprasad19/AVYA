@@ -10,10 +10,10 @@ week-4 headline and rank row, 1d next-workout card and Move day, 1e after week 4
 - 1a share card fixes: PR 728, merged into develop (a7f3a2862).
 - 1b headline and numbers: PR 729, merged into develop (787daeb17).
 - 1c first-workout medal, four-weeks headline, rank row: PR 730, merged into develop (a82edbf48).
+- 1d next-workout card: PR 731, merged into develop (495653230).
 
 ## In review
-- 1d next-workout card (plan `docs/plans/2026-12-29-first-month-1d-next-card.md`). Move day follows
-  as its own slice.
+- 1d second slice, Move day (plan `docs/plans/2026-12-29-first-month-1d2-move-day.md`).
 
 ## Migrations and functions written but not live
 None.

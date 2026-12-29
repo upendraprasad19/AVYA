@@ -1,6 +1,9 @@
 // The words and times of the finish screen's next-workout card (first month
 // 1d, plan docs/plans/2026-12-29-first-month-1d-next-card.md). Pure.
 
+import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 
 const _firstChoice = 4 * 60;
@@ -52,3 +55,23 @@ String nextCardGoodbye(DateTime date, int days) => switch (days) {
       1 => 'See you tomorrow.',
       _ => 'See you on ${_day(date, days)}.',
     };
+
+/// `Friday 8 Jan`.
+String moveDayLabel(DateTime date) =>
+    '${_weekdays[date.weekday - 1]} ${date.day} ${_months[date.month - 1]}';
+
+/// The line under the Move day question: which week's rest days, and what the
+/// move costs. [currentWeekStart] is the Monday of today's week.
+String moveDayCostLine(DayAllowance a, {required String currentWeekStart}) {
+  final next = DaySwapRules.addDays(currentWeekStart, 7);
+  final (which, free) = a.weekStart == currentWeekStart
+      ? ('this week', 'your 1 free move')
+      : a.weekStart == next
+          ? ('next week', "next week's free move")
+          : ('for ${DaySwapCopy.weekRange(a.weekStart)}', "that week's free move");
+  final cost = a.limit == 1
+      ? free
+      : '1 of your ${DaySwapCopy.swaps(a.limit)} '
+          '${DaySwapCopy.weekPhrase(a.weekStart, currentWeekStart)}';
+  return 'These are your rest days $which. It uses $cost.';
+}

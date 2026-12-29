@@ -4,7 +4,7 @@
 
 /// Where a swap request came from. Telemetry only: the rules are the same
 /// for every origin (spec §2, one engine).
-enum DaySwapOrigin { trainDrag, trainPicker, homePicker, coach }
+enum DaySwapOrigin { trainDrag, trainPicker, homePicker, coach, finishCard }
 
 /// Why a day cannot take part in a swap (spec §5.2).
 enum DaySwapRefusal {

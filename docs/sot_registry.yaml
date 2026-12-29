@@ -20845,6 +20845,11 @@ concepts:
         method: "DaySwapAllowance.recordSwap (confirmed :77 -- called from swapDays on a confirmed swap; see day_swap_allowance concept. NOT `.consume` -- that method name does not exist on this class)"
     reader_manifest_complete: false
     readers:
+      - file: lib/features/train/widgets/move_day_sheet.dart
+        line_range: 1-9999
+        method: MoveDaySheet (a caller of the one entry; targets from moveDayTargetsProvider's previews)
+        semantic: derived
+        fields_read: [type, status, exercises]
       - file: lib/features/train/widgets/swap_picker_sheet.dart
         line_range: 1-9999
         method: "SwapPickerSheet (Task 24, U5; shared by Train ⇅ and Home long-press) -- reads daySwapWeekProvider/daySwapAllowanceProvider (confirmed :61-62, lib/features/train/providers/day_swap_provider.dart), never schedule_<date> directly"

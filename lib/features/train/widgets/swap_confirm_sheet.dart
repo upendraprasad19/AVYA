@@ -180,7 +180,11 @@ class _SwapConfirmSheetState extends ConsumerState<SwapConfirmSheet> {
       final weekStart = DaySwapRules.mondayOf(widget.dayA.date);
       final subject = DaySwapCopy.toastSubject(widget.dayA, widget.dayB);
       final messenger = ScaffoldMessenger.of(context);
-      Navigator.of(context).pop(result);
+      // A sheet dragged away is still mounted while it slides out: pop only
+      // while it is the top route, never the screen below it.
+      if (ModalRoute.of(context)?.isCurrent ?? false) {
+        Navigator.of(context).pop(result);
+      }
       messenger.showSnackBar(buildDaySwapToast(
         title: DaySwapCopy.toastTitle(widget.dayA.date, widget.dayB.date),
         body: DaySwapCopy.toastBody(

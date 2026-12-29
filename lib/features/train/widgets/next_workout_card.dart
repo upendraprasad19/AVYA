@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
@@ -17,6 +18,7 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/next_card_provider.dart';
 import '../services/next_card.dart';
+import 'move_day_sheet.dart';
 
 class NextWorkoutCard extends ConsumerWidget {
   const NextWorkoutCard({
@@ -33,6 +35,8 @@ class NextWorkoutCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final time = clockOf(ref.watch(userProfileProvider)['preferred_workout_time']);
+    final source = istDateStr(next.date);
+    final canMove = ref.watch(moveDayTargetsProvider(source)).isNotEmpty;
     return WardCard(
       variant: WardCardVariant.hero,
       child: Column(
@@ -78,6 +82,15 @@ class NextWorkoutCard extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 10),
+          if (canMove) ...[
+            WardButton(
+              label: 'MOVE DAY',
+              variant: WardButtonVariant.ghost,
+              onPressed: () =>
+                  MoveDaySheet.show(context, source: source, name: next.name),
+            ),
+            const SizedBox(height: 4),
+          ],
           WardButton(
             label: "I'LL BE THERE",
             onPressed: () => onThere(nextCardGoodbye(next.date, next.days)),
