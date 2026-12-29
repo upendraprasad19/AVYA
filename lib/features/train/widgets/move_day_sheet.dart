@@ -27,14 +27,16 @@ class MoveDaySheet extends ConsumerStatefulWidget {
   final String source;
   final String name;
 
-  static Future<void> show(BuildContext context,
-          {required String source, required String name}) =>
-      showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: AppColors.card,
-        builder: (_) => MoveDaySheet(source: source, name: name),
-      );
+  static Future<void> show(
+    BuildContext context, {
+    required String source,
+    required String name,
+  }) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: AppColors.card,
+    builder: (_) => MoveDaySheet(source: source, name: name),
+  );
 
   @override
   ConsumerState<MoveDaySheet> createState() => _MoveDaySheetState();
@@ -62,113 +64,139 @@ class _MoveDaySheetState extends ConsumerState<MoveDaySheet> {
     final week = ref.watch(daySwapWeekProvider(_weekStart));
     final open = isMovableSource(week, widget.source);
     final currentWeek = DaySwapRules.mondayOf(istTodayStr());
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.gutter),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (open) ...[
-              Text('Move ${widget.name}', style: AppTypography.h3),
-              const SizedBox(height: 4),
-              Text('Which day suits you?', style: AppTypography.body),
-              const SizedBox(height: 4),
-              Text(
-                moveDayCostLine(_allowance, currentWeekStart: currentWeek),
-                style:
-                    AppTypography.bodySm.copyWith(color: AppColors.textDim),
+    // Not dismissed while the move writes: a tap on Keep must not look like
+    // it cancelled a move that then happens.
+    return PopScope(
+      canPop: !_moving,
+      child: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(AppSpacing.gutter),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (open) ...[
+                Text('Move ${widget.name}', style: AppTypography.h3),
+                const SizedBox(height: 4),
+                Text('Which day suits you?', style: AppTypography.body),
+                const SizedBox(height: 4),
+                Text(
+                  moveDayCostLine(_allowance, currentWeekStart: currentWeek),
+                  style: AppTypography.bodySm.copyWith(
+                    color: AppColors.textDim,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                for (final target in _targets) _day(target),
+              ],
+              if (_error != null) ...[
+                Text(
+                  _error!,
+                  textAlign: TextAlign.center,
+                  style: AppTypography.bodySm.copyWith(
+                    color: AppColors.bad,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+              WardButton(
+                label: 'Keep ${DaySwapCopy.weekdayLong(widget.source)}',
+                variant: WardButtonVariant.ghost,
+                onPressed: _moving ? null : () => Navigator.of(context).pop(),
               ),
-              const SizedBox(height: 12),
-              for (final target in _targets) _day(target),
             ],
-            if (_error != null) ...[
-              Text(
-                _error!,
-                textAlign: TextAlign.center,
-                style: AppTypography.bodySm.copyWith(
-                    color: AppColors.bad, fontWeight: FontWeight.w600),
-              ),
-              const SizedBox(height: 8),
-            ],
-            WardButton(
-              label: 'Keep ${DaySwapCopy.weekdayLong(widget.source)}',
-              variant: WardButtonVariant.ghost,
-              onPressed: () => Navigator.of(context).pop(),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 
   Widget _day(MoveTarget target) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: InkWell(
-          onTap: () => _move(target.date),
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 48),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppColors.bgRaise,
-              borderRadius: BorderRadius.circular(AppRadius.sharp),
-              border: Border.all(color: AppColors.line2),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(moveDayLabel(DateTime.parse(target.date)),
-                    style: AppTypography.body
-                        .copyWith(fontWeight: FontWeight.w700)),
-                if (target.warning != null)
-                  Text(
-                    DaySwapCopy.restRunWarningLine(target.warning!),
-                    style: AppTypography.bodySm
-                        .copyWith(color: AppColors.warn),
-                  ),
-              ],
-            ),
-          ),
+    padding: const EdgeInsets.only(bottom: 8),
+    child: InkWell(
+      onTap: () => _move(target.date),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 48),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.bgRaise,
+          borderRadius: BorderRadius.circular(AppRadius.sharp),
+          border: Border.all(color: AppColors.line2),
         ),
-      );
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              moveDayLabel(DateTime.parse(target.date)),
+              style: AppTypography.body.copyWith(fontWeight: FontWeight.w700),
+            ),
+            if (target.warning != null)
+              Text(
+                DaySwapCopy.restRunWarningLine(target.warning!),
+                style: AppTypography.bodySm.copyWith(color: AppColors.warn),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Future<void> _move(String date) async {
     if (_moving) return;
     final week = ref.read(daySwapWeekProvider(_weekStart));
-    if (!isMovableSource(week, widget.source)) return;
+    if (!isMovableSource(week, widget.source)) {
+      // The day changed under the open sheet (midnight, a sync).
+      setState(() => _error = 'This workout can no longer be moved.');
+      return;
+    }
     final before = {for (final d in week) d.date: d};
     final messenger = ScaffoldMessenger.of(context);
     setState(() {
       _moving = true;
       _error = null;
     });
-    final result = await ref.read(daySwapControllerProvider).swap(
-        dateA: widget.source, dateB: date, origin: DaySwapOrigin.finishCard);
+    final result = await ref
+        .read(daySwapControllerProvider)
+        .swap(
+          dateA: widget.source,
+          dateB: date,
+          origin: DaySwapOrigin.finishCard,
+        );
     if (result is DaySwapDone) {
       final currentWeek = DaySwapRules.mondayOf(istTodayStr());
-      if (mounted) Navigator.of(context).pop();
+      // A sheet dragged away is still mounted while it slides out: pop only
+      // while it is the top route, never the screen below it.
+      if (mounted && (ModalRoute.of(context)?.isCurrent ?? false)) {
+        Navigator.of(context).pop();
+      }
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(buildDaySwapToast(
-          title: DaySwapCopy.toastTitle(widget.source, date),
-          body: DaySwapCopy.toastBody(
+        ..showSnackBar(
+          buildDaySwapToast(
+            title: DaySwapCopy.toastTitle(widget.source, date),
+            body: DaySwapCopy.toastBody(
               subject: DaySwapCopy.toastSubject(
-                  before[widget.source]!, before[date]!),
+                before[widget.source]!,
+                before[date]!,
+              ),
               today: istTodayStr(),
               after: result.allowanceAfter,
-              currentWeekStart: currentWeek),
-        ));
+              currentWeekStart: currentWeek,
+            ),
+          ),
+        );
       return;
     }
     if (!mounted) return;
     final isPro = ref.read(subscriptionInfoProvider).isPro;
     setState(() {
       _moving = false;
-      _error = DaySwapCopy.errorFor(result,
-          isPro: isPro,
-          limit: isPro
-              ? DaySwapAllowance.proLimit
-              : DaySwapAllowance.freeLimit);
+      _error = DaySwapCopy.errorFor(
+        result,
+        isPro: isPro,
+        limit: isPro ? DaySwapAllowance.proLimit : DaySwapAllowance.freeLimit,
+      );
     });
   }
 }

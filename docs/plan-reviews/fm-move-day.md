@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/8e9f54393-review.md
 ---
 
 # Plan review: first month, Move day on the next-workout card

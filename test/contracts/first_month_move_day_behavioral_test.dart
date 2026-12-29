@@ -7,6 +7,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
+import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
+import 'package:icanbefitter/features/train/widgets/swap_confirm_sheet.dart';
+import 'package:icanbefitter/features/train/widgets/swap_picker_sheet.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_allowance.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -277,6 +282,100 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(writes, 1);
+    await unmountScreen(tester);
+  });
+
+  testWidgets('the sheet cannot be closed while the move writes',
+      (tester) async {
+    final gate = Completer<WriteResult>();
+    SwapService.debugSwapWriteForTests =
+        ({required dateA, required dateB, required build}) => gate.future;
+    await _open(tester);
+    await _openSheet(tester);
+    await tester.runAsync(() async {
+      await tester.tap(find.text('Saturday 8 Mar'));
+      await tester.pump();
+    });
+    await Navigator.of(tester.element(find.byType(MoveDaySheet))).maybePop();
+    await tester.pumpAndSettle();
+    expect(find.byType(MoveDaySheet), findsOneWidget);
+    expect(
+        tester
+            .widget<WardButton>(
+                find.widgetWithText(WardButton, 'KEEP THURSDAY'))
+            .onPressed,
+        isNull);
+    gate.complete(WriteResult.fail('disk'));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump();
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)));
+    }
+    await tester.pumpAndSettle();
+    await unmountScreen(tester);
+  });
+
+  // A drag takes a sheet away without asking, and it stays mounted while it
+  // slides out: the finished move must not pop the screen under it.
+  Future<void> dragged(WidgetTester tester, Finder confirm) async {
+    await tester.runAsync(() async {
+      await tester.tap(confirm);
+      await tester.pump();
+      Navigator.of(tester.element(confirm)).pop();
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+    });
+    await tester.pumpAndSettle();
+    expect(_name(3), 'Pull');
+    expect(find.text("I'LL BE THERE"), findsOneWidget);
+  }
+
+  testWidgets('a sheet closed while it moves leaves the finish screen',
+      (tester) async {
+    await _open(tester);
+    await _openSheet(tester);
+    await dragged(tester, find.text('Saturday 8 Mar'));
+    await unmountScreen(tester);
+  });
+
+  testWidgets('the same for the swap picker', (tester) async {
+    await _open(tester);
+    unawaited(SwapPickerSheet.show(
+        tester.element(find.text("I'LL BE THERE")),
+        sourceDate: _date(1),
+        origin: DaySwapOrigin.trainPicker));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(DaySwapCopy.dayShort(_date(3))));
+    await tester.pumpAndSettle();
+    await dragged(
+        tester,
+        find.text(DaySwapCopy.pickerButton(_date(1), _date(3)).toUpperCase()));
+    await unmountScreen(tester);
+  });
+
+  testWidgets('the same for the drag confirm sheet', (tester) async {
+    final h = await _open(tester);
+    final week = h.container.read(daySwapWeekProvider(_monday));
+    DaySwapDayState day(int inDays) =>
+        week.firstWhere((d) => d.date == _date(inDays));
+    unawaited(SwapConfirmSheet.show(
+        tester.element(find.text("I'LL BE THERE")),
+        dayA: day(1),
+        dayB: day(3),
+        origin: DaySwapOrigin.trainDrag));
+    await tester.pumpAndSettle();
+    await dragged(tester, find.text(DaySwapCopy.confirmSwap.toUpperCase()));
+    await unmountScreen(tester);
+  });
+
+  testWidgets('a source gone past midnight says so on the tap',
+      (tester) async {
+    await _open(tester);
+    await _openSheet(tester);
+    setTestClockTo(DateTime(2031, 3, 7, 0, 5));
+    await _tapReal(tester, find.text('Saturday 8 Mar'));
+    expect(_name(1), 'Pull');
+    expect(find.text('This workout can no longer be moved.'), findsOneWidget);
+    expect(find.text('Saturday 8 Mar'), findsNothing);
     await unmountScreen(tester);
   });
 

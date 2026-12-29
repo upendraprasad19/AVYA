@@ -238,7 +238,11 @@ class _SwapPickerSheetState extends ConsumerState<SwapPickerSheet> {
           before[widget.sourceDate] ?? before.values.first,
           before[target] ?? before.values.first);
       final messenger = ScaffoldMessenger.of(context);
-      Navigator.of(context).pop(result);
+      // A sheet dragged away is still mounted while it slides out: pop only
+      // while it is the top route, never the screen below it.
+      if (ModalRoute.of(context)?.isCurrent ?? false) {
+        Navigator.of(context).pop(result);
+      }
       messenger.showSnackBar(_toast(
         title: DaySwapCopy.toastTitle(widget.sourceDate, target),
         body: DaySwapCopy.toastBody(
