@@ -3,6 +3,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
+import 'package:icanbefitter/core/utils/target_inputs.dart' show plannedBurnOf;
 import 'package:icanbefitter/core/utils/weight_trend.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history_views.dart';
@@ -432,6 +433,68 @@ void main() {
       expect(uneven.detail, 'Whole days of food and steady weigh-ins bring it.');
     });
 
+    group('what the app plans with until then', () {
+      String? early(double kcal,
+              {bool learned = false,
+              double floor = 1200,
+              DailyBurnState state = DailyBurnState.needsMore}) =>
+          captainsLogTextOf(dailyBurnEntry(
+                  burn(state,
+                      kcal: state == DailyBurnState.known ? 2400 : null,
+                      error: state == DailyBurnState.known ? 300 : null,
+                      missing: state == DailyBurnState.needsMore
+                          ? DailyBurnGap.foodDays
+                          : null),
+                  floorKcal: floor,
+                  planned: (kcal: kcal, learned: learned))!)
+              .early;
+
+      test('the words, to the nearest hundred', () {
+        expect(
+            early(2684),
+            'For now the app plans with about 2,700 kcal a day, from your '
+            'height, weight, age and activity. Your own number comes from your '
+            'logs.');
+        expect(
+            early(2449, learned: true),
+            'For now the app plans with about 2,400 kcal a day, learned from '
+            'your earlier logs.');
+        expect(more(DailyBurnGap.foodDays).early, isNull, reason: 'none known');
+      });
+
+      test('never under the least the app plans', () {
+        expect(early(1149), isNull);
+        expect(early(1150), contains('1,200'));
+        expect(early(1449, floor: 1500), isNull);
+        expect(early(1500, floor: 1500), contains('1,500'));
+      });
+
+      test('gone with the first number, and none beside logs that fail', () {
+        for (final s in DailyBurnState.values) {
+          expect(early(2684, state: s),
+              s == DailyBurnState.needsMore ? isNotNull : isNull,
+              reason: s.name);
+        }
+      });
+
+      test('from the stored profile, with or without a correction', () {
+        const corrected = {
+          'tdee': 2415,
+          'burn_correction_pct': -10,
+          'burn_correction_basis': 'desk_job|light|mifflin',
+        };
+        expect(plannedBurnOf({'tdee': 2684}), (kcal: 2684.0, learned: false));
+        expect(plannedBurnOf({...corrected, 'lifestyle_activity': 'desk_job'}),
+            (kcal: 2415.0, learned: true));
+        expect(plannedBurnOf({...corrected, 'lifestyle_activity': 'active_job'}),
+            (kcal: 2415.0, learned: false),
+            reason: 'at rest: the formula again');
+        for (final bad in [null, 0, -5, '2684', double.nan, double.infinity]) {
+          expect(plannedBurnOf({'tdee': bad}), isNull, reason: '$bad');
+        }
+      });
+    });
+
     test('too fast, and what does not fit: no number and no chip', () {
       final cases = {
         DailyBurnState.tooFast: (
@@ -698,6 +761,37 @@ void main() {
       expect(kUsualFreshDays, 7, reason: 'the words say the last 7 days');
       expect(steps(7000, none).chip, isNull);
       expect(steps(7000, none).detail, isNull);
+    });
+  });
+
+  group('what is known so far', () {
+    const none = FactConfidence.notEnoughData;
+    CaptainsLogText steps(int days, double middle) => captainsLogTextOf(
+        usualStepsEntry((count: days, middle: middle, confidence: none))!);
+    CaptainsLogText sleep(int nights, double hours) => captainsLogTextOf(
+        usualSleepEntry((count: nights, middle: hours, confidence: none))!);
+
+    test('the middle so far, rounded as the reading is', () {
+      expect(steps(3, 950).early, 'So far about 950 a day, from 3 days.');
+      expect(steps(1, 8249).early, 'So far about 8,200 a day, from 1 day.');
+      expect(sleep(3, 6.83).early, 'So far about 6h 50m a night, from 3 nights.');
+      expect(sleep(1, 7).early, 'So far about 7h a night, from 1 night.');
+    });
+
+    test('also with a full count that is still shut', () {
+      expect(steps(12, 7000).early, 'So far about 7,000 a day, from 12 days.');
+    });
+
+    test('never in the reading, which the coach and the review repeat', () {
+      final e = usualStepsEntry((count: 3, middle: 950, confidence: none))!;
+      expect(e.reading, isNull);
+      expect(e.early, isNotNull);
+    });
+
+    test('a known entry has none', () {
+      final e = usualStepsEntry((count: 12, middle: 950, confidence: medium))!;
+      expect(e.early, isNull);
+      expect(captainsLogTextOf(e).early, isNull);
     });
   });
 
@@ -973,6 +1067,10 @@ void main() {
         CaptainsLogCopy.sleepProgress(9, 14),
         CaptainsLogCopy.stepsTells,
         CaptainsLogCopy.stepsProgress(6, 10),
+        CaptainsLogCopy.sleepSoFar(410, 9),
+        CaptainsLogCopy.stepsSoFar(950, 3),
+        CaptainsLogCopy.burnPlanned(2700),
+        CaptainsLogCopy.burnPlannedLearned(2400),
         CaptainsLogCopy.failed,
         CaptainsLogCopy.tryAgain,
         CaptainsLogCopy.trainingNoPattern,

@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/target_inputs.dart' show plannedBurnOf;
 import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
@@ -102,7 +103,9 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
         final burn = ref.watch(dailyBurnProvider);
         return burn == null
             ? null
-            : dailyBurnEntry(burn.reading, floorKcal: burn.floorKcal);
+            : dailyBurnEntry(burn.reading,
+                floorKcal: burn.floorKcal,
+                planned: ref.watch(userProfileProvider.select(plannedBurnOf)));
       case CaptainsLogKind.loggingDays:
         return loggingDaysEntry(logging);
       case CaptainsLogKind.proteinMeal:

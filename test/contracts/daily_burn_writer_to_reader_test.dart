@@ -268,6 +268,28 @@ void main() {
         'A food day has food at two or more different meals. Counts from the '
             'day your goal was last set.');
 
+    // What the target stands on until then, from the stored profile; it follows
+    // a correction being accepted.
+    expect(burnOf(sub.read())!.early, isNull);
+    final yesterday = {'goal_changed_at': '${daysAgo(1)}T06:30:00.000Z'};
+    await profile({...yesterday, 'tdee': 2684});
+    c.invalidate(userProfileProvider);
+    await c.pump();
+    expect(burnOf(sub.read())!.early,
+        startsWith('For now the app plans with about 2,700 kcal a day, from'));
+    await profile({
+      ...yesterday,
+      'tdee': 2415,
+      'lifestyle_activity': 'desk_job',
+      'burn_correction_pct': -10,
+      'burn_correction_basis': 'desk_job|light|mifflin',
+    });
+    c.invalidate(userProfileProvider);
+    await c.pump();
+    expect(burnOf(sub.read())!.early,
+        'For now the app plans with about 2,400 kcal a day, learned from your '
+        'earlier logs.');
+
     // Under 18: no such entry, not even its progress.
     await profile({'date_of_birth': '${DateTime.now().year - 17}-01-01'});
     c.invalidate(userProfileProvider);
