@@ -25,6 +25,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_store.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -138,6 +139,33 @@ void main() {
     for (final row in out.rawSchedules) {
       expect(row['phase'], 6,
           reason: 'hotel row missing/wrong phase stamp (COACH-1): $row');
+    }
+  });
+
+  test('no plan change while the user is on sick days (first month 3b)', () async {
+    final today = istTodayStr();
+    SickDaysStore.instance.change({today: const SickDay(isProtected: true)});
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    for (final type in [
+      'reschedule_week',
+      'generate_hotel_workout',
+      'regenerate_plan_block',
+      'switch_goal',
+      'modify_workout_for_injury',
+    ]) {
+      final res = await ToolDispatcher.instance.execute(
+        container.read(_refProvider),
+        ToolIntent(
+          id: 'sick_$type',
+          type: type,
+          payload: const <String, dynamic>{},
+          confirmationClass: ConfirmationClass.reviewable,
+          previewSummary: type,
+          createdAt: DateTime.now(),
+        ),
+      );
+      expect((res.success, res.errorMessage), (false, "You're on sick days. Tap I'M BETTER on Home first."), reason: type);
     }
   });
 

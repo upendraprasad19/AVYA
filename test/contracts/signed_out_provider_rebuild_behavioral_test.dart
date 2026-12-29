@@ -45,7 +45,9 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart';
+import 'package:icanbefitter/features/home/providers/missed_question_provider.dart';
 import 'package:icanbefitter/features/home/providers/pr_series_provider.dart';
+import 'package:icanbefitter/features/home/providers/sick_days_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_plan_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_serving_view_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_supplements_active_provider.dart';
@@ -476,7 +478,9 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/auth/providers/auth_invalidation_provider.dart': 1,
   'lib/features/home/providers/device_pr_flags_provider.dart': 1,
   'lib/features/home/providers/home_provider.dart': 19,
+  'lib/features/home/providers/missed_question_provider.dart': 1,
   'lib/features/home/providers/pr_series_provider.dart': 1,
+  'lib/features/home/providers/sick_days_provider.dart': 1,
   'lib/features/home/widgets/health_reconnect_slot.dart': 3,
   'lib/features/home/widgets/home_weight_trend_card.dart': 1,
   'lib/features/nutrition/providers/diet_plan_provider.dart': 2,
@@ -1144,6 +1148,67 @@ List<_Case> _cases() => <_Case>[
     }),
     isSeeded: (v) =>
         v is DevicePrFlags && v.ruleOn && v.byKey.containsKey('exlog_${_today}_aaaa0003'),
+  ),
+  _Case(
+    // First month 3a. No seeded value: what it asks depends on the weekday.
+    'missedQuestionProvider',
+    missedQuestionProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(missedQuestionProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(missedQuestionProvider),
+    seed: () async {
+      await _profile({'full_name': 'Asha', 'preferred_workout_time': '07:00'});
+      for (var i = -2; i < 2; i++) {
+        final day = istDateStr(DateTime.now().add(Duration(days: i)));
+        await HiveService.instance.workoutBox.put('schedule_$day', {
+          'date': day,
+          'type': 'workout',
+          'status': 'planned',
+          'workout_name': 'Push',
+          'exercises': <Map<String, dynamic>>[],
+        });
+      }
+    },
+  ),
+  _Case(
+    // First month 3b.
+    'sickSpanProvider',
+    sickSpanProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(sickSpanProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(sickSpanProvider),
+    seed: () => HiveService.instance.workoutBox.put(
+        'sick_days', '{"at":1,"days":{"$_today":{"p":true}}}'),
+    isSeeded: (v) => v != null,
+  ),
+  _Case(
+    // First month 3c.
+    'noGymProvider',
+    noGymProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(noGymProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(noGymProvider),
+    seed: () => HiveService.instance.workoutBox.put('sick_days',
+        '{"at":1,"days":{"gym":{"c":1,"v":{"from":"$_today","until":"$_today"}}}}'),
+    isSeeded: (v) => v != null,
+  ),
+  _Case(
+    // First month 3d.
+    'sorePartProvider',
+    sorePartProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(sorePartProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(sorePartProvider),
+    seed: () async {
+      await _profile({'injuries': ['knee']});
+      await HiveService.instance.workoutBox
+          .put('sick_days', '{"at":1,"days":{"sore":{"c":1,"v":{"knee":"2026-01-01"}}}}');
+    },
+    isSeeded: (v) => v == 'knee',
   ),
   _Case(
     'macroTargetsProvider',

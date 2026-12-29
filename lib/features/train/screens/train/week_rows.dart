@@ -190,7 +190,8 @@ extension _WeekRows on _TrainScreenState {
     _RowStatus status;
     if (day.isDone) {
       status = _RowStatus.done;
-    } else if (day.isRest) {
+    } else if (day.isRest || day.isSick) {
+      // First month 3b: a sick day, protected (rest) or not, is never missed.
       status = _RowStatus.rest;
     } else if (isToday) {
       status = _RowStatus.today;
@@ -225,7 +226,7 @@ extension _WeekRows on _TrainScreenState {
       // The mark never shrinks; the name takes what is left.
       Expanded(
         child: DaySwapNameCell(
-          name: restNotDone ? 'Rest' : day.name,
+          name: restNotDone ? (day.isSick ? 'Sick day' : 'Rest') : day.name,
           style: (restNotDone
                   ? AppTypography.bodySm
                   : AppTypography.h3.copyWith(fontSize: 14))

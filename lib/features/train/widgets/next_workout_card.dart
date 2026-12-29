@@ -1,12 +1,8 @@
 // The finish screen's next-workout card (first month 1d): what comes next, the
 // time the user trains at, and "I'll be there".
 
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:icanbefitter/core/services/sync_service.dart';
-import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -14,7 +10,7 @@ import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
     show userProfileProvider;
 import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
-import 'package:icanbefitter/shared/repositories/user_repository.dart';
+import 'package:icanbefitter/features/profile/services/workout_time_save.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/widgets/workout_time_sheet.dart';
 
@@ -117,18 +113,10 @@ class NextWorkoutCard extends ConsumerWidget {
         ..showSnackBar(SnackBar(content: Text(text)));
     }
 
-    try {
-      await UserRepository.instance
-          .updateProfileFields({'preferred_workout_time': picked});
-    } catch (e) {
-      unawaited(ErrorTelemetry.logEvent('finish_time_save_failed',
-          message: e.runtimeType.toString()));
+    if (!await saveWorkoutTime(providers, picked)) {
       say('Could not save the time.');
       return;
     }
-    providers.invalidate(userProfileProvider);
-    // The coach reads the time from the snapshot, as after an Edit Profile save.
-    unawaited(SyncService.instance.pushSnapshot());
     say('Saved. ${clockWords(picked)} is your time for every workout.');
   }
 }

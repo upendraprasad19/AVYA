@@ -1,3 +1,5 @@
+import 'package:icanbefitter/core/copy/sick_days_copy.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/features/train/providers/week_offer_provider.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
@@ -733,6 +735,9 @@ class AiInsightNotifier extends Notifier<String?> {
   String _computeScheduleInsight(
       Map<String, dynamic>? schedule, NextSession? next) {
     if (schedule != null) {
+      if (isSickRow(schedule) && schedule['status'] != 'completed') {
+        return SickDaysCopy.homeLine;
+      }
       final type = schedule['type'] as String? ?? 'rest';
       final status = schedule['status'] as String? ?? 'planned';
       final name = schedule['workout_name'] as String? ?? 'Workout';

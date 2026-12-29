@@ -1,4 +1,5 @@
 import '../../../core/services/hive_service.dart';
+import '../../../core/services/no_gym/no_gym_rules.dart' show workoutContentOf;
 import '../../../core/services/workout_schedule_read_service.dart';
 import '../../../core/utils/injury_vocab.dart';
 import '../../../core/utils/ist_date.dart';
@@ -57,6 +58,7 @@ class HotelWorkoutExercise {
 ///   - Calls [PlanGenerator.generate] with `equipment='bodyweight'` and
 ///     `daysPerWeek=days` so we get N distinct workout types.
 ///   - User profile drives `goal` and `experienceLevel`.
+///   - Over several days a planned rest day stays rest (first month 3c).
 ///   - Completed scheduled workouts in the target window are NEVER
 ///     overwritten (they're flagged `willSkip` in the diff and excluded
 ///     from the raw-schedule cache).
@@ -135,6 +137,7 @@ class HotelWorkoutPlanner {
     final box = HiveService.instance.workoutBox;
     final result = <HotelWorkoutDay>[];
     final rawSchedules = <Map<String, dynamic>>[];
+    var made = 0;
 
     for (var i = 0; i < n; i++) {
       final d = start.add(Duration(days: i));
@@ -161,15 +164,18 @@ class HotelWorkoutPlanner {
           !WorkoutScheduleReadService.isTerminalScheduleRow(
               existing['status'] as String?);
 
+      // First month 3c: over several days a rest day stays one. A single day is
+      // asked for by name, so it gets its workout.
+      if (n > 1 && existing is Map && existing['type'] == 'rest') continue;
+
       // Pick the workout for this day from the generated plan.
-      final workout = workouts[i % workouts.length];
+      final workout = workouts[made++ % workouts.length];
       final workoutName = workout.name.isEmpty
           ? 'Hotel Workout ${i + 1}'
           : workout.name;
 
       // Build the display + raw schedule rows.
       final displayExercises = <HotelWorkoutExercise>[];
-      final rawExerciseMaps = <Map<String, dynamic>>[];
 
       for (final ex in workout.exercises) {
         final repsOrDuration = ex.durationSeconds != null
@@ -181,8 +187,6 @@ class HotelWorkoutPlanner {
           sets: ex.sets,
           repsOrDuration: repsOrDuration,
         ));
-
-        rawExerciseMaps.add(ex.toMap());
       }
 
       result.add(HotelWorkoutDay(
@@ -208,16 +212,8 @@ class HotelWorkoutPlanner {
           // tracked separately as OI-170 — fixing it here does not close that.
           'day_of_week': d.weekday - 1,
           'type': 'workout',
+          ...workoutContentOf(workout),
           'workout_name': workoutName,
-          'workout_focus': workout.focus,
-          'exercises': rawExerciseMaps,
-          if (workout.warmup.isNotEmpty)
-            'warmup': workout.warmup.map((e) => e.toMap()).toList(),
-          if (workout.cooldown.isNotEmpty)
-            'cooldown': workout.cooldown.map((e) => e.toMap()).toList(),
-          // Unit 3C (OI-396): the engine reserved the finisher's time on its days; keep what it reserved for.
-          if (workout.finisher.isNotEmpty)
-            'finisher': workout.finisher.map((e) => e.toMap()).toList(),
           // Falls back to 'baseline' only when there is genuinely nothing to
           // read — no plan start, no `current_plan` blob, or a short/malformed
           // one. That preserves the pre-fix value for a standalone hotel plan

@@ -16,20 +16,30 @@ server's messages.
 - 1e after week 4: PR 733, merged into develop (24de24ce5).
 - 1f promotion after the finish screen: PR 734, merged into develop (6bdff9ed0).
 - 2a-1 day cards: PR 735, merged into develop (c04f5da60).
-- 2a-2 the early message: PR 736, merged into develop.
+- 2a-2 the early message: PR 736, merged into develop (aa26c55c5).
 - 2b a tap opens its screen, 2c quarter-hour times and the reminder promise: PR 738, merged into develop (215769ba1).
-- 7 four small fixes: PR 739 into develop.
+- 7 four small fixes: PR 739, merged into develop.
 
 ## In review
-(nothing)
+- 3e the server's question messages (plan `docs/plans/2026-12-29-first-month-3e-question-messages.md`).
+- 3d something hurts (plan `docs/plans/2026-12-29-first-month-3d-something-hurts.md`). 3a to 3e share one pull
+  request, `fm-missed-workout`.
+- 3c no gym (plan `docs/plans/2026-12-29-first-month-3c-no-gym.md`).
+- 3b sick days (plan `docs/plans/2026-12-29-first-month-3b-sick-days.md`).
+- 3a the missed-workout question on Home (plan `docs/plans/2026-12-29-first-month-3a-missed-card.md`).
 
 ## Migrations and functions live
 - 228 `user_day_cards` and `record_day_cards`, applied 2026-12-29 11:25 IST.
 - 229 `workout_morning_message` (the kind `morning`, `workout_morning_due`), applied 2026-12-29 13:06 IST.
-- `morning-alert` v55 and `workout-window-closing` v35 (2a-2), deployed 2026-12-29.
+- `workout-window-closing` v35 and `morning-alert` v55 (2a-2), deployed together 2026-12-29 13:24 IST. Dry runs of
+  the evening, early and morning modes answered 200; nobody has the early message until a build from 55 on is out.
+  Rollback sources: f275269 and 62af7eb.
+- 230 `missed_workout_questions` (3a, 3e) and 231 `user_sick_days` (3b to 3d), applied 2026-12-29 16:31 IST.
+- 233 `missed_question_other_day` (3e, from the code review), applied 2026-12-29 17:19 IST.
 
 ## Migrations and functions written but not live
-- (none)
+- `workout-window-closing`, `streak-guardian` and `morning-alert` (3b, 3e), `re-engagement` and `protein-gap-alert`
+  (silent on a sick day), to be deployed together after the merge.
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.

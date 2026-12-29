@@ -44,6 +44,7 @@ import {
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
 import { buildProteinGapMessage, proteinGapDecisionOf, todayProteinByUser } from "./message.ts";
 import { istDateStr } from "../_shared/ist_date.ts";
+import { fetchSickToday } from "../_shared/sick_today.ts";
 import { NSLOT_MEAL_TYPES } from "../_shared/on_target.ts";
 
 const corsHeaders = {
@@ -178,11 +179,14 @@ serve(async (req: Request) => {
     let noTarget = 0;
     let dedupSkipped = 0;
     let prefSkipped = 0;
+    let sick = 0;
     let errors = 0;
 
     // F7 — preferences come from the LATEST snapshot per user, separately from
     // the today-pinned content read above. One extra batched query per run.
     const notifPrefs = await fetchNotificationPrefs(supabase, proUserIds);
+    // First month 3b: "my reminders stop" while somebody is sick.
+    const sickToday = await fetchSickToday(supabase, proUserIds, todayIST);
 
     for (const userId of proUserIds) {
       const profile = profileByUser.get(userId) ?? {};
@@ -211,6 +215,10 @@ serve(async (req: Request) => {
       // value is the right one however old.
       if (!isNotificationEnabled(notifPrefs, userId, "protein_alerts")) {
         prefSkipped++;
+        continue;
+      }
+      if (sickToday.has(userId)) {
+        sick++;
         continue;
       }
 
@@ -265,7 +273,7 @@ serve(async (req: Request) => {
     }
 
     console.log(
-      `[protein-gap-alert] request_id=${requestId} pro_users=${proUserIds.length} sent=${sent} on_track=${onTrack} no_target=${noTarget} dedup_skipped=${dedupSkipped} pref_skipped=${prefSkipped} errors=${errors}`,
+      `[protein-gap-alert] request_id=${requestId} pro_users=${proUserIds.length} sent=${sent} on_track=${onTrack} no_target=${noTarget} dedup_skipped=${dedupSkipped} pref_skipped=${prefSkipped} sick=${sick} errors=${errors}`,
     );
 
     await logCronEnd(logId, "success", { httpStatus: 200, requestId });
@@ -278,6 +286,7 @@ serve(async (req: Request) => {
         no_target: noTarget,
         dedup_skipped: dedupSkipped,
         pref_skipped: prefSkipped,
+        sick,
         errors,
       }),
       {

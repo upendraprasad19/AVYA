@@ -17,6 +17,8 @@ import 'core/services/open_day_recorder.dart';
 import 'core/services/rank_service.dart';
 import 'core/services/razorpay_service.dart';
 import 'core/services/restore_health.dart';
+import 'core/services/sick_days/sick_days_service.dart';
+import 'core/services/sick_days/sick_days_store.dart';
 import 'core/services/subscription_service.dart';
 import 'core/services/supabase_service.dart';
 import 'core/services/sync_service.dart';
@@ -162,7 +164,25 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
     };
   }
 
-  void _refreshDayCards() => unawaited(DayCardRecorder.instance.refresh());
+  void _refreshDayCards() {
+    unawaited(DayCardRecorder.instance.refresh());
+    unawaited(_bringSickDays());
+  }
+
+  /// The rows a restore brought follow the sick days again, those of another
+  /// phone included (first month 3b).
+  Future<void> _bringSickDays() async {
+    try {
+      await SickDaysStore.instance.sync();
+      if (!await SickDaysService.instance.reconcile()) return;
+      if (mounted) {
+        invalidateWorkoutSurfaces(ref.invalidate, source: 'sick_days');
+      }
+      unawaited(DayCardRecorder.instance.refresh());
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'sick_days_bring'));
+    }
+  }
 
   @override
   void dispose() {

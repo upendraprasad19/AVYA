@@ -22,6 +22,8 @@ import 'package:icanbefitter/shared/widgets/sync_banner.dart';
 import '../widgets/completeness_nudge.dart';
 import '../widgets/home_weight_trend_card.dart';
 import '../providers/home_provider.dart';
+import '../providers/missed_question_provider.dart';
+import '../providers/sick_days_provider.dart';
 import '../providers/device_pr_flags_provider.dart';
 import '../../train/providers/train_provider.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
@@ -55,6 +57,8 @@ import 'package:icanbefitter/features/train/providers/phase_build_running_provid
 import '../services/home_today_slot.dart';
 import '../services/rest_day_line.dart';
 import '../widgets/home_phase_slot_card.dart';
+import '../widgets/missed_question_card.dart';
+import '../widgets/sick_days_card.dart';
 import '../widgets/unfinished_workout_slot.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
@@ -484,6 +488,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           );
         }),
         const RestoreIssueBanner(),
+        // First month 3a: the question about a missed workout, in the place of
+        // the streak warning.
+        const MissedQuestionCard(),
+        const SickDaysCard(),
         _buildStreakWarning(ref),
         _buildExpiryBanner(ref),
         _buildRepeatNudge(ref),
@@ -593,6 +601,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // -- Streak Warning -------------------------------------------------
 
   Widget _buildStreakWarning(WidgetRef ref) {
+    if (ref.watch(missedQuestionProvider) != null ||
+        ref.watch(sickSpanProvider) != null) {
+      return const SizedBox.shrink();
+    }
     // Bug #12 — Smart streak warning. Eligibility (workout-day check,
     // completion check, personalised time-of-day threshold) is computed
     // by streakWarningEligibilityProvider so the rules stay testable and

@@ -5,6 +5,12 @@ paths:
   - "widgets/captains_log_news_slot.dart"
   - "widgets/goal_reached_slot.dart"
   - "widgets/home_notice_card.dart"
+  - "widgets/missed_question_card.dart"
+  - "providers/missed_question_provider.dart"
+  - "providers/sick_days_provider.dart"
+  - "widgets/sick_days_card.dart"
+  - "widgets/days_away_card.dart"
+  - "services/missed_question.dart"
   - "widgets/profile_nudge_card.dart"
   - "widgets/progress_review_news_slot.dart"
   - "widgets/referral_credit_slot.dart"
@@ -15,6 +21,10 @@ paths:
 
 ## What lives here
 
+- `widgets/sick_days_card.dart`, the weekly "Is your {part} still sore?" (first month 3d, rules in the Profile topic `edit-profile.md`, `sore_parts`): under the no-gym card, never on sick days. Test `test/home/sore_part_card_test.dart`.
+- `widgets/sick_days_card.dart`, days without a gym (first month 3c): "No gym", until when, I HAVE A GYM AGAIN; on the last day "Still no gym?" with three more, not after a single day. Hidden while sick days show; the streak warning stays. Both draw `widgets/days_away_card.dart`. Test `test/home/no_gym_card_test.dart`.
+- `widgets/sick_days_card.dart` (first month 3b): "Sick days", until when, I'M BETTER; on the last day "Still unwell?" with three more. The streak warning is hidden while it shows. The only way in is the missed-workout card ("Sick or hurt"), which says before the tap whether the streak is protected (`SickDaysCopy.offer`). A sick day is a grey-blue S on the strip and in Train's week, never red. Rules: `lib/core/services/.claude/rules/schedule.md` `user_sick_days`. Test `test/home/sick_days_card_test.dart`.
+- `widgets/missed_question_card.dart` (first month 3a, plan `docs/plans/2026-12-29-first-month-3a-missed-card.md`): "What got in the way?" after a missed workout, in the place of the streak warning, which `_buildStreakWarning` hides while `missedQuestionProvider` is not null. WHEN is the pure `services/missed_question.dart` (the day after; the same evening from 8 PM IST for whoever trains before noon; never about a Sunday; one missed day a week, the first one shown). The steps come from `MissedQuestionStore`, so a closed app resumes. It moves the missed workout alone, onto a rest day, through `daySwapControllerProvider` with `DaySwapOrigin.missedCard` (no free move asked or spent). It promises a reminder only through `workoutReminderReaching`. Tests `test/home/missed_question_card_test.dart`, `test/home/missed_question_rule_test.dart`.
 - `widgets/captains_log_news_slot.dart` (AS2c, plan `docs/plans/athlete-state-as2c-home-news.md`) — "new in your Captain's Log": names the entries that became known today, never a value, or once introduces a log that is still empty (AS4a-2). One line in `home_screen.dart`, without a condition: directly after `GoalReachedSlot` and `ProgressReviewNewsSlot` (Home's list is lazy: a slot far below would never look). It owns its triggers: first frame, app resume, the restore tick. The body marks it read, then goes to `/profile/captains-log`; the X only marks. Not a modal, no push, free. Tests `test/home/captains_log_news_slot_test.dart`.
 - `widgets/progress_review_news_slot.dart` (AS6e-3b, plan `docs/plans/athlete-state-as6e3b-review-news.md`; on since `docs/plans/flip-progress-review.md`) — says once that a Progress Review can be written. One line in `home_screen.dart`, between `GoalReachedSlot` and `CaptainsLogNewsSlot`; the triggers and the box are the log card's (`widgets/home_notice_card.dart`, one box for both). It says nothing of what is in the review and no word about a tier. Tests `test/contracts/progress_review_news_behavioral_test.dart`.
 - Suggestion card `ProposalCards` (AS3a, for everyone since `docs/plans/flip-suggestions.md`): `const ProposalCards(limit: 1, oneADay: true, ...)`, nothing while no suggestion is open or once one was answered today (`answeredOn`; the Captain's Log still lists the others), sits after `_buildQuickActions(context)` and before `ProfileNudgeCard`, so the week, TODAY and the quick actions keep their place; the widget lives in `lib/features/profile/widgets/proposal_cards.dart` (`lib/features/profile/.claude/rules/suggestions.md`). Pinned by `test/contracts/proposal_cards_mounts_test.dart`.

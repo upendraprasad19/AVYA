@@ -246,6 +246,18 @@
       "metadata",
       "created_at"
     ],
+    "missed_workout_questions": [
+      "user_id",
+      "week_start",
+      "missed_on",
+      "part_of_day",
+      "answer",
+      "note",
+      "outcome",
+      "asked_at",
+      "updated_at",
+      "told_at"
+    ],
     "notifications_inbox": [
       "id",
       "user_id",
@@ -686,6 +698,12 @@
       "shape_version",
       "payload",
       "created_at"
+    ],
+    "user_sick_days": [
+      "user_id",
+      "days",
+      "changed_at",
+      "updated_at"
     ],
     "user_stat_snapshots": [
       "id",

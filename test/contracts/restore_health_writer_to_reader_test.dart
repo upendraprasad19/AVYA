@@ -56,6 +56,6 @@ void main() {
   test('Home shows the banner, above the streak warning', () {
     expect(_using('RestoreIssueBanner()'), ['lib/features/home/screens/home_screen.dart']);
     expect(_code('lib/features/home/screens/home_screen.dart'),
-        matches(RegExp(r'const RestoreIssueBanner\(\),\s*_buildStreakWarning\(ref\)')));
+        matches(RegExp(r'const RestoreIssueBanner\(\),\s*(?:const \w+\(\),\s*)*_buildStreakWarning\(ref\)')));
   });
 }

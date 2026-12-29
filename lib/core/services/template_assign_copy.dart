@@ -39,6 +39,11 @@ abstract final class TemplateAssignCopy {
       lines.add("${_days(completed)} already completed — can't reschedule a "
           'logged workout.');
     }
+    final sick = rejected[AssignTemplateRejectionReason.sickDay] ?? 0;
+    if (sick > 0) {
+      lines.add("${_days(sick)} left out: a sick day stays until you tap I'M "
+          'BETTER on Home.');
+    }
     if (failed > 0) {
       lines.add('${_days(failed)} could not be saved. Try again.');
     }

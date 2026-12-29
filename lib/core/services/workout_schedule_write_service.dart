@@ -25,6 +25,7 @@ import 'hive_service.dart';
 import 'migrated_key.dart';
 import 'singleton_lifecycle_registry.dart';
 import 'sync_service.dart';
+import 'sick_days/sick_days_service.dart';
 import 'workout_schedule_read_service.dart';
 import 'workout_write_service.dart';
 import 'write_result.dart';
@@ -251,8 +252,10 @@ class WorkoutScheduleWriteService {
         entry = Map<String, dynamic>.from(existing);
       } else {
         final sourceKey = '$_schedulePrefix${formatDateKey(sourceDate)}';
-        final raw = _hive.workoutBox.get(sourceKey);
-        if (raw is! Map) continue;
+        final stored = _hive.workoutBox.get(sourceKey);
+        if (stored is! Map) continue;
+        final raw = SickDaysService.instance
+            .asPlanned(Map<String, dynamic>.from(stored));
         entry = _movedAway(raw)
             ? _restRowFor(raw)
             : (Map<String, dynamic>.from(raw)
@@ -374,7 +377,9 @@ class WorkoutScheduleWriteService {
       final row = _hive.workoutBox.get('$_schedulePrefix'
           '${formatDateKey(sourceWeekStart.add(Duration(days: i)))}');
       if (row is! Map) return null;
-      isSession.add(row['type'] != 'rest' && !_movedAway(row));
+      final planned =
+          SickDaysService.instance.asPlanned(Map<String, dynamic>.from(row));
+      isSession.add(planned['type'] != 'rest' && !_movedAway(planned));
     }
     final profile = _hive.userBox.get('profile');
     final perWeek = profile is Map ? profile['days_per_week'] : null;

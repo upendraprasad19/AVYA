@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:uuid/uuid.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
 import 'package:icanbefitter/core/services/badge_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
@@ -388,6 +389,9 @@ class WorkoutDayData {
   final DateTime? date; // actual calendar date
   final bool isRest;
   final bool isDone;
+
+  /// A sick day (first month 3b): a rest day when protected, else the workout.
+  final bool isSick;
   final List<ExerciseData> exercises;
   final List<ExerciseData> warmup;
   final List<ExerciseData> cooldown;
@@ -425,6 +429,7 @@ class WorkoutDayData {
     this.date,
     this.isRest = false,
     this.isDone = false,
+    this.isSick = false,
     this.exercises = const [],
     this.warmup = const [],
     this.cooldown = const [],
@@ -1090,6 +1095,7 @@ WorkoutDayData workoutDayDataFromScheduleRow(
     date: parsedDate,
     isRest: isRest,
     isDone: status == 'completed',
+    isSick: isSickRow(dayMap),
     exercises: exercises,
     warmup: warmup,
     cooldown: cooldown,
