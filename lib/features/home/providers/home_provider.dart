@@ -1,3 +1,5 @@
+import 'package:icanbefitter/core/utils/clock_text.dart';
+import 'package:icanbefitter/features/train/providers/week_offer_provider.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'dart:async';
@@ -581,7 +583,7 @@ class TodayWorkoutNotifier extends Notifier<Map<String, dynamic>?> {
     // A7 / B5 D9-D10 — canonical provider path.
     return ref
         .read(workoutScheduleServiceProvider)
-        .getScheduleForDate(DateTime.now());
+        .getScheduleForDate(nowWall());
   }
 }
 
@@ -714,6 +716,13 @@ class AiInsightNotifier extends Notifier<String?> {
     if (ref.watch(phaseBuildRunningProvider)) {
       return 'Your next phase is being prepared.';
     }
+    // First month 1e: the four weeks are done; the card below books one more.
+    if (ref.watch(weekOfferProvider) != null) {
+      final weekend = istNow().weekday >= DateTime.saturday;
+      return weekend
+          ? 'Four weeks done. Rest this weekend. Your free extra week is below.'
+          : 'Four weeks done. Your free extra week is below.';
+    }
     return _computeScheduleInsight(
         ref.watch(todayWorkoutProvider), ref.watch(nextSessionProvider));
   }
@@ -728,6 +737,14 @@ class AiInsightNotifier extends Notifier<String?> {
       final name = schedule['workout_name'] as String? ?? 'Workout';
       final exercises = schedule['exercises'] as List? ?? [];
       if (status == 'completed') {
+        if (next != null) {
+          // The time of the finish screen's card and Edit Profile.
+          final time = clockOf(
+              ref.watch(userProfileProvider)['preferred_workout_time']);
+          final at = time == null ? '' : ' at ${clockWords(time)}';
+          return '${next.name} is next, '
+              '${whenWords(istMidnight(nowWall()), next.date)}$at.';
+        }
         return '$name completed today — ${countLabel(exercises.length, 'exercise')}. Great work 💪';
       } else if (!PlanEngineFlags.isRestDayConsideringLogged(type)) {
         return '$name is scheduled for today — ${countLabel(exercises.length, 'exercise')}. Ready when you are!';

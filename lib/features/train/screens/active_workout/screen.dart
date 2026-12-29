@@ -51,6 +51,8 @@ import '../../widgets/create_custom_exercise_sheet.dart';
 import '../../widgets/finish_medal.dart';
 import '../../widgets/log_undo_toast.dart';
 import '../../widgets/next_workout_card.dart';
+import '../../providers/week_offer_provider.dart';
+import '../../widgets/week_offer_card.dart';
 import '../../widgets/exercise_swap_sheet.dart';
 import '../../widgets/set_input_row.dart';
 import '../../widgets/workout_receipt_card.dart';

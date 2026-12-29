@@ -539,6 +539,9 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/train/providers/preview_plan_provider.dart': 1,
   'lib/features/train/providers/train_provider.dart': 7,
   'lib/features/train/providers/video_render_provider.dart': 1,
+  // First month 1e: the booked flag, forgotten with the account; reads no box
+  // (the offer itself asks ownLogsAreBack).
+  'lib/features/train/providers/week_offer_provider.dart': 1,
   'lib/features/train/widgets/swap_confirm_sheet.dart': 1,
   'lib/shared/mixins/hive_tab_scaffold.dart': 1,
   // 2 = the multi-line import's `show` line + the watch in playBuyerUidProvider

@@ -11,9 +11,10 @@ week-4 headline and rank row, 1d next-workout card and Move day, 1e after week 4
 - 1b headline and numbers: PR 729, merged into develop (787daeb17).
 - 1c first-workout medal, four-weeks headline, rank row: PR 730, merged into develop (a82edbf48).
 - 1d next-workout card: PR 731, merged into develop (495653230).
+- 1d second slice, Move day: PR 732, merged into develop (a8c32e3d1).
 
 ## In review
-- 1d second slice, Move day (plan `docs/plans/2026-12-29-first-month-1d2-move-day.md`).
+- 1e after week 4 (plan `docs/plans/2026-12-29-first-month-1e-after-week-four.md`).
 
 ## Migrations and functions written but not live
 None.
@@ -32,3 +33,10 @@ None.
   can see the First Rep medal again; "Four weeks done" can show twice after a sign-out in week 4.
 - 1d: the card promises no reminder yet ("I'll remind you at ..." waits for piece 2's rule of who a
   reminder reaches). The time picked there is the same one Edit Profile holds.
+- 1e, changed from the agreed words: the Home line does not say "tell me when you want another
+  week", because the coach cannot book one. Home shows the same "One more week, free" card with its
+  button, and the line reads "Four weeks done. Rest this weekend. Your free extra week is below."
+- 1e limits, accepted: the offer covers the first extra week; after that the expired card offers
+  the next one from the Monday. A reinstalled PRO user can see it until PRO is verified.
+- Leaving a workout before Complete: PR 707 already keeps it on the phone with Resume, so nothing
+  to build. Not checked on a phone.
