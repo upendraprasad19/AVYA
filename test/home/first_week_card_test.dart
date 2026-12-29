@@ -200,6 +200,9 @@ void main() {
     expect(events, isEmpty);
     expect(store.marks['time_asked'], mon);
     expect(find.text('Later'), findsNothing);
+    await t.runAsync(() async => store.mark([FirstWeekMark.coach]));
+    await frames(t);
+    expect(events, isEmpty, reason: 'at the next start, not on top of "Later"');
     await tap(t, 'Set your workout time');
     expect(find.textContaining('When will you train?'), findsOneWidget);
     await end(t);
@@ -299,6 +302,13 @@ void main() {
     });
     await pump(t);
     expect(find.byType(Text), findsNothing);
+    expect(events, isEmpty, reason: 'a young account: the server may know its first week');
+    await end(t);
+    await t.runAsync(() async {
+      final box = HiveService.instance.userBox;
+      await box.put('profile', {...box.get('profile') as Map, 'onboarding_completed_at': '2031-05-01T04:00:00Z'});
+    });
+    await pump(t);
     expect(events, ['asked, time null'], reason: 'signed in after the splash screen: Home asks to notify');
     await end(t);
     await pump(t);
@@ -317,8 +327,7 @@ void main() {
     expect(find.text('3 OF 5'), findsOneWidget);
     expect(store.marks.keys, containsAll(['workout', 'meal', 'time_asked']));
     expect(store.marks.keys, isNot(contains('time_set')));
-    expect(events, isEmpty);
-    expect(store.takeNotifyAsk(signedUp: true), isTrue, reason: 'at the next start');
+    expect(events, ['asked, time null'], reason: 'nothing to wait for any more');
     await end(t);
   });
 

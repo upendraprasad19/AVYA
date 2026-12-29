@@ -89,9 +89,19 @@ class FirstWeekStore extends OwnerExchange {
     if (!enabled) return _notifyTaken = true;
     if (HiveUserSession.currentOwnerFullId == null || !signedUp) return false;
     final had = marks;
+    // Signed in on another phone in its first week: the server is asked first.
+    if (had.isEmpty && _mustAsk) return false;
     return _notifyTaken = !inFirstWeek(had, istTodayStr()) ||
         had.containsKey(FirstWeekMark.timeAsked);
   }
+
+  /// The time question was answered in this run: the phone was asked with it, or
+  /// is asked at the next start.
+  void leaveNotifyAsk() => _notifyTaken = true;
+
+  /// An account so young that the server may know marks this phone does not.
+  bool get _mustAsk =>
+      _askedIn != HiveUserSession.sessionOpenGeneration && _signedUpLately();
 
   static bool get enabled {
     try {
@@ -173,7 +183,7 @@ class FirstWeekStore extends OwnerExchange {
     final session = HiveUserSession.sessionOpenGeneration;
     final mine = marks;
     if (mine.isEmpty
-        ? _askedIn == session || !_signedUpLately()
+        ? !_mustAsk
         : _read()['sent'] == true) {
       return;
     }
@@ -183,7 +193,10 @@ class FirstWeekStore extends OwnerExchange {
     final theirs = _parse(reply);
     // The server returns the earlier day of each mark it was sent.
     final now = {...marks, ...theirs};
-    if (now.isEmpty) return;
+    if (now.isEmpty) {
+      revision.value++; // the answer is known now
+      return;
+    }
     // A mark made during the send asked for a round of its own.
     _put(now, sent: now.length == theirs.length);
   }
