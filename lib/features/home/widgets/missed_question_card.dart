@@ -6,21 +6,26 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/missed_question_copy.dart';
+import 'package:icanbefitter/core/constants/equipment_defaults.dart';
+import 'package:icanbefitter/core/copy/no_gym_copy.dart';
 import 'package:icanbefitter/core/copy/sick_days_copy.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/missed_question_store.dart';
+import 'package:icanbefitter/core/services/no_gym/no_gym_service.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_service.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_store.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
+import 'package:icanbefitter/core/utils/equipment_vocab.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show restoreCompletedTickProvider;
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
     show subscriptionInfoProvider, userProfileProvider;
+import 'package:icanbefitter/features/profile/services/plan_change.dart';
 import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
 import 'package:icanbefitter/features/profile/services/workout_time_save.dart';
 import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
@@ -50,6 +55,10 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
   String? _day;
   bool _otherOpen = false;
   bool _sickOpen = false;
+  bool _gymOpen = false;
+
+  /// Days without a gym; `days` null is "from now on".
+  ({int? days})? _gymFor;
   bool _timeSettled = false;
   bool _choosingTime = false;
   bool _busy = false;
@@ -96,7 +105,9 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
     if (q == null) return const SizedBox.shrink();
     if (_day != q.day) {
       _day = q.day;
-      _otherOpen = _sickOpen = _timeSettled = _choosingTime = false;
+      _otherOpen = _sickOpen = _gymOpen = false;
+      _timeSettled = _choosingTime = false;
+      _gymFor = null;
       _note.clear();
     }
     if (q.record == null) {
@@ -161,7 +172,9 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
       ]);
     }
     if (answer == null) {
-      return _sickOpen
+      return _gymOpen
+          ? _gym(q)
+          : _sickOpen
           ? _sick(q)
           : _otherOpen
               ? _other(q)
@@ -190,6 +203,9 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
 
   (String, List<Widget>) _other(MissedQuestion q) =>
       (MissedQuestionCopy.whatWasIt, [
+        if (_mayHaveNoGym)
+          _choice(MissedQuestionCopy.noGym,
+              () => setState(() => _gymOpen = true)),
         if (SickDaysStore.enabled)
           _choice(MissedQuestionCopy.sickOrHurt,
               () => setState(() => _sickOpen = true)),
@@ -217,16 +233,65 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
         ),
       ]);
 
+  bool get _mayHaveNoGym =>
+      NoGymService.enabled &&
+      NoGymService.instance.current() == null &&
+      equipmentAccessOf(ref.watch(userProfileProvider)) != 'bodyweight';
+
+  /// Asked in the evening it starts tomorrow, else today.
+  String _gymFrom(MissedQuestion q) =>
+      q.evening ? DaySwapRules.addDays(q.day, 1) : istTodayStr();
+
+  (String, List<Widget>) _gym(MissedQuestion q) {
+    final length = _gymFor;
+    if (length == null) {
+      return (NoGymCopy.howLong, [
+        for (final (label, days) in NoGymCopy.lengths)
+          _choice(label, () => setState(() => _gymFor = (days: days))),
+      ]);
+    }
+    final no = _button(NoGymCopy.no,
+        () => _store.answer(q.day, MissedAnswer.noGym,
+            outcome: MissedOutcome.notNow),
+        variant: WardButtonVariant.ghost);
+    final days = length.days;
+    if (days == null) {
+      return (NoGymCopy.wantForGood, [
+        _line(NoGymCopy.forGood),
+        _button(NoGymCopy.yes, () => _switchForGood(q)),
+        no,
+      ]);
+    }
+    final from = _gymFrom(q);
+    final target = q.target;
+    final rows = NoGymService.instance.preview(from, days,
+        moved: target == null ? null : (day: q.day, to: target));
+    if (rows.isEmpty) {
+      return (NoGymCopy.nothing, [
+        _button(
+            MissedQuestionCopy.ok,
+            () => _store.answer(q.day, MissedAnswer.noGym,
+                outcome: MissedOutcome.done),
+            variant: WardButtonVariant.ghost),
+      ]);
+    }
+    return (NoGymCopy.want, [
+      for (final row in rows)
+        _line(NoGymCopy.day(
+            MissedQuestionCopy.weekday(
+                DaySwapRules.utcDate(row['date'] as String)),
+            row)),
+      _line('${NoGymCopy.comeBack} ${NoGymCopy.ownStay}'),
+      _button(NoGymCopy.yes, () => _startNoGym(q, from, days)),
+      no,
+    ]);
+  }
+
   (String, List<Widget>) _sick(MissedQuestion q) {
     final isPro = ref.watch(subscriptionInfoProvider.select((s) => s.isPro));
-    Widget line(String text) => Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(text,
-              style: AppTypography.body.copyWith(color: AppColors.textDim)),
-        );
     return (SickDaysCopy.noTraining, [
-      line(SickDaysCopy.doctor),
-      line(SickDaysCopy.offer(SickDaysService.instance.next(isPro: isPro))),
+      _line(SickDaysCopy.doctor),
+      _line(SickDaysCopy.offer(SickDaysService.instance.next(isPro: isPro))),
       _button(SickDaysCopy.imSick, () => _startSick(q, isPro: isPro)),
     ]);
   }
@@ -312,6 +377,12 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
     final first = full is String ? full.trim().split(' ').first : '';
     return first == 'User' ? '' : first;
   }
+
+  Widget _line(String text) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Text(text,
+            style: AppTypography.body.copyWith(color: AppColors.textDim)),
+      );
 
   Widget _choice(String label, VoidCallback onTap) => Padding(
         padding: const EdgeInsets.only(top: 8),
@@ -405,6 +476,53 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
     _store.answer(q.day, MissedAnswer.sick, outcome: MissedOutcome.done);
     await changeSickDays(ProviderScope.containerOf(context, listen: false),
         () => SickDaysService.instance.add(isPro: isPro));
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _startNoGym(MissedQuestion q, String from, int days) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final providers = ProviderScope.containerOf(context, listen: false);
+    final target = q.target;
+    var moved = false;
+    if (target != null) {
+      moved = await ref.read(daySwapControllerProvider).swap(
+          dateA: q.day,
+          dateB: target,
+          origin: DaySwapOrigin.missedCard) is DaySwapDone;
+    }
+    _store.answer(q.day, MissedAnswer.noGym,
+        outcome: moved ? MissedOutcome.moved : MissedOutcome.done);
+    await changeSickDays(
+        providers, () => NoGymService.instance.start(from, days));
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _switchForGood(MissedQuestion q) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final profile = ref.read(userProfileProvider);
+    List<String> kept(Object? stored, List<String> tier) =>
+        EquipmentVocab.fromProfile(stored).where(tier.contains).toList();
+    final done = await changePlanProfile(
+      ProviderScope.containerOf(context, listen: false),
+      {
+        'equipment_access': 'bodyweight',
+        // As Edit Profile does when the tier changes.
+        'equipment_exclusions': EquipmentVocab.pruneToTier(
+            EquipmentVocab.fromProfile(profile['equipment_exclusions']),
+            'bodyweight'),
+        'equipment_owned': kept(profile['equipment_owned'],
+            EquipmentVocab.tierOwnableItems('bodyweight')),
+      },
+      from: istMidnight(nowWall()).add(Duration(days: q.evening ? 1 : 0)),
+    );
+    if (done) {
+      _store.answer(q.day, MissedAnswer.noGym, outcome: MissedOutcome.done);
+    } else {
+      _say(messenger, NoGymCopy.failed);
+    }
     if (mounted) setState(() => _busy = false);
   }
 

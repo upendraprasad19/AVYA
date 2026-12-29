@@ -6,6 +6,8 @@ library;
 import '../../utils/ist_date.dart';
 import '../day_swap/day_swap_rules.dart';
 import '../hive_service.dart';
+import '../no_gym/no_gym_rules.dart';
+import '../no_gym/no_gym_service.dart';
 import '../swap_service.dart';
 import '../workout_write_service.dart';
 import 'sick_days_rules.dart';
@@ -91,7 +93,8 @@ class SickDaysService {
     await reconcile();
   }
 
-  /// Makes the rows from today on what the store says. Safe to run at any time
+  /// Makes the rows from today on what the store says, the days without a gym
+  /// included. Safe to run at any time
   /// and again; a call during a run makes it go round once more. True when a
   /// row changed.
   Future<bool> reconcile() {
@@ -114,10 +117,14 @@ class SickDaysService {
           standing = true;
           if (await _bring(date)) wrote = true;
         }
+        // A sick day that ended has its own workout back: a day without a gym
+        // makes it a bodyweight one again.
+        if (await NoGymService.instance.bring()) wrote = true;
+        if (NoGymService.instance.current() != null) standing = true;
       } while (_again);
       // Also when nothing changed: the last push may have been offline, and the
       // server reminds by these rows.
-      if (standing) SwapService.pushPlan();
+      if (standing || wrote) SwapService.pushPlan();
       return wrote;
     } finally {
       _running = null;
@@ -168,8 +175,14 @@ class SickDaysService {
   }
 
   /// [row] as its day was planned, for whoever copies a past day into a later
-  /// week. Any other row comes back as it is.
+  /// week: not the rest of a sick day, nor the bodyweight workout of a day
+  /// without a gym. Any other row comes back as it is.
   Map<String, dynamic> asPlanned(Map<String, dynamic> row) {
+    final day = _notSick(row);
+    return gymRow(day) ?? day;
+  }
+
+  Map<String, dynamic> _notSick(Map<String, dynamic> row) {
     if (!isSickRow(row)) return row;
     final original = _store.all()[row['date']]?.original;
     return isSickRestRow(row) && original != null

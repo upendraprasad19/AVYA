@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/no_gym/no_gym_service.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_service.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_store.dart';
@@ -200,6 +201,26 @@ void main() {
     expect(await store.sync(), isTrue);
     await service.better();
     expect(row(mon)['workout_name'], 'Push');
+  });
+
+  test('the days without a gym go with it, and come from the other phone', () async {
+    await NoGymService.instance.start(mon, 3);
+    await store.sync();
+    expect((server.row!['days'] as Map)['gym'], {'from': mon, 'until': '2031-03-12', 'ask': true});
+    expect(store.noGym!.until, '2031-03-12', reason: 'still here after the answer');
+    server.row = {
+      'days': {
+        'gym': {'from': mon, 'until': tue},
+      },
+      'at': DateTime.utc(2031, 3, 10, 6).millisecondsSinceEpoch,
+    };
+    store.debugReset();
+    expect(await store.sync(), isTrue);
+    expect((store.noGym!.until, store.noGym!.asks), (tue, false));
+    server.row = {'days': <String, dynamic>{}, 'at': DateTime.utc(2031, 3, 10, 7).millisecondsSinceEpoch};
+    store.debugReset();
+    expect(await store.sync(), isTrue);
+    expect(store.noGym, isNull);
   });
 
   test('a phone clock far ahead: the server says when, and the next change still goes', () async {

@@ -18,6 +18,7 @@ import '../deleted_account_watch.dart';
 import '../error_telemetry.dart';
 import '../hive_service.dart';
 import '../hive_user_session.dart';
+import '../no_gym/no_gym_rules.dart';
 import '../supabase_service.dart';
 import '../sync_service.dart';
 
@@ -126,18 +127,35 @@ class SickDaysStore {
     return day == null || day.ended ? null : day;
   }
 
+  /// The days without a gym (first month 3c). Beside the dates in the same
+  /// value, so the newest change wins for both.
+  NoGym? get noGym => _noGymOf(_read()['days']);
+  static NoGym? _noGymOf(Object? days) =>
+      NoGym.parse(days is Map ? days[_noGymKey] : null);
+  static const String _noGymKey = 'gym';
+
   /// Writes [days] as this phone's newest change and sends it.
-  void change(Map<String, SickDay> days) {
+  void change(Map<String, SickDay> days) => _change(days, noGym);
+
+  /// As [change], for the days without a gym; null ends them.
+  void changeNoGym(NoGym? period) => _change(all(), period);
+
+  void _change(Map<String, SickDay> days, NoGym? period) {
     if (HiveUserSession.currentOwnerFullId == null) return;
     final before = _read()['at'];
     final now = nowWall().millisecondsSinceEpoch;
     // Later than what is stored, whatever the clock did.
     final at = before is int && before >= now ? before + 1 : now;
-    _put(days, at: at, sent: false);
+    _put(days, period, at: at, sent: false);
     unawaited(sync());
   }
 
-  void _put(Map<String, SickDay> days, {required int at, required bool sent}) {
+  void _put(
+    Map<String, SickDay> days,
+    NoGym? period, {
+    required int at,
+    required bool sent,
+  }) {
     final today = istTodayStr();
     final oldest = DaySwapRules.addDays(today, -keepDays);
     final kept = {
@@ -146,6 +164,7 @@ class SickDaysStore {
           // The workout of a past day stays too: an extra week and a repeated
           // phase copy the days as they were planned.
           date: days[date]!.toMap(),
+      _noGymKey: ?period?.toMap(),
     };
     // Readable at once: Hive fills the box before it writes the file.
     unawaited(
@@ -260,7 +279,7 @@ class SickDaysStore {
     if (now['at'] != mine['at']) return false; // changed during the send
     if (reply['kept'] == true) {
       // The server took this phone's days, at a time its own clock allows.
-      _put(_parseDays(now['days']), at: at, sent: true);
+      _put(_parseDays(now['days']), _noGymOf(now['days']), at: at, sent: true);
       return false;
     }
     if (now['at'] == at) return false; // both hold the same
@@ -275,6 +294,7 @@ class SickDaysStore {
             e.value.original ?? own[e.key]?.original,
           ),
       },
+      _noGymOf(reply['days']),
       at: at,
       sent: true,
     );

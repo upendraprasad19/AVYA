@@ -22,6 +22,7 @@ import 'pending_exlog_deletes.dart';
 import 'sync_flags.dart';
 import 'pending_template_deletes.dart';
 import 'sync_service.dart';
+import 'no_gym/no_gym_service.dart';
 import 'sick_days/sick_days_rules.dart';
 import 'sick_days/sick_days_service.dart';
 import 'template_identity.dart';
@@ -1072,7 +1073,12 @@ class WorkoutWriteService {
       }
 
       final nowMs = DateTime.now().millisecondsSinceEpoch;
-      entry = pgSafeRow(sick?.row ?? entry);
+      entry = pgSafeRow(sick?.row ??
+          // 3c: a day without a gym gets the bodyweight workout.
+          (source == WriteSource.restore
+              ? null
+              : NoGymService.instance.onWrite(dateStr, entry)) ??
+          entry);
       final stamped = <String, dynamic>{
         ...entry,
         'date': dateStr,

@@ -1184,6 +1184,18 @@ List<_Case> _cases() => <_Case>[
     isSeeded: (v) => v != null,
   ),
   _Case(
+    // First month 3c.
+    'noGymProvider',
+    noGymProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(noGymProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(noGymProvider),
+    seed: () => HiveService.instance.workoutBox.put('sick_days',
+        '{"at":1,"days":{"gym":{"from":"$_today","until":"$_today"}}}'),
+    isSeeded: (v) => v != null,
+  ),
+  _Case(
     'macroTargetsProvider',
     macroTargetsProvider,
     isEmpty: (v) =>

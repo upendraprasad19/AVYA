@@ -1,20 +1,20 @@
 // Home while the user is on sick days (first month 3b, plan
-// docs/plans/2026-12-29-first-month-3b-sick-days.md).
+// docs/plans/2026-12-29-first-month-3b-sick-days.md) or without a gym (3c).
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/copy/no_gym_copy.dart';
 import 'package:icanbefitter/core/copy/sick_days_copy.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
+import 'package:icanbefitter/core/services/no_gym/no_gym_service.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_service.dart';
-import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
-import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
     show subscriptionInfoProvider;
 import 'package:icanbefitter/features/train/providers/workout_surface_invalidation.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/sick_days_provider.dart';
+import 'days_away_card.dart';
 
 /// Runs [change] and refreshes what shows a workout day. [providers] outlives
 /// the card, which goes when the change is stored.
@@ -26,90 +26,51 @@ Future<void> changeSickDays(
   invalidateWorkoutSurfaces(providers.invalidate, source: 'sick_days');
 }
 
-class SickDaysCard extends ConsumerStatefulWidget {
+class SickDaysCard extends ConsumerWidget {
   const SickDaysCard({super.key});
 
   @override
-  ConsumerState<SickDaysCard> createState() => _SickDaysCardState();
-}
+  Widget build(BuildContext context, WidgetRef ref) {
+    Future<void> change(Future<void> Function() change) => changeSickDays(
+        ProviderScope.containerOf(context, listen: false), change);
 
-class _SickDaysCardState extends ConsumerState<SickDaysCard> {
-  bool _busy = false;
-
-  Future<void> _do(Future<void> Function() change) async {
-    if (_busy) return;
-    setState(() => _busy = true);
-    try {
-      await changeSickDays(
-        ProviderScope.containerOf(context, listen: false),
-        change,
-      );
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
     final span = ref.watch(sickSpanProvider);
-    if (span == null) return const SizedBox.shrink();
-    final service = SickDaysService.instance;
-    final isPro = ref.watch(subscriptionInfoProvider.select((s) => s.isPro));
-    final last = span.daysLeft == 0;
-    final dim = AppTypography.body.copyWith(color: AppColors.textDim);
-    return Container(
-      key: const ValueKey('sick-days'),
-      margin: const EdgeInsets.fromLTRB(
-        AppSpacing.screenPadding,
-        0,
-        AppSpacing.screenPadding,
-        12,
-      ),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.info.withValues(alpha: 0.33)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            SickDaysCopy.eyebrow,
-            style: AppTypography.mono.copyWith(
-              color: AppColors.info,
-              letterSpacing: 2,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            last
-                ? SickDaysCopy.stillUnwell
-                : SickDaysCopy.until(DaySwapRules.utcDate(span.last)),
-            style: AppTypography.h3,
-          ),
+    if (span != null) {
+      final service = SickDaysService.instance;
+      final isPro = ref.watch(subscriptionInfoProvider.select((s) => s.isPro));
+      final last = span.daysLeft == 0;
+      return DaysAwayCard(
+        key: const ValueKey('sick-days'),
+        eyebrow: SickDaysCopy.eyebrow,
+        title: last
+            ? SickDaysCopy.stillUnwell
+            : SickDaysCopy.until(DaySwapRules.utcDate(span.last)),
+        lines: [
           if (last) ...[
-            const SizedBox(height: 4),
-            Text(SickDaysCopy.lastDay, style: dim),
-            const SizedBox(height: 4),
-            Text(SickDaysCopy.offer(service.next(isPro: isPro)), style: dim),
-            const SizedBox(height: 10),
-            WardButton(
-              label: SickDaysCopy.moreDays,
-              variant: WardButtonVariant.ghost,
-              onPressed: _busy
-                  ? null
-                  : () => _do(() => service.add(isPro: isPro)),
-            ),
+            SickDaysCopy.lastDay,
+            SickDaysCopy.offer(service.next(isPro: isPro)),
           ],
-          const SizedBox(height: 10),
-          WardButton(
-            label: SickDaysCopy.better,
-            variant: WardButtonVariant.outline,
-            onPressed: _busy ? null : () => _do(service.better),
-          ),
         ],
-      ),
+        more: last
+            ? (SickDaysCopy.moreDays, () => change(() => service.add(isPro: isPro)))
+            : null,
+        end: (SickDaysCopy.better, () => change(service.better)),
+      );
+    }
+
+    final period = ref.watch(noGymProvider);
+    if (period == null) return const SizedBox.shrink();
+    final service = NoGymService.instance;
+    final last = period.asks && period.until == istTodayStr();
+    return DaysAwayCard(
+      key: const ValueKey('no-gym'),
+      eyebrow: NoGymCopy.eyebrow,
+      title: last
+          ? NoGymCopy.stillNone
+          : SickDaysCopy.until(DaySwapRules.utcDate(period.until)),
+      lines: [last ? NoGymCopy.lastDay : NoGymCopy.meanwhile],
+      more: last ? (NoGymCopy.moreDays, () => change(service.more)) : null,
+      end: (NoGymCopy.haveGym, () => change(service.gymAgain)),
     );
   }
 }
