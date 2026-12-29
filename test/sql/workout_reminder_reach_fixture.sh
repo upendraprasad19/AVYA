@@ -8,7 +8,10 @@ set -eu
 CONTAINER=as7-pgtest
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 OUT="$ROOT/supabase/functions/_shared/testdata/workout_reminder_reach_fixture.json"
-SRC=$(ls "$ROOT"/supabase/migrations/*_workout_morning_message.sql "$ROOT"/supabase/local/drafts/workout_morning_message.sql 2>/dev/null | head -1)
+# The newest file that creates it, as the Dart test picks it.
+SRC=$(cd "$ROOT/supabase" && LC_ALL=C grep -l '^CREATE OR REPLACE FUNCTION public.workout_reminder_open(' migrations/[0-9][0-9][0-9]_*.sql migrations/[0-9][0-9][0-9][a-z]_*.sql local/drafts/*.sql 2>/dev/null |
+  sed "s|^migrations|0/&|; s|^local|1/&|" | LC_ALL=C sort | tail -1 | cut -c3-)
+SRC="$ROOT/supabase/$SRC"
 WORK=$(mktemp -d); trap 'rm -rf "$WORK"' EXIT
 sed -n '/^CREATE OR REPLACE FUNCTION public.workout_reminder_open(/,/^\$function\$;/p' "$SRC" > "$WORK/fn.sql"
 RULE=$(sha256sum "$WORK/fn.sql" | cut -d' ' -f1)
@@ -21,7 +24,7 @@ WITH cases AS (
   FROM unnest(ARRAY[NULL, '', 'soon', '6:00', '24:00', '00:15', '00:29', '00:30', '03:45', '03:46', '04:00', '04:01', '05:00',
     '06:00', ' 06:00 ', '06:00:30', '06:40', '07:15', '07:16', '07:30', '07:31', '07:45', '07:46', '08:00', '12:00',
     '12:15', '12:16', '12:30', '18:00', '22:45', '23:59']) usual
-  CROSS JOIN unnest(ARRAY[NULL, '00:00', '03:30', '05:30', '06:50', '07:00', '07:14', '09:00', '12:45', '23:00']) wake
+  CROSS JOIN unnest(ARRAY[NULL, '00:00', '03:30', '05:30', '6:30', '06:50', '07:00', '07:14', '09:00', '12:45', '23:00']) wake
   CROSS JOIN unnest(ARRAY[true, false]) morning_on
 ), first AS (
   SELECT DISTINCT ON (n) n, m, kind FROM cases

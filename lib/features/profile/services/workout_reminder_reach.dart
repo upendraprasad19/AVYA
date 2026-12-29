@@ -29,7 +29,9 @@ enum WorkoutReminderKind { early, morning }
   if (training < 30) return null;
   // The first quarter hour at or after half an hour before.
   final at = ((training - 30 + 14) ~/ 15) * 15;
-  final up = minuteOfClock(clockOf(wake) ?? kDefaultWakeUp);
+  // The database reads a wake-up time of `6:30` too.
+  final up =
+      minuteOfClock(clockOf(wake) ?? clockOf('0$wake') ?? kDefaultWakeUp);
   if (morningOn ? at > (up ~/ 15) * 15 : at >= up) {
     return (minute: at, kind: WorkoutReminderKind.early);
   }
