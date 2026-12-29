@@ -17,10 +17,13 @@ one rule for who a reminder reaches.
 - 1f promotion after the finish screen: PR 734, merged into develop (6bdff9ed0).
 
 ## In review
-- 2a-1 day cards (plan `docs/plans/2026-12-29-first-month-2a1-day-cards.md`).
+- 2a-1 day cards: PR 735 into develop (plan `docs/plans/2026-12-29-first-month-2a1-day-cards.md`).
+
+## Migrations and functions live
+- 228 `user_day_cards` and `record_day_cards`, applied 2026-12-29 11:25 IST.
 
 ## Migrations and functions written but not live
-- `user_day_cards` and `record_day_cards` (draft `supabase/local/drafts/user_day_cards.sql`).
+- None.
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.

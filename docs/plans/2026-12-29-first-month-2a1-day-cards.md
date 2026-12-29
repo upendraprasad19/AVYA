@@ -18,7 +18,7 @@ pair Home's strip uses: `{"2026-12-30": {"w": "Push", "m": 48, "x": "Bench Press
 - `w`: the row's `workout_name` as stored. 2a-2 uses an entry only when it equals today's stored name.
 - `m`: Home's minutes; left out unless 1 to 300.
 - `x`: `exercise_name` (else `name`) of the first exercise that is a map; left out when blank.
-- `w` and `x` pass `pgSafeText`, control characters become blanks, and they are cut by `cutText` at 80 characters; a cut `w` matches nothing.
+- `w` and `x` pass `pgSafeText`, control characters become blanks, and they are cut by `cutText` at 80 characters; a changed `w` matches nothing.
   Fourteen such days fit the check (`octet_length(days::text) <= 8192`).
 
 Written through `record_day_cards(p_days jsonb)`, caller's rights, account from `auth.uid()`. A user can

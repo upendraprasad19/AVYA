@@ -27867,6 +27867,9 @@ concepts:
       - file: lib/core/services/day_card_recorder.dart
         line_range: 1-9999
         method: "DayCardRecorder.refresh (rpc record_day_cards); dayCardsOf"
+      - file: supabase/migrations/228_user_day_cards.sql
+        line_range: 1-9999
+        method: "public.record_day_cards (replace the caller's row)"
     reader_manifest_complete: false
     readers: []
     cloud:
@@ -27876,7 +27879,8 @@ concepts:
     behavioral_test_path: test/contracts/user_day_cards_writer_to_reader_test.dart
     class_constraints: |
       1. The minutes are homeShownMinutes, the function Home's card calls.
-      2. Nothing is sent before this run's restore came back, during a phase build, or with an unread profile.
+      2. Nothing is sent before this run's restore came back (or onboarding made the plan here), during a phase build,
+         or with an unread profile.
 
   - concept: restored_log_keeps_its_sets
     domain: workout

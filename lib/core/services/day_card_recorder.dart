@@ -141,25 +141,28 @@ class DayCardRecorder {
 
   Future<void> _run() async {
     await null; // `_running` is set before the end below can clear it
-    do {
-      _again = false;
-      String? uid;
-      try {
-        uid = _liveUid();
-        if (uid != null) await _once(uid);
-      } on PostgrestException catch (e, st) {
-        if (e.code == 'PGRST202' || e.code == '404') {
-          // Not on this server yet: quiet for the rest of this run.
-          _serverHasNoFunction = true;
-          continue;
+    try {
+      do {
+        _again = false;
+        String? uid;
+        try {
+          uid = _liveUid();
+          if (uid != null) await _once(uid);
+        } on PostgrestException catch (e, st) {
+          if (e.code == 'PGRST202' || e.code == '404') {
+            // Not on this server yet: quiet for the rest of this run.
+            _serverHasNoFunction = true;
+            continue;
+          }
+          _failed(uid, e, st);
+        } catch (e, st) {
+          _failed(uid, e, st);
         }
-        _failed(uid, e, st);
-      } catch (e, st) {
-        _failed(uid, e, st);
-      }
-    } while (_again);
-    // In one step with the last look at `_again`: no call falls in between.
-    _running = null;
+      } while (_again);
+    } finally {
+      // In one step with the last look at `_again`: no call falls in between.
+      _running = null;
+    }
   }
 
   /// One report per run of the app: a phone with no signal fails often.
