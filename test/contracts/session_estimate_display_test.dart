@@ -533,10 +533,14 @@ void main() {
       // other `durationMin:` sites are the completed and the rest-day cards.
       // Unit 3C (OI-396): with the finisher the user may see (one context read), the same rule as Train.
       expect(
-          RegExp(r'final showContext = FinisherShowContextReader\.read\(\);\s+final estDuration = homeCardMinutes\(\s+'
-                  r'schedule == null \? null : WarmupCooldownSelector\.shownDay\(schedule, showContext\.injuries\),\s+'
-                  r'finisher: FinisherSafety\.shownOfRow\(schedule, showContext\)\);')
+          RegExp(r'final estDuration =\s+homeShownMinutes\(schedule, FinisherShowContextReader\.read\(\)\);')
               .allMatches(src),
+          hasLength(1));
+      final shared = code('lib/shared/repositories/plan_engine/session_estimate.dart');
+      expect(
+          RegExp(r'homeCardMinutes\(\s+row == null\s+\? null\s+: WarmupCooldownSelector\.shownDay\(row, context\.injuries\),\s+'
+                  r'finisher: FinisherSafety\.shownOfRow\(row, context\)\);')
+              .allMatches(shared),
           hasLength(1));
       expect(RegExp(r'durationMin: estDuration,').allMatches(src), hasLength(1));
       expect(RegExp(r'durationMin:').allMatches(src), hasLength(3));

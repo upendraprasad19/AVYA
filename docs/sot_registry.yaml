@@ -2850,7 +2850,7 @@ concepts:
           it is prose, per CLAUDE.md §0's own warning about exactly this
           class of count.
       - file: lib/app.dart
-        line_range: 49-176
+        line_range: 50-183
         method: ICanBeFitterApp init / dispose (registers + tears down observer)
         semantic: pass-through
         fields_read: []
@@ -6624,7 +6624,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 785-961
+        line_range: 783-957
         method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 558)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -7867,7 +7867,7 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 212-226
+        line_range: 210-224
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
@@ -10446,7 +10446,7 @@ concepts:
         semantic: pass-through
         fields_read: []
       - file: lib/app.dart
-        line_range: 186-253
+        line_range: 193-260
         method: ErrorWidget.builder (release crash capture)
         semantic: pass-through
         fields_read: []
@@ -23168,7 +23168,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 228-255
+        line_range: 226-253
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -23972,11 +23972,11 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 174-210
+        line_range: 172-208
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 507-507
+        line_range: 505-505
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
@@ -27856,6 +27856,27 @@ concepts:
       columns: [user_id, opened_on, first_opened_at, platform, app_version]
       unique_constraint: "(user_id, opened_on)"
     behavioral_test_path: test/contracts/user_open_days_writer_to_reader_test.dart
+
+  - concept: user_day_cards
+    domain: workout
+    description: |
+      First month 2a-1 (plan docs/plans/2026-12-29-first-month-2a1-day-cards.md): what Home shows for today and the next
+      13 days that hold a workout to do (name, minutes, first exercise), sent by the app because the minutes are the
+      app's own rule (CLAUDE.md rule 25). One row per user; the last phone to send wins.
+    writers:
+      - file: lib/core/services/day_card_recorder.dart
+        line_range: 1-9999
+        method: "DayCardRecorder.refresh (rpc record_day_cards); dayCardsOf"
+    reader_manifest_complete: false
+    readers: []
+    cloud:
+      table: user_day_cards
+      columns: [user_id, days, updated_at]
+      unique_constraint: "(user_id)"
+    behavioral_test_path: test/contracts/user_day_cards_writer_to_reader_test.dart
+    class_constraints: |
+      1. The minutes are homeShownMinutes, the function Home's card calls.
+      2. Nothing is sent before this run's restore came back, during a phase build, or with an unread profile.
 
   - concept: restored_log_keeps_its_sets
     domain: workout

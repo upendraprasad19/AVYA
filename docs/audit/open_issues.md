@@ -7798,3 +7798,13 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 The fix of OI-782 stops the loss; it does not bring back what was lost. Plan with the order of the steps, the scripts and their rehearsal: `docs/plans/lost-sets-repair.md`. A phone without the fix can lose the sets again at its next sign-in, so the repair does not run before.
 
 **Done when.** The repair has run, the tester has signed in again and sees three sets at a lift of 26 November, and a read the next day still finds the 264 logs with their sets.
+
+## OI-786 — Remove the disable_day_cards switch once day cards are confirmed on phones
+
+- **Status**: OPEN
+- **Blocked on**: a build that carries first month 2a-1, then a phone check
+- **Verified**: 2026-12-29, in the code of branch `fm-day-cards`
+- **Identified**: 2026-12-29 · filed via mint_oi.sh from branch `fm-day-cards`
+- **What happens**: `SyncFlags.dayCardsEnabled` guards `DayCardRecorder` (CLAUDE.md §4.6).
+- **Fix**: when phones show rows in `user_day_cards` as expected, remove the switch and its test.
+- **Tier**: S

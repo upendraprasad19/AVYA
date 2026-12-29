@@ -3,8 +3,9 @@
 Spec and taskboard live on the board page the founder shared. No user numbers or private data here.
 
 ## Current
-Piece 1, finish screen, in slices: 1a share card, 1b headline and numbers, 1c first-workout medal,
-week-4 headline and rank row, 1d next-workout card and Move day, 1e after week 4, 1f promotion screen.
+Piece 1, the finish screen, is complete. Piece 2, the early message, in slices: 2a-1 the app stores what
+Home shows for the coming days, 2a-2 the message, 2b a tap opens its screen, 2c quarter-hour times and the
+one rule for who a reminder reaches.
 
 ## Done
 - 1a share card fixes: PR 728, merged into develop (a7f3a2862).
@@ -13,13 +14,13 @@ week-4 headline and rank row, 1d next-workout card and Move day, 1e after week 4
 - 1d next-workout card: PR 731, merged into develop (495653230).
 - 1d second slice, Move day: PR 732, merged into develop (a8c32e3d1).
 - 1e after week 4: PR 733, merged into develop (24de24ce5).
+- 1f promotion after the finish screen: PR 734, merged into develop (6bdff9ed0).
 
 ## In review
-- 1f promotion after the finish screen (plan `docs/plans/2026-12-29-first-month-1f-promotion.md`).
-  Done in Home, so every way from the finish screen to Home opens it.
+- 2a-1 day cards (plan `docs/plans/2026-12-29-first-month-2a1-day-cards.md`).
 
 ## Migrations and functions written but not live
-None.
+- `user_day_cards` and `record_day_cards` (draft `supabase/local/drafts/user_day_cards.sql`).
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.

@@ -31,5 +31,18 @@ class FinisherShowContextReader {
     }
   }
 
+  /// [read], or null where it falls back to every injury: no profile yet, or
+  /// one that cannot be read. For a caller that would rather say nothing.
+  static FinisherShowContext? tryRead() {
+    try {
+      final profile = UserRepository.instance.getProfile();
+      return profile == null
+          ? null
+          : FinisherShowContext(FinisherSafety.injuriesOf(profile['injuries']));
+    } catch (_) {
+      return null;
+    }
+  }
+
   static bool _failureReported = false;
 }

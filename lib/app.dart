@@ -7,6 +7,7 @@ import 'core/theme/app_theme.dart';
 import 'core/theme/colors.dart';
 import 'core/router/app_router.dart';
 import 'core/services/ai_service.dart';
+import 'core/services/day_card_recorder.dart';
 import 'core/services/day_rollover_service.dart';
 import 'core/services/deleted_account_watch.dart';
 import 'core/services/error_telemetry.dart';
@@ -63,7 +64,10 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
     _resumeListener = AppLifecycleListener(onResume: () {
       unawaited(RestoreHealth.instance.onResumed());
       unawaited(OpenDayRecorder.instance.seen());
-    });
+      _refreshDayCards();
+    }, onHide: _refreshDayCards);
+    // A cold start gets no resume: the end of its restore is the moment.
+    SyncService.instance.restoreCompletedTick.addListener(_refreshDayCards);
     RazorpayService.navigatorKey = AppRouter.navigatorKey;
     // OI-763: the account was deleted on another phone.
     DeletedAccountWatch.onGone = (uid) async {
@@ -158,9 +162,12 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
     };
   }
 
+  void _refreshDayCards() => unawaited(DayCardRecorder.instance.refresh());
+
   @override
   void dispose() {
     _resumeListener?.dispose();
+    SyncService.instance.restoreCompletedTick.removeListener(_refreshDayCards);
     DayRolloverObserver.instance.dispose();
     AiService.instance.dispose();
     SubscriptionService.onStateChanged = null;
