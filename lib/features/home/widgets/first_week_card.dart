@@ -48,6 +48,10 @@ class _FirstWeekCardState extends ConsumerState<FirstWeekCard> {
     _lifecycle = AppLifecycleListener(onResume: () {
       if (mounted) ref.invalidate(firstWeekProvider);
     });
+    // The splash screen saw nobody signed in.
+    if (!kIsWeb && _store.takeNotifyAsk(signedUp: true)) {
+      unawaited(askToNotify());
+    }
   }
 
   @override

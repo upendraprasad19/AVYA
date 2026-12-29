@@ -18,8 +18,8 @@ existing accounts see nothing new. The marks follow the account.
    - First workout next week: the time sheet, naming the day.
    A saved usual time skips the time sheet. Closing a sheet is its quiet answer. Never two sheets, never over another one.
 2. **The permission to notify is asked right after the time is picked**, not on the splash screen, for a new account. The
-   splash screen asks once this question is over (also after "Later") and for everybody else as today, but not while
-   nobody is signed in. What is said after it asks the phone's real state: "Set. On workout days I'll remind you at 5:30
+   splash screen asks once this question is over (also after "Later", or once trained without it) and for everybody else as
+   today, but not while nobody is signed in: whoever signs in after it is asked when Home opens. What is said after it asks the phone's real state: "Set. On workout days I'll remind you at 5:30
    PM." or "Set. This phone doesn't get my messages, so 6:00 PM shows on your Home instead." Then the Today card names it.
 3. **"Your first week"**, a card under the day's workout: Plan made, Set your workout time, Finish your first workout, Log
    a meal, Ask the coach. A row opens its real screen: the time sheet, today's workout (or its day), Nutrition, the coach.

@@ -1,7 +1,7 @@
 import 'package:icanbefitter/core/utils/ist_date.dart';
 
 import 'hive_service.dart';
-import 'sync/nutrition_slot_engine.dart' show nslotIsMealRow;
+import 'sync/nutrition_slot_engine.dart' show nslotIsMealRow, nslotIsUuidMealRow;
 
 /// Canonical READ service for nutrition-domain Hive surfaces.
 ///
@@ -124,7 +124,8 @@ class NutritionReadService {
     final box = HiveService.instance.nutritionBox;
     return box.keys.any((key) {
       final raw = box.get(key);
-      return nslotIsMealRow(key, raw) && (raw as Map)['is_saved_meal'] != true;
+      return nslotIsUuidMealRow(key, raw) ||
+          (nslotIsMealRow(key, raw) && (raw as Map)['is_saved_meal'] != true);
     });
   }
 
