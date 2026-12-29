@@ -190,7 +190,7 @@ void main() {
               'ViewOnlyRoute('.allMatches(f.readAsStringSync()).length,
     };
     expect(marked, {
-      'app_router.dart': 12,
+      'app_router.dart': 13,
       'badges_grid.dart': 1,
       'chat_bubble.dart': 1,
       'day_detail_sheet.dart': 1,

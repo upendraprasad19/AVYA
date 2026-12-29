@@ -7798,3 +7798,73 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 The fix of OI-782 stops the loss; it does not bring back what was lost. Plan with the order of the steps, the scripts and their rehearsal: `docs/plans/lost-sets-repair.md`. A phone without the fix can lose the sets again at its next sign-in, so the repair does not run before.
 
 **Done when.** The repair has run, the tester has signed in again and sees three sets at a lift of 26 November, and a read the next day still finds the 264 logs with their sets.
+
+## OI-786 — Remove the disable_day_cards switch once day cards are confirmed on phones
+
+- **Status**: OPEN
+- **Blocked on**: a build that carries first month 2a-1, then a phone check
+- **Verified**: 2026-12-29, in the code of branch `fm-day-cards`
+- **Identified**: 2026-12-29 · filed via mint_oi.sh from branch `fm-day-cards`
+- **What happens**: `SyncFlags.dayCardsEnabled` guards `DayCardRecorder` (CLAUDE.md §4.6).
+- **Fix**: when phones show rows in `user_day_cards` as expected, remove the switch and its test.
+- **Tier**: S
+
+## OI-787 — Remove the disable_missed_question switch once the missed-workout card is confirmed on phones
+
+- **Status**: OPEN
+- **Blocked on**: a build that carries first month 3a, then a phone check
+- **Verified**: 2026-12-29, in the code of branch `fm-missed-card`
+- **Identified**: 2026-12-29 · filed via mint_oi.sh from branch `fm-missed-card`
+- **What happens**: `MissedQuestionStore.enabled` guards Home's question about a missed workout (CLAUDE.md §4.6).
+- **Fix**: when phones show the card and rows in `missed_workout_questions` as expected, remove the switch and its test.
+- **Tier**: S
+
+## OI-788 — Remove the disable_sick_days switch once sick days are confirmed on phones
+
+- **Status**: OPEN
+- **Blocked on**: a build that carries first month 3b, then a phone check
+- **Verified**: 2026-12-29, in the code of branch `fm-sick-days`
+- **Identified**: 2026-12-29 · filed via mint_oi.sh from branch `fm-sick-days`
+- **What happens**: `SickDaysStore` reads `disable_sick_days`, the switch that guards sick days (CLAUDE.md §4.6).
+- **Fix**: when phones show sick days, "I'm better" and the rows in `user_sick_days` as expected, remove the switch and its test.
+- **Tier**: S
+
+## OI-789 — Remove the disable_no_gym switch once days without a gym are confirmed on phones
+
+- **Status**: OPEN
+- **Blocked on**: a build that carries first month 3c, then a phone check
+- **Verified**: 2026-12-29, in the code of branch `fm-no-gym`
+- **Identified**: 2026-12-29 · filed via mint_oi.sh from branch `fm-no-gym`
+- **What happens**: `NoGymService.enabled` reads `disable_no_gym`, the switch that guards days without a gym (CLAUDE.md §4.6).
+- **Fix**: when phones show the bodyweight days and the gym workouts coming back, remove the switch and its test.
+- **Tier**: S
+
+## OI-790 — Remove the disable_first_week switch once the first week is confirmed on phones
+
+- **Status**: OPEN
+- **Blocked on**: a build that carries first month 4, then a phone check
+- **Verified**: 2026-12-29, in the code of branch `fm-first-week`
+- **Identified**: 2026-12-29 · filed via mint_oi.sh from branch `fm-first-week`
+- **What happens**: `FirstWeekStore.enabled` reads `disable_first_week`, the switch that guards a new account's first week (CLAUDE.md §4.6).
+- **Fix**: when a new account on a phone was asked its workout time and then the permission to notify, remove the switch and its tests.
+- **Tier**: S
+
+## OI-791 — Remove the disable_week_recap switch once the Sunday recap is confirmed on phones
+
+- **Status**: OPEN
+- **Blocked on**: a build that carries first month 5, then a phone check on a Sunday
+- **Verified**: 2026-12-29, in the code of branch `fm-recap`
+- **Identified**: 2026-12-29 · filed via mint_oi.sh from branch `fm-recap`
+- **What happens**: `WeeklyAimStore.enabled` reads `disable_week_recap`, the switch that guards the free Sunday recap, its aim and Home's card (CLAUDE.md §4.6); the server's is `DISABLE_FREE_RECAP`.
+- **Fix**: when a free account on a phone got the message, opened the recap and saw its aim on Home, remove both switches and their tests.
+- **Tier**: S
+
+## OI-792 — The once-a-day check of proactive messages takes any chat with the coach for a message sent today
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2026-12-29, by reading `supabase/functions/_shared/proactive_dedup.ts` (`shouldSendProactive`) and migration 027
+- **Identified**: 2026-12-29 · filed via mint_oi.sh from branch `fm-release` · found by the code review of the free Sunday recap (first month 5)
+- **What happens**: the helper compares `coach_memory.last_proactive_type` with the day of `coach_memory.updated_at`. Any write to that row (a chat, an extraction) moves `updated_at` to today, so a message whose type is still the last one is taken for already sent today and skipped without a word. It needs that no other message went to the person in between: the PRO Sunday Brief after a week without any other message, a second evening of the same kind in a row.
+- **Fix**: keep the time of the send in a column or row of its own (the free recap does: the kind `recap` in `workout_reminder_sends`) and compare with that, for every caller of `shouldSendProactive`; a test with a chat between two sends.
+- **Tier**: M

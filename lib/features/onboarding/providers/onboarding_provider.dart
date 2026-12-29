@@ -5,8 +5,10 @@ import 'package:icanbefitter/core/utils/bmr_calculator.dart';
 import 'package:icanbefitter/core/utils/target_inputs.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/name_format.dart';
+import 'package:icanbefitter/core/services/day_card_recorder.dart';
 import 'package:icanbefitter/core/services/open_day_recorder.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/first_week_store.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -666,6 +668,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       // profile + plan + progress + commitment are all durable, and a throw
       // anywhere above leaves the flag false for a clean retry.
       await finalizeLocalCommit();
+      FirstWeekStore.instance.begin();
 
       // Note: the AI coach has no trial (removed 2026-06-07 / F1) — it's a
       // flat 7/day forever (PRO 20/day), server-enforced. No trial-start key is written
@@ -718,6 +721,13 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
           debugPrint('[Onboarding] background cloud catch-up error: $e');
         }));
       }
+
+      // The coming days for the first early message, once the account's rows
+      // are on the server; also when that failed (a later call tries again).
+      DayCardRecorder.instance.planMadeHere();
+      void sendDays() => unawaited(DayCardRecorder.instance.refresh());
+      unawaited(cloudCatchUp.then((_) => sendDays(),
+          onError: (Object _, StackTrace _) => sendDays()));
 
       // The day of the first use (7d1a04); nobody waits for it.
       unawaited(OpenDayRecorder.instance.seen());

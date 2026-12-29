@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/features/home/widgets/pending_promotion_gate.dart';
+import 'package:icanbefitter/features/train/providers/week_offer_provider.dart';
+import 'package:icanbefitter/features/train/widgets/week_offer_card.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/streak_progress_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -13,19 +16,18 @@ import 'package:icanbefitter/shared/widgets/screen_loading_skeleton.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/widgets/pwa_install/pwa_install_banner.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
-import 'package:icanbefitter/core/services/rank_ladder_data.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/shared/widgets/error_state.dart';
 import 'package:icanbefitter/shared/widgets/sync_banner.dart';
 import '../widgets/completeness_nudge.dart';
 import '../widgets/home_weight_trend_card.dart';
 import '../providers/home_provider.dart';
+import '../providers/missed_question_provider.dart';
+import '../providers/sick_days_provider.dart';
 import '../providers/device_pr_flags_provider.dart';
 import '../../train/providers/train_provider.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
-import 'package:icanbefitter/shared/repositories/plan_engine/finisher_safety.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_show_context.dart';
-import 'package:icanbefitter/shared/repositories/plan_engine/warmup_cooldown.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_estimate.dart';
 import '../../train/widgets/readiness_sheet.dart';
@@ -54,7 +56,12 @@ import 'package:icanbefitter/features/profile/widgets/health_sync_sheet.dart';
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 import '../services/home_today_slot.dart';
 import '../services/rest_day_line.dart';
+import '../providers/first_week_provider.dart';
+import '../widgets/first_week_card.dart';
+import '../widgets/weekly_aim_card.dart';
 import '../widgets/home_phase_slot_card.dart';
+import '../widgets/missed_question_card.dart';
+import '../widgets/sick_days_card.dart';
 import '../widgets/unfinished_workout_slot.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
@@ -74,7 +81,6 @@ import 'package:icanbefitter/shared/widgets/subscription_expiry_banner.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
-import 'package:icanbefitter/features/profile/screens/promotion_celebration_screen.dart';
 import 'package:icanbefitter/features/nutrition/services/protein_cheat_sheet.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
@@ -121,12 +127,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    // Theme B (diagnose 2026-05-22 9aa2c1) — pending promotion may have
-    // been stamped while the app was paused (e.g. background sync ran
-    // RankService.evaluateAndPromote). Check on resume so the celebration
-    // surfaces the next time the user returns to the app.
     if (state == AppLifecycleState.resumed) {
-      _maybeShowPendingPromotion();
       // Unit C: at most once per 6 hours (the throttle lives in the notifier).
       unawaited(ref
           .read(referralCreditNoticeProvider.notifier)
@@ -157,8 +158,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Future<void> initTab() async {
     // Check if a streak freeze was just consumed and notify the user.
     _checkStreakFreezeUsed();
-    // Theme B — check pending promotion celebration on first mount.
-    _maybeShowPendingPromotion();
     // Wait for background health sync to finish, then refresh step/weight
     // providers. This replaces the old fixed 5-second delay which was a
     // race condition — health sync could take longer than 5s or finish
@@ -231,46 +230,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     unawaited(ref.read(referralCreditNoticeProvider.notifier).check());
   }
 
-  /// Theme B (diagnose 2026-05-22 9aa2c1) — pending promotion celebration.
-  ///
-  /// RankService.evaluateAndPromote stamps userBox['pending_promotion_rank_code']
-  /// (a top-level Hive key, NOT inside the progress map) whenever a real
-  /// rank change is detected and persisted to cloud. This handler reads
-  /// + clears the slot and pushes the pre-existing
-  /// PromotionCelebrationScreen as a full-screen modal route. Survives
-  /// hot restart because the slot is durable Hive. Idempotent — only one
-  /// modal per stamp because clearPendingPromotionRankCode fires
-  /// immediately after read.
-  void _maybeShowPendingPromotion() {
-    if (!mounted) return;
-    final rankCode = UserRepository.instance.getPendingPromotionRankCode();
-    final action = pendingPromotionAction(rankCode);
-    if (rankCode == null || action == PendingPromotionAction.none) return;
-    // Clear the slot BEFORE pushing the modal — guards against re-fire
-    // if the user backgrounds the app mid-celebration (didChangeApp
-    // LifecycleState fires again on resume).
-    unawaited(UserRepository.instance.clearPendingPromotionRankCode());
-    // Diagnose 8b1f3d: a floor stamp left by an older build is cleared
-    // above and never shown (no route, no "shown" event).
-    if (action == PendingPromotionAction.clearOnly) return;
-    unawaited(ErrorTelemetry.logEvent('rank_promotion_celebration_shown',
-        message: 'rank_code=$rankCode'));
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      Navigator.of(context).push(MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) =>
-            PromotionCelebrationScreen(newRankCode: rankCode),
-      ));
-    });
-  }
-
   void _checkStreakFreezeUsed() {
     // `takeFreezeNotice` reads the notice (the words, the count of freezes
     // spent and the LIVE number left) and CLEARS it in the same call, so
     // initTab plus the background-restore listener (see the doc on
     // [invalidateOnBackgroundRestore]) can never both show it.
-    final notice = StreakProgressService.instance.takeFreezeNotice();
+    // Taken only when it can be seen: a celebration would cover it.
+    final notice = PendingPromotionGate.takeWhenClear(
+        StreakProgressService.instance.takeFreezeNotice);
     if (notice == null) return;
     // Show toast
     if (!mounted) return;
@@ -289,6 +256,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         duration: const Duration(seconds: 4),
       ));
     });
+    WidgetsBinding.instance.ensureVisualUpdate();
   }
 
   void _retry() {
@@ -300,7 +268,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    // Opens an earned promotion while this tab is in front.
+    return PendingPromotionGate(
+      onClosed: _checkStreakFreezeUsed,
+      child: Scaffold(
       backgroundColor: AppColors.bg,
       body: WardFrame(
         padBottom: 0,
@@ -321,6 +292,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           ),
         ),
       ),
+    ),
     );
   }
 
@@ -366,7 +338,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         // Row 1 keeps the dense `DAILY · DATE · WK · PHASE` eyebrow with
         // anchor glyph. Row 2 collapses the old standalone greeting + the
         // standalone streak pill into a single horizontal row: avatar |
-        // (`GOOD EVENING,` mono eyebrow over `AVYAANSH 👋` Fraunces name,
+        // (`GOOD EVENING,` mono eyebrow over `AVYAANSH` Fraunces name,
         // stack height = 44dp avatar) | streak pill inline-right.
         Builder(builder: (_) {
           final initial = ref.watch(userInitialProvider);
@@ -472,25 +444,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               const SizedBox(height: 2),
                               // Obs 2 sweep (2026-06-02) — a long first name + the
                               // streak pill on the right could clip the greeting
-                              // ("Upendra 👋" fits, longer names didn't). Shrink-
+                              // ("Upendra" fits, longer names didn't). Shrink-
                               // to-fit instead of truncating, same as the Train /
                               // Nutrition titles.
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
-                                child: Text.rich(
-                                  TextSpan(
-                                    children: [
-                                      TextSpan(text: firstName),
-                                      const TextSpan(
-                                        text: ' \u{1F44B}',
-                                        style: TextStyle(
-                                          fontFamily: 'DM Sans',
-                                          fontSize: 18,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                child: Text(
+                                  firstName,
                                   style: AppTypography.h1.copyWith(
                                     fontSize: 22,
                                     height: 1.1,
@@ -530,6 +491,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           );
         }),
         const RestoreIssueBanner(),
+        // First month 3a: the question about a missed workout, in the place of
+        // the streak warning.
+        const MissedQuestionCard(),
+        const SickDaysCard(),
         _buildStreakWarning(ref),
         _buildExpiryBanner(ref),
         _buildRepeatNudge(ref),
@@ -587,6 +552,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           child: _buildTodayRow(context, ref),
         ),
         const SizedBox(height: 10),
+        // First month 4: a new account's first week, and its two questions.
+        const FirstWeekCard(),
+        // First month 5: what was aimed for in the Sunday recap.
+        const WeeklyAimCard(),
         _buildQuickActions(context),
         const SizedBox(height: 10),
         // AS3a: the first open proposal, below the day's workout; one a day.
@@ -601,6 +570,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
           child: _buildAiInsight(ref),
+        ),
+        const WeekOfferCard(
+          surface: WeekSurface.home,
+          margin: EdgeInsets.fromLTRB(
+              AppSpacing.screenPadding, 12, AppSpacing.screenPadding, 0),
         ),
         const SizedBox(height: 10),
         _buildSectionLabel('WEIGHT TREND'),
@@ -634,6 +608,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // -- Streak Warning -------------------------------------------------
 
   Widget _buildStreakWarning(WidgetRef ref) {
+    if (ref.watch(missedQuestionProvider) != null ||
+        ref.watch(sickSpanProvider) != null) {
+      return const SizedBox.shrink();
+    }
     // Bug #12 — Smart streak warning. Eligibility (workout-day check,
     // completion check, personalised time-of-day threshold) is computed
     // by streakWarningEligibilityProvider so the rules stay testable and
@@ -951,12 +929,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // Train's), or the shared unreadable-day fallback (~2.5 min per set). Unit 3C: with
     // the finisher the user may see (one context read, as Train's constructors do).
     // OI-770: and with the warm-up and cool-down moves their injuries leave.
-    final showContext = FinisherShowContextReader.read();
-    final estDuration = homeCardMinutes(
-        schedule == null ? null : WarmupCooldownSelector.shownDay(schedule, showContext.injuries),
-        finisher: FinisherSafety.shownOfRow(schedule, showContext));
+    final estDuration =
+        homeShownMinutes(schedule, FinisherShowContextReader.read());
 
     return TodayWorkoutCard(
+      usualTime: ref.watch(shownWorkoutTimeProvider),
       workoutTag: 'PHASE $currentPhase',
       workoutName: workoutName.toUpperCase(),
       workoutMode: modeLabel,

@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -256,6 +257,15 @@ void main() {
 
   ProviderContainer appContainer(WidgetTester tester) =>
       ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+
+  // First month 2b: a tapped push must not close the form, so the form says that it is open.
+  testWidgets('the form counts itself as open for a tapped push, until it is closed', (WidgetTester tester) async {
+    expect(PushTap.typing, 0);
+    await boot(tester, _profile());
+    expect(PushTap.typing, 1);
+    await closeScreen(tester);
+    expect(PushTap.typing, 0);
+  });
 
   testWidgets('the screen closed right after SAVE: the Save still recomputes the targets and reports nothing',
       (tester) async {
@@ -730,5 +740,24 @@ void main() {
         reason: 'events were $events, non-fatals were $nonFatals');
     expect(nonFatals.where((s) => s.startsWith('body_fat_assessment')), isEmpty,
         reason: 'an expected refusal is not an error report');
+  });
+
+  // First month 2c: the finish screen's list, in quarter hours. A time off the quarter stays what it is until another
+  // one is picked.
+  testWidgets('the workout time: an old 6:40 is marked at 6:45, kept on a look, and replaced by a pick',
+      (WidgetTester tester) async {
+    await boot(tester, {..._profile(), 'preferred_workout_time': '06:40:00'});
+    await tester.tap(find.text('6:40 AM'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TimePickerDialog), findsNothing);
+    expect(tester.widget<Text>(find.text('6:45 AM')).style!.fontWeight, FontWeight.w700);
+    await tester.tapAt(const Offset(450, 20));
+    await tester.pumpAndSettle();
+    expect(find.text('6:40 AM'), findsOneWidget);
+    await tester.tap(find.text('6:40 AM'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('7:15 AM'));
+    await tester.pumpAndSettle();
+    expect(find.text('7:15 AM'), findsOneWidget);
   });
 }

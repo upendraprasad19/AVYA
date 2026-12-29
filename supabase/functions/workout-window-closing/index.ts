@@ -5,7 +5,7 @@
  * reminder is due (AS7, below).
  *
  * Scans all users whose day today is `planned` on the app's week strip (OI-538 Landing 4a, diagnose 85e99f: the
- * app's schedule through `_shared/schedule_rows.ts`, drawn by `_shared/strip_day.ts`; never `scheduled_workouts`,
+ * app's schedule through `_shared/schedule_rows.ts`, drawn by `_shared/strip_day.ts` in `_shared/planned_today.ts`; never `scheduled_workouts`,
  * a push-only copy with no cloud delete) and who have no workout_logs row for today, and pushes a single-line
  * "still happening?" nudge via OneSignal, named after today's row. The week row lags a day edit until the next plan
  * push, so (hermes fold H-2, `_shared/schedule_vetoes.ts`) today's `scheduled_workouts` status vetoes a planned day
@@ -56,9 +56,10 @@ import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
 import { loadPartialDays, type PartialDayInfo } from "../_shared/partial_day_loader.ts";
 import { partialDayWorkoutName } from "../_shared/partial_day_count.ts";
 import { addDaysToKey, loadScheduleDays, type ScheduleDayRow } from "../_shared/schedule_rows.ts";
-import { isGhostDay, loadDayVetoes, vetoedByCloudStatus } from "../_shared/schedule_vetoes.ts";
+import { loadPlannedToday, NOT_READ } from "../_shared/planned_today.ts";
 import { readCronRunBody } from "../_shared/cron_run_body.ts";
-import { stripDayStatusOf } from "../_shared/strip_day.ts";
+import { recapSentTo } from "../_shared/free_recap.ts";
+import { askedAbout } from "../_shared/missed_question.ts";
 import { earlyReminder, selectWindowClosingMessage, windowClosingScreen } from "./message.ts";
 import { claimReminder, dueUsers, releaseReminder, type ReminderMode, workoutReminderTimingOn } from "./reminder_timing.ts";
 
@@ -217,47 +218,24 @@ export const handler = async (
     const listed = due
       ? { userIds: [...due.usualMinute.keys()], failed: due.failed }
       : await deps.listUsersWithWeek(supabase, mondayOfKey(todayIST));
-    const schedule = listed.failed
-      ? { days: new Map<string, Map<string, ScheduleDayRow>>(), failed: true }
-      : listed.userIds.length === 0
-      ? { days: new Map<string, Map<string, ScheduleDayRow>>(), failed: false }
-      : await deps.loadScheduleDays(supabase, listed.userIds, todayIST, todayIST);
-    let rowsRead = 0;
-    for (const m of schedule.days.values()) rowsRead += m.size;
-    const stripPlanned = new Map<string, ScheduleDayRow>();
-    if (!schedule.failed) {
-      for (const [uid, days] of schedule.days) {
-        const row = days.get(todayIST);
-        if (row && stripDayStatusOf(row, todayIST, todayIST) === "planned") stripPlanned.set(uid, row);
-      }
-    }
-    // H-2: today's `scheduled_workouts` status and the deleted templates (pushed at once; the week row lags).
-    const vetoes = await loadDayVetoes(
-      supabase,
-      [...stripPlanned].map(([userId, row]) => ({ userId, dates: [todayIST], templateIds: [row.template_id] })),
-      { label: "workout-window-closing" },
-    );
-    const todayRowByUser = new Map<string, ScheduleDayRow>();
-    for (const [uid, row] of stripPlanned) {
-      if (vetoes.failedUsers.has(uid)) continue;
-      if (vetoedByCloudStatus(vetoes, uid, todayIST) || isGhostDay(vetoes, uid, row)) continue;
-      todayRowByUser.set(uid, row);
-    }
-    const vetoFailed = vetoes.failedUsers.size;
-    const vetoAllFailed = stripPlanned.size > 0 && vetoFailed === stripPlanned.size;
+    // H-2 (the vetoes) and the strip rule live in `_shared/planned_today.ts`, shared with `morning-alert`.
+    const planned = listed.failed
+      ? NOT_READ
+      : await loadPlannedToday(supabase, listed.userIds, todayIST, deps, "workout-window-closing");
+    const { rows: todayRowByUser, rowsRead, scheduleFailed, vetoFailed, vetoAllFailed } = planned;
     if (vetoFailed > 0) {
       console.error(`[workout-window-closing] request_id=${requestId} veto_read_failed users=${vetoFailed}`);
     }
     const todayPlanned = todayRowByUser.size;
     // Early, zero rows is normal: a due user need not have a plan.
-    const scheduleRowsEmpty = !early && !schedule.failed && listed.userIds.length > 0 && rowsRead === 0;
+    const scheduleRowsEmpty = !early && !scheduleFailed && listed.userIds.length > 0 && rowsRead === 0;
     // H-5: the listed read, the schedule read, the veto read for every user, or >= 10 listed users with no row is a
     // failed run (it pages, migration 139); a dry run stays `success`. The response is unchanged.
     const runStatus = !dryRun &&
-        (schedule.failed || vetoAllFailed || (scheduleRowsEmpty && listed.userIds.length >= WWC_EMPTY_READ_FAILS_AT))
+        (scheduleFailed || vetoAllFailed || (scheduleRowsEmpty && listed.userIds.length >= WWC_EMPTY_READ_FAILS_AT))
       ? "failed"
       : "success";
-    if (schedule.failed) {
+    if (scheduleFailed) {
       console.error(`[workout-window-closing] request_id=${requestId} schedule_read_failed: nobody is nudged this run`);
     }
     if (scheduleRowsEmpty) {
@@ -269,7 +247,7 @@ export const handler = async (
       [
         ...(early ? ["mode=early"] : []),
         ...(dryRun ? ["dry_run"] : []),
-        ...(schedule.failed ? [due?.failed ? "due_read_failed" : "schedule_read_failed"] : []),
+        ...(scheduleFailed ? [due?.failed ? "due_read_failed" : "schedule_read_failed"] : []),
         ...(scheduleRowsEmpty ? ["schedule_rows_empty"] : []),
         ...(vetoFailed > 0 ? [`veto_read_failed users=${vetoFailed}`] : []),
       ].join("; ");
@@ -277,7 +255,7 @@ export const handler = async (
       rows_read: rowsRead,
       today_planned: todayPlanned,
       ...(dryRun ? { dry_run: true } : {}),
-      ...(schedule.failed ? { schedule_read_failed: true } : {}),
+      ...(scheduleFailed ? { schedule_read_failed: true } : {}),
       ...(scheduleRowsEmpty ? { schedule_rows_empty: true } : {}),
       ...(vetoFailed > 0 ? { veto_read_failed: vetoFailed } : {}),
     });
@@ -324,10 +302,18 @@ export const handler = async (
       (todayLogs ?? []).map((l: Record<string, unknown>) => l.user_id as string),
     );
 
+    // First month 3e: whoever was asked at 20:00 what got in the way is not told an hour later that the day closes.
+    const asked = await askedAbout(supabase, userIds, todayIST);
+    // First month 5: nor who had the Sunday recap (the claim says so too, while the usual-time switch is on).
+    const recap = await recapSentTo(supabase, userIds, todayIST).catch((e) => {
+      console.error(`[free-recap] sent read failed: ${e instanceof Error ? e.name : "unknown"}`);
+      return new Set<string>();
+    });
+
     // 3. At-risk = planned today but not logged.
     const atRiskByUser = new Map<string, ScheduleDayRow>();
     for (const [uid, row] of todayRowByUser) {
-      if (!loggedUserIds.has(uid)) atRiskByUser.set(uid, row);
+      if (!loggedUserIds.has(uid) && !asked.has(uid) && !recap.has(uid)) atRiskByUser.set(uid, row);
     }
 
     if (atRiskByUser.size === 0) {

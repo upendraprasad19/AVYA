@@ -373,6 +373,25 @@ void main() {
     await _done(tester);
   });
 
+  testWidgets('a sick day is listed as one, not as missed; done stays done (first month 3b)', (tester) async {
+    await open(tester);
+    await tester.runAsync(() async {
+      final wb = HiveService.instance.workoutBox;
+      for (final i in [0, 2]) {
+        await wb.put('schedule_${_ymd(i)}', {...wb.get('schedule_${_ymd(i)}') as Map, 'reason': 'sick'});
+      }
+    });
+    await _pump(tester);
+    await _pickPast(tester);
+    expect(find.text('PULL DAY'), findsOneWidget, reason: 'trained although sick');
+    double opacityOf(String name) => tester
+        .widget<Opacity>(find.ancestor(of: find.text(name), matching: find.byType(Opacity)).first)
+        .opacity;
+    expect(opacityOf('WORKOUT'), 0.6, reason: 'a missed one');
+    expect(opacityOf('LEG DAY'), 1.0, reason: 'unprotected: it keeps its name, and is not missed');
+    await _done(tester);
+  });
+
   group('selection lifecycle', () {
     testWidgets('the lit chip again clears the view', (tester) async {
       await open(tester);

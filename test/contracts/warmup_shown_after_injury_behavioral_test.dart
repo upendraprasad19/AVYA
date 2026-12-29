@@ -290,7 +290,7 @@ void main() {
   // once it does (or once it writes them).
   test('no other file under lib/ reads the stored moves or prices a day', () {
     final reads = RegExp(r'''\[\s*['"](warmup|cooldown)['"]\s*[,\]]''');
-    final prices = RegExp(r'\b(budgetedDayMinutes|budgetedDaySeconds|homeCardMinutes|estimateDay\w*FromPlanDay)\s*\(');
+    final prices = RegExp(r'\b(budgetedDayMinutes|budgetedDaySeconds|homeCardMinutes|homeShownMinutes|estimateDay\w*FromPlanDay)\s*\(');
     final reading = <String>{}, pricing = <String>{};
     for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
       if (!f.path.endsWith('.dart')) continue;
@@ -308,8 +308,10 @@ void main() {
       'lib/shared/repositories/plan_engine/warmup_cooldown.dart',
     });
     expect(pricing, {
+      'lib/core/services/day_card_recorder.dart',
       'lib/core/services/swap_service.dart',
       'lib/features/home/screens/home_screen.dart',
+      'lib/features/profile/providers/week_recap_provider.dart',
       'lib/features/train/providers/train_provider.dart',
       'lib/shared/repositories/plan_engine/session_budget.dart',
       'lib/shared/repositories/plan_engine/session_estimate.dart',

@@ -70,6 +70,18 @@ Deno.test("today: a strip-planned day is named from its row; a rest day says res
   assertEquals(r.facts.get("m")!.today, null);
 });
 
+Deno.test("today: nothing is said about a sick day, rest or workout (first month 3b)", async () => {
+  const { sb } = fakeSb({});
+  const r = await loadMorningFacts(sb, ["s", "r"], TODAY, YDAY, stubDeps({
+    days: {
+      s: { [TODAY]: row({ reason: "sick" }) },
+      r: { [TODAY]: row({ type: "rest", status: "rest", workout_name: null, reason: "sick" }) },
+    },
+  }));
+  assertEquals(r.facts.get("s")!.today, null);
+  assertEquals(r.facts.get("r")!.today, null);
+});
+
 Deno.test("today: a phone-side status or a deleted template vetoes the planned day (4a's vetoes)", async () => {
   const { sb } = fakeSb({});
   const tmpl = "tmpl_0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b";

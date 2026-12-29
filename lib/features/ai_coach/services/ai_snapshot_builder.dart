@@ -907,11 +907,10 @@ class AiSnapshotBuilder {
       }
     }
 
+    final counts = weekTrainingCounts(week.map((d) => d.status));
     return {
-      'completed_this_week':
-          week.where((d) => d.status == CalendarDayStatus.completed).length,
-      'planned_this_week':
-          week.where((d) => isStripTrainingDay(d.status)).length,
+      'completed_this_week': counts.done,
+      'planned_this_week': counts.planned,
       'completed_today': week.any(
           (d) => d.isToday && d.status == CalendarDayStatus.completed),
       'today_exercises': exerciseNames.take(5).toList(),

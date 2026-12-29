@@ -46,6 +46,15 @@ void main() {
     );
   });
 
+  test('the privacy dialog says that answers about a missed workout are kept on the server', () {
+    expect(
+      _read('lib/features/profile/screens/profile/privacy_dialog.dart'),
+      contains('in your account on our server. So is what you answer about a '
+          'missed workout: the reason, sick days, what hurts, and words you type.'),
+      reason: 'missed_workout_questions, user_sick_days, the injuries of the profile',
+    );
+  });
+
   test('no user-facing speech string promises on-device processing', () {
     const files = [
       'lib/core/copy/speech_input_copy.dart',

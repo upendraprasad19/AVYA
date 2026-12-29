@@ -1372,9 +1372,17 @@ function makeEmptyDigestFake() {
     // .rpc() degrades them to "unreadable" (DigestClient's own guard), which
     // would fail this fixture's "every section renders none, never
     // unreadable" premise below.
-    rpc: (_fn: string) => Promise.resolve({ data: [], error: null }),
+    // First month 6 answers with one object, and a number missing in it is "unreadable".
+    rpc: (fn: string) =>
+      Promise.resolve({ data: fn === "founder_first_month_counts" ? NO_FIRST_MONTH : [], error: null }),
   };
 }
+
+const NO_FIRST_MONTH = {
+  joined: 0, next_day: null, signed_up: 0, older_app: 0, time_set: 0, push_on: 0, first_workout: 0, first_meal: 0,
+  fortnight: 0, three_workouts: 0, month_joined: null, month_here: null, missed: {},
+  next_unknown: 0, month_unknown: 0, marked: 0,
+};
 
 Deno.test("cmdDigest builds text via the shared founder_digest_content module, not a re-implementation", async () => {
   const text = await cmdDigest(makeEmptyDigestFake());
@@ -1393,6 +1401,7 @@ Deno.test("cmdDigest builds text via the shared founder_digest_content module, n
   // The weekly section (day swaps) is read through its own `.in()` chain; pin
   // that it renders, not just that nothing anywhere says "unreadable".
   assertStringIncludes(text, "Day swaps (weekly): none");
+  assertStringIncludes(text, "<b>Who comes back</b>\nJoined last week: 0. First workout: 0.");
   // Ensure "unreadable" marker never appears — which would indicate a chain failure
   assertEquals(text.includes("unreadable"), false);
 });

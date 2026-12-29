@@ -40,7 +40,7 @@
  */
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { sendPushNotification } from "../_shared/send_notification.ts";
+import { sendPushNotification, sendPushNotificationDetailed } from "../_shared/send_notification.ts";
 import { fetchCoachMemory } from "../_shared/coach_memory.ts";
 import { markProactiveSent, shouldSendProactive } from "../_shared/proactive_dedup.ts";
 import { logCronStart, logCronEnd as logCronEndReal } from "../_shared/cron_telemetry.ts";
@@ -51,11 +51,16 @@ import {
   isNotificationEnabled,
 } from "../_shared/notification_prefs.ts";
 import { sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
+import { fetchSickToday } from "../_shared/sick_today.ts";
 import { generateFreeAlert, generateProLightAlert } from "./message.ts";
 import { readCronRunBody } from "../_shared/cron_run_body.ts";
-import { loadScheduleRequests } from "../_shared/schedule_rows.ts";
+import { loadScheduleDays, loadScheduleRequests } from "../_shared/schedule_rows.ts";
 import { loadDayVetoes } from "../_shared/schedule_vetoes.ts";
 import { loadMorningFacts, type MorningFacts, NO_FACTS } from "./today_facts.ts";
+import { loadPartialDays } from "../_shared/partial_day_loader.ts";
+import { workoutReminderTimingOn } from "../_shared/workout_reminder.ts";
+import { claimMissed, missedOn, missedQuestionOn, MORNING_DEADLINE_MS, morningQuestion, releaseMissed, within } from "../_shared/missed_question.ts";
+import { type EarlyRun, EarlyTold, type EarlyWorkoutDeps, newEarlyRun, runEarlyWorkout } from "./early_workout.ts";
 import { morningPushFor, weeklyCheckinKillSwitchOn } from "./monday_reminder.ts";
 import { istDayOfWeek } from "../_shared/ist_date.ts";
 
@@ -125,12 +130,16 @@ interface RunCounts {
  * adoption contracts pin them); `logCronEnd` keeps its literal text through `const logCronEnd = deps.logCronEnd ??
  * logCronEndReal`.
  */
-export interface MorningAlertDeps {
+export interface MorningAlertDeps extends EarlyWorkoutDeps {
+  /** Tests only; absent = `MORNING_DEADLINE_MS`. */
+  missedDeadlineMs?: number;
   createClient: typeof createClient;
   loadScheduleRequests: typeof loadScheduleRequests;
   loadDayVetoes: typeof loadDayVetoes;
   sendPushNotification: typeof sendPushNotification;
   logCronEnd?: typeof logCronEndReal;
+  /** Is the reminder at the usual training time on; absent = the real switch. */
+  timingOn?: () => boolean;
   /** The run's clock; absent = the real one. */
   now?: () => Date;
 }
@@ -355,7 +364,11 @@ async function deliverAlerts(
   now: Date,
   dryRun: boolean,
   reminderOff: boolean,
+  early: EarlyRun,
+  yesterdayIST: string,
+  problems: string[],
 ): Promise<{
+  asked: number;
   totalAlerts: number;
   pushSent: number;
   wouldSend: number;
@@ -365,6 +378,7 @@ async function deliverAlerts(
   // The Monday weigh-in and photo sentence (slice 4, D15): IST Monday, once
   // per run from the run's own clock.
   const isMonday = istDayOfWeek(now) === 1;
+  const earlyTold = new EarlyTold(supabaseClient, early, todayIST, deps.skipReadTimeoutMs);
   let wouldSend = 0;
   let wouldSendFolded = 0;
   let wouldSendReminderOnly = 0;
@@ -372,6 +386,10 @@ async function deliverAlerts(
   let totalAlerts = 0;
   let offset = 0;
   let hasMore = true;
+  // First month 3e: the question about yesterday's missed workout ends the morning message. After one failure the run
+  // asks nobody else: the messages wait for it once, not on every page.
+  let asked = 0;
+  let asking = missedQuestionOn();
 
   // Theme E · Test #8 — Personalize delivery to each user's wake_up_time.
   // The cron now fires every 15 min; we ask the RPC for users whose
@@ -409,13 +427,34 @@ async function deliverAlerts(
       `morning-alert [deliver]: delivering batch at offset ${offset - PAGE_SIZE}, ${snapshots.length} alerts`,
     );
 
+    const missed = asking
+      ? await within(
+        deps.missedDeadlineMs ?? MORNING_DEADLINE_MS,
+        missedOn(supabaseClient, deps, {
+          day: yesterdayIST,
+          evening: false,
+          users: snapshots.map((s: { user_id: string }) => s.user_id),
+        }),
+        (problem) => {
+          asking = false;
+          problems.push(problem);
+        },
+      )
+      : null;
+
     // Deliver with bounded concurrency
     for (let i = 0; i < snapshots.length; i += CONCURRENCY) {
-      const chunk = snapshots.slice(i, i + CONCURRENCY);
       type MorningSnapRow = {
         user_id: string;
         snapshot_json: Record<string, unknown> | null;
       };
+      const group = snapshots.slice(i, i + CONCURRENCY) as MorningSnapRow[];
+      // Whoever got the early workout message today has had the morning message (and the Monday sentence) in it.
+      const told = await earlyTold.among(group.map((r) => r.user_id));
+      // Written at 02:00: whoever has said since that they are sick was told "my reminders stop" (first month 3b).
+      const sick = await fetchSickToday(supabaseClient, group.map((r) => r.user_id), todayIST);
+      const chunk = group.filter((r) => !told.has(r.user_id) && !sick.has(r.user_id));
+      if (chunk.length === 0) continue;
       // Preferences for THIS chunk, latest-desc. Fetched HERE — in deliver
       // mode — because this is the branch that actually pushes. An earlier
       // draft plumbed it through generate mode instead, where nothing consults
@@ -423,7 +462,7 @@ async function deliverAlerts(
       // in scope (B-pass P0).
       const deliverPrefs = await fetchNotificationPrefs(
         supabaseClient,
-        (chunk as MorningSnapRow[]).map((r) => r.user_id),
+        chunk.map((r) => r.user_id),
       );
 
       await Promise.allSettled(
@@ -455,6 +494,11 @@ async function deliverAlerts(
             return;
           }
 
+          // Claimed right before the push; only a message that goes anyway carries the question.
+          const workout = push.type === "morning_brief" ? missed?.get(snap.user_id) : undefined;
+          const ask = workout !== undefined && await claimMissed(supabaseClient, snap.user_id, yesterdayIST, dryRun);
+          if (ask) asked++;
+
           // A dry run sends nothing and marks nothing (OI-538 Landing 4c).
           if (dryRun) {
             wouldSend++;
@@ -469,18 +513,21 @@ async function deliverAlerts(
             deps,
             snap.user_id,
             "ICANBEFITTER",
-            push.body,
+            ask ? `${push.body} ${morningQuestion(workout!)}` : push.body,
           );
           if (pushOk) {
             pushSent++;
             await markProactiveSent(supabaseClient, snap.user_id, push.type);
+          } else if (ask) {
+            asked--;
+            await releaseMissed(supabaseClient, snap.user_id, yesterdayIST);
           }
         }),
       );
     }
   }
 
-  return { totalAlerts, pushSent, wouldSend, wouldSendFolded, wouldSendReminderOnly };
+  return { asked, totalAlerts, pushSent, wouldSend, wouldSendFolded, wouldSendReminderOnly };
 }
 
 // ── Main handler ──────────────────────────────────────────────────────
@@ -562,7 +609,19 @@ export const handler = async (
       const reminderOff = weeklyCheckinKillSwitchOn(Deno.env.get("DISABLE_WEEKLY_CHECKIN_REMINDER"));
       console.log(`[morning-alert.deliver] weekly_checkin_reminder=${reminderOff ? "off" : "on"}`);
 
-      const { totalAlerts, pushSent, wouldSend, wouldSendFolded, wouldSendReminderOnly } =
+      // First month 2a-2: the early workout message first, so the morning messages know who had it. The kill switch
+      // stops the sending only; who was told in an earlier quarter is still left out.
+      const early = (deps.timingOn ?? workoutReminderTimingOn)()
+        ? await runEarlyWorkout(supabaseClient, deps, {
+          todayIST,
+          dryRun,
+          isMonday: istDayOfWeek(now) === 1,
+          reminderOff,
+        })
+        : newEarlyRun();
+
+      const missedProblems: string[] = [];
+      const { asked, totalAlerts, pushSent, wouldSend, wouldSendFolded, wouldSendReminderOnly } =
         await deliverAlerts(
           supabaseClient,
           todayIST,
@@ -570,26 +629,36 @@ export const handler = async (
           now,
           dryRun,
           reminderOff,
+          early,
+          yesterdayIST,
+          missedProblems,
         );
 
       const elapsed = Date.now() - startTime;
       console.log(
         `morning-alert [deliver]: completed in ${elapsed}ms, ` +
-          `${totalAlerts} alerts, ${pushSent} push sent`,
+          `${totalAlerts} alerts, ${pushSent} push sent, ${early.sent} early`,
       );
 
-      await logCronEnd(logId, "success", { httpStatus: 200, ...(dryRun ? { errorSummary: "dry_run" } : {}) });
+      const summary = [...(dryRun ? ["dry_run"] : []), ...early.problems, ...missedProblems].join("; ");
+      await logCronEnd(logId, !dryRun && (early.failed || missedProblems.length > 0) ? "failed" : "success", {
+        httpStatus: 200,
+        ...(summary ? { errorSummary: summary } : {}),
+      });
       return new Response(
         JSON.stringify({
           status: "success",
           mode: "deliver",
           total_alerts: totalAlerts,
           push_sent: pushSent,
+          early_sent: early.sent,
+          questions_asked: asked,
           elapsed_ms: elapsed,
           ...(dryRun
             ? {
               dry_run: true,
               would_send: wouldSend,
+              would_send_early: early.wouldSend,
               would_send_folded: wouldSendFolded,
               would_send_reminder_only: wouldSendReminderOnly,
             }
@@ -780,7 +849,15 @@ export const handler = async (
 
 /** The production wiring: the real functions themselves. */
 export function realDeps(): MorningAlertDeps {
-  return { createClient, loadScheduleRequests, loadDayVetoes, sendPushNotification };
+  return {
+    createClient,
+    loadScheduleRequests,
+    loadScheduleDays,
+    loadDayVetoes,
+    loadPartialDays,
+    sendPushNotification,
+    sendDetailed: sendPushNotificationDetailed,
+  };
 }
 
 if (import.meta.main) {

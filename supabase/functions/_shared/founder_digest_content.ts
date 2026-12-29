@@ -31,6 +31,7 @@
 
 import { escapeHtml, TELEGRAM_MAX_CHARS } from "./telegram.ts";
 import { IST_OFFSET_MS, istWeekStartIso, istYesterdayWindow } from "./ist_date.ts";
+import { type FirstMonthCounts, firstMonthCountsOf, firstMonthLines } from "./first_month_counts.ts";
 import { fetchAllByIds, fetchAllPages } from "./paged_fetch.ts";
 import { sanitizeIdentifier } from "./sanitize_for_prompt.ts";
 import {
@@ -390,6 +391,8 @@ export interface DigestInput {
   opsMetrics: SectionRead<OpsMetricsRow>;
   /** `founder_metrics_engagement()` RPC row (B1). See its own doc comment for which fields are safe to render. */
   engagementMetrics: SectionRead<EngagementMetricsRow>;
+  /** First month 6: `founder_first_month_counts()`. Optional: absent = not read (older callers, tests). */
+  firstMonth?: SectionRead<FirstMonthCounts>;
   /**
    * `user_id` -> a display-ready first name, or `null` when unavailable
    * (no/empty `full_name`) or opted out via `coach_memory.private_mode`
@@ -661,6 +664,16 @@ export function buildDigestText(input: DigestInput): string {
   } else if (input.adminMetrics.rows.length > 0) {
     const m = input.adminMetrics.rows[0];
     lines.push(`7d: ${m.signups_7d} · 30d: ${m.signups_30d}`);
+  }
+
+  if (input.firstMonth) {
+    lines.push("");
+    lines.push("<b>Who comes back</b>");
+    if ("unreadable" in input.firstMonth) {
+      lines.push(unreadableLine("who comes back", input.firstMonth.unreadable));
+    } else {
+      lines.push(...input.firstMonth.rows.flatMap(firstMonthLines));
+    }
   }
 
   // B1: account totals — a current snapshot, not a "yesterday" figure.
@@ -1070,6 +1083,12 @@ export async function gatherDigestInput(
     callerLabel,
   );
 
+  // One jsonb object, not rows.
+  const firstMonthRead = readSection<FirstMonthCounts>(
+    async () => ({ rows: [firstMonthCountsOf(await callRpc("founder_first_month_counts"))] }),
+    callerLabel,
+  );
+
   // B1 (review round 2): `AdminMetricsRow.signups_today_ist` is a partial
   // "since IST midnight TODAY" gauge, not "yesterday" — a genuinely windowed
   // replacement, reusing the SAME yStart/tStart every other section already
@@ -1243,6 +1262,7 @@ export async function gatherDigestInput(
     adminMetrics,
     opsMetrics,
     engagementMetrics,
+    firstMonth,
     signupsYesterday,
     cancelledYesterday,
     playRefundsYesterday,
@@ -1255,6 +1275,7 @@ export async function gatherDigestInput(
     adminMetricsRead,
     opsMetricsRead,
     engagementMetricsRead,
+    firstMonthRead,
     signupsYesterdayRead,
     cancelledYesterdayRead,
     playRefundsYesterdayRead,
@@ -1273,6 +1294,7 @@ export async function gatherDigestInput(
     adminMetrics,
     opsMetrics,
     engagementMetrics,
+    firstMonth,
     signupsYesterday,
     cancelledYesterday,
     playRefundsYesterday,

@@ -33,7 +33,7 @@ class AppColors {
   // Text (4-step ghost ladder)
   static const textPrimary = Color(0xFFFFF7E0);  // parchment, colors.dart:99
   static const textDim     = Color(0xFFB5BDCB);  // colors.dart:103
-  static const textMute    = Color(0xFF5E6B80);  // colors.dart:106
+  static const textMute    = Color(0xFF8490A5);  // colors.dart:107, at least 4.5:1 on every surface
   static const textGhost   = Color(0xFF3F495A);  // placeholder, disabled, colors.dart:110
 
   // Semantic

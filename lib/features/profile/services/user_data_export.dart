@@ -2,7 +2,13 @@
 // the file and shares it). Its own function so that a test can run it over real
 // boxes (OI-744 review).
 
+import 'dart:convert';
+
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/services/first_week_store.dart';
+import 'package:icanbefitter/core/services/missed_question_store.dart';
+import 'package:icanbefitter/core/services/sick_days/sick_days_store.dart';
+import 'package:icanbefitter/core/services/weekly_aim_store.dart';
 
 import 'workout_box_walks.dart';
 
@@ -33,6 +39,23 @@ Map<String, dynamic> userDataExport({
       if (raw is Map) Map<String, dynamic>.from(raw),
   ];
 
+  // What the user told Home, each one JSON string of the workout box.
+  final told = <String, dynamic>{};
+  for (final key in const [
+    MissedQuestionStore.key,
+    SickDaysStore.key,
+    WeeklyAimStore.key,
+    FirstWeekStore.key,
+  ]) {
+    final raw = workoutBox.get(key);
+    if (raw is! String) continue;
+    try {
+      told[key] = jsonDecode(raw);
+    } on FormatException {
+      // Not readable: the app takes it as nothing said, too.
+    }
+  }
+
   return {
     'exported_at': at.toIso8601String(),
     'profile': Map<String, dynamic>.from(userBox.get('profile') as Map? ?? {}),
@@ -42,5 +65,6 @@ Map<String, dynamic> userDataExport({
     'nutrition_logs_count': nutrition.length,
     'health_logs': health,
     'health_logs_count': health.length,
+    ...told,
   };
 }

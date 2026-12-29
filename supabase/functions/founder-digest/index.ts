@@ -35,7 +35,11 @@
  * CLOSED to the prefix on any read error too). This was a deliberate,
  * reviewed scope change (see `docs/superpowers/specs/2026-09-21-observation-
  * batch-and-digest-redesign-design.md` B2) — it is NOT the "id prefix only"
- * design this comment described before that batch, and any future widening
+ * design this comment described before that batch. Since first month 6 also
+ * "Who comes back" (`_shared/first_month_counts.ts`): how many joined, came
+ * back, set a time, allowed notifications, trained, logged a meal, and how
+ * often each reason for a missed workout was chosen. COUNTS only: no name, id
+ * or email, and never what a person typed about a missed workout. Any widening
  * of what this function sends to Telegram must update this paragraph in the
  * SAME commit, not leave it describing stale behavior. No message text, no
  * health data, no media and no email ever enters this text as an intentional

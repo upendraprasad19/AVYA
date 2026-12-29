@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/constants/fitness_goals.dart';
+import '../../../core/services/sick_days/sick_days_service.dart';
 import '../../../core/services/day_swap/day_swap_allowance.dart';
 import '../../../core/services/day_swap/day_swap_copy.dart';
 import '../../../core/services/day_swap/day_swap_result.dart';
@@ -99,6 +100,15 @@ class ToolDispatcher {
   ToolDispatcher._();
   static final ToolDispatcher instance = ToolDispatcher._();
 
+  /// The tools that rewrite days of the plan.
+  static const Set<String> _changesDays = {
+    'reschedule_week',
+    'generate_hotel_workout',
+    'regenerate_plan_block',
+    'switch_goal',
+    'modify_workout_for_injury',
+  };
+
   /// Execute a tool intent.
   ///
   /// Steps:
@@ -140,6 +150,15 @@ class ToolDispatcher {
         return const ToolExecutionResult.success();
       }
     } catch (_) {/* never block on telemetry */}
+
+    // 1b. First month 3b: no plan change while the user is on sick days. The
+    // days keep their own workouts until "I'm better"; swaps and templates
+    // refuse a sick day themselves.
+    if (_changesDays.contains(intent.type) &&
+        SickDaysService.instance.current() != null) {
+      return const ToolExecutionResult.failure(
+          "You're on sick days. Tap I'M BETTER on Home first.");
+    }
 
     try {
       // 2-3. Route by type
@@ -2212,6 +2231,8 @@ class ToolDispatcher {
         return NotAppliedReason.templateMissing;
       case AssignTemplateRejectionReason.writeFailed:
         return NotAppliedReason.writeFailed;
+      case AssignTemplateRejectionReason.sickDay:
+        return NotAppliedReason.sickDay;
     }
   }
 

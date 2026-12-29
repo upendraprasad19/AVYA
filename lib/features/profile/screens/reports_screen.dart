@@ -17,6 +17,7 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
+import 'package:icanbefitter/core/copy/week_recap_copy.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
@@ -28,6 +29,7 @@ import 'package:icanbefitter/shared/widgets/error_state.dart';
 import 'package:icanbefitter/shared/widgets/empty_state.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart' show weekOnTargetProvider;
 import '../providers/profile_provider.dart';
+import '../providers/week_recap_provider.dart';
 import '../widgets/nutrition_on_target_card.dart';
 import '../services/weekly_report_refresh_policy.dart';
 import '../widgets/readiness_trend_card.dart';
@@ -421,6 +423,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.screenPadding),
       children: [
+        if (ref.watch(hasWeekRecapProvider)) ...[
+          _buildRecapRow(),
+          const SizedBox(height: AppSpacing.sectionGap),
+        ],
         // Weekly summary
         _buildWeeklySummary(stats),
         const SizedBox(height: AppSpacing.sectionGap),
@@ -555,6 +561,28 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       ),
     );
   }
+
+  /// First month 5: the free user's Sunday recap.
+  Widget _buildRecapRow() => WardCard(
+        onTap: () => context.push('/profile/recap'),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(WeekRecapCopy.reportsRow,
+                      style: AppTypography.mono.copyWith(
+                          color: AppColors.accent, letterSpacing: 2)),
+                  const SizedBox(height: 4),
+                  Text(WeekRecapCopy.reportsOpen, style: AppTypography.h3),
+                ],
+              ),
+            ),
+            const Icon(Icons.arrow_forward, size: 18, color: AppColors.accent),
+          ],
+        ),
+      );
 
   Widget _barColumn(
       {required String label, required int value, required double maxValue}) {

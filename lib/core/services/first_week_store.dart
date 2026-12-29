@@ -1,0 +1,203 @@
+/// The steps of an account's first week (first month 4, plan
+/// docs/plans/2026-12-29-first-month-4-first-week.md): each with the IST day it
+/// first happened. On the phone first; the cloud copy
+/// (`public.user_first_weeks`) follows the account and is what the founder's
+/// numbers count.
+library;
+
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+
+import '../../shared/repositories/user_repository.dart';
+import '../utils/ist_date.dart';
+import 'day_swap/day_swap_rules.dart';
+import 'error_telemetry.dart';
+import 'hive_service.dart';
+import 'hive_user_session.dart';
+import 'owner_exchange.dart';
+import 'rank_rules.dart' show rankStampOf;
+
+/// The marks the server takes.
+abstract final class FirstWeekMark {
+  /// Sign-up ended on a build with the first week. Without it there is none.
+  static const started = 'started';
+
+  /// "Want to start today?" was answered.
+  static const restAsked = 'rest_asked';
+
+  /// "When will you train?" was answered, "Later" included, or can no longer
+  /// come.
+  static const timeAsked = 'time_asked';
+
+  /// A usual workout time is saved.
+  static const timeSet = 'time_set';
+
+  /// The phone lets the app notify.
+  static const pushOn = 'push_on';
+  static const workout = 'workout';
+  static const meal = 'meal';
+  static const coach = 'coach';
+  static const allDone = 'all_done';
+}
+
+const int kFirstWeekDays = 7;
+
+/// Seven days from sign-up on, and only for an account that signed up on a
+/// build with the first week.
+bool inFirstWeek(Map<String, String> marks, String today) {
+  final started = marks[FirstWeekMark.started];
+  return started != null &&
+      today.compareTo(DaySwapRules.addDays(started, kFirstWeekDays)) < 0;
+}
+
+class FirstWeekStore extends OwnerExchange {
+  FirstWeekStore._();
+  static final FirstWeekStore instance = FirstWeekStore._();
+
+  /// One JSON string in `workoutBox`: it goes with the account's boxes, and the
+  /// walks that take every Map of the box do not see it.
+  static const String key = 'first_week';
+  static const String killSwitch = 'disable_first_week';
+
+  /// How long after its sign-up an account without marks on this phone is asked
+  /// about at the server.
+  static const Duration askWithin = Duration(days: 10);
+
+  /// Goes up with every change, a server's reply included.
+  final ValueNotifier<int> revision = ValueNotifier(0);
+
+  /// The opening of the account's boxes in which the server was asked.
+  int? _askedIn;
+
+  @override
+  @visibleForTesting
+  void debugReset() {
+    super.debugReset();
+    _askedIn = null;
+    _notifyTaken = false;
+  }
+
+  bool _notifyTaken = false;
+
+  /// May the phone ask to notify now? True once in a run of the app: the splash
+  /// screen asks, or Home for whoever signed in after it. Not before somebody has
+  /// signed up, and not before Home has asked a new account's workout time.
+  bool takeNotifyAsk({required bool signedUp}) {
+    if (_notifyTaken) return false;
+    if (!enabled) return _notifyTaken = true;
+    if (HiveUserSession.currentOwnerFullId == null || !signedUp) return false;
+    final had = marks;
+    // Signed in on another phone in its first week: the server is asked first.
+    if (had.isEmpty && _mustAsk) return false;
+    return _notifyTaken = !inFirstWeek(had, istTodayStr()) ||
+        had.containsKey(FirstWeekMark.timeAsked);
+  }
+
+  /// The time question was answered in this run: the phone was asked with it, or
+  /// is asked at the next start.
+  void leaveNotifyAsk() => _notifyTaken = true;
+
+  /// An account so young that the server may know marks this phone does not.
+  bool get _mustAsk =>
+      _askedIn != HiveUserSession.sessionOpenGeneration && _signedUpLately();
+
+  static bool get enabled {
+    try {
+      return HiveService.instance.configBox.get(killSwitch) != true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  // ── The phone ──────────────────────────────────────────────────
+
+  static final RegExp _day = RegExp(r'^20\d\d-\d\d-\d\d$');
+  static Map<String, String> _parse(Object? raw) => {
+        if (raw is Map)
+          for (final e in raw.entries)
+            if (e.key is String && e.value is String && _day.hasMatch(e.value))
+              e.key as String: e.value as String,
+      };
+
+  Map<String, dynamic> _read() {
+    try {
+      final raw = HiveService.instance.workoutBox.get(key);
+      final map = raw is String ? jsonDecode(raw) : null;
+      if (map is Map<String, dynamic>) return map;
+    } catch (_) {/* no session, or not readable: no first week */}
+    return {};
+  }
+
+  Map<String, String> get marks => _parse(_read()['marks']);
+
+  void _put(Map<String, String> marks, {required bool sent}) {
+    // Readable at once: Hive fills the box before it writes the file.
+    unawaited(HiveService.instance.workoutBox
+        .put(key, jsonEncode({'marks': marks, if (sent) 'sent': true}))
+        .catchError((Object e, StackTrace st) {
+      unawaited(
+          ErrorTelemetry.recordNonFatal(e, st, reason: 'first_week_write'));
+    }));
+    revision.value++;
+  }
+
+  /// Sign-up ended.
+  void begin() {
+    if (HiveUserSession.currentOwnerFullId == null || !enabled) return;
+    if (marks.containsKey(FirstWeekMark.started)) return;
+    _put({...marks, FirstWeekMark.started: istTodayStr()}, sent: false);
+    unawaited(sync());
+  }
+
+  /// [names] happened, if not before. Nothing without a first week.
+  void mark(Iterable<String> names) {
+    if (HiveUserSession.currentOwnerFullId == null) return;
+    final had = marks;
+    if (!had.containsKey(FirstWeekMark.started)) return;
+    final now = {for (final n in names) n: istTodayStr(), ...had};
+    if (now.length == had.length) return;
+    _put(now, sent: false);
+    unawaited(sync());
+  }
+
+  // ── The cloud ──────────────────────────────────────────────────
+
+  @override
+  String get reason => 'first_week_send';
+
+  @override
+  bool get exchangeOn => enabled;
+
+  bool _signedUpLately() {
+    final at = rankStampOf(
+        UserRepository.instance.getProfile()?['onboarding_completed_at']);
+    return at != null && nowWall().difference(at) < askWithin;
+  }
+
+  /// Sends marks the server does not have, and asks for those of a new account
+  /// that this phone does not know.
+  @override
+  Future<void> exchange(String uid) async {
+    final session = HiveUserSession.sessionOpenGeneration;
+    final mine = marks;
+    if (mine.isEmpty
+        ? !_mustAsk
+        : _read()['sent'] == true) {
+      return;
+    }
+    final reply = await call(uid, 'record_first_week', {'p_marks': mine});
+    if (reply == null) return;
+    _askedIn = session;
+    final theirs = _parse(reply);
+    // The server returns the earlier day of each mark it was sent.
+    final now = {...marks, ...theirs};
+    if (now.isEmpty) {
+      revision.value++; // the answer is known now
+      return;
+    }
+    // A mark made during the send asked for a round of its own.
+    _put(now, sent: now.length == theirs.length);
+  }
+}

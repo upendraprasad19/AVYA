@@ -123,6 +123,8 @@ const _engine = <String>[
   '${_services}day_swap/day_swap_rules.dart',
   // OI-348 P3: the rescue kill switch gates the freeze refund in
   // streak_progress_service.dart (settleRescueRefunds).
+  // First month 3b: what day_swap_rules.dart asks for every lock.
+  '${_services}sick_days/sick_days_rules.dart',
   '${_services}day_swap/missed_day_rescue_flag.dart',
   // OI-287 (diagnose 1e852c): the restore wrappers and resume refresh the
   // swap count from the server ledger (DaySwapAllowance.refreshFromServer).

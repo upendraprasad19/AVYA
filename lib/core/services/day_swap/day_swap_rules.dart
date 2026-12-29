@@ -7,6 +7,7 @@
 
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 
+import '../sick_days/sick_days_rules.dart' show isSickRow;
 import '../workout_write_service.dart' show ScheduledDaySwapWrite;
 import 'day_swap_result.dart';
 
@@ -115,7 +116,7 @@ class DaySwapRules {
   }
 
   /// Why [date] cannot move, or null when it can (spec §5.2). Precedence:
-  /// completed → past → started → rescheduled → skipped →
+  /// completed → sick → past → started → rescheduled → skipped →
   /// noRow (plan Task 10).
   static DaySwapRefusal? lockOf({
     required String date,
@@ -126,6 +127,7 @@ class DaySwapRules {
   }) {
     final status = row?['status'];
     if (status == 'completed') return DaySwapRefusal.completed;
+    if (isSickRow(row)) return DaySwapRefusal.sick;
     if (date.compareTo(today) < 0) return DaySwapRefusal.past;
     if (hasLoggedSets || inProgressDate == date) return DaySwapRefusal.started;
     if (status == 'moved' || status == 'dropped') {
@@ -150,7 +152,10 @@ class DaySwapRules {
   /// rest hybrid ([isRestHybrid]) is not a host: landed on the past date it
   /// would read as a missed workout to the streak walk (which skips by type).
   static bool isRescueHost(Map<String, dynamic>? row) =>
-      row != null && row['type'] == 'rest' && row['status'] == 'rest';
+      row != null &&
+      row['type'] == 'rest' &&
+      row['status'] == 'rest' &&
+      !isSickRow(row);
 
   /// A past planned training day with no logs and no live session.
   static bool isMissed({
@@ -164,6 +169,7 @@ class DaySwapRules {
       row != null &&
       row['status'] == 'planned' &&
       !isRest(row) &&
+      !isSickRow(row) &&
       !hasLogs &&
       inProgressDate != date;
 
@@ -179,6 +185,7 @@ class DaySwapRules {
   }) {
     final status = row?['status'];
     if (status == 'completed') return DaySwapRefusal.completed;
+    if (isSickRow(row)) return DaySwapRefusal.sick;
     if (isMissed(
         date: date,
         row: row,

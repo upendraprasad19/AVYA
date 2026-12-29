@@ -42,6 +42,11 @@ VALUES = {
     "user_proposal_decisions.code": "'c' || substr(md5(random()::text), 1, 8)",
     "user_stat_snapshots.source": "'manual'",
     "workout_reminder_sends.kind": "'early'",
+    "missed_workout_questions.week_start": "date_trunc('week', current_date)::date",
+    "missed_workout_questions.missed_on": "date_trunc('week', current_date)::date",
+    "missed_workout_questions.part_of_day": "'evening'",
+    "missed_workout_questions.answer": "'no_time'",
+    "missed_workout_questions.outcome": "'not_now'",
     "progress_reviews.period_key": "'free_lifetime'",
     "progress_reviews.review": """'{"headline": {}}'""",
 }

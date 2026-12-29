@@ -120,6 +120,13 @@ void main() {
         // weekly credit never lands before last week's rows (a ninth deciding
         // reader, on purpose; `StreakSettle.historyReady`).
         'lib/core/services/streak_settle.dart',
+        // The finish screen's rank row (first month 1c): a partial history
+        // gives a wrong streak, so no row before the settle.
+        'lib/features/train/providers/finish_rank_provider.dart',
+        // The coming days Home shows, sent to the server (first month 2a-1):
+        // not before the restore for THIS account settled, so an old copy of
+        // the plan does not replace what another phone sent (on purpose).
+        'lib/core/services/day_card_recorder.dart',
       },
           reason: 'a new file deciding on the marker must be added here on '
               'purpose (the dev simulator only MENTIONS it, in a comment)');
@@ -152,6 +159,9 @@ void main() {
         // A weight from the health app (OI-713): not stored before the user's
         // own weigh-ins are back, so it never takes the place of one of them.
         'lib/core/services/imported_weigh_in.dart',
+        // FINISH's earned headlines (first month 1c): the first workout and
+        // "Four weeks done" count the user's own history.
+        'lib/features/train/providers/train_provider.dart',
       }, reason: 'a new reader is added here on purpose');
       // one writer, behind the end of the restore and the account it was for
       final writers = {

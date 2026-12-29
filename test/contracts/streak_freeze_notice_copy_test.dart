@@ -427,8 +427,15 @@ void main() {
 
     test('Home takes the notice through takeFreezeNotice and shows exactly it',
         () {
-      expect(home.contains('StreakProgressService.instance.takeFreezeNotice()'),
-          isTrue);
+      // Handed to the promotion gate, which takes it only when no celebration
+      // is due or open (a27f04); Home never calls it around that.
+      expect(
+        RegExp(r'PendingPromotionGate\.takeWhenClear\(\s*'
+                r'StreakProgressService\.instance\.takeFreezeNotice,?\s*\)')
+            .hasMatch(home),
+        isTrue,
+      );
+      expect(home.contains('takeFreezeNotice()'), isFalse);
       // The snackbar's Text takes the notice, nothing else.
       expect(RegExp(r'Text\(\s*notice\s*,').hasMatch(home), isTrue,
           reason: 'the SnackBar content must be Text(notice, ...)');

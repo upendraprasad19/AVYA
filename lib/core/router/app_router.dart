@@ -45,6 +45,7 @@ import 'package:icanbefitter/features/profile/screens/progress_photos_screen.dar
 import 'package:icanbefitter/features/profile/screens/saved_coach_photos_screen.dart';
 import 'package:icanbefitter/features/profile/screens/user_photos_screen.dart';
 import 'package:icanbefitter/features/profile/screens/reports_screen.dart';
+import 'package:icanbefitter/features/profile/screens/week_recap_screen.dart';
 import 'package:icanbefitter/features/profile/screens/settings_screen.dart';
 import 'package:icanbefitter/features/profile/screens/notifications_screen.dart';
 import 'package:icanbefitter/features/profile/screens/notification_settings_screen.dart';
@@ -53,6 +54,7 @@ import 'package:icanbefitter/features/onboarding/screens/plan_generation_screen.
 import 'package:icanbefitter/shared/repositories/plan_generator.dart';
 import 'package:icanbefitter/features/dev/dev_panel_screen.dart';
 import 'package:icanbefitter/features/admin/screens/admin_dashboard_screen.dart';
+import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/core/router/root_navigator_key.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
 
@@ -414,7 +416,10 @@ class AppRouter {
       // ── Main shell with 5 tabs ────────────────────────────
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) {
-          return _MainShell(navigationShell: navigationShell);
+          return PushTapOpener(
+            shell: navigationShell,
+            child: _MainShell(navigationShell: navigationShell),
+          );
         },
         branches: [
           // Tab 0: Home
@@ -545,6 +550,11 @@ class AppRouter {
                     path: 'reports',
                     name: 'reports',
                     builder: (context, state) => ViewOnlyRoute(child: const ReportsScreen()),
+                  ),
+                  GoRoute(
+                    path: 'recap',
+                    name: 'recap',
+                    builder: (context, state) => ViewOnlyRoute(child: const WeekRecapScreen()),
                   ),
                   // Hub behind the single Profile "Photos" row; pushes to
                   // progress-photos / saved-coach-photos below.
@@ -1092,8 +1102,8 @@ class StreetlightBeamShape extends ShapeBorder {
     );
     final outerGradient = const RadialGradient(
       colors: [
-        Color(0x1800D4FF), // ~9% opacity at center
-        Color(0x0000D4FF), // transparent at edge
+        Color(0x18D4B270), // ~9% opacity at center
+        Color(0x00D4B270), // transparent at edge
       ],
     ).createShader(outerRect);
     canvas.drawOval(outerRect, Paint()..shader = outerGradient);
@@ -1106,8 +1116,8 @@ class StreetlightBeamShape extends ShapeBorder {
     );
     final innerGradient = const RadialGradient(
       colors: [
-        Color(0x2E00D4FF), // ~18% opacity at center
-        Color(0x0800D4FF), // ~3% opacity at edge
+        Color(0x2ED4B270), // ~18% opacity at center
+        Color(0x08D4B270), // ~3% opacity at edge
       ],
     ).createShader(innerRect);
     canvas.drawRRect(

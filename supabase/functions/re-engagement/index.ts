@@ -52,6 +52,8 @@ import {
   isNotificationEnabled,
 } from "../_shared/notification_prefs.ts";
 import { fetchAllPages } from "../_shared/paged_fetch.ts";
+import { fetchSickToday } from "../_shared/sick_today.ts";
+import { istDateStr } from "../_shared/ist_date.ts";
 import { buildReengagementMessage, reengagementCutoffDate } from "./message.ts";
 
 const corsHeaders = {
@@ -252,6 +254,7 @@ Deno.serve(async (req: Request) => {
           from_fallback: 0,
           sent: 0,
           prefs_off: 0,
+          sick: 0,
           dedup_skipped: 0,
           errors: 0,
         }),
@@ -276,10 +279,13 @@ Deno.serve(async (req: Request) => {
       supabase,
       [...allCandidates],
     );
+    // First month 3b: "my reminders stop" while somebody is sick.
+    const sickToday = await fetchSickToday(supabase, [...allCandidates], istDateStr());
 
     let sent = 0;
     let dedupSkipped = 0;
     let prefsOff = 0;
+    let sick = 0;
     let errors = 0;
 
     for (const userId of allCandidates) {
@@ -287,6 +293,10 @@ Deno.serve(async (req: Request) => {
       // does not burn their one-per-day proactive slot on a discarded push.
       if (!isNotificationEnabled(notifPrefs, userId, "re_engagement")) {
         prefsOff++;
+        continue;
+      }
+      if (sickToday.has(userId)) {
+        sick++;
         continue;
       }
 
@@ -353,7 +363,7 @@ Deno.serve(async (req: Request) => {
     }
 
     console.log(
-      `[re-engagement] request_id=${requestId} from_memory=${candidatesFromMemory.size} from_fallback=${fallbackCandidates.length} sent=${sent} prefs_off=${prefsOff} dedup_skipped=${dedupSkipped} errors=${errors}`,
+      `[re-engagement] request_id=${requestId} from_memory=${candidatesFromMemory.size} from_fallback=${fallbackCandidates.length} sent=${sent} prefs_off=${prefsOff} sick=${sick} dedup_skipped=${dedupSkipped} errors=${errors}`,
     );
 
     await logCronEnd(logId, "success", { httpStatus: 200, requestId });
@@ -364,6 +374,7 @@ Deno.serve(async (req: Request) => {
         from_fallback: fallbackCandidates.length,
         sent,
         prefs_off: prefsOff,
+        sick,
         dedup_skipped: dedupSkipped,
         errors,
       }),

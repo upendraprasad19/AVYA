@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 
+import 'finisher_safety.dart';
 import 'session_budget.dart';
+import 'warmup_cooldown.dart';
 
 /// B2 Task 6b (docs/plans/2026-10-22-session-set-budget.md, Ruling 13; flag deleted
 /// 2026-11-02, docs/plans/2026-11-02-session-set-budget-flip.md): the session
@@ -98,6 +100,16 @@ int fallbackExerciseListSeconds(List<Map<String, dynamic>> exercises) {
   }
   return total;
 }
+
+/// The minutes Home shows for the stored day [row]: without the warm-up and
+/// cool-down moves the user's injuries hide, with the finisher they may see.
+/// Home's card and what the server is told (`DayCardRecorder`) both ask this.
+int homeShownMinutes(Map<String, dynamic>? row, FinisherShowContext context) =>
+    homeCardMinutes(
+        row == null
+            ? null
+            : WarmupCooldownSelector.shownDay(row, context.injuries),
+        finisher: FinisherSafety.shownOfRow(row, context));
 
 /// The minutes on Home's Today card for [schedule] (today's stored plan day):
 /// [budgetedDayMinutes] (with the shown [finisher]), else [fallbackDayMinutes] over the stored sets (the

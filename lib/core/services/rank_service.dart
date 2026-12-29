@@ -80,6 +80,11 @@ class RankService {
 
   // ── Public API ─────────────────────────────────────────────────
 
+  /// Whether this device's open boxes are [uid]'s.
+  @visibleForTesting
+  static bool localBoxesBelongTo(String uid) =>
+      HiveUserSession.currentOwnerFullId == uid;
+
   Future<void> evaluateAndPromote() async {
     try {
       final user = SupabaseService.instance.currentUser;
@@ -190,6 +195,10 @@ class RankService {
           'current_rank_achieved_at': achievedAtIso,
         }).eq('user_id', user.id);
 
+        // The awaits above can outlive a sign-out: this rank is not the next
+        // account's (a27f04).
+        if (!localBoxesBelongTo(user.id)) return;
+
         // OI-37 — sync the same fields into local Hive so getCurrentRank()
         // returns the new rank immediately. Without this the cloud has the
         // new rank but local readers serve the old rank until the next
@@ -222,6 +231,7 @@ class RankService {
         // Diagnose 8b1f3d: the floor rung (a new account's null → SD2) is
         // never celebrated; the rank fields above still move.
         if (shouldStampPromotionCelebration(qualified.code)) {
+          if (!localBoxesBelongTo(user.id)) return;
           try {
             await UserRepository.instance
                 .setPendingPromotionRankCode(qualified.code);
