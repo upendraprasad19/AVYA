@@ -1184,7 +1184,7 @@ Deno.test("AS7: a database call that never got through is named in the log, with
     await claimReminder(sb, { ...who, morningOn: true, dryRun: false });
     await releaseReminder(sb, who);
   });
-  assertEquals(errors.map((e) => e.replace("[workout-window-closing] ", "")), [
+  assertEquals(errors.map((e) => e.replace("[workout-reminder] ", "")), [
     "due read failed: no_code", "claim failed: no_code", "release failed: no_code",
   ]);
 });

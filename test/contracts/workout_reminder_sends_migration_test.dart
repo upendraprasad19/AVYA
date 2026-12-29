@@ -1,8 +1,10 @@
-// AS7 (OI-708), docs/plans/athlete-state-as7-server-reminder.md: the workout reminder at the usual training time.
+// AS7 (OI-708), docs/plans/athlete-state-as7-server-reminder.md: the workout reminder at the usual training time; and
+// first month 2a-2, docs/plans/2026-12-29-first-month-2a2-early-message.md: its third kind, `morning`.
 //
 // PRESENCE only. The time rule, the claim, two sessions at once and the access rights are proven on a real Postgres by
 // test/sql/workout_reminder_sends_local.sh (local docker); how the function treats the answers by
-// supabase/functions/workout-window-closing/index_test.ts. This file keeps the names the function calls and the
+// supabase/functions/workout-window-closing/index_test.ts and morning-alert/early_workout_test.ts (the kind `morning`:
+// test/sql/workout_morning_message_local.sh). This file keeps the names the function calls and the
 // database's own text together, and pins what must not quietly change.
 
 import 'dart:io';
@@ -15,13 +17,13 @@ String _code(String text, String comment) =>
     text.split('\n').where((l) => !l.trimLeft().startsWith(comment)).join('\n');
 
 /// The reviewed text: the numbered migration once it is applied, else the draft CI runs against. Never both.
-String _sqlFile() {
+String _sqlFile(String slug) {
   final migrations = Directory('supabase/migrations')
       .listSync()
       .whereType<File>()
-      .where((f) => RegExp(r'[\\/]\d{3}_workout_reminder_sends\.sql$').hasMatch(f.path))
+      .where((f) => RegExp('[\\\\/]\\d{3}_$slug\\.sql\$').hasMatch(f.path))
       .toList();
-  final draft = File('supabase/local/drafts/workout_reminder_sends.sql');
+  final draft = File('supabase/local/drafts/$slug.sql');
   expect(migrations.length + (draft.existsSync() ? 1 : 0), 1,
       reason: 'the draft goes in the commit that adds the migration (supabase/local/drafts/README.md)');
   return _read(migrations.isEmpty ? draft.path : migrations.single.path);
@@ -43,25 +45,45 @@ String _jobFile() {
 }
 
 void main() {
-  late String whole, sql;
+  late String whole, sql, morningWhole, morningSql;
   setUpAll(() {
-    whole = _sqlFile();
+    whole = _sqlFile('workout_reminder_sends');
     sql = _code(whole, '--');
+    morningWhole = _sqlFile('workout_morning_message');
+    morningSql = _code(morningWhole, '--');
   });
-  final ts = _code(_read('supabase/functions/workout-window-closing/reminder_timing.ts'), '//');
+  final ts = _code(_read('supabase/functions/_shared/workout_reminder.ts'), '//');
+
+  Map<String, List<String>> functionsIn(String text) => {
+        for (final m in RegExp(r'CREATE OR REPLACE FUNCTION public\.(\w+)\(([^;]*?)\) RETURNS').allMatches(text))
+          m.group(1)!: RegExp(r'\b(p_\w+)\b').allMatches(m.group(2)!).map((a) => a.group(1)!).toList(),
+      };
 
   test('the function calls exactly the database functions that exist, with their argument names', () {
-    final created = {
-      for (final m in RegExp(r'CREATE OR REPLACE FUNCTION public\.(\w+)\(([^;]*?)\) RETURNS').allMatches(sql))
-        m.group(1)!: RegExp(r'\b(p_\w+)\b').allMatches(m.group(2)!).map((a) => a.group(1)!).toList(),
-    };
-    expect(created.keys,
+    final first = functionsIn(sql), second = functionsIn(morningSql);
+    expect(first.keys,
         ['workout_reminder_open', 'workout_reminder_due', 'workout_reminder_claim', 'workout_reminder_release']);
-    final called = {
-      for (final m in RegExp(r'\.rpc\("(\w+)", \{([^}]*)\}').allMatches(ts))
+    expect(second.keys, ['workout_reminder_open', 'workout_reminder_claim', 'workout_morning_due']);
+    for (final again in ['workout_reminder_open', 'workout_reminder_claim']) {
+      expect(second[again], first[again], reason: 'the same signature, or the old function stays beside the new one');
+    }
+    final created = {...first, ...second};
+    final calls = {
+      for (final m in RegExp(r'\.rpc\("?(\w+)"?, \{([^}]*)\}').allMatches(ts))
         m.group(1)!: RegExp(r'\b(p_\w+):').allMatches(m.group(2)!).map((a) => a.group(1)!).toList(),
     };
-    expect(called.keys, ['workout_reminder_due', 'workout_reminder_claim', 'workout_reminder_release']);
+    expect(calls.keys, ['pick', 'workout_reminder_claim', 'workout_reminder_release']);
+    // The two picks are asked in one place; each function names its own.
+    expect(ts, contains('pick: "workout_reminder_due" | "workout_morning_due"'));
+    expect(_read('supabase/functions/workout-window-closing/reminder_timing.ts'),
+        contains('pickDue(supabase, "workout_reminder_due")'));
+    expect(_read('supabase/functions/morning-alert/early_workout.ts'), contains('pickDue(supabase, "workout_morning_due")'));
+    final called = {
+      'workout_reminder_due': calls['pick']!,
+      'workout_morning_due': calls['pick']!,
+      for (final c in calls.entries)
+        if (c.key != 'pick') c.key: c.value,
+    };
     for (final entry in called.entries) {
       // `p_now` is for the tests of the clock: the function never sends a time of its own.
       expect(entry.value, created[entry.key]!.where((a) => a != 'p_now').toList(), reason: entry.key);
@@ -71,15 +93,28 @@ void main() {
   test('the time rule exists once: the pick and the claim ask it, and no server code repeats it', () {
     expect('public.workout_reminder_open('.allMatches(sql.split('REVOKE ALL ON FUNCTION').first).length, 3,
         reason: 'its definition, the pick and the claim');
-    for (final f in ['index.ts', 'reminder_timing.ts', 'message.ts']) {
-      final code = _code(_read('supabase/functions/workout-window-closing/$f'), '*').toLowerCase();
+    expect('public.workout_reminder_open('.allMatches(morningSql.split('REVOKE ALL ON FUNCTION').first).length, 4,
+        reason: 'its definition, the claim, and the pick for both answers to the morning message');
+    for (final f in [
+      'workout-window-closing/index.ts',
+      'workout-window-closing/reminder_timing.ts',
+      'workout-window-closing/message.ts',
+      'morning-alert/early_workout.ts',
+      'morning-alert/index.ts',
+      '_shared/workout_reminder.ts',
+      '_shared/planned_today.ts',
+    ]) {
+      final code = _code(_code(_read('supabase/functions/$f'), '*'), '//').toLowerCase();
       expect(code.contains('wake_up_time') || code.contains('preferred_workout_time'), isFalse, reason: f);
     }
   });
 
-  test('one statement decides a claim, and only for a later day', () {
-    expect(sql, contains('ON CONFLICT (user_id) DO UPDATE'));
-    expect(sql, contains('WHERE s.sent_day < excluded.sent_day;'));
+  test('one statement decides a claim: a later day, or the 21:00 one after a morning one', () {
+    expect(morningSql, contains('ON CONFLICT (user_id) DO UPDATE'));
+    expect(
+        morningSql.replaceAll(RegExp(r'\s+'), ' '),
+        contains("WHERE s.sent_day < excluded.sent_day OR (s.sent_day = excluded.sent_day AND s.kind = 'morning' "
+            "AND excluded.kind = 'evening');"));
   });
 
   test('service role only, the callers own rights, and an empty search path', () {
@@ -90,6 +125,11 @@ void main() {
         .allMatches(sql)
         .length, 4);
     expect("SET search_path TO ''".allMatches(sql).length, 4);
+    expect(RegExp(r'REVOKE ALL ON FUNCTION public\.workout_\w+\([^)]*\) FROM PUBLIC, anon, authenticated;')
+        .allMatches(morningSql)
+        .length, 3);
+    expect("SET search_path TO ''".allMatches(morningSql).length, 3);
+    expect(RegExp(r'security\s+definer', caseSensitive: false).hasMatch(morningWhole), isFalse);
     // Also in a comment: the blast-radius gate would rate the file catastrophic.
     expect(RegExp(r'security\s+definer', caseSensitive: false).hasMatch(whole), isFalse);
   });

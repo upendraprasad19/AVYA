@@ -40,7 +40,7 @@
  */
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { sendPushNotification } from "../_shared/send_notification.ts";
+import { sendPushNotification, sendPushNotificationDetailed } from "../_shared/send_notification.ts";
 import { fetchCoachMemory } from "../_shared/coach_memory.ts";
 import { markProactiveSent, shouldSendProactive } from "../_shared/proactive_dedup.ts";
 import { logCronStart, logCronEnd as logCronEndReal } from "../_shared/cron_telemetry.ts";
@@ -53,9 +53,12 @@ import {
 import { sanitizeIdentifier } from "../_shared/sanitize_for_prompt.ts";
 import { generateFreeAlert, generateProLightAlert } from "./message.ts";
 import { readCronRunBody } from "../_shared/cron_run_body.ts";
-import { loadScheduleRequests } from "../_shared/schedule_rows.ts";
+import { loadScheduleDays, loadScheduleRequests } from "../_shared/schedule_rows.ts";
 import { loadDayVetoes } from "../_shared/schedule_vetoes.ts";
 import { loadMorningFacts, type MorningFacts, NO_FACTS } from "./today_facts.ts";
+import { loadPartialDays } from "../_shared/partial_day_loader.ts";
+import { workoutReminderTimingOn } from "../_shared/workout_reminder.ts";
+import { type EarlyRun, EarlyTold, type EarlyWorkoutDeps, newEarlyRun, runEarlyWorkout } from "./early_workout.ts";
 import { morningPushFor, weeklyCheckinKillSwitchOn } from "./monday_reminder.ts";
 import { istDayOfWeek } from "../_shared/ist_date.ts";
 
@@ -125,12 +128,14 @@ interface RunCounts {
  * adoption contracts pin them); `logCronEnd` keeps its literal text through `const logCronEnd = deps.logCronEnd ??
  * logCronEndReal`.
  */
-export interface MorningAlertDeps {
+export interface MorningAlertDeps extends EarlyWorkoutDeps {
   createClient: typeof createClient;
   loadScheduleRequests: typeof loadScheduleRequests;
   loadDayVetoes: typeof loadDayVetoes;
   sendPushNotification: typeof sendPushNotification;
   logCronEnd?: typeof logCronEndReal;
+  /** Is the reminder at the usual training time on; absent = the real switch. */
+  timingOn?: () => boolean;
   /** The run's clock; absent = the real one. */
   now?: () => Date;
 }
@@ -355,6 +360,7 @@ async function deliverAlerts(
   now: Date,
   dryRun: boolean,
   reminderOff: boolean,
+  early: EarlyRun,
 ): Promise<{
   totalAlerts: number;
   pushSent: number;
@@ -365,6 +371,7 @@ async function deliverAlerts(
   // The Monday weigh-in and photo sentence (slice 4, D15): IST Monday, once
   // per run from the run's own clock.
   const isMonday = istDayOfWeek(now) === 1;
+  const earlyTold = new EarlyTold(supabaseClient, early, todayIST, deps.skipReadTimeoutMs);
   let wouldSend = 0;
   let wouldSendFolded = 0;
   let wouldSendReminderOnly = 0;
@@ -411,11 +418,15 @@ async function deliverAlerts(
 
     // Deliver with bounded concurrency
     for (let i = 0; i < snapshots.length; i += CONCURRENCY) {
-      const chunk = snapshots.slice(i, i + CONCURRENCY);
       type MorningSnapRow = {
         user_id: string;
         snapshot_json: Record<string, unknown> | null;
       };
+      const group = snapshots.slice(i, i + CONCURRENCY) as MorningSnapRow[];
+      // Whoever got the early workout message today has had the morning message (and the Monday sentence) in it.
+      const told = await earlyTold.among(group.map((r) => r.user_id));
+      const chunk = group.filter((r) => !told.has(r.user_id));
+      if (chunk.length === 0) continue;
       // Preferences for THIS chunk, latest-desc. Fetched HERE — in deliver
       // mode — because this is the branch that actually pushes. An earlier
       // draft plumbed it through generate mode instead, where nothing consults
@@ -423,7 +434,7 @@ async function deliverAlerts(
       // in scope (B-pass P0).
       const deliverPrefs = await fetchNotificationPrefs(
         supabaseClient,
-        (chunk as MorningSnapRow[]).map((r) => r.user_id),
+        chunk.map((r) => r.user_id),
       );
 
       await Promise.allSettled(
@@ -562,6 +573,17 @@ export const handler = async (
       const reminderOff = weeklyCheckinKillSwitchOn(Deno.env.get("DISABLE_WEEKLY_CHECKIN_REMINDER"));
       console.log(`[morning-alert.deliver] weekly_checkin_reminder=${reminderOff ? "off" : "on"}`);
 
+      // First month 2a-2: the early workout message first, so the morning messages know who had it. The kill switch
+      // stops the sending only; who was told in an earlier quarter is still left out.
+      const early = (deps.timingOn ?? workoutReminderTimingOn)()
+        ? await runEarlyWorkout(supabaseClient, deps, {
+          todayIST,
+          dryRun,
+          isMonday: istDayOfWeek(now) === 1,
+          reminderOff,
+        })
+        : newEarlyRun();
+
       const { totalAlerts, pushSent, wouldSend, wouldSendFolded, wouldSendReminderOnly } =
         await deliverAlerts(
           supabaseClient,
@@ -570,26 +592,33 @@ export const handler = async (
           now,
           dryRun,
           reminderOff,
+          early,
         );
 
       const elapsed = Date.now() - startTime;
       console.log(
         `morning-alert [deliver]: completed in ${elapsed}ms, ` +
-          `${totalAlerts} alerts, ${pushSent} push sent`,
+          `${totalAlerts} alerts, ${pushSent} push sent, ${early.sent} early`,
       );
 
-      await logCronEnd(logId, "success", { httpStatus: 200, ...(dryRun ? { errorSummary: "dry_run" } : {}) });
+      const summary = [...(dryRun ? ["dry_run"] : []), ...early.problems].join("; ");
+      await logCronEnd(logId, !dryRun && early.failed ? "failed" : "success", {
+        httpStatus: 200,
+        ...(summary ? { errorSummary: summary } : {}),
+      });
       return new Response(
         JSON.stringify({
           status: "success",
           mode: "deliver",
           total_alerts: totalAlerts,
           push_sent: pushSent,
+          early_sent: early.sent,
           elapsed_ms: elapsed,
           ...(dryRun
             ? {
               dry_run: true,
               would_send: wouldSend,
+              would_send_early: early.wouldSend,
               would_send_folded: wouldSendFolded,
               would_send_reminder_only: wouldSendReminderOnly,
             }
@@ -780,7 +809,15 @@ export const handler = async (
 
 /** The production wiring: the real functions themselves. */
 export function realDeps(): MorningAlertDeps {
-  return { createClient, loadScheduleRequests, loadDayVetoes, sendPushNotification };
+  return {
+    createClient,
+    loadScheduleRequests,
+    loadScheduleDays,
+    loadDayVetoes,
+    loadPartialDays,
+    sendPushNotification,
+    sendDetailed: sendPushNotificationDetailed,
+  };
 }
 
 if (import.meta.main) {
