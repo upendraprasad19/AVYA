@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:icanbefitter/shared/repositories/picker_rows.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/training_history_analyzer.dart';
 import 'dart:async';
@@ -42,6 +44,10 @@ class _TemplateBuilderScreenState
   bool _isSaving = false;
   String? _editingTemplateId;
 
+  String _openedWith = ''; // the Workout tab asks when the content differs
+  String get _content => jsonEncode([_nameController.text, _selectedDays.toList()..sort(), _exercises],
+      toEncodable: (value) => '$value');
+
   /// The name the template had when this screen opened (an edit), else null.
   String? _originalName;
 
@@ -75,6 +81,7 @@ class _TemplateBuilderScreenState
         }
       }
     }
+    _openedWith = _content;
   }
 
   @override
@@ -84,7 +91,11 @@ class _TemplateBuilderScreenState
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => UnsavedChanges(
+      isUnsaved: () => _content != _openedWith,
+      isSaving: () => _isSaving, child: _page(context));
+
+  Widget _page(BuildContext context) {
     final canSave = _exercises.isNotEmpty && !_isSaving;
     return Scaffold(
       backgroundColor: AppColors.bg,

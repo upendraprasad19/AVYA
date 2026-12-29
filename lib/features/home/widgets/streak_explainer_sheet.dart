@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 
 import '../../../core/copy/streak_freeze_copy.dart';
@@ -29,10 +30,10 @@ class StreakExplainerSheet extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
-      builder: (_) => StreakExplainerSheet(
+      builder: (_) => ViewOnlyRoute(child: StreakExplainerSheet(
         freezesAvailable: freezesAvailable,
         isPro: isPro,
-      ),
+      )),
     );
   }
 

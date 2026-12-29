@@ -11,6 +11,7 @@
 // DOES, deliberately. That rule exists for the Active Workout card, which
 // rebuilds ~1x/second off the workout timer. A modal sheet builds once when it
 // opens; paying two linear scans of exerciseBox there is the simpler trade.
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:icanbefitter/core/services/exercise_media/exercise_media.dart';
@@ -41,7 +42,7 @@ class ExercisePlateSheet extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => ExercisePlateSheet(exerciseName: exerciseName),
+      builder: (_) => ViewOnlyRoute(child: ExercisePlateSheet(exerciseName: exerciseName)),
     );
   }
 

@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -582,7 +583,7 @@ class ChatBubble extends StatelessWidget {
   void _openFullScreenImage(BuildContext context, String imageUrl) {
     Navigator.of(context).push(
       MaterialPageRoute(
-        builder: (_) => _FullScreenImageViewer(imageUrl: imageUrl),
+        builder: (_) => ViewOnlyRoute(child: _FullScreenImageViewer(imageUrl: imageUrl)),
       ),
     );
   }

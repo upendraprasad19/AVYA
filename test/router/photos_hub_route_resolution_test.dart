@@ -18,6 +18,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:icanbefitter/core/router/app_router.dart';
 import 'package:icanbefitter/features/profile/screens/progress_photos_screen.dart';
 import 'package:icanbefitter/features/profile/screens/saved_coach_photos_screen.dart';
@@ -81,7 +82,10 @@ void main() {
       final context = tester.element(find.byType(SizedBox));
       final state =
           _leafMatch(match).buildState(AppRouter.router.configuration, match);
-      expect(leaf.builder!(context, state).runtimeType, screen,
+      final built = leaf.builder!(context, state);
+      // A view-only page is wrapped for the tab bar (tab_reset.dart).
+      final page = built is ViewOnlyRoute ? built.child : built;
+      expect(page.runtimeType, screen,
           reason: '`$name` must build $screen');
     });
   }

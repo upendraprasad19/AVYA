@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'dart:async';
@@ -730,7 +731,7 @@ class _PromotionMarker extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (ctx) => Padding(
+      builder: (ctx) => ViewOnlyRoute(child: Padding(
         padding: const EdgeInsets.fromLTRB(22, 16, 22, 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -773,7 +774,7 @@ class _PromotionMarker extends StatelessWidget {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

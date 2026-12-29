@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -123,10 +124,10 @@ class _HomeWeightTrendCardState extends ConsumerState<HomeWeightTrendCard>
       onPhotoMarkerTap: (marker) => Navigator.of(context).push(
         MaterialPageRoute<void>(
           fullscreenDialog: true,
-          builder: (_) => PhotoTimelineViewer(
+          builder: (_) => ViewOnlyRoute(child: PhotoTimelineViewer(
             initialPhotoId: marker.photoIds.last,
             group: marker.photoIds,
-          ),
+          )),
         ),
       ),
     );

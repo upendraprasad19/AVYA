@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -56,7 +57,7 @@ class ProfileIdentity extends StatelessWidget {
       PageRouteBuilder(
         opaque: false,
         barrierColor: Colors.black87,
-        pageBuilder: (_, anim, secondAnim) => GestureDetector(
+        pageBuilder: (_, anim, secondAnim) => ViewOnlyRoute(child: GestureDetector(
           onTap: () => Navigator.of(context).pop(),
           child: Scaffold(
             backgroundColor: Colors.black87,
@@ -73,7 +74,7 @@ class ProfileIdentity extends StatelessWidget {
               ),
             ),
           ),
-        ),
+        )),
       ),
     );
   }

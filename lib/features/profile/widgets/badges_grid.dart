@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -192,7 +193,7 @@ class _BadgesGridState extends State<BadgesGrid> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => Padding(
+      builder: (_) => ViewOnlyRoute(child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -227,7 +228,7 @@ class _BadgesGridState extends State<BadgesGrid> {
             ),
           ],
         ),
-      ),
+      )),
     );
   }
 }

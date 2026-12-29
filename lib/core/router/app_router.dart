@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -73,6 +74,12 @@ class AppRouter {
   /// The object lives in `root_navigator_key.dart` so a non-router file can
   /// reach the root context without importing every screen.
   static final GlobalKey<NavigatorState> navigatorKey = rootNavigatorKey;
+
+  /// One navigator per tab, so a tab tap can close what is open on it.
+  static final List<GlobalKey<NavigatorState>> tabNavigatorKeys = [
+    for (final name in const ['home', 'train', 'nutrition', 'coach', 'profile'])
+      GlobalKey<NavigatorState>(debugLabel: 'tab-$name'),
+  ];
 
   /// Set by [main] when the URL hash contains `type=recovery`
   /// (password reset from email link). [ResetPasswordScreen] reads this
@@ -417,6 +424,7 @@ class AppRouter {
         branches: [
           // Tab 0: Home
           StatefulShellBranch(
+            navigatorKey: tabNavigatorKeys[0],
             routes: [
               GoRoute(
                 path: '/home',
@@ -428,6 +436,7 @@ class AppRouter {
 
           // Tab 1: Train
           StatefulShellBranch(
+            navigatorKey: tabNavigatorKeys[1],
             routes: [
               GoRoute(
                 path: '/train',
@@ -460,7 +469,7 @@ class AppRouter {
                     path: 'roadmap',
                     name: 'phaseRoadmap',
                     builder: (context, state) =>
-                        const PhaseRoadmapScreen(),
+                        ViewOnlyRoute(child: const PhaseRoadmapScreen()),
                   ),
                   GoRoute(
                     path: 'preview',
@@ -474,11 +483,11 @@ class AppRouter {
                       final day = int.tryParse(
                               state.uri.queryParameters['day'] ?? '') ??
                           1;
-                      return PreviewWorkoutScreen(
+                      return ViewOnlyRoute(child: PreviewWorkoutScreen(
                         phaseNumber: phase,
                         week: week,
                         day: day,
-                      );
+                      ));
                     },
                   ),
                 ],
@@ -488,6 +497,7 @@ class AppRouter {
 
           // Tab 2: Nutrition
           StatefulShellBranch(
+            navigatorKey: tabNavigatorKeys[2],
             routes: [
               GoRoute(
                 path: '/nutrition',
@@ -502,7 +512,7 @@ class AppRouter {
                   GoRoute(
                     path: 'history',
                     name: 'nutritionHistory',
-                    builder: (context, state) => const NutritionHistoryScreen(),
+                    builder: (context, state) => ViewOnlyRoute(child: const NutritionHistoryScreen()),
                   ),
                 ],
               ),
@@ -511,6 +521,7 @@ class AppRouter {
 
           // Tab 3: AI Coach
           StatefulShellBranch(
+            navigatorKey: tabNavigatorKeys[3],
             routes: [
               GoRoute(
                 path: '/ai-coach',
@@ -522,6 +533,7 @@ class AppRouter {
 
           // Tab 4: Profile
           StatefulShellBranch(
+            navigatorKey: tabNavigatorKeys[4],
             routes: [
               GoRoute(
                 path: '/profile',
@@ -537,19 +549,19 @@ class AppRouter {
                   GoRoute(
                     path: 'reports',
                     name: 'reports',
-                    builder: (context, state) => const ReportsScreen(),
+                    builder: (context, state) => ViewOnlyRoute(child: const ReportsScreen()),
                   ),
                   GoRoute(
                     path: 'recap',
                     name: 'recap',
-                    builder: (context, state) => const WeekRecapScreen(),
+                    builder: (context, state) => ViewOnlyRoute(child: const WeekRecapScreen()),
                   ),
                   // Hub behind the single Profile "Photos" row; pushes to
                   // progress-photos / saved-coach-photos below.
                   GoRoute(
                     path: 'photos',
                     name: 'userPhotos',
-                    builder: (context, state) => const UserPhotosScreen(),
+                    builder: (context, state) => ViewOnlyRoute(child: const UserPhotosScreen()),
                   ),
                   GoRoute(
                     path: 'progress-photos',
@@ -562,7 +574,7 @@ class AppRouter {
                     path: 'saved-coach-photos',
                     name: 'savedCoachPhotos',
                     builder: (context, state) =>
-                        const SavedCoachPhotosScreen(),
+                        ViewOnlyRoute(child: const SavedCoachPhotosScreen()),
                   ),
                   GoRoute(
                     // APK Test #6 / Plan F-11 — Progress Comparison row in
@@ -571,26 +583,26 @@ class AppRouter {
                     path: 'progress-comparison',
                     name: 'progressComparison',
                     builder: (context, state) =>
-                        const ProgressComparisonScreen(),
+                        ViewOnlyRoute(child: const ProgressComparisonScreen()),
                   ),
                   GoRoute(
                     // AS2b1 (OI-299).
                     path: 'captains-log',
                     name: 'captainsLog',
-                    builder: (context, state) => const CaptainsLogScreen(),
+                    builder: (context, state) => ViewOnlyRoute(child: const CaptainsLogScreen()),
                     routes: [
                       GoRoute(
                         // AS6e-1d (OI-300); a part of the log since 2026-12-28.
                         path: 'progress-review',
                         name: 'progressReview',
-                        builder: (context, state) => const ProgressReviewScreen(),
+                        builder: (context, state) => ViewOnlyRoute(child: const ProgressReviewScreen()),
                         routes: [
                           GoRoute(
                             // AS6e-2a (OI-300).
                             path: 'all',
                             name: 'progressReviewList',
                             builder: (context, state) =>
-                                const ProgressReviewListScreen(),
+                                ViewOnlyRoute(child: const ProgressReviewListScreen()),
                           ),
                         ],
                       ),
@@ -623,7 +635,7 @@ class AppRouter {
                     // accessible from the Train tab).
                     path: 'rank-ladder',
                     name: 'rankLadder',
-                    builder: (context, state) => const RankLadderScreen(),
+                    builder: (context, state) => ViewOnlyRoute(child: const RankLadderScreen()),
                   ),
                   GoRoute(
                     path: 'settings',
@@ -633,7 +645,7 @@ class AppRouter {
                   GoRoute(
                     path: 'notifications',
                     name: 'notificationsInbox',
-                    builder: (context, state) => const NotificationsScreen(),
+                    builder: (context, state) => ViewOnlyRoute(child: const NotificationsScreen()),
                   ),
                   GoRoute(
                     path: 'notification-settings',
@@ -968,6 +980,8 @@ class AppRouter {
 
 // ── Main Shell ──────────────────────────────────────────────────
 
+final TabTapHandler _tabTaps = TabTapHandler(AppRouter.tabNavigatorKeys);
+
 class _MainShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
@@ -979,12 +993,8 @@ class _MainShell extends StatelessWidget {
       body: navigationShell,
       bottomNavigationBar: MainNavigationBar(
         currentIndex: navigationShell.currentIndex,
-        onSelected: (index) {
-          navigationShell.goBranch(
-            index,
-            initialLocation: index == navigationShell.currentIndex,
-          );
-        },
+        onSelected: (index) =>
+            _tabTaps.onSelected(context, navigationShell, index),
       ),
     );
   }

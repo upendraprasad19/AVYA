@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -440,9 +441,33 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       targetKg: targetKgRaw,
     );
     if (openSeed != null) _applyTargetPrefill(openSeed);
+    _openedWith = _formContent;
     // Last: a throw above leaves no dispose to take it back.
     PushTap.typing++;
   }
+
+  /// What the form opened with; a tap on the Profile tab asks when it differs.
+  String _openedWith = '';
+
+  /// Every value the user can change here. The name and the body fat are left
+  /// out: a background write can move them, and both have their own "did the
+  /// user change it" test.
+  String get _formContent => [
+        _gender, _goal, _equipment, _anyOrder(_equipmentExclusions),
+        _anyOrder(_equipmentOwned), _daysPerWeek, _lifestyleActivity, _foodType,
+        _dietStrategy, _pacePreference, _sessionDuration, _physiqueFocus,
+        _fitnessExperience, _anyOrder(_injuries), _dateOfBirth, _wakeUpTime,
+        _preferredWorkoutTime, _heightController.text, _weightController.text,
+        _targetWeightController.text, _cityController.text,
+        _phoneController.text,
+      ].join('|');
+
+  static String _anyOrder(List<String> picked) => ([...picked]..sort()).join(',');
+
+  bool get _hasUnsavedChanges =>
+      _nameController.text != _seededName ||
+      _bodyFatController.text != _seededBfText ||
+      _formContent != _openedWith;
 
   /// Puts [kg] in the target field and records it as what the form put there.
   void _applyTargetPrefill(double kg) {
@@ -497,7 +522,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      UnsavedChanges(
+          isUnsaved: () => _hasUnsavedChanges,
+          isSaving: () => _isSaving,
+          child: _page(context));
+
+  Widget _page(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.bg,
       // Handoff header: double gold rule + mono "← BACK" left / Fraunces

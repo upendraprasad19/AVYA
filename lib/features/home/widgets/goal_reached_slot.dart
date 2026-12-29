@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -118,7 +119,7 @@ class GoalReachedSlot extends ConsumerWidget {
                         if (!notifier.dismiss()) return;
                         navigator.push(MaterialPageRoute<void>(
                           fullscreenDialog: true,
-                          builder: (_) => const PhotoThenVsNowScreen(),
+                          builder: (_) => ViewOnlyRoute(child: const PhotoThenVsNowScreen()),
                         ));
                       },
                       child: body,

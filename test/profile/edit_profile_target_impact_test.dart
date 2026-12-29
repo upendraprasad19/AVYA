@@ -15,6 +15,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -77,6 +78,9 @@ Map<String, dynamic> _profile({
       'daily_calories': 2000,
       'protein_grams': 150,
     };
+
+bool unsaved(WidgetTester tester) =>
+    tester.widget<UnsavedChanges>(find.byType(UnsavedChanges)).isUnsaved();
 
 void main() {
   late Directory tempDir;
@@ -209,6 +213,17 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('target_impact_ok')));
     await tester.pump(const Duration(milliseconds: 300));
   }
+
+  testWidgets('the tab bar asks only after a change (plan tab-bar-home)',
+      (tester) async {
+    await boot(tester, _profile());
+    expect(unsaved(tester), isFalse, reason: 'opened and touched nothing');
+    final tile = find.text('Aggressive');
+    await tester.ensureVisible(tile);
+    await tester.tap(tile);
+    await tester.pump();
+    expect(unsaved(tester), isTrue);
+  });
 
   testWidgets('a pace-only edit shows "Targets updated" with exact from -> to numbers',
       (tester) async {

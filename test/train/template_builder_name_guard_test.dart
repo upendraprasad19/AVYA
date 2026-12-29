@@ -8,6 +8,7 @@ library;
 
 import 'dart:io';
 
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -51,6 +52,9 @@ Future<void> _pump(WidgetTester tester,
 bool _saveEnabled(WidgetTester tester) =>
     tester.widget<TextButton>(find.widgetWithText(TextButton, 'SAVE')).onPressed !=
     null;
+
+bool unsaved(WidgetTester tester) =>
+    tester.widget<UnsavedChanges>(find.byType(UnsavedChanges)).isUnsaved();
 
 void main() {
   tearDownAll(closeHive);
@@ -98,6 +102,17 @@ void main() {
   });
 
   group('the Builder', () {
+    testWidgets('the tab bar asks only while something differs (plan '
+        'tab-bar-home)', (tester) async {
+      await ensureHive(tester);
+      await _pump(tester, editingId: 'tmpl_x', name: 'Mine');
+      expect(unsaved(tester), isFalse);
+      await tester.enterText(find.byType(TextField).first, 'Mine 2');
+      expect(unsaved(tester), isTrue);
+      await tester.enterText(find.byType(TextField).first, 'Mine');
+      expect(unsaved(tester), isFalse);
+    });
+
     testWidgets('a NEW template under a taken name: the sentence, nothing '
         'written, SAVE still usable', (tester) async {
       await ensureHive(tester);

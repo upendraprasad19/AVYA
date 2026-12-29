@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'dart:async';
 import 'dart:typed_data';
 
@@ -210,7 +211,7 @@ class _PhotoTimelineViewerState extends ConsumerState<PhotoTimelineViewer> {
     Navigator.of(context)
         .push(MaterialPageRoute<void>(
           fullscreenDialog: true,
-          builder: (_) => const PhotoThenVsNowScreen(),
+          builder: (_) => ViewOnlyRoute(child: const PhotoThenVsNowScreen()),
         ))
         .then((_) {
       if (mounted) _comparing = false;

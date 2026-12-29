@@ -2658,3 +2658,16 @@ added, false of the flip being performed.
 - **Fix pattern:** do not store an incomplete parent; leave it out, count the read as failed when no child came at all, and take it whole the next time. Storing it with a mark means a guard in every writer: the first version of this fix had two and the reviewers found more places. Judge an accepted leftover again whenever the other side's rule changes.
 - **Second form (`f3b8a2`):** the user makes the incomplete parent, by logging on a device that does not know the other device's children yet. There the parent has to be stored; it carries a mark, only ONE place (the push) has to respect it, and that place reads the cloud first. A parent that waits counts as unsent everywhere (sign-out, owed marks), and every writer that replaces the whole list (the edit sheet) has to notice that children came in.
 - **Test:** restore with a failing and with an empty child read, then the migrator, then the push, and read the count on the wire: `test/contracts/restored_log_keeps_its_sets_writer_to_reader_test.dart`.
+
+### 2.219 Popping a go_router page of a tab that is not shown leaves it in that tab's saved list
+
+Bug ID: 7ab1e5. `StatefulShellRoute` keeps each tab's match list. `Navigator.popUntil` on an offstage tab removes the match from the
+CURRENT tab's list only, so `goBranch` restores a page the navigator no longer shows: its button is dead and a later
+back throws. Switch to the tab first, pop after the frame (`lib/core/router/tab_reset.dart`). A test must reopen the
+same page and go back, not only see that it closed. Test: `test/contracts/tab_bar_home_behavioral_test.dart`.
+
+### 2.220 Closing a route from outside runs its "dismissed" code, which for some sheets does something
+
+`await showSheet(...)` followed by an action runs the action when anything closes the sheet: the readiness check-in
+starts a workout, the advance choice defaults to advance. Close only routes marked `ViewOnlyRoute`.
+Test: `test/contracts/tab_bar_home_behavioral_test.dart`.
