@@ -2,7 +2,7 @@
 // deno-lint-ignore-file no-explicit-any
 import { assertEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import { makeFake } from "../morning-alert/fake_run.ts";
-import { freeRecapOn, freeRecapTonight, freeRecapWeeks, recapText, sendFreeRecaps, weekCounts } from "./free_recap.ts";
+import { freeRecapOn, freeRecapTonight, freeRecapWeeks, recapSentTo, recapText, sendFreeRecaps, weekCounts } from "./free_recap.ts";
 import type { ScheduleDayRow } from "./schedule_rows.ts";
 
 const SUN = "2031-06-15", MON = "2031-06-09", WED = "2031-06-11", FRI = "2031-06-13";
@@ -51,6 +51,10 @@ Deno.test("the week's workouts and days with food, and the words for a good and 
   const run = await sendFreeRecaps(x.sb, x.deps, { todayIST: SUN, dryRun: false });
   assertEquals(run, { due: 2, sent: 2, errors: 0 });
   assertEquals(x.asked, [[MON, SUN]]);
+  assertEquals(
+    x.writes.map((w: any) => [w.table, w.op, w.payload.user_id, w.payload.sent_day, w.payload.kind]),
+    ["u1", "u2"].map((id) => ["workout_reminder_sends", "upsert", id, SUN, "recap"]),
+  );
   assertEquals(x.pushes, [
     { userId: "u1", title: "Your week", message: "2 workouts and 2 days of meals, Asha. See your week.", screen: "/profile/recap" },
     { userId: "u2", title: "Your week", message: "Your plan is still here. One workout restarts it.", screen: "/profile/recap" },
@@ -87,8 +91,17 @@ Deno.test("a dry run counts, sends and writes nothing; a second run the same eve
   const x = world();
   assertEquals(await sendFreeRecaps(x.sb, x.deps, { todayIST: SUN, dryRun: true }), { due: 2, sent: 0, errors: 0 });
   assertEquals([x.pushes, x.writes], [[], []]);
-  const again = world({ tables: { coach_memory: ["u1", "u2"].map((user_id) => ({ user_id, last_proactive_type: "weekly_recap", updated_at: new Date().toISOString() })) } });
-  assertEquals((await sendFreeRecaps(again.sb, again.deps, { todayIST: SUN, dryRun: false })).sent, 0);
+  const had = (kind: string, sent_day: string) =>
+    world({ tables: { workout_reminder_sends: ["u1", "u2"].map((user_id) => ({ user_id, sent_day, kind })) } });
+  const again = had("recap", SUN);
+  assertEquals(await sendFreeRecaps(again.sb, again.deps, { todayIST: SUN, dryRun: false }), { due: 0, sent: 0, errors: 0 });
+  assertEquals([...await recapSentTo(again.sb, ["u1"], SUN)], ["u1"]);
+  for (const other of [had("recap", "2031-06-08"), had("early", SUN)]) {
+    assertEquals((await sendFreeRecaps(other.sb, other.deps, { todayIST: SUN, dryRun: false })).sent, 2);
+  }
+  // What the coach keeps of the person changes on every chat: it says nothing about a message of today.
+  const chatted = world({ tables: { coach_memory: [{ user_id: "u1", last_proactive_type: "weekly_recap", updated_at: new Date().toISOString() }] } });
+  assertEquals((await sendFreeRecaps(chatted.sb, chatted.deps, { todayIST: SUN, dryRun: false })).sent, 2);
 });
 
 Deno.test("not on a Monday, not with the switch", async () => {
@@ -107,7 +120,7 @@ Deno.test("not on a Monday, not with the switch", async () => {
 });
 
 Deno.test("a failed read: nobody is written to, the run says so, and nobody is left out elsewhere", async () => {
-  for (const table of ["users", "user_day_cards", "user_preferences", "subscriptions", "nutrition_logs", "scheduled_workouts"]) {
+  for (const table of ["users", "user_day_cards", "user_preferences", "subscriptions", "nutrition_logs", "scheduled_workouts", "user_sick_days"]) {
     const x = world({ failWhen: (q) => q.table === table });
     await assertRejects(() => freeRecapWeeks(x.sb, x.deps, SUN), Error, undefined, table);
     const run = await sendFreeRecaps(x.sb, x.deps, { todayIST: SUN, dryRun: false });
@@ -117,5 +130,12 @@ Deno.test("a failed read: nobody is written to, the run says so, and nobody is l
   const refused = world({ ok: false });
   assertEquals(await sendFreeRecaps(refused.sb, refused.deps, { todayIST: SUN, dryRun: false }), {
     due: 2, sent: 0, errors: 2, problem: "free_recap_pushes_failed",
+  });
+  assertEquals(refused.writes, [], "the 21:00 nudge still comes");
+  const x = world({ failWhen: (q) => q.table === "workout_reminder_sends" && q.filters.length > 0 });
+  assertEquals((await sendFreeRecaps(x.sb, x.deps, { todayIST: SUN, dryRun: false })).sent, 0, "who had it is not known");
+  const unmarked = world({ failWhen: (q) => q.table === "workout_reminder_sends" && q.filters.length === 0 });
+  assertEquals(await sendFreeRecaps(unmarked.sb, unmarked.deps, { todayIST: SUN, dryRun: false }), {
+    due: 2, sent: 2, errors: 0, problem: "free_recap_mark_failed",
   });
 });

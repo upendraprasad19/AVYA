@@ -130,6 +130,20 @@ void main() {
     expect(sent(), [isEmpty]);
   });
 
+  test('the recap opened again hears of the aim another phone took since', () async {
+    await store.sync();
+    row = {mon: pushJson};
+    await store.sync();
+    expect(mine(), isEmpty);
+    await store.lookAgain();
+    expect(mine(), {mon: pushJson});
+  });
+
+  test('a name longer than the server takes is cut, never inside a character', () async {
+    store.take(mon, WeeklyAim(kind: AimKind.workout, goal: 1, day: mon, workout: '${'a' * 79}💪💪'));
+    expect(store.aims[mon]!.workout, '${'a' * 79}💪');
+  });
+
   test('nothing anywhere: asked once, nothing stored', () async {
     await store.sync();
     await store.sync();

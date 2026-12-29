@@ -1,18 +1,18 @@
 /**
  * First month 5: the free user's Sunday recap message (docs/plans/2026-12-29-first-month-5-sunday-recap.md). PRO users
- * have their Sunday Brief. `weekly-recap-ready` sends it at 20:00 IST; it is the one message of that evening, so
- * `streak-guardian` (20:00) and `workout-window-closing` (21:00) ask `freeRecapTonight` whom to leave out. No model.
+ * have their Sunday Brief. `weekly-recap-ready` sends it at 20:00 IST; it is the one message of that evening.
+ * `streak-guardian`, at the same minute, asks `freeRecapTonight` whom it is for; `workout-window-closing`, at 21:00, asks
+ * `recapSentTo` who really had it, so nobody loses that nudge to a recap that did not go. No model.
  */
 import { type CloudDay, classifyScheduleDay, daysToAsk, overlayVetoes } from "./adherence.ts";
 import { countLabel } from "./count_label.ts";
 import { fetchNotificationPrefsDetailed, isNotificationEnabled } from "./notification_prefs.ts";
 import { mealEntriesOfCloudRows, nutritionDays } from "./on_target.ts";
 import { fetchAllByIds, fetchAllPages } from "./paged_fetch.ts";
-import { markProactiveSent, shouldSendProactive } from "./proactive_dedup.ts";
 import { addDaysToKey, loadScheduleDays, type ScheduleDayRow } from "./schedule_rows.ts";
 import { cloudRowsOf, loadDayVetoes } from "./schedule_vetoes.ts";
 import type { PushScreen, sendPushNotification } from "./send_notification.ts";
-import { fetchSickToday } from "./sick_today.ts";
+import { fetchSickTodayOrThrow } from "./sick_today.ts";
 import { rowAsShown } from "./strip_day.ts";
 import { fetchProUserIdsOrThrow } from "./subscription.ts";
 import { within } from "./missed_question.ts";
@@ -20,7 +20,7 @@ import { within } from "./missed_question.ts";
 const AT_ONCE = 20;
 /** Somebody who has not opened the app for longer is `re-engagement`'s. */
 const ACTIVE_DAYS = 14;
-/** How long the other evening messages wait to hear whom to leave out. */
+/** How long `streak-guardian` waits to hear whom to leave out. */
 const TONIGHT_DEADLINE_MS = 30_000;
 
 /** On, unless `DISABLE_FREE_RECAP` is exactly lowercase `"true"`. */
@@ -101,7 +101,7 @@ export async function freeRecapWeeks(
   if (ids.length === 0) return out;
   const { prefs, degraded } = await fetchNotificationPrefsDetailed(supabase, ids);
   if (degraded) throw new Error("prefs_read_failed");
-  const sick = await fetchSickToday(supabase, ids, todayIST);
+  const sick = await fetchSickTodayOrThrow(supabase, ids, todayIST);
   ids = ids.filter((id) => !sick.has(id) && isNotificationEnabled(prefs, id, "weekly_recap"));
 
   const schedule = await (deps.loadScheduleDays ?? loadScheduleDays)(supabase, ids, monday, todayIST);
@@ -143,7 +143,7 @@ export async function freeRecapWeeks(
   return out;
 }
 
-/** For the other messages of a Sunday evening: who hears from the recap. A failed read leaves nobody out. */
+/** For `streak-guardian`: whom the recap is for. A failed read leaves nobody out. */
 export async function freeRecapTonight(
   // deno-lint-ignore no-explicit-any
   supabase: any,
@@ -153,6 +153,22 @@ export async function freeRecapTonight(
   if (!isSunday(todayIST) || !freeRecapOn()) return new Set();
   const weeks = await within(TONIGHT_DEADLINE_MS, freeRecapWeeks(supabase, deps, todayIST), () => {});
   return new Set(weeks?.keys() ?? []);
+}
+
+/**
+ * Who had the recap on `todayIST`: a row of kind `recap` in `workout_reminder_sends` (migration 236), which also makes
+ * `workout_reminder_claim` refuse a reminder later that evening. Throws on a failed read.
+ */
+// deno-lint-ignore no-explicit-any
+export async function recapSentTo(supabase: any, userIds: string[], todayIST: string): Promise<Set<string>> {
+  const rows = await fetchAllByIds<{ user_id: string }>(
+    (chunk) =>
+      supabase.from("workout_reminder_sends").select("user_id").in("user_id", chunk)
+        .eq("sent_day", todayIST).eq("kind", "recap"),
+    userIds,
+    { orderBy: "user_id", label: "free-recap sent" },
+  );
+  return new Set(rows.map((r) => r.user_id));
 }
 
 export interface RecapRun {
@@ -173,17 +189,22 @@ export async function sendFreeRecaps(
   const out: RecapRun = { due: 0, sent: 0, errors: 0 };
   if (!freeRecapOn() || !isSunday(run.todayIST)) return out;
   try {
-    const weeks = [...await freeRecapWeeks(supabase, deps, run.todayIST)];
+    const all = await freeRecapWeeks(supabase, deps, run.todayIST);
+    const had = await recapSentTo(supabase, [...all.keys()], run.todayIST);
+    const weeks = [...all].filter(([id]) => !had.has(id));
     out.due = weeks.length;
     if (run.dryRun) return out;
     const sendOne = async ([userId, week]: [string, RecapWeek]) => {
-      if (!await shouldSendProactive(supabase, userId, "weekly_recap")) return;
-      if (await deps.sendPushNotification({ userId, ...recapText(week) })) {
-        out.sent++;
-        await markProactiveSent(supabase, userId, "weekly_recap");
-      } else {
+      if (!await deps.sendPushNotification({ userId, ...recapText(week) })) {
         out.errors++;
+        return;
       }
+      out.sent++;
+      const { error } = await supabase.from("workout_reminder_sends").upsert(
+        { user_id: userId, sent_day: run.todayIST, kind: "recap", claimed_at: new Date().toISOString() },
+        { onConflict: "user_id" },
+      );
+      if (error) out.problem = "free_recap_mark_failed";
     };
     for (let i = 0; i < weeks.length; i += AT_ONCE) {
       const results = await Promise.allSettled(weeks.slice(i, i + AT_ONCE).map(sendOne));

@@ -12,20 +12,30 @@ export async function fetchSickToday(
   todayIST: string,
 ): Promise<Set<string>> {
   try {
-    const rows = await fetchAllByIds<{ user_id: string }>(
-      (chunk) =>
-        supabase
-          .from("user_sick_days")
-          .select("user_id")
-          .in("user_id", chunk)
-          .contains("days", { [todayIST]: {} })
-          .not("days", "cs", JSON.stringify({ [todayIST]: { e: true } })),
-      userIds,
-      { orderBy: "user_id", label: "sick-today" },
-    );
-    return new Set(rows.map((r) => r.user_id));
+    return await fetchSickTodayOrThrow(supabase, userIds, todayIST);
   } catch (e) {
     console.error(`[sick-today] read failed: ${e instanceof Error ? e.name : "unknown"}`);
     return new Set();
   }
+}
+
+/** The same for a message that had better not go than go to somebody who is sick. */
+export async function fetchSickTodayOrThrow(
+  // deno-lint-ignore no-explicit-any
+  supabase: any,
+  userIds: string[],
+  todayIST: string,
+): Promise<Set<string>> {
+  const rows = await fetchAllByIds<{ user_id: string }>(
+    (chunk) =>
+      supabase
+        .from("user_sick_days")
+        .select("user_id")
+        .in("user_id", chunk)
+        .contains("days", { [todayIST]: {} })
+        .not("days", "cs", JSON.stringify({ [todayIST]: { e: true } })),
+    userIds,
+    { orderBy: "user_id", label: "sick-today" },
+  );
+  return new Set(rows.map((r) => r.user_id));
 }

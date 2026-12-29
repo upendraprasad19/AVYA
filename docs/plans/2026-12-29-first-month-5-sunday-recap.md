@@ -1,6 +1,6 @@
 # First month, piece 5: the free Sunday recap and the weekly aim
 
-Tier L (migration 234, three Edge Functions). Inline, branch `fm-recap` on top of piece 4, PR into `develop`. Agreed by
+Tier L (migrations 234 and 236, three Edge Functions). Inline, branch `fm-recap` on top of piece 4, PR into `develop`. Agreed by
 the founder 2026-12-28. No model call anywhere. PRO keeps its Sunday Brief and weekly report unchanged and has no aim.
 
 ## What a free user gets
@@ -9,7 +9,7 @@ the founder 2026-12-28. No model call anywhere. PRO keeps its Sunday Brief and w
    "Your plan is still here, {name}. One workout restarts it." Only with a workout due that week, not on a sick day, not
    with `weekly_recap` off, not to an app that lacks the screen (a `user_day_cards` row exists from build 55 on), not to
    somebody away for 14 days. It is the one message of the evening: `streak-guardian` (the missed-workout question and
-   the streak message, 20:00) and `workout-window-closing` (21:00) leave out whoever gets it.
+   the streak message, 20:00) leaves out whom it is for, `workout-window-closing` (21:00) who really had it.
 2. **The recap** (`/profile/recap`; the message opens it, and "See the recap" on Reports). On a Sunday this week, else the
    week that ended last Sunday. Seal `RECAP WK n`, headline, the week without red, three numbers, the rank row, the aim.
    - Headline: "3 of 3. That is how it starts." (first week), "3 of 3. A full week.", "1 of 2. One is still open today.",
@@ -36,6 +36,8 @@ the founder 2026-12-28. No model call anywhere. PRO keeps its Sunday Brief and w
 - `week_recap.dart` holds the rules, pure. Workouts are counted as the strip counts them (`stripDayOf`,
   `weekTrainingCounts`), protein with `hitOf`, the best lift with the PR list's own value rule.
 - A workout aim is met when the workout meant was done that week, on whatever day.
+- Who had it: a row of kind `recap` in `workout_reminder_sends` (migration 236), written when the push was accepted. It
+  keeps a second run silent, is what the 21:00 nudge looks at, and makes the reminder's claim answer `taken`.
 - Server: `_shared/free_recap.ts` (whom, the week, the words); `weekly-recap-ready` runs it after the PRO messages, now
   with `{"dry_run": true}`. A failed read writes to nobody and ends the row `failed`; the other evening messages then go
   out as before.
@@ -44,7 +46,11 @@ the founder 2026-12-28. No model call anywhere. PRO keeps its Sunday Brief and w
 ## Limits, accepted
 
 - An aim that was taken cannot be changed that week.
-- Two reads of the same week (20:00 twice, 21:00 once) rather than a stored list of who got the message.
+- At 20:00 `streak-guardian` cannot see yet who had the recap: it asks the same rule at the same minute. Somebody whose
+  recap then fails has no streak message, and still the 21:00 nudge.
+- Somebody who trains around 20:00 on a Sunday can have the early reminder before it and the recap: they are about
+  different things. After the recap there is no reminder.
+- Protein "makes it 3" does not look at the calorie floor of a full day (25 % of the target).
 
 ## Tests
 
