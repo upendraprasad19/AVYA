@@ -453,17 +453,19 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   /// out: a background write can move them, and both have their own "did the
   /// user change it" test.
   String get _formContent => [
-        _gender, _goal, _equipment, _equipmentExclusions.join(','),
-        _equipmentOwned.join(','), _daysPerWeek, _lifestyleActivity, _foodType,
+        _gender, _goal, _equipment, _anyOrder(_equipmentExclusions),
+        _anyOrder(_equipmentOwned), _daysPerWeek, _lifestyleActivity, _foodType,
         _dietStrategy, _pacePreference, _sessionDuration, _physiqueFocus,
-        _fitnessExperience, _injuries.join(','), _dateOfBirth, _wakeUpTime,
+        _fitnessExperience, _anyOrder(_injuries), _dateOfBirth, _wakeUpTime,
         _preferredWorkoutTime, _heightController.text, _weightController.text,
         _targetWeightController.text, _cityController.text,
         _phoneController.text,
       ].join('|');
 
+  static String _anyOrder(List<String> picked) => ([...picked]..sort()).join(',');
+
   bool get _hasUnsavedChanges =>
-      _userEditedName ||
+      _nameController.text != _seededName ||
       _bodyFatController.text != _seededBfText ||
       _formContent != _openedWith;
 
@@ -521,7 +523,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   @override
   Widget build(BuildContext context) =>
-      UnsavedChanges(isUnsaved: () => _hasUnsavedChanges, child: _page(context));
+      UnsavedChanges(
+          isUnsaved: () => _hasUnsavedChanges,
+          isSaving: () => _isSaving,
+          child: _page(context));
 
   Widget _page(BuildContext context) {
     return Scaffold(

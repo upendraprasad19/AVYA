@@ -3,13 +3,16 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/app_router.dart';
 import 'package:icanbefitter/core/router/tab_reset.dart';
 
 Future<bool?>? sheetResult;
 bool sheetDone = false;
 bool dirty = false;
+bool saving = false;
 
 void main() {
   late GoRouter router;
@@ -46,6 +49,7 @@ void main() {
 
   Future<void> boot(WidgetTester tester) async {
     dirty = false;
+    saving = false;
     sheetDone = false;
     final taps = TabTapHandler(keys);
     router = GoRouter(initialLocation: '/a', routes: [
@@ -70,6 +74,7 @@ void main() {
                   path: 'form',
                   builder: (c, s) => UnsavedChanges(
                       isUnsaved: () => dirty,
+                      isSaving: () => saving,
                       child: const Scaffold(body: Text('form page')))),
             ]),
           ]),
@@ -210,5 +215,49 @@ void main() {
       'slim_achievements_card.dart': 1,
       'streak_explainer_sheet.dart': 1,
     });
+  });
+
+  testWidgets('while a form is saving, a tap on its tab does nothing',
+      (tester) async {
+    await boot(tester);
+    await tap(tester, 'go form');
+    dirty = true;
+    saving = true;
+    await tap(tester, 'tab0');
+    expect(find.text('Discard changes?'), findsNothing);
+    expect(find.text('form page'), findsOneWidget);
+  });
+
+  test('the app gives tab i the navigator the handler looks at', () {
+    final shell = AppRouter.router.configuration.routes
+        .whereType<StatefulShellRoute>()
+        .single;
+    expect([for (final b in shell.branches) b.navigatorKey],
+        AppRouter.tabNavigatorKeys);
+    expect(
+        File('lib/core/router/app_router.dart').readAsStringSync(),
+        contains('_tabTaps.onSelected(context, navigationShell, index)'));
+  });
+
+  testWidgets('web history: switching tabs adds no entry for the closed page',
+      (tester) async {
+    final reports = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.navigation, (call) async {
+      if (call.method == 'routeInformationUpdated') {
+        final a = call.arguments as Map;
+        reports.add('${Uri.parse(a['uri'] as String).path} ${a['replace']}');
+      }
+      return null;
+    });
+    addTearDown(() => tester.binding.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.navigation, null));
+    await boot(tester);
+    await tap(tester, 'go view');
+    await tap(tester, 'tab1');
+    reports.clear();
+    await tap(tester, 'tab0');
+    expect(reports, ['/a/view false', '/a true'],
+        reason: 'the closed page\'s entry is replaced, not left behind');
   });
 }

@@ -11,9 +11,10 @@ import 'package:go_router/go_router.dart';
 
 final Expando<bool> _viewOnly = Expando<bool>('viewOnlyRoute');
 
-/// Marks the route around [child] as view-only: nothing is typed there, nothing
-/// is in flight, and closing it runs no side effect. Put it inside the builder
-/// of the page, pushed route or sheet.
+/// Marks the route around [child] as view-only: nothing is typed there, closing
+/// it runs no side effect, and a call still running there keeps its own result
+/// (Reports caches its report; only a failure message can be missed). Put it
+/// inside the builder of the page, pushed route or sheet.
 class ViewOnlyRoute extends StatelessWidget {
   const ViewOnlyRoute({super.key, required this.child});
 
@@ -37,10 +38,15 @@ class UnsavedChanges extends StatefulWidget {
   const UnsavedChanges({
     super.key,
     required this.isUnsaved,
+    this.isSaving,
     required this.child,
   });
 
   final bool Function() isUnsaved;
+
+  /// While true, a tap on the form's own tab does nothing: the save is under
+  /// way, so there is nothing to ask about.
+  final bool Function()? isSaving;
   final Widget child;
 
   @override
@@ -64,10 +70,9 @@ class _UnsavedChangesState extends State<UnsavedChanges> {
   Widget build(BuildContext context) => widget.child;
 }
 
-bool _hasUnsavedChanges(NavigatorState navigator) => _holders.any((holder) =>
-    holder.mounted &&
-    Navigator.of(holder.context) == navigator &&
-    holder.widget.isUnsaved());
+Iterable<UnsavedChanges> _formsOn(NavigatorState navigator) => _holders
+    .where((h) => h.mounted && Navigator.of(h.context) == navigator)
+    .map((h) => h.widget);
 
 void _closeViewOnly(NavigatorState? navigator) =>
     navigator?.popUntil((route) => route.isFirst || !isViewOnlyRoute(route));
@@ -93,12 +98,20 @@ class TabTapHandler {
       // go_router's saved list: its button then does nothing.
       shell.goBranch(index);
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (tap == _tap) _closeViewOnly(branchKeys[index].currentState);
+        if (tap != _tap || !context.mounted) return;
+        // Replace, do not add: on the web the address of the page being closed
+        // was just written to the history, and Back must not reopen it.
+        Router.neglect(
+            context, () => _closeViewOnly(branchKeys[index].currentState));
       });
       return;
     }
     final navigator = branchKeys[index].currentState;
-    if (navigator != null && _hasUnsavedChanges(navigator)) {
+    final forms = navigator == null
+        ? const <UnsavedChanges>[]
+        : _formsOn(navigator).toList();
+    if (forms.any((f) => f.isSaving?.call() ?? false)) return;
+    if (forms.any((f) => f.isUnsaved())) {
       if (!await confirmDiscardChanges(context)) return;
       if (!context.mounted || tap != _tap) return;
     }

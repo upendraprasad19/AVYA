@@ -44,11 +44,8 @@ class _TemplateBuilderScreenState
   bool _isSaving = false;
   String? _editingTemplateId;
 
-  /// What the screen opened with; a tap on the Workout tab asks when it differs.
-  String _openedWith = '';
-
-  String get _content => jsonEncode(
-      [_nameController.text, _selectedDays.toList()..sort(), _exercises],
+  String _openedWith = ''; // the Workout tab asks when the content differs
+  String get _content => jsonEncode([_nameController.text, _selectedDays.toList()..sort(), _exercises],
       toEncodable: (value) => '$value');
 
   /// The name the template had when this screen opened (an edit), else null.
@@ -94,8 +91,9 @@ class _TemplateBuilderScreenState
   }
 
   @override
-  Widget build(BuildContext context) =>
-      UnsavedChanges(isUnsaved: () => _content != _openedWith, child: _page(context));
+  Widget build(BuildContext context) => UnsavedChanges(
+      isUnsaved: () => _content != _openedWith,
+      isSaving: () => _isSaving, child: _page(context));
 
   Widget _page(BuildContext context) {
     final canSave = _exercises.isNotEmpty && !_isSaving;

@@ -5,6 +5,8 @@ blast_radius: account
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/813e14822-review.md
 ---
 
 # Plan review: a bottom-bar tap shows the tab's first screen

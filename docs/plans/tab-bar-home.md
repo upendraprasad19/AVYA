@@ -64,7 +64,7 @@ A "discard?" question on the back button (none today).
 ## Tests
 
 `test/contracts/tab_bar_home_behavioral_test.dart`, a real
-`StatefulShellRoute` with `MainNavigationBar` and the production handler: for a
+`StatefulShellRoute` with the production handler: for a
 `go` page and a `push` page, switch away and back, then assert the router URI,
 that the same button opens it again, and that back works; pageless viewer closed
 on switch and re-tap; unmarked sheet survives a switch with its future
