@@ -151,6 +151,9 @@ void main() {
           "See you on Friday. I'll remind you at 6:30 AM.");
       expect(nextCardGoodbye(friday, 2), 'See you on Friday.');
       expect(nextCardGoodbye(_today, 0, remindAt: 390), 'See you later today.');
+      // The day cards hold today and 13 more days.
+      expect(reminderPromise(13, 390), isNotNull);
+      expect(reminderPromise(14, 390), isNull);
       expect(nextCardGoodbye(friday, 1, remindAt: 1080),
           "See you tomorrow. I'll remind you at 6:00 PM.");
     });

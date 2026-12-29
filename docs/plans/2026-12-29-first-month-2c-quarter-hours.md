@@ -26,11 +26,13 @@ card's own suggestions are not a picker and stay.
   "Workout reminders" off; and no early message while the day cards it needs are switched off.
 
 Pinned both ways (rule 25): `workout_reminder_reach_fixture.json` is written by
-`test/sql/workout_reminder_reach_fixture.sh` from the real function on a local Postgres (620 cases) and holds
+`test/sql/workout_reminder_reach_fixture.sh` from the real function on a local Postgres (682 cases) and holds
 the hash of the function text. The Dart test runs every case and compares the hash with the newest
 migration, so a change of the rule in the database reddens it.
 
-What the app cannot know: the server's kill switch, a phone that is off, a workout moved later.
+What the app cannot know: the server's kill switch, a phone that is off, a workout moved later, day cards that did
+not reach the server yet. Times are Indian time, as everywhere in the app. Nothing is promised for a workout more than
+13 days away, which the day cards do not hold.
 
 ## Used by
 

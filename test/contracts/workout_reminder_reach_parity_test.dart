@@ -30,9 +30,15 @@ String _rule() {
 
   List<File> files(String dir) => Directory(dir).listSync().whereType<File>().where((f) => f.path.endsWith('.sql')).toList()
     ..sort((a, b) => a.path.compareTo(b.path));
-  final numbered = files('supabase/migrations').where((f) => RegExp(r'[\\/]\d{3}_[^\\/]*$').hasMatch(f.path));
-  final texts = [for (final f in [...numbered, ...files('supabase/local/drafts')]) ?cut(f)];
+  final numbered = files('supabase/migrations').where((f) => RegExp(r'[\\/]\d{3}[a-z]?_[^\\/]*$').hasMatch(f.path));
+  final all = [...numbered, ...files('supabase/local/drafts')];
+  final texts = [for (final f in all) ?cut(f)];
   expect(texts.length, greaterThanOrEqualTo(2));
+  // A later file that changes the function in another form would go unseen.
+  final changes = RegExp(r'(create|drop|alter)\s[^;(]*\bworkout_reminder_open\b', caseSensitive: false);
+  for (final f in all.skip(all.lastIndexWhere((f) => cut(f) != null) + 1)) {
+    expect(changes.hasMatch(f.readAsStringSync()), isFalse, reason: '${f.path}: write it as "$_opens"');
+  }
   return texts.last;
 }
 
@@ -45,7 +51,7 @@ void main() {
       expect((got?.minute, got?.kind.name), (c['minute'], c['kind']), reason: jsonEncode(c));
       kinds.update(c['kind'] as String?, (n) => n + 1, ifAbsent: () => 1);
     }
-    expect(cases, hasLength(620));
+    expect(cases, hasLength(682));
     for (final kind in [null, 'early', 'morning']) {
       expect(kinds[kind], greaterThan(100), reason: '$kind');
     }
