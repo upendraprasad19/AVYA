@@ -1,5 +1,6 @@
 ---
 paths:
+  - "_shared/first_month_counts.ts"
   - "_shared/founder_digest_content.ts"
   - "_shared/order_abuse_guards.ts"
   - "_shared/payment_alert.ts"

@@ -567,6 +567,10 @@
       "marks",
       "updated_at"
     ],
+    "test_accounts": [
+      "user_id",
+      "marked_at"
+    ],
     "user_weekly_aims": [
       "user_id",
       "aims",

@@ -24,6 +24,8 @@ server's messages.
 - 4 the first week: PR 741, merged into develop.
 
 ## In review
+- 6 who comes back, in the founder's digest (plan `docs/plans/2026-12-29-first-month-6-who-comes-back.md`), on top of
+  `fm-recap`.
 - 5 the Sunday recap and the weekly aim (plan `docs/plans/2026-12-29-first-month-5-sunday-recap.md`).
 
 ## Migrations and functions live
@@ -36,6 +38,7 @@ server's messages.
 - 232 `user_first_weeks` (4), applied 2026-12-29 16:55 IST.
 - 233 `missed_question_other_day` (3e, from the code review), applied 2026-12-29 17:19 IST.
 - 234 `user_weekly_aims` (5), applied 2026-12-29 18:01 IST.
+- 235 `founder_first_month_counts` and `test_accounts` (6), applied 2026-12-29 18:43 IST, the function again at 20:04 after the code review.
 - 236 `workout_reminder_recap_kind` (5, from the code review), applied 2026-12-29 19:49 IST.
 - `workout-window-closing` v36, `streak-guardian` v46, `morning-alert` v56, `re-engagement` v29 and `protein-gap-alert` v30
   (3b to 3e), deployed together 2026-12-29 18:47 IST from 56512f70f. Dry runs of the first three
@@ -43,6 +46,7 @@ server's messages.
 
 ## Migrations and functions written but not live
 - `weekly-recap-ready`, `streak-guardian` and `workout-window-closing` (5), to be deployed together after its merge.
+- `founder-digest` and `telegram-admin-bot` (6), to be deployed together after its merge.
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.

@@ -168,7 +168,7 @@ Plan and measurement: `docs/plans/2026-12-01-coach-parity-l4.md` (4f-i, 4f-ii).
 | `tool:rescheduleWeek` | none | - | - | - | none: the Monday week and nearest-free-day move are the app planner's own rule |
 | `tool:swapExercise` | none | - | - | - | none: the app builds the swap preview; the 200-character reason cap is an input limit only |
 | `tool:swapWorkoutDays` | none | - | - | - | none: the same-week rule is the app swap engine's, which re-validates every swap |
-| `fn:admin-dashboard-data` | none | - | - | - | none: founder-only dashboard; nothing shown to a user (its price literals are pinned by `test/contracts/server_constants_parity_test.dart`) |
+| `fn:admin-dashboard-data` | none | - | - | - | none: founder-only dashboard; nothing shown to a user ("Who comes back" counts people, not a figure the app shows; its price literals are pinned by `test/contracts/server_constants_parity_test.dart`) |
 | `fn:admin-verify-payment` | none | - | - | - | none: retired stub that answers 410 to every call |
 | `fn:admin-wipe-storage` | none | - | - | - | none: retired stub that answers 410 to every call |
 | `fn:ai-proxy-pro` | none | - | - | - | none: deprecated stub that answers 410 and points old installs to ai-proxy |
