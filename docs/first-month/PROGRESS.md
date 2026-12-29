@@ -3,9 +3,9 @@
 Spec and taskboard live on the board page the founder shared. No user numbers or private data here.
 
 ## Current
-Piece 1, the finish screen, is complete. Piece 2, the early message, in slices: 2a-1 the app stores what
-Home shows for the coming days, 2a-2 the message, 2b a tap opens its screen, 2c quarter-hour times and the
-one rule for who a reminder reaches.
+Pieces 1 (finish screen), 2 (early message) and 7 (small fixes) are complete. Piece 3, the missed workout,
+in slices that go in together: 3a the question on Home, 3b sick days, 3c no gym, 3d something hurts, 3e the
+server's messages.
 
 ## Done
 - 1a share card fixes: PR 728, merged into develop (a7f3a2862).
@@ -16,18 +16,20 @@ one rule for who a reminder reaches.
 - 1e after week 4: PR 733, merged into develop (24de24ce5).
 - 1f promotion after the finish screen: PR 734, merged into develop (6bdff9ed0).
 - 2a-1 day cards: PR 735, merged into develop (c04f5da60).
+- 2a-2 the early message: PR 736, merged into develop.
+- 2b a tap opens its screen, 2c quarter-hour times and the reminder promise: PR 738, merged into develop (215769ba1).
+- 7 four small fixes: PR 739 into develop.
 
 ## In review
-- 2a-2 the early message: PR 736 into develop (plan `docs/plans/2026-12-29-first-month-2a2-early-message.md`).
-- 2c quarter-hour times and the reminder promise (plan `docs/plans/2026-12-29-first-month-2c-quarter-hours.md`).
-- 2b a tap opens its screen (same pull request; plan `docs/plans/2026-12-29-first-month-2b-tap-opens-screen.md`).
+(nothing)
 
 ## Migrations and functions live
 - 228 `user_day_cards` and `record_day_cards`, applied 2026-12-29 11:25 IST.
 - 229 `workout_morning_message` (the kind `morning`, `workout_morning_due`), applied 2026-12-29 13:06 IST.
+- `morning-alert` v55 and `workout-window-closing` v35 (2a-2), deployed 2026-12-29.
 
 ## Migrations and functions written but not live
-- `workout-window-closing` and `morning-alert` (2a-2), to be deployed together after the merge.
+- (none)
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.
