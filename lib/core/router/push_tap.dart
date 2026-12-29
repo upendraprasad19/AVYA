@@ -3,14 +3,15 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// The server's name of a screen (`PushScreen` in `send_notification.ts`) and
-/// where it is in the app. A name that is not here opens nothing.
-const Map<String, String> kPushScreens = {
-  '/home': '/home',
-  '/train': '/train',
-  '/ai_coach': '/ai-coach',
-  '/profile': '/profile',
-  '/profile/reports': '/profile/reports',
+/// The server's name of a screen (`PushScreen` in `send_notification.ts`), its
+/// tab in the shell and where it is in the app. A name that is not here opens
+/// nothing.
+const Map<String, ({int tab, String path})> kPushScreens = {
+  '/home': (tab: 0, path: '/home'),
+  '/train': (tab: 1, path: '/train'),
+  '/ai_coach': (tab: 3, path: '/ai-coach'),
+  '/profile': (tab: 4, path: '/profile'),
+  '/profile/reports': (tab: 4, path: '/profile/reports'),
 };
 
 /// The screen of the last tapped push, until the tabs take it. They exist only
@@ -26,7 +27,11 @@ class PushTap extends ChangeNotifier {
   @visibleForTesting
   static DateTime Function() now = DateTime.now;
 
-  String? _screen;
+  /// How many screens with typed text that would be lost are open, in front or
+  /// behind another tab (Edit Profile counts itself).
+  static int typing = 0;
+
+  ({int tab, String path})? _screen;
   DateTime? _at;
 
   /// [screen] as it came from the server.
@@ -39,7 +44,7 @@ class PushTap extends ChangeNotifier {
   }
 
   /// Where to go, once.
-  String? take() {
+  ({int tab, String path})? take() {
     final to = _screen;
     _screen = null;
     return to != null && now().difference(_at!) < keepFor ? to : null;
@@ -53,30 +58,14 @@ class PushTapOpener extends StatefulWidget {
   final StatefulNavigationShell shell;
   final Widget child;
 
-  /// The places of the Workout and the Profile tab in the shell.
-  static const int trainBranch = 1;
-  static const int profileBranch = 4;
-
   @override
   State<PushTapOpener> createState() => _PushTapOpenerState();
 }
 
 class _PushTapOpenerState extends State<PushTapOpener> {
-  late final GoRouterDelegate _delegate = GoRouter.of(context).routerDelegate;
-
-  /// Edit Profile is open, in front or behind another tab.
-  bool _editing = false;
-
-  void _look() {
-    final path = _delegate.currentConfiguration.uri.path;
-    if (path.startsWith('/profile')) _editing = path == '/profile/edit';
-  }
-
   @override
   void initState() {
     super.initState();
-    _delegate.addListener(_look);
-    _look();
     PushTap.instance.addListener(_soon);
     _soon();
   }
@@ -84,7 +73,6 @@ class _PushTapOpenerState extends State<PushTapOpener> {
   @override
   void dispose() {
     PushTap.instance.removeListener(_soon);
-    _delegate.removeListener(_look);
     super.dispose();
   }
 
@@ -98,14 +86,12 @@ class _PushTapOpenerState extends State<PushTapOpener> {
     if (!mounted) return;
     final to = PushTap.instance.take();
     if (to == null) return;
-    // As the tab was left: opening it by its path would close a running
-    // workout, or lose what was typed in Edit Profile.
-    if (to == '/train') {
-      widget.shell.goBranch(PushTapOpener.trainBranch);
-    } else if (_editing && to.startsWith('/profile')) {
-      widget.shell.goBranch(PushTapOpener.profileBranch);
+    // As the tab was left, like a touch on it: opening it by its path would
+    // close a running workout, or lose what was typed.
+    if (to.path == '/train' || PushTap.typing > 0) {
+      widget.shell.goBranch(to.tab);
     } else {
-      GoRouter.of(context).go(to);
+      GoRouter.of(context).go(to.path);
     }
   }
 

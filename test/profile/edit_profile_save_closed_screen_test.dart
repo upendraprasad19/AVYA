@@ -21,6 +21,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -256,6 +257,15 @@ void main() {
 
   ProviderContainer appContainer(WidgetTester tester) =>
       ProviderScope.containerOf(tester.element(find.byType(MaterialApp)));
+
+  // First month 2b: a tapped push must not close the form, so the form says that it is open.
+  testWidgets('the form counts itself as open for a tapped push, until it is closed', (WidgetTester tester) async {
+    expect(PushTap.typing, 0);
+    await boot(tester, _profile());
+    expect(PushTap.typing, 1);
+    await closeScreen(tester);
+    expect(PushTap.typing, 0);
+  });
 
   testWidgets('the screen closed right after SAVE: the Save still recomputes the targets and reports nothing',
       (tester) async {

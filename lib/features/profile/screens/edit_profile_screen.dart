@@ -39,6 +39,7 @@ import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/core/utils/name_format.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
+import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/shared/widgets/diet_strategy_chips.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import 'package:icanbefitter/shared/widgets/diet_strategy_notes.dart';
@@ -439,6 +440,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       targetKg: targetKgRaw,
     );
     if (openSeed != null) _applyTargetPrefill(openSeed);
+    // Last: a throw above leaves no dispose to take it back.
+    PushTap.typing++;
   }
 
   /// Puts [kg] in the target field and records it as what the form put there.
@@ -480,6 +483,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   @override
   void dispose() {
+    PushTap.typing--;
     _nameHealSub?.close();
     _bodyFatSub?.close();
     _nameController.dispose();
