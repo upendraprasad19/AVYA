@@ -47,7 +47,7 @@ class _PaywallSheetPhaseBody extends StatelessWidget {
     'Adaptive plans from your biometrics',
     'Photo transformation timeline',
     'Voice notes + AI-personalised morning alerts',
-    'Fresh prediction card every month',
+    'A written Progress Review every month',
   ];
 
   @override

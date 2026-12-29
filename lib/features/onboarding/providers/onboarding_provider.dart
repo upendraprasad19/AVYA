@@ -6,7 +6,6 @@ import 'package:icanbefitter/core/utils/target_inputs.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/name_format.dart';
 import 'package:icanbefitter/core/services/open_day_recorder.dart';
-import 'package:icanbefitter/core/services/ai_service.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -571,7 +570,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
         // onboarding_completed_at — stamp the Hive profile too (Unit D, diagnose
         // c4d8a2). Previously ONLY the cloud profileData write (below) + the
         // restoring-screen self-heal set this; the Hive profile never carried it,
-        // so local readers (prediction card, rank anchor) saw null AND
+        // so local readers (rank anchor) saw null AND
         // _syncUserProfile had nothing to keep the cloud column in step. UTC
         // (Unit B): it feeds the user_profile.onboarding_completed_at timestamptz.
         'onboarding_completed_at': DateTime.now().toUtc().toIso8601String(),
@@ -831,7 +830,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       }));
     }
 
-    // Schedule rows + AI snapshot + baseline stat snapshot + prediction — all
+    // Schedule rows + AI snapshot + baseline stat snapshot — all
     // fire-and-forget (each has its own error handling). These also gate
     // `scheduled_workouts` cloud rows + the first AI-context snapshot.
     unawaited(SyncService.instance.syncWorkoutData());
@@ -841,7 +840,6 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     // a coalescer trailing pass that could be lost in the signup-storm load.
     unawaited(SyncService.instance.pushSnapshotNow());
     unawaited(StatSnapshotService.instance.snapshotOnboarding());
-    _generatePrediction(profile);
 
     // ── Referral code redemption ───────────────────────────────
     // AFTER the users row upsert above (the EF reads public.users). Non-fatal —
@@ -891,59 +889,6 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
     if (value is double) return value.toInt();
     if (value is String) return int.tryParse(value) ?? fallback;
     return fallback;
-  }
-
-  /// Generates an AI fitness prediction card and saves it to Hive configBox.
-  ///
-  /// Called fire-and-forget after onboarding — does NOT block the user.
-  /// Uses ai-proxy Edge Function (free tier) since this runs for all users.
-  /// On failure, the prediction card simply shows an empty state.
-  void _generatePrediction(Map<String, dynamic> profile) async {
-    try {
-      final dob = profile['date_of_birth'] as String? ?? '';
-      // OI-692: the app's one age rule; no usable age keeps the fallback 25.
-      final int age = ageYearsOn(dob, DateTime.now()) ?? 25;
-
-      const rulesBlock = '''
-CRITICAL OUTPUT RULES:
-- Reply in plain English sentences or bullet points only.
-- DO NOT use any structured format.
-- DO NOT prefix lines with labels like "outcome:", "weight_kg:", "summary:", "prediction:", or any colon-separated keys.
-- DO NOT return JSON. DO NOT wrap in code fences.
-- Just write 2-4 bullet points of prose. Direct address ("you").
-- 80 words maximum.''';
-
-      final predictionPrompt = '''Predict realistic fitness outcomes at 3, 6, and 12 months.
-
-Profile: ${profile['gender']}, age $age, ${profile['height_cm']}cm, ${profile['current_weight_kg']}kg → ${profile['target_weight_kg']}kg goal
-Goal: ${profile['primary_goal']}, Experience: ${profile['fitness_experience']}
-Training: ${profile['days_per_week']} days/week, ${profile['equipment_access']}
-BMR: ${(profile['bmr'] as num?)?.toStringAsFixed(0)}, TDEE: ${(profile['tdee'] as num?)?.toStringAsFixed(0)}
-$rulesBlock
-
-Format (use • not JSON):
-• Weight: 74kg → 71kg (3mo) → 69kg (6mo) → 67kg (12mo)
-• Body fat: ~22% → ~18%
-• Bench: 40kg → 60kg, Squat: 50kg → 80kg
-• One motivational line''';
-
-      // predict() — its own 3/day quota, separate from the AI Coach chat
-      // quota, and no interaction logging. Free for every tier.
-      final response = await AiService.instance.predict(predictionPrompt);
-      final reply = response.reply;
-
-      if (reply.isNotEmpty) {
-        await MigratedKey.write('prediction_text', reply);
-        await MigratedKey.write(
-            'prediction_date', DateTime.now().toIso8601String());
-        await MigratedKey.write(
-            'prediction_generated_at', DateTime.now().toIso8601String());
-        debugPrint('[Onboarding] Prediction card generated successfully');
-      }
-    } catch (e) {
-      // Non-fatal — prediction card will show empty state.
-      debugPrint('[Onboarding] Prediction generation failed: $e');
-    }
   }
 
   /// Syncs onboarding completion flag + profile to Supabase via UserRepository.

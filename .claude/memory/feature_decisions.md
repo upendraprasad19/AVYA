@@ -36,7 +36,6 @@ WhatsApp AI Coach → **DEFERRED** (in-app coach only).
 | Diet Plan PDF | Preview + swap items + download. Generated from food DB locally. Zero AI cost |
 | PRO Tips on Exercises | Coaching cues, common mistakes, breathing cue, pro tip — all visible to everyone |
 | Workout Receipt PNG | Shareable card after every completed workout. ICANBEFITTER branding + QR code |
-| Future Prediction Card | One AI forecast card post-onboarding. Bold 90-day prediction |
 | Steps + Sleep Sync | Google Fit / Health Connect basic sync. Display only |
 | Basic Morning Alert | Generic push notification at 7AM. "Time to train — Push Day scheduled." |
 | AI Coach (free tier) | 7 messages/day FOREVER on Gemini 3.1 Flash Lite (PRO 20/day) — no trial window (OQ-1, corrected 2026-08-15) |
@@ -56,7 +55,6 @@ WhatsApp AI Coach → **DEFERRED** (in-app coach only).
 | Higher daily AI coach limit | `ai_coach_unlimited` (internal id, not renamed) | Higher daily limit (20/day) on Gemini 3.1 Flash Lite — same model as free; copy never says "unlimited" |
 | AI-Personalised Morning Alert | `morning_alert_pro` | 7AM push referencing specific yesterday's data (weight, workout, streak) |
 | Weekly AI Nutrition Report | `weekly_ai_report` | Every week, in-app (free = first report only) |
-| Monthly Future Prediction | `prediction_monthly` | Fresh AI prediction card every month (free = once at onboarding) |
 | ~~Reasoning Tab~~ | ~~`reasoning_tab`~~ | RETIRED 2026-04-18 — Chat/Reasoning toggle removed; single AI coach backend. |
 | Progress Photos | `progress_photos` | Full photo timeline in Supabase Storage |
 | ~~Voice Notes to AI Coach~~ | ~~`voice_notes`~~ | NOT PRO: voice input has been FREE since Test #9; since 2026-11-14 one tap-to-start, tap-to-stop mic on the coach composer AND the nutrition Log sheet (plan `docs/plans/voice-input-unified.md`). |
@@ -100,7 +98,7 @@ Both shareable cards include:
 | Card | Trigger | Tier |
 |------|---------|------|
 | Workout Receipt | After completing workout | FREE |
-| Future Prediction | Post-onboarding + monthly | FREE once, PRO monthly |
+| Progress Review | When three of its parts are ready | FREE once, PRO monthly |
 
 ---
 

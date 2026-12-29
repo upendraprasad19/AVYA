@@ -120,6 +120,7 @@ void main() {
       'prediction_date': '2026-05-01T10:00:00Z',
       'prediction_stale': false,
       'prediction_generated_at': '2026-05-01T10:00:00Z',
+      'prediction_auto_attempt_day': '2026-05-01',
       // AI behavior
       'pattern_insights': {'date': '2026-05-04', 'count': 2},
       'last_ai_greeting_date': '2026-05-04',
@@ -167,6 +168,7 @@ void main() {
     // userBox now holds the v2 values.
     final userBox = HiveService.instance.userBox;
     expect(userBox.get('prediction_text'), 'You will hit 75kg by July.');
+    expect(userBox.get('prediction_auto_attempt_day'), '2026-05-01');
     expect(userBox.get('ai_text_log_count_today'), 7);
     expect(userBox.get('preferred_training_days'), [0, 2, 4]);
     expect(userBox.get('first_report_viewed'), true);

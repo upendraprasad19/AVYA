@@ -293,12 +293,6 @@ void main() {
       expect(media, isNot(contains('client_retry')));
     });
 
-    test('predict sends no key', () {
-      final start = svc.indexOf('Future<AiChatResponse> predict(');
-      final body = svc.substring(start, svc.indexOf('\n  }\n', start));
-      expect(body, isNot(contains('client_key')));
-    });
-
     test('both chat calls of a send (primary and auth re-send) go through _chatBounded; it and the media call pass the key',
         () {
       // OI-505: one helper owns the timeout, the budget and the Retry marker.

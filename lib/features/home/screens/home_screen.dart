@@ -231,9 +231,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     unawaited(ref.read(referralCreditNoticeProvider.notifier).check());
   }
 
-  // Bug #14 — Prediction polling moved to ProfileScreen alongside the
-  // Future Prediction card. Home no longer renders the prediction.
-
   /// Theme B (diagnose 2026-05-22 9aa2c1) — pending promotion celebration.
   ///
   /// RankService.evaluateAndPromote stamps userBox['pending_promotion_rank_code']
@@ -606,7 +603,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           child: _buildAiInsight(ref),
         ),
         const SizedBox(height: 10),
-        // Bug #14 — Future Prediction card moved to ProfileScreen.
         _buildSectionLabel('WEIGHT TREND'),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),

@@ -5,7 +5,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:icanbefitter/core/constants/body_measurement_sites.dart';
 import 'package:icanbefitter/core/constants/body_measurement_specs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,8 +16,6 @@ import 'package:icanbefitter/core/services/completion_prompt_store.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
 import 'package:icanbefitter/features/train/services/coach_day_completion.dart';
 import 'package:icanbefitter/features/train/services/workout_completion_bookkeeping.dart';
-import 'package:icanbefitter/core/services/migrated_key.dart';
-import 'package:icanbefitter/core/services/prediction_service.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/ai_service.dart' show AiChatResponse;
 import 'package:icanbefitter/core/services/service_providers.dart';
@@ -350,8 +347,7 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
       if (isFailed) {
         final errText = (interaction['error_text'] as String?) ??
             (aiResponse != null && aiResponse.isNotEmpty
-                ? (detectAndStripJsonShapedReply(aiResponse,
-                        allowYamlHeuristic: false) ??
+                ? (detectAndStripJsonShapedReply(aiResponse) ??
                     aiResponse)
                 : 'Sorry, something went wrong. Tap Retry to try again.');
         messages.add(ChatMessage(
@@ -382,8 +378,7 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
         // sites below are fixed. The Hive value itself stays untouched —
         // only the rendered bubble text is cleaned.
         messages.add(ChatMessage(
-          text: detectAndStripJsonShapedReply(aiResponse,
-                  allowYamlHeuristic: false) ??
+          text: detectAndStripJsonShapedReply(aiResponse) ??
               aiResponse,
           isUser: false,
           timestamp: createdAt.add(const Duration(seconds: 1)),
@@ -636,7 +631,7 @@ void _showSuggestionCard(
     Ref ref, String replyKey, Proposal? told, String reply) {
   if (told == null) return;
   final text =
-      detectAndStripJsonShapedReply(reply, allowYamlHeuristic: false) ?? reply;
+      detectAndStripJsonShapedReply(reply) ?? reply;
   if (!pointsToCard(text)) return;
   ref.read(coachShownSuggestionProvider.notifier).show(replyKey, told);
 }
@@ -913,8 +908,7 @@ class SendMessageNotifier extends Notifier<bool> {
       // key is "expected" so its CONFIRM / SKIP sentence is not worded closed.
       _expectTagCards(ref, coachKey, aiResponse.actions);
       chatNotifier.replaceLastMessage(ChatMessage(
-        text: detectAndStripJsonShapedReply(aiResponse.reply,
-                allowYamlHeuristic: false) ??
+        text: detectAndStripJsonShapedReply(aiResponse.reply) ??
             aiResponse.reply,
         isUser: false,
         timestamp: DateTime.now(),
@@ -1284,8 +1278,7 @@ class SendMessageNotifier extends Notifier<bool> {
         _showSuggestionCard(ref, coachKey, told, aiResponse.reply);
       }
       chatNotifier.replaceLastMessage(ChatMessage(
-        text: detectAndStripJsonShapedReply(aiResponse.reply,
-                allowYamlHeuristic: false) ??
+        text: detectAndStripJsonShapedReply(aiResponse.reply) ??
             aiResponse.reply,
         isUser: false,
         timestamp: DateTime.now(),
@@ -1398,8 +1391,7 @@ class SendMessageNotifier extends Notifier<bool> {
             _showSuggestionCard(ref, coachKey, retryTold, retryResponse.reply);
           }
           chatNotifier.replaceLastMessage(ChatMessage(
-            text: detectAndStripJsonShapedReply(retryResponse.reply,
-                    allowYamlHeuristic: false) ??
+            text: detectAndStripJsonShapedReply(retryResponse.reply) ??
                 retryResponse.reply,
             isUser: false,
             timestamp: DateTime.now(),
@@ -1519,46 +1511,20 @@ final sendMessageProvider =
 // Gemini-backed `ai-proxy` endpoint on 2026-04-18. Any lingering
 // callers are a migration bug — report to maintainer.
 
-// ── Prediction Card ──────────────────────────────────────────────
+// ── Reply shape ──────────────────────────────────────────────
 
-/// Detects a JSON / code-fence / YAML-style-flat-key:value shaped AI reply
-/// and strips it down to plain prose. Gemini sometimes returns one of these
-/// shapes (e.g. `{"predictions":[...]}` or `outcome_3_months: weight_kg:77.5`)
-/// even when the prompt asks for plain prose. PURE — no Hive access, no side
-/// effects. Extracted from the prediction-card-only
-/// `PredictionNotifier._sanitisePredictionText` (observation-batch-and-digest-
-/// redesign 2026-09-21 / A2a) so the chat-reply path can reuse the SAME
-/// detection logic WITHOUT that method's Hive write-back, which targets a
-/// single global `prediction_text` key read by the unrelated Profile-tab
-/// prediction card — reusing the impure version for chat would silently
-/// overwrite that card with unrelated chat content.
+/// Detects a JSON or code-fence shaped AI reply and strips it down to plain
+/// prose. Gemini sometimes returns one (e.g. `{"summary": "..."}`) even when the
+/// prompt asks for plain prose. PURE.
 ///
-/// Returns [raw] unchanged (by identity) when no structured shape is
-/// detected, so a caller can test `result != raw` to know whether cleaning
-/// actually happened.
-///
-/// [allowYamlHeuristic] gates step 2 below (any line matching
-/// `snake_case_key:`) — the JSON/code-fence path (step 1) stays active
-/// either way. **Defaults to true, matching the prediction card's original,
-/// unchanged behavior; every CHAT call site passes false explicitly.**
-/// Fixed by a Hermes pass (L1, 2026-09-21): the YAML heuristic is a safe fit
-/// for the prediction card's contract (always a single short tagline, so ANY
-/// key:value line is already anomalous) but not for free-form chat replies,
-/// where a line like `protein: 150g` or `rest: 90s` is completely normal
-/// coaching prose, not a malformed-output signal. Applying it to chat
-/// shredded real multi-line replies into `150g · 200g · 60g`, silently
-/// dropping the surrounding sentences. The JSON/code-fence path has no such
-/// false-positive risk for either caller — nothing starts a legitimate reply
-/// with a literal `{`, `[`, or code fence.
-String? detectAndStripJsonShapedReply(
-  String? raw, {
-  bool allowYamlHeuristic = true,
-}) {
+/// Returns [raw] unchanged (by identity) when no structured shape is detected,
+/// so a caller can test `result != raw`. A `key: value` line is never one: in a
+/// coach's reply `protein: 150g` is ordinary prose (Hermes L1, 2026-09-21).
+String? detectAndStripJsonShapedReply(String? raw) {
   if (raw == null) return null;
   final trimmed = raw.trim();
   if (trimmed.isEmpty) return null;
 
-  // 1. JSON / code-fence path.
   if (trimmed.startsWith('{') || trimmed.startsWith('[') || trimmed.startsWith('```')) {
     var body = trimmed;
     if (body.startsWith('```')) {
@@ -1614,185 +1580,9 @@ String? detectAndStripJsonShapedReply(
     return null;
   }
 
-  // 2. YAML-style flat key:value detection — prediction-card ONLY, see
-  // [allowYamlHeuristic] doc above for why chat must never reach this.
-  // Heuristic: 1+ lines starting with "snake_case_word:" suggests Gemini
-  // chose a structured shape despite the prompt forbidding JSON.
-  final keyValuePattern = RegExp(r'^[a-z_][a-z_0-9]*\s*:', multiLine: true);
-  final matches =
-      allowYamlHeuristic ? keyValuePattern.allMatches(trimmed).toList() : const [];
-  if (matches.isNotEmpty) {
-    final lines = trimmed.split('\n');
-    String? bestProseLine;
-
-    for (final line in lines) {
-      final colonIdx = line.indexOf(':');
-      if (colonIdx == -1) continue;
-      final key = line.substring(0, colonIdx).trim();
-      // Only treat as a "key" if it looks like a snake_case identifier
-      if (!RegExp(r'^[a-z_][a-z_0-9]*$').hasMatch(key)) continue;
-      final value = line.substring(colonIdx + 1).trim();
-
-      // Pick the longest value that looks like prose (>20 chars, has spaces)
-      if (value.length > 20 && value.contains(' ')) {
-        if (bestProseLine == null || value.length > bestProseLine.length) {
-          bestProseLine = value;
-        }
-      }
-    }
-
-    if (bestProseLine != null) {
-      return bestProseLine;
-    }
-
-    // No long prose value — strip keys, join values
-    final values = <String>[];
-    for (final line in lines) {
-      final colonIdx = line.indexOf(':');
-      if (colonIdx == -1) {
-        final trimmedLine = line.trim();
-        if (trimmedLine.isNotEmpty) values.add(trimmedLine);
-        continue;
-      }
-      final value = line.substring(colonIdx + 1).trim();
-      if (value.isNotEmpty) values.add(value);
-    }
-    if (values.isNotEmpty) {
-      return values.join(' · ');
-    }
-  }
-
-  // 3. Plain prose — pass through unchanged (same identity as raw).
+  // Plain prose — pass through unchanged (same identity as raw).
   return raw;
 }
-
-class PredictionData {
-  final String? predictionText;
-  final DateTime? generatedAt;
-  final bool canRefresh; // PRO: monthly, or whenever isStale
-  final bool isStale; // Goal changed and the text was not regenerated
-
-  const PredictionData({
-    this.predictionText,
-    this.generatedAt,
-    this.canRefresh = false,
-    this.isStale = false,
-  });
-}
-
-class PredictionNotifier extends Notifier<PredictionData> {
-  /// Sanitises a prediction_text value stored in Hive.
-  ///
-  /// Gemini sometimes returns JSON (e.g. `{"predictions":[...]}`) or YAML-
-  /// style flat key:value output (e.g. `outcome_3_months: weight_kg:77.5`)
-  /// even when the prompt asks for plain prose. Rather than showing raw
-  /// structured text in the card, this method:
-  ///   1. Handles JSON / code-fence shapes (existing logic).
-  ///   2. NEW (F4): detects YAML-style snake_case key:value lines and
-  ///      extracts the longest prose value, or joins stripped values.
-  ///   3. Returns plain prose unchanged.
-  ///
-  /// The cleaned value is written back to Hive via [_writeBackToHive] so
-  /// the decode path runs at most once per stored value.
-  ///
-  /// Thin wrapper (A2a, 2026-09-21): the detection/stripping logic itself
-  /// now lives in the PURE, Hive-free [detectAndStripJsonShapedReply], so the
-  /// chat-reply path can reuse it without this method's Hive write-back —
-  /// see that function's doc for why reusing THIS method directly would have
-  /// been a data-corruption hazard.
-  static String? _sanitisePredictionText(String? raw) {
-    final cleaned = detectAndStripJsonShapedReply(raw);
-    // `cleaned == raw` (identity) means the plain-prose passthrough ran —
-    // matches the original's behavior of returning `raw` unchanged with no
-    // write-back. Any other non-null result came from an actual cleaning
-    // branch and must be persisted, exactly as the original did inline.
-    if (cleaned != null && cleaned != raw) {
-      _writeBackToHive(cleaned);
-    }
-    return cleaned;
-  }
-
-  /// Writes a sanitised prediction text back to Hive so the decode path
-  /// runs at most once per stored value. Non-fatal — caller still gets the
-  /// cleaned string even if the write fails.
-  static void _writeBackToHive(String cleaned) {
-    try {
-      MigratedKey.write('prediction_text', cleaned);
-    } catch (_) {
-      // Non-fatal — caller still gets the cleaned string.
-    }
-  }
-
-  @override
-  PredictionData build() {
-    ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
-    final rawText = MigratedKey.read<String>('prediction_text');
-    final predText = _sanitisePredictionText(rawText);
-    // _sanitisePredictionText calls _writeBackToHive internally when it
-    // transforms the value, so we only need a fallback put here for the
-    // case where predText != rawText but no write was done (shouldn't
-    // happen, but kept for safety).
-    if (predText != null && predText != rawText) {
-      MigratedKey.write('prediction_text', predText);
-    }
-    final predDateRaw = MigratedKey.read<String>('prediction_date');
-    final predDate =
-        predDateRaw != null ? DateTime.tryParse(predDateRaw) : null;
-    final isStale = MigratedKey.read<bool>('prediction_stale') == true;
-
-    // A7 / B5 D9-D10 — canonical provider path.
-    // OI-44 Unit 6 — PURE read: this is a Notifier build().
-    final isPro = ref.read(subscriptionServiceProvider).proStateSnapshot();
-
-    final canRefresh = PredictionService.refreshEnabled(
-      isPro: isPro,
-      generatedAt: predDate,
-      isStale: isStale,
-      now: DateTime.now(),
-    );
-
-    // Monthly auto-refresh for PRO: if prediction is >30 days old, trigger
-    // regeneration in a post-frame callback so the UI renders first.
-    final genAtRaw = MigratedKey.read<String>('prediction_generated_at');
-    final genAt = genAtRaw != null ? DateTime.tryParse(genAtRaw) : predDate;
-    if (isPro && genAt != null) {
-      final daysSinceGen = DateTime.now().difference(genAt).inDays;
-      if (daysSinceGen >= 30) {
-        SchedulerBinding.instance.addPostFrameCallback((_) {
-          _autoRefresh();
-        });
-      }
-    }
-
-    return PredictionData(
-      predictionText: predText,
-      generatedAt: predDate,
-      canRefresh: canRefresh,
-      isStale: isStale,
-    );
-  }
-
-  Future<void> _autoRefresh() async {
-    // automatic: one attempt per IST day, shared with the goal-change
-    // regenerate; a rebuild while it runs joins it (PredictionAttemptGate).
-    final outcome = await PredictionService.instance
-        .regeneratePrediction(automatic: true);
-    if (outcome == PredictionRefreshOutcome.success) {
-      ref.invalidateSelf();
-    }
-  }
-
-  /// Test-only forwarder — exposes [_sanitisePredictionText] so that
-  /// [PredictionNotifierTestExports] can unit-test the sanitiser without
-  /// production code needing to know the forwarder exists.
-  @visibleForTesting
-  static String? sanitisePredictionTextForTest(String? raw) =>
-      _sanitisePredictionText(raw);
-}
-
-final predictionProvider =
-    NotifierProvider<PredictionNotifier, PredictionData>(
-        PredictionNotifier.new);
 
 // ── Contextual Quick Prompts ────────────────────────────────────
 
@@ -2606,13 +2396,3 @@ class WorkoutDraftNotifier extends Notifier<WorkoutDraft?> {
 final workoutDraftProvider =
     NotifierProvider<WorkoutDraftNotifier, WorkoutDraft?>(
         WorkoutDraftNotifier.new);
-
-// ── Test Exports (F4) ────────────────────────────────────────────
-
-/// Exposes [PredictionNotifier.sanitisePredictionTextForTest] for unit tests.
-/// Production code must never call this directly.
-@visibleForTesting
-class PredictionNotifierTestExports {
-  static String? sanitise(String? raw) =>
-      PredictionNotifier.sanitisePredictionTextForTest(raw);
-}

@@ -124,6 +124,7 @@ void _expectCaptainsLogPerks() {
       find.text(
           'Suggestions from your own logs for food, calories and training'),
       findsOneWidget);
+  expect(find.textContaining('rediction'), findsNothing);
 }
 
 /// A sheet still open at the end of a test leaves its route ticker active when

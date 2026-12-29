@@ -120,7 +120,7 @@ void main() {
       final plan = code('lib/features/onboarding/screens/plan_screen.dart');
       expect(plan.contains('dobRaw is DateTime ? dobRaw.toIso8601String() : dobRaw,'), isTrue);
       final onboarding = code('lib/features/onboarding/providers/onboarding_provider.dart');
-      expect('?? 25;'.allMatches(onboarding.split('\n').where((l) => l.contains('ageYearsOn(')).join('\n')).length, 2);
+      expect('?? 25;'.allMatches(onboarding.split('\n').where((l) => l.contains('ageYearsOn(')).join('\n')).length, 1);
     });
 
     test('the old home still exports the rule', () {

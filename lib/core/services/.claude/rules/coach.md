@@ -5,7 +5,6 @@ paths:
   - "coach_chat_clear.dart"
   - "completion_prompt_store.dart"
   - "ai_service.dart"
-  - "prediction_service.dart"
   - "sync/sync_coach.dart"
   - "sync_domains/coach_sync_domain.dart"
   - "sync_service.dart"

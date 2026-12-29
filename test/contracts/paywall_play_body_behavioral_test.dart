@@ -242,6 +242,7 @@ void main() {
       ]) {
         expect(find.text(line), findsOneWidget, reason: line);
       }
+      expect(find.textContaining('rediction'), findsNothing);
       expect(_buy, findsOneWidget);
       _expectNoWebPurchaseText();
       expect(_events, contains('paywall_play_shown|feature=PRO'));

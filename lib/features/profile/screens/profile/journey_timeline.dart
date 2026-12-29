@@ -144,14 +144,4 @@ extension _JourneyTimeline on _ProfileScreenState {
       ),
     );
   }
-
-  // ── Plan D D-10: Predictions list-row helpers ──────────────────
-
-  String _truncatedPredictionPreview(PredictionData? prediction,
-      {int maxChars = 50}) {
-    final p = (prediction?.predictionText ?? '').trim();
-    if (p.isEmpty) return 'Tap to generate your forecast';
-    if (p.length <= maxChars) return p;
-    return '${p.substring(0, maxChars).trimRight()}…';
-  }
 }

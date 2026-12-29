@@ -241,7 +241,7 @@ The plans must settle: the trust model of §9; the reservation's reserve, comple
 Flag: server constants (October L3.9); the app's `enable_progress_review` went with `docs/plans/flip-progress-review.md`. Requires: AS6d needs AS4a's approved thresholds; AS6e needs AS6c, AS6d and AS3a (on for everyone).
 
 ### AS6f — Predictions retirement
-October L4-flip and L4-server, unchanged; OI-430 closes with it. Requires: `enable_progress_review` flipped (the client flip rides with it, as in October).
+October L4-flip (the app: `docs/plans/retire-predictions-app.md`) and L4-server (open, OI-210: after most phones have that app version, the founder says when); OI-430 closes with the app's half. Requires: the Progress Review switched on. The app's half is a landing of its own right after it, into the same app version.
 
 ### AS8 — Cross-domain rules
 Built from 2026-12-27 on, before the Android build (founder: they use the app themselves, so nothing waits for the launch). **AS8a** (plan `docs/plans/training-and-nutrition-rules.md`): a day of many steps raises the water target; a rule of the target, no card. **AS8b** (plan `docs/plans/slower-pace-card.md`, catalogue entry N7): a deficit with falling strength offers a slower pace; a card, and the correction stays what the logs say. Requires: the calorie cards (on) and the AS5 flags its rules read.

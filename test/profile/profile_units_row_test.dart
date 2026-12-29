@@ -29,7 +29,6 @@ import 'package:hive/hive.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
-import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -165,7 +164,6 @@ void main() {
         'exercise_library_version': 1 << 20,
         'food_library_version': 1 << 20,
       });
-      await MigratedKey.write('prediction_text', 'seeded');
     });
     SyncService.pausedForSimulation = true;
     DietStrategyFlags.debugEnabledOverride = false;

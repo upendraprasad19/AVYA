@@ -183,8 +183,6 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
         return 'Let AI analyse what you ate and log it instantly with accurate macros.';
       case 'Voice Notes':
         return 'Just talk to your coach. Tap the mic, say it, and log hands-free.';
-      case 'Monthly Prediction':
-        return 'Get an updated AI prediction of your fitness progress every month.';
       case 'Weekly AI Report':
         return 'Receive detailed weekly nutrition insights powered by AI.';
       case ProgressPhotoCopy.paywallFeature:

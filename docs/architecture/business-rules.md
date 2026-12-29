@@ -25,7 +25,6 @@ status: scaffold
 - Voice (mic) input on the AI coach composer AND the nutrition Log sheet's AI tab, on the phone and on the web — speech recognition by the device's or the browser's own service (it may send the audio to its provider; never described as on-device); zero infra cost to us. Made free 2026-05-03 (Test #9 / F13); unified tap-to-start / tap-to-stop with Stop and Send 2026-11-14. A spoken meal goes through the existing `food_text_analysis` call and counts against its daily units (10 free / 200 PRO), nothing extra.
 - Morning alert — generic push notification
 - Weekly nutrition report — first report free (after Week 1)
-- Future Prediction card — one card post-onboarding
 - Diet plan — preview + swap + save to device + share as PDF (generated from food DB, no AI). Saved plans loadable on re-entry.
 - Exercise coaching cues, common mistakes, pro tips — all visible
 - Workout Receipt PNG (shareable) — after every completed workout
@@ -37,7 +36,6 @@ status: scaffold
 - Scan meal camera — 10 scans/day (soft cap warning at 7/10)
 - Cart Auditor — 10 scans/day (soft cap warning at 7/10)
 - Weekly AI nutrition report (ongoing)
-- Future Prediction card — fresh AI prediction every month
 - Progress Review — a new written review each calendar month (IST; since `docs/plans/flip-progress-review.md`)
 - Unlimited progress photos (free users: 1 per IST week, server-enforced; viewing free for everyone; OI-348 Landing 3c)
 - Dedicated AI coaching with a higher daily limit (Gemini 3.1 Flash Lite — 20 messages/day, no trial window; NOT unlimited)
