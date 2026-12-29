@@ -53,5 +53,6 @@ it; the next open or change sends the right days.
 server), the shared fixture `supabase/functions/_shared/testdata/day_cards_fixture.json` (2a-2's Deno test reads
 it too), `test/sql/user_day_cards_local.sh`. Two source pins on Home's minutes follow the shared function.
 
-Breaks: 32 in Dart, each red (one more showed a doubled owner check, removed); 13 in SQL, 12 red, the
+Breaks: 31 in Dart, each red (two more showed a doubled owner check, removed: the app's boxes answer
+nothing while the session and the open account differ); 13 in SQL, 12 red, the
 last is no break (Postgres checks the size before it compresses).

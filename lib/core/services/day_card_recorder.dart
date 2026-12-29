@@ -132,11 +132,12 @@ class DayCardRecorder {
   void planMadeHere() => _planMadeIn = HiveUserSession.sessionOpenGeneration;
 
   /// The plan on this phone is this account's and whole: this run's restore
-  /// came back, or onboarding made it here.
-  bool _planIsWhole(String uid) =>
+  /// came back, or onboarding made it here. While the session and the open
+  /// boxes are of two accounts the boxes answer nothing, and no profile means
+  /// nothing is sent.
+  bool get _planIsWhole =>
       SyncService.instance.restoreSettledForCurrentUser ||
-      (HiveUserSession.currentOwnerFullId == uid &&
-          _planMadeIn == HiveUserSession.sessionOpenGeneration);
+      _planMadeIn == HiveUserSession.sessionOpenGeneration;
 
   Future<void> _run() async {
     await null; // `_running` is set before the end below can clear it
@@ -187,7 +188,7 @@ class DayCardRecorder {
     }
     // An old copy of the plan is not sent over what another phone sent, nor a
     // phase that is half written.
-    if (!_planIsWhole(uid) || phaseBuildRunningFor(uid)) return;
+    if (!_planIsWhole || phaseBuildRunningFor(uid)) return;
     final failed = _failedAt[uid];
     if (failed != null && nowWall().difference(failed).abs() < retryGap) {
       return;

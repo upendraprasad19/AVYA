@@ -211,7 +211,6 @@ void main() {
 
     // The next account on this phone is not covered by it.
     await signIn(_otherUserId);
-    await put(_day('2031-03-10', 'Not theirs'));
     await recorder.refresh();
     expect(requests(), hasLength(1), reason: 'the boxes are still the first account\'s');
     await HiveUserSession.openForUser(_otherUserId);
