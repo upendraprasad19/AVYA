@@ -123,6 +123,10 @@ void main() {
         // The finish screen's rank row (first month 1c): a partial history
         // gives a wrong streak, so no row before the settle.
         'lib/features/train/providers/finish_rank_provider.dart',
+        // The coming days Home shows, sent to the server (first month 2a-1):
+        // not before the restore for THIS account settled, so an old copy of
+        // the plan does not replace what another phone sent (on purpose).
+        'lib/core/services/day_card_recorder.dart',
       },
           reason: 'a new file deciding on the marker must be added here on '
               'purpose (the dev simulator only MENTIONS it, in a comment)');

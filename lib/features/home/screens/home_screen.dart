@@ -25,9 +25,7 @@ import '../providers/home_provider.dart';
 import '../providers/device_pr_flags_provider.dart';
 import '../../train/providers/train_provider.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
-import 'package:icanbefitter/shared/repositories/plan_engine/finisher_safety.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_show_context.dart';
-import 'package:icanbefitter/shared/repositories/plan_engine/warmup_cooldown.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_estimate.dart';
 import '../../train/widgets/readiness_sheet.dart';
@@ -923,10 +921,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // Train's), or the shared unreadable-day fallback (~2.5 min per set). Unit 3C: with
     // the finisher the user may see (one context read, as Train's constructors do).
     // OI-770: and with the warm-up and cool-down moves their injuries leave.
-    final showContext = FinisherShowContextReader.read();
-    final estDuration = homeCardMinutes(
-        schedule == null ? null : WarmupCooldownSelector.shownDay(schedule, showContext.injuries),
-        finisher: FinisherSafety.shownOfRow(schedule, showContext));
+    final estDuration =
+        homeShownMinutes(schedule, FinisherShowContextReader.read());
 
     return TodayWorkoutCard(
       workoutTag: 'PHASE $currentPhase',

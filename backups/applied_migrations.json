@@ -1844,5 +1844,14 @@
     "diagnose": "7d1a04",
     "slug": "user_open_days",
     "note": "New table public.user_open_days and function record_open_day (founder go in chat 2026-12-27, \"Merge and apply migration\"). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226). Rehearsed on a local database first (0 failures). Live read after: RLS on, policies select-own and insert-own for authenticated, table grant SELECT only (INSERT by column), anon no execute, SECURITY INVOKER, 0 rows. Rollback: the two DROPs commented at the end of the file."
+  },
+  {
+    "migration": "228",
+    "applied_at": "2026-12-29T11:25:56+05:30",
+    "hash": "sha256:eec7abc0241c4e154a0558c75d05d48a65717a9d1f1b47c334f77525c69c19e2",
+    "applier": "claude-via-node-api",
+    "diagnose": "n/a",
+    "slug": "user_day_cards",
+    "note": "First month 2a-1. New table public.user_day_cards and function record_day_cards (founder go in chat 2026-12-29: merges, deploys and database changes of the first month). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 and 227). Rehearsed on a local database first (0 failures). Live read after: RLS on, policies select-own, insert-own and update-own for authenticated, table grant SELECT only (INSERT and UPDATE by column), anon no execute, SECURITY INVOKER, 0 rows. Rollback: the two DROPs commented at the end of the file."
   }
 ]
