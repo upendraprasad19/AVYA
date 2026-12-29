@@ -1889,5 +1889,14 @@
     "diagnose": "n/a",
     "slug": "user_first_weeks",
     "note": "First month 4. New table public.user_first_weeks and function record_first_week. Founder go in chat 2026-12-29 (merges, deploys and database changes of the first month). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 to 231). Rehearsed on a local database first (0 failures) and read by a context-blind reviewer. Live read after: RLS on, policies select-own, insert-own and update-own for authenticated, anon no execute, SECURITY INVOKER, 0 rows. Rollback: the DROPs commented at the end of the file."
+  },
+  {
+    "migration": "233",
+    "applied_at": "2026-12-29T17:19:01+05:30",
+    "hash": "sha256:c63500c7f214379ad1ad93765a9c91294c0727154071e045f5e609c6537a4186",
+    "applier": "claude-via-node-api",
+    "diagnose": "n/a",
+    "slug": "missed_question_other_day",
+    "note": "First month 3e, found by the code review of PR 740. record_missed_question re-created: an answer about another day takes the week of a day only asked about by a message; UPDATE (missed_on) granted to authenticated. Founder go in chat 2026-12-29 (merges, deploys and database changes of the first month). No row changed (the table is empty). Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 to 232). Rehearsed on a local database first (0 failures) and read by a context-blind reviewer. Live read after: new body, missed_on writable and told_at not, anon no execute. Rollback: at the end of the file."
   }
 ]

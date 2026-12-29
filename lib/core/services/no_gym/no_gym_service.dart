@@ -35,7 +35,9 @@ class NoGymService {
   /// The period that is running or about to start.
   NoGym? current() {
     final period = _store.noGym;
-    return period == null || period.until.compareTo(istTodayStr()) < 0
+    return !enabled ||
+            period == null ||
+            period.until.compareTo(istTodayStr()) < 0
         ? null
         : period;
   }

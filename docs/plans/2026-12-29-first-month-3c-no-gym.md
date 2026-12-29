@@ -21,7 +21,7 @@ Free for everybody.
 ## How it works
 
 - **The period** `{from, until, ask}` is stored beside the sick days, under the key `gym` of the same value
-  (`SickDaysStore.noGym`, `user_sick_days.days`): one row, one sync, the newest change wins for both.
+  (`SickDaysStore.noGym`, `user_sick_days.days`): one row, one sync, the later word on each wins (3b).
 - **The rows follow the date.** `NoGymService.bring()`: a planned row from today on, inside the period, that needs
   equipment gets the bodyweight workout of the same day of the split and keeps its own inside (`gym_day`, content, so a
   day swap takes it along); outside the period a row with `gym_day` gets it back. So the end of the period, "I have a

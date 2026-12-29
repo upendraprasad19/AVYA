@@ -2,7 +2,7 @@
 /// docs/plans/2026-12-29-first-month-3b-sick-days.md): which dates, protected or
 /// not, and each day's own schedule row as it was. The rows of the schedule
 /// follow it (`SickDaysService`). Hive first; one row per user in the cloud
-/// (`public.user_sick_days`), the newest change wins.
+/// (`public.user_sick_days`); two phones merge day by day, the later word wins.
 library;
 
 import 'dart:async';
@@ -24,7 +24,17 @@ import '../sync_service.dart';
 
 @immutable
 class SickDay {
-  const SickDay({required this.isProtected, this.ended = false, this.original});
+  const SickDay({
+    required this.isProtected,
+    this.ended = false,
+    this.original,
+    this.changedAt = 0,
+    this.rowAt = 0,
+  });
+
+  /// When (ms) sick or ended was last said, and when [original] was last kept:
+  /// two phones merge a day by the later of each ([SickDaysStore] sets them).
+  final int changedAt, rowAt;
 
   /// Keeps the streak, as a rest day does.
   final bool isProtected;
@@ -43,6 +53,8 @@ class SickDay {
       isProtected: raw['p'] == true,
       ended: raw['e'] == true,
       original: o is Map ? Map<String, dynamic>.from(o) : null,
+      changedAt: _ms(raw['c']),
+      rowAt: _ms(raw['r']),
     );
   }
 
@@ -50,13 +62,60 @@ class SickDay {
     'p': isProtected,
     if (ended) 'e': true,
     'o': ?original,
+    if (changedAt > 0) 'c': changedAt,
+    if (rowAt > 0) 'r': rowAt,
   };
 
-  SickDay withOriginal(Map<String, dynamic>? row) =>
-      SickDay(isProtected: isProtected, ended: ended, original: row);
-  SickDay asEnded() =>
-      SickDay(isProtected: isProtected, ended: true, original: original);
+  SickDay withOriginal(Map<String, dynamic>? row) => _with(original: row);
+  SickDay asEnded() => _with(ended: true, original: original);
+
+  SickDay _with({
+    required Map<String, dynamic>? original,
+    bool? ended,
+    int? changedAt,
+    int? rowAt,
+  }) => SickDay(
+    isProtected: isProtected,
+    ended: ended ?? this.ended,
+    original: original,
+    changedAt: changedAt ?? this.changedAt,
+    rowAt: rowAt ?? this.rowAt,
+  );
+
+  /// This day as a change made at [now] to [before].
+  SickDay _stamped(SickDay? before, int now) => _with(
+    original: original,
+    changedAt:
+        before == null ||
+            before.isProtected != isProtected ||
+            before.ended != ended
+        ? now
+        : before.changedAt,
+    rowAt: _same(before?.original, original) ? before?.rowAt ?? 0 : now,
+  );
+
+  /// The later word on the day, with the later copy of its workout.
+  SickDay _mergedWith(SickDay other) {
+    final said = other.changedAt > changedAt ? other : this;
+    final row = other.original != null && (original == null || other.rowAt > rowAt)
+        ? other
+        : this;
+    return said._with(original: row.original, rowAt: row.rowAt);
+  }
 }
+
+int _ms(Object? v) => v is num ? v.toInt() : 0;
+
+/// Equal as JSON, whatever the order of the keys: Postgres stores them in its own.
+bool _same(Object? a, Object? b) => switch ((a, b)) {
+  (final Map x, final Map y) =>
+    x.length == y.length &&
+        x.entries.every((e) => y.containsKey(e.key) && _same(e.value, y[e.key])),
+  (final List x, final List y) =>
+    x.length == y.length &&
+        [for (var i = 0; i < x.length; i++) _same(x[i], y[i])].every((v) => v),
+  _ => a == b,
+};
 
 class SickDaysStore {
   SickDaysStore._();
@@ -80,8 +139,12 @@ class SickDaysStore {
   bool _serverHasNoFunction = false;
   final Map<String, DateTime> _failedAt = {};
 
-  /// The opening of the account's boxes in which the server was asked.
+  /// The opening of the account's boxes in which the server was asked, and when.
   int? _askedIn;
+  DateTime? _askedAt;
+
+  /// Another phone may have changed the days while this one stayed open.
+  static const Duration askAgain = Duration(hours: 1);
 
   @visibleForTesting
   void debugReset() {
@@ -90,6 +153,7 @@ class SickDaysStore {
     _serverHasNoFunction = false;
     _failedAt.clear();
     _askedIn = null;
+    _askedAt = null;
   }
 
   static bool get enabled {
@@ -127,15 +191,21 @@ class SickDaysStore {
     return day == null || day.ended ? null : day;
   }
 
-  /// The days without a gym (first month 3c). Beside the dates in the same
-  /// value, so the newest change wins for both.
-  NoGym? get noGym => NoGym.parse(_others(_read()['days'])[_noGymKey]);
+  /// The days without a gym (first month 3c), beside the dates in the same
+  /// value. What stands beside them is `{c: when it was said, v: the value}`:
+  /// the later word wins, "none" included.
+  NoGym? get noGym => NoGym.parse(_other(_noGymKey));
+  Object? _other(String key) {
+    final said = _others(_read()['days'])[key];
+    return said is Map ? said['v'] : null;
+  }
+
   static const String _noGymKey = 'gym';
 
   /// The injuries said on Home (first month 3d), each with the day it was last
   /// spoken of. Those of Edit Profile are not here.
   Map<String, String> get sore {
-    final raw = _others(_read()['days'])[_soreKey];
+    final raw = _other(_soreKey);
     return {
       if (raw is Map)
         for (final e in raw.entries)
@@ -155,45 +225,61 @@ class SickDaysStore {
   };
 
   /// Writes [days] as this phone's newest change and sends it.
-  void change(Map<String, SickDay> days) =>
-      _change(days, _others(_read()['days']));
+  void change(Map<String, SickDay> days) {
+    final before = all();
+    _change(
+      (now) => {for (final e in days.entries) e.key: e.value._stamped(before[e.key], now)},
+      (now) => _others(_read()['days']),
+    );
+  }
 
   /// As [change], for the days without a gym; null ends them.
   void changeNoGym(NoGym? period) => _with(_noGymKey, period?.toMap());
 
   void changeSore(Map<String, String> parts) => _with(_soreKey, parts);
 
-  void _with(String key, Object? value) => _change(all(), {
-    ..._others(_read()['days'])..remove(key),
-    key: ?value,
-  });
+  void _with(String key, Object? value) => _change(
+    (now) => all(),
+    (now) => {
+      ..._others(_read()['days']),
+      key: {'c': now, 'v': ?value},
+    },
+  );
 
-  void _change(Map<String, SickDay> days, Map<String, dynamic> others) {
+  void _change(
+    Map<String, SickDay> Function(int now) days,
+    Map<String, dynamic> Function(int now) others,
+  ) {
     if (HiveUserSession.currentOwnerFullId == null) return;
     final before = _read()['at'];
     final now = nowWall().millisecondsSinceEpoch;
     // Later than what is stored, whatever the clock did.
     final at = before is int && before >= now ? before + 1 : now;
-    _put(days, others, at: at, sent: false);
+    _put(_tidy(days(at), others(at)), at: at, sent: false);
     unawaited(sync());
   }
 
-  void _put(
+  /// The value as it is stored and sent.
+  static Map<String, dynamic> _tidy(
     Map<String, SickDay> days,
-    Map<String, dynamic> others, {
-    required int at,
-    required bool sent,
-  }) {
+    Map<String, dynamic> others,
+  ) {
     final today = istTodayStr();
     final oldest = DaySwapRules.addDays(today, -keepDays);
-    final kept = {
+    // The workout of a past sick day stays: an extra week and a repeated phase
+    // copy the days as they were planned. That of an ended one is back.
+    SickDay slim(String date, SickDay day) =>
+        day.ended && date.compareTo(today) < 0
+        ? day._with(original: null, rowAt: 0)
+        : day;
+    return {
       for (final date in days.keys.toList()..sort())
-        if (date.compareTo(oldest) >= 0)
-          // The workout of a past day stays too: an extra week and a repeated
-          // phase copy the days as they were planned.
-          date: days[date]!.toMap(),
+        if (date.compareTo(oldest) >= 0) date: slim(date, days[date]!).toMap(),
       ...others,
     };
+  }
+
+  void _put(Map<String, dynamic> kept, {required int at, required bool sent}) {
     // Readable at once: Hive fills the box before it writes the file.
     unawaited(
       HiveService.instance.workoutBox
@@ -272,9 +358,15 @@ class SickDaysStore {
 
   Future<bool> _exchange(String uid) async {
     final session = HiveUserSession.sessionOpenGeneration;
-    final mine = _read();
-    final unsent = mine['at'] is int && mine['sent'] != true;
-    if (!unsent && _askedIn == session) return false;
+    final before = _read();
+    final unsent = before['at'] is int && before['sent'] != true;
+    final asked = _askedAt;
+    if (!unsent &&
+        _askedIn == session &&
+        asked != null &&
+        nowWall().difference(asked).abs() < askAgain) {
+      return false;
+    }
     final failed = _failedAt[uid];
     if (failed != null && nowWall().difference(failed).abs() < retryGap) {
       return false;
@@ -283,49 +375,70 @@ class SickDaysStore {
         .ownerBearerFor(uid)
         .timeout(_sendTimeout);
     if (bearer == null) return false;
+    // The boxes may be another account's after each wait.
+    bool gone() =>
+        _liveUid() != uid || HiveUserSession.sessionOpenGeneration != session;
+
+    // What another phone said comes first: sending without looking would undo
+    // it ("I'm better" there, a plan built again here).
+    final theirs = await _call(bearer, null, null);
+    if (gone()) return false;
+    _askedIn = session;
+    _askedAt = nowWall();
+    final mine = _read();
+    final myAt = _ms(mine['at']);
+    final theirAt = _ms(theirs?['at']);
+    if (theirs == null && myAt == 0) return false; // nothing here or there
+    final theirDays = theirs?['days'];
+    final merged = _merge(mine['days'], theirDays);
+    final took = !_same(merged, mine['days'] ?? const {});
+    if (theirDays is Map &&
+        merged.entries.every((e) => _same(e.value, theirDays[e.key]))) {
+      if (took || mine['sent'] != true) _put(merged, at: theirAt, sent: true);
+      return took;
+    }
+    final at = myAt > theirAt ? myAt : theirAt + 1;
+    if (took || at != myAt) _put(merged, at: at, sent: false);
+    final reply = await _call(bearer, merged, at);
+    if (gone()) return took;
+    // Not kept: another phone was quicker. Not the same: changed during the
+    // send. Both go at the next call.
+    if (reply?['kept'] == true && _read()['at'] == at) {
+      // At a time the server's own clock allows.
+      _put(merged, at: _ms(reply!['at']), sent: true);
+    }
+    return took;
+  }
+
+  Future<Map<String, dynamic>?> _call(
+    String bearer,
+    Map<String, dynamic>? days,
+    int? at,
+  ) async {
     final reply = await SupabaseService.instance.client
-        .rpc(
-          'record_sick_days',
-          params: {
-            'p_days': unsent ? mine['days'] : null,
-            'p_at': unsent ? mine['at'] : null,
-          },
-        )
+        .rpc('record_sick_days', params: {'p_days': days, 'p_at': at})
         .setHeader('Authorization', bearer)
         .timeout(_sendTimeout);
-    // The boxes may be another account's by now.
-    if (_liveUid() != uid || HiveUserSession.sessionOpenGeneration != session) {
-      return false;
-    }
-    _askedIn = session;
-    if (reply == null) return false; // nothing stored, nothing to store
+    if (reply == null) return null;
     if (reply is! Map || reply['at'] is! num) {
       throw StateError('record_sick_days: no row');
     }
-    final at = (reply['at'] as num).toInt();
-    final now = _read();
-    if (now['at'] != mine['at']) return false; // changed during the send
-    if (reply['kept'] == true) {
-      // The server took this phone's days, at a time its own clock allows.
-      _put(_parseDays(now['days']), _others(now['days']), at: at, sent: true);
-      return false;
+    return Map<String, dynamic>.from(reply);
+  }
+
+  /// The later word on each day and on what stands beside them.
+  static Map<String, dynamic> _merge(Object? mine, Object? theirs) {
+    final days = _parseDays(mine);
+    for (final e in _parseDays(theirs).entries) {
+      days[e.key] = days[e.key]?._mergedWith(e.value) ?? e.value;
     }
-    if (now['at'] == at) return false; // both hold the same
-    final own = _parseDays(now['days']);
-    _put(
-      {
-        // A day this phone knows and the newer change does not: ended, so that
-        // its workout comes back.
-        for (final e in own.entries) e.key: e.value.asEnded(),
-        for (final e in _parseDays(reply['days']).entries)
-          e.key: e.value.withOriginal(
-            e.value.original ?? own[e.key]?.original,
-          ),
-      },
-      _others(reply['days']),
-      at: at,
-      sent: true,
-    );
-    return true;
+    final others = _others(mine);
+    for (final e in _others(theirs).entries) {
+      final had = others[e.key], said = e.value;
+      if (had is! Map || said is Map && _ms(said['c']) > _ms(had['c'])) {
+        others[e.key] = said;
+      }
+    }
+    return _tidy(days, others);
   }
 }

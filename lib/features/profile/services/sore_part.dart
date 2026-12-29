@@ -13,23 +13,29 @@ import 'plan_change.dart';
 
 const int kSoreAskDays = 7;
 
-List<String> _injuries() => InjuryVocab.normalize(InjuryVocab.fromProfile(
-    UserRepository.instance.getProfile()?['injuries']));
+List<String> _injuriesOf(Map<String, dynamic>? profile) =>
+    InjuryVocab.normalize(InjuryVocab.fromProfile(profile?['injuries']));
+
+/// The injuries with or without [part], null when the profile says so already.
+Map<String, dynamic>? _with(Map<String, dynamic> profile, String part,
+    {required bool hurts}) {
+  final injuries = _injuriesOf(profile);
+  return injuries.contains(part) == hurts
+      ? null
+      : {'injuries': InjuryVocab.toggleChip(injuries, part)};
+}
 
 /// Adds [part] and builds the plan again from [from] on. False when it could
 /// not be saved.
 Future<bool> workAroundSorePart(ProviderContainer providers, String part,
     {required DateTime from}) async {
-  final injuries = _injuries();
-  if (!injuries.contains(part)) {
-    final saved = await changePlanProfile(
-      providers,
-      {'injuries': InjuryVocab.toggleChip(injuries, part)},
-      from: from,
-      locks: const ['injuries'],
-    );
-    if (!saved) return false;
-  }
+  final saved = await changePlanProfile(
+    providers,
+    (profile) => _with(profile, part, hurts: true),
+    from: from,
+    locks: const ['injuries'],
+  );
+  if (!saved) return false;
   final store = SickDaysStore.instance;
   store.changeSore({...store.sore, part: istTodayStr()});
   return true;
@@ -38,8 +44,9 @@ Future<bool> workAroundSorePart(ProviderContainer providers, String part,
 /// The place to ask about today, null when there is none. One that was taken
 /// out in Edit Profile is not asked about.
 String? sorePartToAsk() {
+  if (!SickDaysStore.enabled) return null;
   final today = istTodayStr();
-  final injuries = _injuries();
+  final injuries = _injuriesOf(UserRepository.instance.getProfile());
   final due = [
     for (final e in SickDaysStore.instance.sore.entries)
       if (injuries.contains(e.key) &&
@@ -58,16 +65,13 @@ void stillSore(String part) {
 /// "It's fine now": out of the profile, and the plan built again from tomorrow
 /// (today's workout may have begun).
 Future<bool> sorePartIsFine(ProviderContainer providers, String part) async {
-  final injuries = _injuries();
-  if (injuries.contains(part)) {
-    final saved = await changePlanProfile(
-      providers,
-      {'injuries': InjuryVocab.toggleChip(injuries, part)},
-      from: istMidnight(nowWall()).add(const Duration(days: 1)),
-      locks: const ['injuries'],
-    );
-    if (!saved) return false;
-  }
+  final saved = await changePlanProfile(
+    providers,
+    (profile) => _with(profile, part, hurts: false),
+    from: istMidnight(nowWall()).add(const Duration(days: 1)),
+    locks: const ['injuries'],
+  );
+  if (!saved) return false;
   final store = SickDaysStore.instance;
   store.changeSore({...store.sore}..remove(part));
   return true;

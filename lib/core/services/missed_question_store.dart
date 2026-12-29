@@ -96,7 +96,14 @@ class MissedQuestionRecord {
   /// `record_missed_question`: its values stand, what it has not seen yet stays
   /// and is still to be sent.
   MissedQuestionRecord mergedWith(MissedQuestionRecord reply) {
-    if (reply.missedOn != missedOn) return reply._as(sent: true);
+    if (reply.missedOn != missedOn) {
+      // The server only asked about its day: this one's answer takes the week.
+      // Asked here and not answered, there is nothing to send yet.
+      if (reply.answer == null && reply.outcome == null) {
+        return _as(sent: answer == null && outcome == null);
+      }
+      return reply._as(sent: true);
+    }
     final sameAnswer = reply.answer == null || reply.answer == answer;
     final out = MissedQuestionRecord(
       missedOn: missedOn,

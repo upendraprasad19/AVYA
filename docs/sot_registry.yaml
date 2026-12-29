@@ -27946,7 +27946,10 @@ concepts:
         method: "MissedQuestionStore.asked / answerPartOfDay / answer / finish; sync (rpc record_missed_question)"
       - file: supabase/migrations/230_missed_workout_questions.sql
         line_range: 1-9999
-        method: "public.record_missed_question (merge, returns the row); missed_question_claim / _release (told_at, 3e)"
+        method: "missed_question_claim / _release (told_at, 3e)"
+      - file: supabase/migrations/233_missed_question_other_day.sql
+        line_range: 1-9999
+        method: "public.record_missed_question (merge, returns the row; an answer takes the week of a day only asked about)"
       - file: supabase/functions/_shared/missed_question.ts
         line_range: 1-9999
         method: "claimMissed / releaseMissed (rpc), called by askThisEvening and by morning-alert deliverAlerts"
@@ -28031,7 +28034,7 @@ concepts:
     description: |
       First month 3b (plan docs/plans/2026-12-29-first-month-3b-sick-days.md): the sick days of an account, each protected
       (a rest day) or not, with the day's own schedule row as it was. The schedule rows are a projection of this store:
-      `reason: 'sick'`, and type and status `rest` when protected. The newest change wins across phones.
+      `reason: 'sick'`, and type and status `rest` when protected. Across phones the later word on each day wins.
     writers:
       - file: lib/core/services/sick_days/sick_days_store.dart
         line_range: 1-9999
@@ -28041,7 +28044,7 @@ concepts:
         method: "SickDaysService.add / better / reconcile (rows through WorkoutWriteService.rewriteScheduled); onWrite (asked by upsertScheduled)"
       - file: supabase/migrations/231_user_sick_days.sql
         line_range: 1-9999
-        method: "public.record_sick_days (the newer change stays, returned)"
+        method: "public.record_sick_days (the newer change stays, returned; the phones merge by day before they send)"
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/sick_days_provider.dart
@@ -28059,6 +28062,11 @@ concepts:
         method: "isMutedDay (the row's reason; planned_today.ts, streak-guardian, morning-alert)"
         semantic: latest
         fields_read: [reason]
+      - file: supabase/functions/_shared/sick_today.ts
+        line_range: 1-9999
+        method: "fetchSickToday (re-engagement, protein-gap-alert)"
+        semantic: latest
+        fields_read: [days]
     hive:
       box: workoutBox
       key_pattern: sick_days

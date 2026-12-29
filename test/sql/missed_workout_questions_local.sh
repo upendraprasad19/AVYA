@@ -53,6 +53,10 @@ SQL
 
 pg < "$FSQL" || { echo "the SQL file failed to apply"; exit 2; }
 pg < "$FSQL" || { echo "the SQL file is not re-runnable"; exit 2; }
+# 233: an answer about another day takes the week of a day the server only asked about.
+FIX233="${FIX233:-$(ls "$ROOT"/supabase/migrations/233_missed_question_other_day.sql "$ROOT"/supabase/local/drafts/missed_question_other_day.sql 2>/dev/null | head -1)}"
+pg < "$FIX233" || { echo "$FIX233 failed to apply"; exit 2; }
+pg < "$FIX233" || { echo "$FIX233 is not re-runnable"; exit 2; }
 
 # Runs SQL as a role with the given JWT subject inside one transaction; prints the output or the error.
 as_user() { # $1 role, $2 sub ('' for none), $3 sql
@@ -120,7 +124,7 @@ check "note of 200" yes "$(has "$(rec $UB "'$W2'" "'$W2'" NULL "'other'" "repeat
 
 check "A cannot insert for B" yes "$(has "$(as_user authenticated $UA "insert into $T (user_id, week_start, missed_on) values ('$UB', date '$W' - 21, date '$W' - 21);")" 'row-level security')"
 check "A cannot hand a row over" yes "$(has "$(as_user authenticated $UA "update $T set user_id = '$UB';")" 'permission denied')"
-check "A cannot move a week" yes "$(has "$(as_user authenticated $UA "update $T set missed_on = missed_on;")" 'permission denied')"
+check "A cannot move a week" yes "$(has "$(as_user authenticated $UA "update $T set week_start = week_start;")" 'permission denied')"
 check "no delete" yes "$(has "$(as_user authenticated $UA "delete from $T;")" 'permission denied')"
 check "nobody signed in" yes "$(has "$(rec '' "'$W'" "'$W'" NULL NULL NULL NULL)" 'no authenticated user')"
 check "anon: function" yes "$(has "$(as_user anon '' "SELECT public.record_missed_question('$W', '$W', NULL, NULL, NULL, NULL);")" 'permission denied')"
@@ -207,6 +211,15 @@ check "an answered row is left as it was" "1|f|closed" "$(told 8)"
 G="$(as_user authenticated "$(U 1)" "SELECT public.record_missed_question('$W', $TUE, NULL, 'no_time', NULL, NULL);")"
 check "the answer to a message" yes "$(has "$G" '"answer": "no_time"')"
 check "keeps that it was asked by one" "1|t|no_time" "$(told 1)"
+q "insert into public.users values ('$(U 11)')"
+check "asked about Tuesday" "t" "$(claim 11 "$TUE" false)"
+other() { as_user authenticated "$(U 11)" "SELECT public.record_missed_question('$W', $SAT, $1, $2, NULL, $3);"; }
+check "asked at Home about another day: the week stays" "1|t|-" "$(other NULL NULL NULL >/dev/null; told 11)"
+check "nor does the part of the day move it" "1|t|-" "$(other "'evening'" NULL NULL >/dev/null; told 11)"
+check "its answer takes the week" yes "$(has "$(other "'evening'" "'no_time'" NULL)" "\"missed_on\": \"$(q "select $SAT")\"")"
+check "with all of it" "5|t|no_time" "$(told 11)"
+as_user authenticated "$(U 11)" "SELECT public.record_missed_question('$W', $TUE, NULL, 'forgot', NULL, 'done');" >/dev/null
+check "an answered week moves no more" "5|t|no_time" "$(told 11)"
 check "a phone cannot write told_at" yes "$(has "$(as_user authenticated "$(U 1)" "update $T set told_at = NULL;")" 'permission denied')"
 check "nor insert it" yes "$(has "$(as_user authenticated "$(U 7)" "insert into $T (user_id, week_start, missed_on, told_at) values ('$(U 7)', '$W', '$W', now());")" 'permission denied')"
 for r in anon authenticated; do

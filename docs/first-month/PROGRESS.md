@@ -37,9 +37,11 @@ server's messages.
   Rollback sources: f275269 and 62af7eb.
 - 230 `missed_workout_questions` (3a, 3e) and 231 `user_sick_days` (3b to 3d), applied 2026-12-29 16:31 IST.
 - 232 `user_first_weeks` (4), applied 2026-12-29 16:55 IST.
+- 233 `missed_question_other_day` (3e, from the code review), applied 2026-12-29 17:19 IST.
 
 ## Migrations and functions written but not live
-- `workout-window-closing`, `streak-guardian` and `morning-alert` (3b, 3e), to be deployed together after the merge.
+- `workout-window-closing`, `streak-guardian` and `morning-alert` (3b, 3e), `re-engagement` and `protein-gap-alert`
+  (silent on a sick day), to be deployed together after the merge.
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.
