@@ -14,6 +14,9 @@ Widget _buildCompleteScreen(
   final week = ref.watch(calendarWeekProvider);
   final firstName = _finishFirstName(ref.watch(userProfileProvider));
   final rank = ref.watch(finishRankProvider);
+  final next = ref.watch(nextCardProvider);
+  final reviewLink = _finishLink('REVIEW WORKOUT',
+      () => ref.read(activeWorkoutProvider.notifier).reopenWorkout());
 
   return Scaffold(
     backgroundColor: AppColors.bg,
@@ -35,6 +38,14 @@ Widget _buildCompleteScreen(
                     _finishRank(rank),
                   ],
                   const SizedBox(height: 24),
+                  if (next != null) ...[
+                    NextWorkoutCard(
+                      next: next,
+                      onThere: (goodbye) =>
+                          _leaveFinishForHome(context, ref, goodbye: goodbye),
+                    ),
+                    const SizedBox(height: AppSpacing.inlineGap),
+                  ],
                   // Share Your Session button — opens Workout Receipt sheet
                   WardButton(
                     label: 'SHARE YOUR SESSION',
@@ -44,27 +55,29 @@ Widget _buildCompleteScreen(
                         // completeWorkout returned and invalidated the PR list.
                         prFlags: ref.read(devicePrFlagsProvider)),
                   ),
-                  const SizedBox(height: AppSpacing.inlineGap),
-                  WardButton(
-                    label: 'BACK TO HOME',
-                    onPressed: () => _leaveFinishForHome(context, ref),
-                  ),
-                  const SizedBox(height: 16),
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => ref
-                        .read(activeWorkoutProvider.notifier)
-                        .reopenWorkout(),
-                    child: Text(
-                      'REVIEW WORKOUT',
-                      style: AppTypography.monoXs.copyWith(
-                        color: AppColors.accent,
-                        letterSpacing: 2,
-                        decoration: TextDecoration.underline,
-                        decorationColor: AppColors.accent,
-                      ),
+                  // With a next-workout card its button is the one gold
+                  // button, and these two are links.
+                  if (next == null) ...[
+                    const SizedBox(height: AppSpacing.inlineGap),
+                    WardButton(
+                      label: 'BACK TO HOME',
+                      onPressed: () => _leaveFinishForHome(context, ref),
                     ),
-                  ),
+                    const SizedBox(height: 16),
+                    reviewLink,
+                  ] else ...[
+                    const SizedBox(height: 16),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: 32,
+                      runSpacing: 12,
+                      children: [
+                        reviewLink,
+                        _finishLink('BACK TO HOME',
+                            () => _leaveFinishForHome(context, ref)),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -77,12 +90,40 @@ Widget _buildCompleteScreen(
 
 /// The Train tab keeps its last location, so reset it before leaving for Home:
 /// otherwise it would reopen on the active workout with no workout.
-void _leaveFinishForHome(BuildContext context, WidgetRef ref) {
+void _leaveFinishForHome(BuildContext context, WidgetRef ref,
+    {String? goodbye}) {
   final router = GoRouter.of(context);
+  final messenger = ScaffoldMessenger.of(context);
   ref.read(activeWorkoutProvider.notifier).cancelWorkout();
   router.go('/train');
   WidgetsBinding.instance.addPostFrameCallback((_) => router.go('/home'));
+  if (goodbye != null) {
+    messenger
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(goodbye)));
+  }
 }
+
+Widget _finishLink(String label, VoidCallback onTap) => GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+        child: Center(
+          widthFactor: 1,
+          heightFactor: 1,
+          child: Text(
+            label,
+            style: AppTypography.monoXs.copyWith(
+              color: AppColors.accent,
+              letterSpacing: 2,
+              decoration: TextDecoration.underline,
+              decorationColor: AppColors.accent,
+            ),
+          ),
+        ),
+      ),
+    );
 
 /// The first name to greet with; null with none ('User' is the placeholder).
 String? _finishFirstName(Map<String, dynamic> profile) {

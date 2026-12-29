@@ -6640,7 +6640,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/train/screens/active_workout/completion_sheet.dart
-        line_range: 373-398
+        line_range: 414-439
         method: _showWorkoutReceipt (flags read at the SHARE YOUR SESSION tap)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -10791,7 +10791,9 @@ concepts:
       recorded, with no "don't clobber" guard. Since R1 (2026-12-24, dark)
       `preferred_workout_time` has one more writer beside Edit Profile (and the
       copy of the old muster answers in induction_service.dart): the accept of the usual-training-time card (`_setUsualTime`,
-      proposal_cards.dart), the same HH:MM through updateProfileIf.
+      proposal_cards.dart), the same HH:MM through updateProfileIf. The finish
+      screen's next-workout card (first month 1d) is another: the same key and
+      HH:MM through updateProfileFields.
 
       `ai_snapshot_builder.dart`'s `_getInductionAndMusterKeys()` was
       REPOINTED in the same batch to read all 4 fields (`injuries`,
@@ -10832,8 +10834,20 @@ concepts:
           coachBox mirror to reading `injuries`/`wake_up_time`/
           `preferred_workout_time`/`physique_focus` straight off
           userBox['profile']. See readers below for the consuming side.
+      - file: lib/features/train/widgets/next_workout_card.dart
+        method: NextWorkoutCard._pickTime
+        notes: |
+          Writes preferred_workout_time (HH:MM, a quarter hour) from the finish
+          screen, then pushSnapshot.
     reader_manifest_complete: true
     readers:
+      - file: lib/features/train/widgets/next_workout_card.dart
+        line_range: 1-9999
+        method: NextWorkoutCard.build
+        semantic: pass-through
+        fields_read: [preferred_workout_time]
+        notes: |
+          Shows the saved time through clockOf, or "Pick a time".
       - file: lib/features/profile/screens/edit_profile_screen.dart
         line_range: 1-9999
         method: _EditProfileScreenState.initState + form save
