@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/target_inputs.dart' show plannedBurnOf;
 import 'package:icanbefitter/core/utils/unit_prefs_rule.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
@@ -51,7 +52,8 @@ CaptainsLogKind? debugFailCaptainsLogKind;
 /// Nothing is stored: the provider is the cache and lives while a reader
 /// watches it. It follows the food history (meals, targets, a restore, the day
 /// rollover), the weight trend of `goalForecastProvider` (weigh-ins, goal, a
-/// restore, the day rollover), the units setting and the calendar week (a new
+/// restore, the day rollover), the burn the calorie target stands on, the units
+/// setting and the calendar week (a new
 /// list after every workout write; the streak number is no signal, it often
 /// stays equal). The weight entry takes its today with the trend, the others
 /// theirs from the food history, so those speak of one day; when that history
@@ -100,9 +102,15 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
             mayLose: fromKg != null && (view.weightKg ?? 0) >= fromKg);
       case CaptainsLogKind.dailyBurn:
         final burn = ref.watch(dailyBurnProvider);
+        // When to look again; the value comes from the box, as on MY TARGETS: a
+        // restore writes the box alone, and rebuilds the log by its food history.
+        ref.watch(userProfileProvider.select(plannedBurnOf));
         return burn == null
             ? null
-            : dailyBurnEntry(burn.reading, floorKcal: burn.floorKcal);
+            : dailyBurnEntry(burn.reading,
+                floorKcal: burn.floorKcal,
+                planned: plannedBurnOf(
+                    UserRepository.instance.getProfile() ?? const {}));
       case CaptainsLogKind.loggingDays:
         return loggingDaysEntry(logging);
       case CaptainsLogKind.proteinMeal:

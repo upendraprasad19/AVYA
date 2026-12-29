@@ -200,6 +200,14 @@ class CaptainsLogCopy {
   static String burnProgress(int food, int foodNeeded, int ins, int insNeeded) =>
       '$food of $foodNeeded food days and $ins of '
       '$insNeeded weigh-ins.';
+  /// Under a coming burn: what the calorie target stands on until then.
+  static String burnPlanned(int kcal) =>
+      'For now the app plans with about ${grouped(kcal)} kcal a day, from your '
+      'height, weight, age and activity. Your own number comes from your logs. '
+      'This is not your calorie target.';
+  static String burnPlannedLearned(int kcal) =>
+      'For now the app plans with about ${grouped(kcal)} kcal a day, learned '
+      'from your earlier logs. This is not your calorie target.';
   static const String burnFoodDay =
       'A food day has food at two or more different meals.';
   static const String burnFromGoal =
@@ -287,6 +295,10 @@ class CaptainsLogCopy {
   static String sleepDetail(int nights) =>
       'The middle of $nights nights in the last 28 days.';
 
+  static String sleepSoFar(int minutes, int nights) =>
+      'So far about ${duration(minutes)} a night, from $nights '
+      '${nights == 1 ? 'night' : 'nights'}.';
+
   static const String stepsTitle = 'USUAL STEPS';
   static const String stepsNeedsMore =
       'Shows from 10 days with steps in two weeks, one of them in the last 7 '
@@ -294,6 +306,9 @@ class CaptainsLogCopy {
   static String stepsUsual(int steps) => 'About ${grouped(steps)} a day';
   static String stepsDetail(int days) =>
       'The middle of $days days with steps, out of 14.';
+  static String stepsSoFar(int steps, int days) =>
+      'So far about ${grouped(steps)} a day, from $days '
+      '${days == 1 ? 'day' : 'days'}.';
   /// `8,200`.
   static String grouped(int n) => n < 1000
       ? '$n'
