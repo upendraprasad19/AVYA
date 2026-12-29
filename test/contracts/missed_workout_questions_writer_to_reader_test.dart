@@ -193,6 +193,13 @@ void main() {
     expect((server.rows[mon]!['answer'], server.rows[mon]!['outcome']), ('no_time', 'moved'));
   });
 
+  test('and when the person trains comes from the server all the same', () async {
+    server.rows[mon] = {'missed_on': mon, 'part_of_day': 'evening', 'answer': null, 'note': null, 'outcome': null};
+    store.asked(tue);
+    await store.sync();
+    expect((store.week(mon)!.missedOn, store.partOfDay), (tue, 'evening'));
+  });
+
   test('another phone answered the same day first', () async {
     server.rows[mon] = {'missed_on': mon, 'part_of_day': null, 'answer': 'forgot', 'note': null, 'outcome': null};
     store.answer(mon, MissedAnswer.other, note: 'mine', outcome: MissedOutcome.done);

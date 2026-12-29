@@ -10,8 +10,9 @@ import { fetchAllByIds } from "./paged_fetch.ts";
 import { PARTIAL_DAY_FALLBACK_NAME, partialDayWorkoutName } from "./partial_day_count.ts";
 import type { loadPartialDays } from "./partial_day_loader.ts";
 import { loadPlannedToday } from "./planned_today.ts";
-import type { loadScheduleDays } from "./schedule_rows.ts";
+import { addDaysToKey, type loadScheduleDays } from "./schedule_rows.ts";
 import type { loadDayVetoes } from "./schedule_vetoes.ts";
+import { fetchSickToday } from "./sick_today.ts";
 import type { PushScreen, sendPushNotificationDetailed } from "./send_notification.ts";
 
 const PAGE = 1000;
@@ -86,7 +87,9 @@ export async function missedOn(
       { orderBy: "id", label: "missed-question logs" },
     )).map((r) => r.user_id as string),
   );
-  const open = ids.filter((id) => !logged.has(id));
+  // Yesterday is asked about this morning: not of somebody who fell sick since (an evening's day is today, muted above).
+  const sick = evening ? new Set() : await fetchSickToday(supabase, ids, addDaysToKey(day, 1));
+  const open = ids.filter((id) => !logged.has(id) && !sick.has(id));
   const { prefs, degraded } = await fetchNotificationPrefsDetailed(supabase, open);
   if (degraded) throw new Error("prefs_read_failed");
   // A day that was begun did happen: the evening's "2 exercises left" says it better.

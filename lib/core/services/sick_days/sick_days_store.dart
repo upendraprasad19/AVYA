@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../features/auth/providers/auth_provider.dart' show AuthNotifier;
+import '../../utils/day_key.dart';
 import '../../utils/ist_date.dart';
 import '../day_swap/day_swap_rules.dart';
 import '../deleted_account_watch.dart';
@@ -178,7 +179,7 @@ class SickDaysStore {
   static Map<String, SickDay> _parseDays(Object? raw) => {
     if (raw is Map)
       for (final e in raw.entries)
-        if (e.key is String && DateTime.tryParse(e.key as String) != null)
+        if (e.key is String && parseDayKey(e.key as String) != null)
           e.key as String: ?SickDay.parse(e.value),
   };
 
@@ -209,8 +210,9 @@ class SickDaysStore {
     return {
       if (raw is Map)
         for (final e in raw.entries)
-          if (e.key is String && e.value is String)
-            e.key as String: e.value as String,
+          if ((e.key, e.value) case (final String part, final String day)
+              when parseDayKey(day) != null)
+            part: day,
     };
   }
 
@@ -220,7 +222,7 @@ class SickDaysStore {
   static Map<String, dynamic> _others(Object? days) => {
     if (days is Map)
       for (final e in days.entries)
-        if (e.key is String && DateTime.tryParse(e.key as String) == null)
+        if (e.key is String && parseDayKey(e.key as String) == null)
           e.key as String: e.value,
   };
 
