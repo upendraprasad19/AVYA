@@ -1,0 +1,389 @@
+// Home's question about a missed workout (first month 3a, plan
+// docs/plans/2026-12-29-first-month-3a-missed-card.md).
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/copy/missed_question_copy.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
+import 'package:icanbefitter/core/services/missed_question_store.dart';
+import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/spacing.dart';
+import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/clock_text.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/home/providers/home_provider.dart'
+    show restoreCompletedTickProvider;
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
+    show userProfileProvider;
+import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
+import 'package:icanbefitter/features/profile/services/workout_time_save.dart';
+import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/workout_time_sheet.dart';
+
+import '../providers/missed_question_provider.dart';
+import '../services/missed_question.dart';
+
+/// Nothing while there is nothing to ask. What was answered comes from the
+/// store, so a closed app goes on where it was; only what is being typed or
+/// chosen right now lives here.
+class MissedQuestionCard extends ConsumerStatefulWidget {
+  const MissedQuestionCard({super.key});
+
+  @override
+  ConsumerState<MissedQuestionCard> createState() => _MissedQuestionCardState();
+}
+
+class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
+  late final AppLifecycleListener _lifecycle;
+  final _note = TextEditingController();
+  Timer? _evening;
+
+  /// The day the fields below belong to.
+  String? _day;
+  bool _otherOpen = false;
+  bool _timeSettled = false;
+  bool _choosingTime = false;
+  bool _busy = false;
+
+  MissedQuestionStore get _store => MissedQuestionStore.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _look);
+    _armEvening();
+    unawaited(_store.sync());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _evening?.cancel();
+    _note.dispose();
+    super.dispose();
+  }
+
+  void _look() {
+    if (!mounted) return;
+    ref.invalidate(missedQuestionProvider);
+    _armEvening();
+    unawaited(_store.sync());
+  }
+
+  /// 8 PM while Home is open. A new day refreshes today's row by itself.
+  void _armEvening() {
+    _evening?.cancel();
+    final now = nowWall();
+    final left = kMissedEveningFrom * 60 -
+        istMinuteOf(now) * 60 -
+        now.second;
+    if (left > 0) _evening = Timer(Duration(seconds: left + 1), _look);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen(restoreCompletedTickProvider, (_, _) => _look());
+    final q = ref.watch(missedQuestionProvider);
+    if (q == null) return const SizedBox.shrink();
+    if (_day != q.day) {
+      _day = q.day;
+      _otherOpen = _timeSettled = _choosingTime = false;
+      _note.clear();
+    }
+    if (q.record == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _store.asked(q.day);
+      });
+    }
+    final (title, body) = _step(q);
+    return Container(
+      key: const ValueKey('missed-question'),
+      margin: const EdgeInsets.fromLTRB(
+          AppSpacing.screenPadding, 0, AppSpacing.screenPadding, 12),
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(AppRadius.cardM),
+        border: Border.all(color: AppColors.accent.withValues(alpha: 0.33)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  MissedQuestionCopy.eyebrow(q.workout, evening: q.evening),
+                  style: AppTypography.mono
+                      .copyWith(color: AppColors.accent, letterSpacing: 2),
+                ),
+              ),
+              Semantics(
+                label: 'Close',
+                button: true,
+                child: InkWell(
+                  key: const ValueKey('missed-question-close'),
+                  onTap: _busy ? null : () => _close(q),
+                  child: const SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(Icons.close,
+                        size: 18, color: AppColors.textSecondary),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Text(title, style: AppTypography.h3),
+          ...body,
+        ],
+      ),
+    );
+  }
+
+  (String, List<Widget>) _step(MissedQuestion q) {
+    final answer = q.record?.answer;
+    if (answer == null && q.morningPerson == null) {
+      return (MissedQuestionCopy.partQuestion, [
+        _choice(MissedQuestionCopy.mornings,
+            () => _store.answerPartOfDay(q.day, 'morning')),
+        _choice(MissedQuestionCopy.evenings,
+            () => _store.answerPartOfDay(q.day, 'evening')),
+      ]);
+    }
+    if (answer == null) return _otherOpen ? _other(q) : _question(q);
+    if (answer == MissedAnswer.forgot && !_timeSettled) return _time(q);
+    if (answer == MissedAnswer.other) {
+      return (
+        MissedQuestionCopy.stayStrong(_name, q.nextInDays, q.next),
+        [_okay(q)]
+      );
+    }
+    return _offer(q, promise: answer == MissedAnswer.forgot);
+  }
+
+  (String, List<Widget>) _question(MissedQuestion q) {
+    void say(String answer) => _store.answer(q.day, answer);
+    return (MissedQuestionCopy.question, [
+      _choice(MissedQuestionCopy.noTime, () => say(MissedAnswer.noTime)),
+      _choice(MissedQuestionCopy.tooTired, () => say(MissedAnswer.tooTired)),
+      _choice(MissedQuestionCopy.forgot, () => say(MissedAnswer.forgot)),
+      _choice(MissedQuestionCopy.another,
+          () => setState(() => _otherOpen = true)),
+    ]);
+  }
+
+  (String, List<Widget>) _other(MissedQuestion q) =>
+      (MissedQuestionCopy.whatWasIt, [
+        const SizedBox(height: 10),
+        TextField(
+          key: const ValueKey('missed-question-note'),
+          controller: _note,
+          maxLength: kMissedNoteLength,
+          minLines: 1,
+          maxLines: 4,
+          style: AppTypography.body,
+          decoration: const InputDecoration(
+              hintText: MissedQuestionCopy.tellUs,
+              filled: true,
+              fillColor: AppColors.bgRaise),
+        ),
+        ListenableBuilder(
+          listenable: _note,
+          builder: (_, _) => _button(
+              MissedQuestionCopy.send,
+              _note.text.trim().isEmpty
+                  ? null
+                  : () => _store.answer(q.day, MissedAnswer.other,
+                      note: _note.text.trim())),
+        ),
+      ]);
+
+  (String, List<Widget>) _time(MissedQuestion q) {
+    final usual = q.usual;
+    if (usual != null && !_choosingTime) {
+      return (MissedQuestionCopy.stillRight(clockWords(usual)), [
+        _button(MissedQuestionCopy.keepTime,
+            () => setState(() => _timeSettled = true)),
+        _button(MissedQuestionCopy.changeTime,
+            () => setState(() => _choosingTime = true),
+            variant: WardButtonVariant.ghost),
+      ]);
+    }
+    return (MissedQuestionCopy.whichTime, [
+      const SizedBox(height: 10),
+      Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          for (final time in const ['06:00', '07:00', '18:00', '19:00'])
+            _chip(clockWords(time), () => _saveTime(time)),
+          _chip(MissedQuestionCopy.pickTime, () async {
+            final picked = await pickWorkoutTime(context, stored: usual);
+            if (picked != null) await _saveTime(picked);
+          }),
+        ],
+      ),
+    ]);
+  }
+
+  (String, List<Widget>) _offer(MissedQuestion q, {required bool promise}) {
+    final target = q.target;
+    final at = promise
+        ? workoutReminderReaching(ref.watch(userProfileProvider))
+        : null;
+    final reminder = at == null
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              MissedQuestionCopy.reminder(clockWords(clockOfMinute(at))),
+              style: AppTypography.body.copyWith(color: AppColors.textDim),
+            ),
+          );
+    if (target == null) {
+      return (
+        MissedQuestionCopy.lifeHappens(_name, q.nextInDays, q.next),
+        [?reminder, _okay(q)]
+      );
+    }
+    return (
+      q.evening
+          ? MissedQuestionCopy.offerTomorrow(q.workout)
+          : MissedQuestionCopy.offerToday(
+              MissedQuestionCopy.weekday(DaySwapRules.utcDate(q.day)),
+              q.workout,
+              morningPerson: q.morningPerson ?? false),
+      [
+        ?reminder,
+        _button(
+            q.evening
+                ? MissedQuestionCopy.moveToTomorrow
+                : MissedQuestionCopy.moveToToday,
+            () => _move(q, target)),
+        if (q.evening)
+          _button(MissedQuestionCopy.tonight,
+              () => _store.finish(q.day, MissedOutcome.tonight),
+              variant: WardButtonVariant.ghost),
+        _button(MissedQuestionCopy.notThisTime,
+            () => _store.finish(q.day, MissedOutcome.notNow),
+            variant: WardButtonVariant.ghost),
+      ]
+    );
+  }
+
+  // ── Parts ──────────────────────────────────────────────────────
+
+  /// The first name, empty when there is none.
+  String get _name {
+    final full = ref.watch(userProfileProvider)['full_name'];
+    final first = full is String ? full.trim().split(' ').first : '';
+    return first == 'User' ? '' : first;
+  }
+
+  Widget _choice(String label, VoidCallback onTap) => Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Semantics(
+          button: true,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(AppRadius.sharp),
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 48),
+              alignment: Alignment.centerLeft,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.bgRaise,
+                borderRadius: BorderRadius.circular(AppRadius.sharp),
+                border: Border.all(color: AppColors.line2),
+              ),
+              child: Text(label, style: AppTypography.body),
+            ),
+          ),
+        ),
+      );
+
+  Widget _chip(String label, VoidCallback onTap) => Semantics(
+        button: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.sharp),
+          onTap: _busy ? null : onTap,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 48),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+            decoration: BoxDecoration(
+              color: AppColors.bgRaise,
+              borderRadius: BorderRadius.circular(AppRadius.sharp),
+              border: Border.all(color: AppColors.line2),
+            ),
+            child: Text(label, style: AppTypography.body),
+          ),
+        ),
+      );
+
+  Widget _button(String label, VoidCallback? onTap,
+          {WardButtonVariant variant = WardButtonVariant.primary}) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: WardButton(
+            label: label, variant: variant, onPressed: _busy ? null : onTap),
+      );
+
+  Widget _okay(MissedQuestion q) => _button(MissedQuestionCopy.ok,
+      () => _store.finish(q.day, MissedOutcome.done),
+      variant: WardButtonVariant.ghost);
+
+  // ── What a tap does ────────────────────────────────────────────
+
+  void _close(MissedQuestion q) {
+    if (q.record?.answer == null) {
+      _store.answer(q.day, MissedAnswer.closed, outcome: MissedOutcome.done);
+      _say(ScaffoldMessenger.of(context), MissedQuestionCopy.closed);
+    } else {
+      _store.finish(q.day,
+          q.target == null || q.record?.answer == MissedAnswer.other
+              ? MissedOutcome.done
+              : MissedOutcome.notNow);
+    }
+  }
+
+  void _say(ScaffoldMessengerState messenger, String text) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _saveTime(String time) async {
+    if (_busy) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final providers = ProviderScope.containerOf(context, listen: false);
+    setState(() => _busy = true);
+    final saved = await saveWorkoutTime(providers, time);
+    if (!saved) _say(messenger, MissedQuestionCopy.timeNotSaved);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (saved) _timeSettled = true;
+    });
+  }
+
+  Future<void> _move(MissedQuestion q, String target) async {
+    if (_busy) return;
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    // The controller refreshes the card at once, and a moved day is no longer
+    // missed: the outcome is stored whether or not this card still stands.
+    final result = await ref.read(daySwapControllerProvider).swap(
+        dateA: q.day, dateB: target, origin: DaySwapOrigin.missedCard);
+    if (result is DaySwapDone) {
+      _store.finish(q.day, MissedOutcome.moved);
+      _say(messenger, MissedQuestionCopy.moved(q.workout, toToday: !q.evening));
+    } else {
+      _say(messenger, MissedQuestionCopy.notMoved);
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+}
