@@ -12,18 +12,23 @@ whatever was open last. The server's name for the coach is `/ai_coach`, the app'
 
 `lib/core/router/push_tap.dart`:
 
-- `kPushScreens`: the server's screen names and where each one is. An unknown name does nothing. A test
-  reads every screen the Edge Functions send and finds each in the map, and every target in the router.
+- `kPushScreens`: the server's screen names and where each one is. An unknown name does nothing. The
+  server's names are a type (`PushScreen` in `send_notification.ts`), so a sender with another name does not
+  compile; a test holds the type equal to the map, and finds every target in the router.
 - `PushTap.tapped(screen)` keeps the last tapped screen in memory. It is taken once, by the shell with the
-  five tabs, which exists only after sign-in, restore and onboarding. So a cold start, a signed-out start and
+  five tabs, which exists only after sign-in, the restore screen and onboarding (a returning
+  user reaches it while the rest of the restore still runs, as Home always did). So a cold start, a signed-out start and
   a tap while the app is open are one path. After ten minutes it is forgotten.
 - `PushTapOpener` wraps the shell. `/train` switches to the Workout tab as it was left, so a running workout
-  is never closed. Every other screen is opened by its path. With Edit Profile open, a message for Profile
-  opens nothing: the typed changes would be lost.
+  is never closed. Every other screen is opened by its path. With Edit Profile open, in front or behind another
+  tab, a message for Profile leads to it: the typed changes would be lost otherwise.
 - A dialog or sheet that is open over the whole app stays; the screen is behind it when it closes.
 
 The click listener passes the screen on before it files the message, so a failure to file cannot stop it.
-Web has no pushes. No server change, no stored data.
+Web has no pushes. On the server only a type changes, so nothing is deployed for this. No stored data.
+
+Accepted: a tap made while signed out opens its screen for whoever signs in within ten minutes. It is a tab
+of that person's own.
 
 ## Tests
 

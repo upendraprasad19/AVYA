@@ -19,6 +19,7 @@ one rule for who a reminder reaches.
 
 ## In review
 - 2a-2 the early message (plan `docs/plans/2026-12-29-first-month-2a2-early-message.md`).
+- 2b a tap opens its screen (plan `docs/plans/2026-12-29-first-month-2b-tap-opens-screen.md`).
 
 ## Migrations and functions live
 - 228 `user_day_cards` and `record_day_cards`, applied 2026-12-29 11:25 IST.

@@ -3,20 +3,19 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-/// The server's name of a screen (`data.screen` of a push) and where it is in
-/// the app. A name that is not here opens nothing.
+/// The server's name of a screen (`PushScreen` in `send_notification.ts`) and
+/// where it is in the app. A name that is not here opens nothing.
 const Map<String, String> kPushScreens = {
   '/home': '/home',
   '/train': '/train',
-  '/nutrition': '/nutrition',
   '/ai_coach': '/ai-coach',
   '/profile': '/profile',
   '/profile/reports': '/profile/reports',
 };
 
 /// The screen of the last tapped push, until the tabs take it. They exist only
-/// after sign-in, restore and onboarding, so a tap that starts the app waits
-/// for them here.
+/// after sign-in, the restore screen and onboarding, so a tap that starts the
+/// app waits for them here.
 class PushTap extends ChangeNotifier {
   PushTap._();
   static final PushTap instance = PushTap._();
@@ -54,17 +53,30 @@ class PushTapOpener extends StatefulWidget {
   final StatefulNavigationShell shell;
   final Widget child;
 
-  /// The place of the Workout tab in the shell.
+  /// The places of the Workout and the Profile tab in the shell.
   static const int trainBranch = 1;
+  static const int profileBranch = 4;
 
   @override
   State<PushTapOpener> createState() => _PushTapOpenerState();
 }
 
 class _PushTapOpenerState extends State<PushTapOpener> {
+  late final GoRouterDelegate _delegate = GoRouter.of(context).routerDelegate;
+
+  /// Edit Profile is open, in front or behind another tab.
+  bool _editing = false;
+
+  void _look() {
+    final path = _delegate.currentConfiguration.uri.path;
+    if (path.startsWith('/profile')) _editing = path == '/profile/edit';
+  }
+
   @override
   void initState() {
     super.initState();
+    _delegate.addListener(_look);
+    _look();
     PushTap.instance.addListener(_soon);
     _soon();
   }
@@ -72,6 +84,7 @@ class _PushTapOpenerState extends State<PushTapOpener> {
   @override
   void dispose() {
     PushTap.instance.removeListener(_soon);
+    _delegate.removeListener(_look);
     super.dispose();
   }
 
@@ -85,16 +98,15 @@ class _PushTapOpenerState extends State<PushTapOpener> {
     if (!mounted) return;
     final to = PushTap.instance.take();
     if (to == null) return;
-    // As it was left: opening it by its path would close a running workout.
+    // As the tab was left: opening it by its path would close a running
+    // workout, or lose what was typed in Edit Profile.
     if (to == '/train') {
       widget.shell.goBranch(PushTapOpener.trainBranch);
-      return;
+    } else if (_editing && to.startsWith('/profile')) {
+      widget.shell.goBranch(PushTapOpener.profileBranch);
+    } else {
+      GoRouter.of(context).go(to);
     }
-    final router = GoRouter.of(context);
-    final here = router.routerDelegate.currentConfiguration.uri.path;
-    // What was typed there would be lost.
-    if (here == '/profile/edit' && to.startsWith('/profile')) return;
-    router.go(to);
   }
 
   @override

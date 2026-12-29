@@ -4022,8 +4022,8 @@ concepts:
         semantic: latest
     behavioral_test_path: test/router/push_tap_opens_screen_test.dart
     class_constraints: |
-      1. A screen name an Edge Function sends is a key of kPushScreens; the test scans the functions.
-      2. A tap never closes a running workout or an open Edit Profile.
+      1. The server's type PushScreen (send_notification.ts) and the keys of kPushScreens are the same set (the test).
+      2. A tap never closes a running workout or an open Edit Profile, also behind another tab.
 
   # audit-fixwave 2026-07-02 / F8 — daily_steps is synced + restored but had no
   # standalone concept (only a footnote in restore_completeness). Import-only

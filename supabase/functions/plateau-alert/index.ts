@@ -36,7 +36,7 @@ import {
   isNotificationEnabled,
   type PrefsLookup,
 } from "../_shared/notification_prefs.ts";
-import { sendPushNotification } from "../_shared/send_notification.ts";
+import { type PushScreen, sendPushNotification } from "../_shared/send_notification.ts";
 import {
   istDatePlus,
   type LibraryRow,
@@ -78,7 +78,7 @@ interface NoticeRow {
 export interface PlateauAlertDeps {
   createAdmin: () => Db;
   fetchPrefs: (db: Db, userIds: string[]) => Promise<PrefsLookup>;
-  sendPush: (p: { userId: string; title: string; message: string; screen: string }) => Promise<boolean>;
+  sendPush: (p: { userId: string; title: string; message: string; screen: PushScreen }) => Promise<boolean>;
   now: () => Date;
   loadLibrary: (db: Db) => Promise<LibraryRow[] | null>;
   scan: (db: Db, userId: string, today: string, library: LibraryRow[] | null) => Promise<PlateauScanResult>;

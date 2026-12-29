@@ -78,7 +78,7 @@ void main() {
   testWidgets('each name the server can send opens its screen', (tester) async {
     await open(tester, '/home');
     for (final MapEntry(key: name, value: path) in kPushScreens.entries) {
-      router.go(path == '/nutrition' ? '/home' : '/nutrition');
+      router.go('/nutrition');
       await tester.pumpAndSettle();
       await tap(tester, name);
       expect(here(), path);
@@ -120,7 +120,7 @@ void main() {
 
   testWidgets('an unknown or missing name, or one that is no text, opens nothing', (tester) async {
     await open(tester, '/nutrition');
-    for (final screen in [null, '', '/admin', '/dev', '/ai-coach', 'home', 7, <String>['/home']]) {
+    for (final screen in [null, '', '/nutrition', '/admin', '/dev', '/ai-coach', 'home', 7, <String>['/home']]) {
       await tap(tester, screen);
       expect(here(), '/nutrition', reason: '$screen');
     }
@@ -145,7 +145,7 @@ void main() {
     expect(_Screen.gone, isEmpty);
   });
 
-  testWidgets('Edit Profile is not closed by a message for Profile; another tab opens over it', (tester) async {
+  testWidgets('Edit Profile is not closed by a message for Profile, in front or behind another tab', (tester) async {
     await open(tester, '/profile/edit');
     for (final screen in ['/profile', '/profile/reports']) {
       await tap(tester, screen);
@@ -153,6 +153,13 @@ void main() {
     }
     await tap(tester, '/home');
     expect(here(), '/home');
+    // Behind another tab it is still open: the tap leads back to it.
+    for (final screen in ['/profile', '/profile/reports']) {
+      router.go('/nutrition');
+      await tester.pumpAndSettle();
+      await tap(tester, screen);
+      expect(here(), '/profile/edit', reason: screen);
+    }
     expect(_Screen.gone, isEmpty);
     router.go('/profile/settings');
     await tester.pumpAndSettle();
@@ -169,21 +176,12 @@ void main() {
     expect(here(), '/ai-coach');
   });
 
-  test('every screen an Edge Function sends is known, and every target is a screen of the app', () {
-    final sent = <String>{};
-    for (final f in Directory('supabase/functions').listSync(recursive: true).whereType<File>()) {
-      if (!f.path.endsWith('.ts') || f.path.contains('_test.') || f.path.contains('.test.')) continue;
-      final code = f.readAsStringSync();
-      if (!RegExp(r'\bscreen\s*:|SCREEN|Screen\(').hasMatch(code)) continue;
-      // Every quoted path on a line about a screen, and what a `...Screen()` helper returns.
-      for (final line in code.split('\n')) {
-        if (line.trimLeft().startsWith(RegExp(r'//|\*|/\*'))) continue;
-        if (!RegExp(r'screen|return ', caseSensitive: false).hasMatch(line)) continue;
-        sent.addAll(RegExp('"(/[a-z][a-z_/-]*)"').allMatches(line).map((m) => m.group(1)!));
-      }
-    }
-    expect(sent, containsAll(['/home', '/train', '/ai_coach', '/profile', '/profile/reports']), reason: 'the scan works');
-    expect(sent.difference(kPushScreens.keys.toSet()), isEmpty);
+  test('the app knows exactly the screens the server can send, and every target is a screen of the app', () {
+    // The type every sender compiles against (Deno's type check runs over all functions in CI).
+    final ts = File('supabase/functions/_shared/send_notification.ts').readAsStringSync();
+    final union = RegExp(r'export type PushScreen = ([^;]+);').firstMatch(ts)!.group(1)!;
+    expect(ts, contains('  screen?: PushScreen;'));
+    expect(RegExp('"([^"]+)"').allMatches(union).map((m) => m.group(1)).toSet(), kPushScreens.keys.toSet());
 
     final paths = <String>{};
     void walk(List<RouteBase> routes, String above) {
@@ -198,6 +196,7 @@ void main() {
     expect(kPushScreens.values.toSet().difference(paths), isEmpty);
     final shell = AppRouter.router.configuration.routes.whereType<StatefulShellRoute>().single;
     expect((shell.branches[PushTapOpener.trainBranch].routes.single as GoRoute).path, '/train');
+    expect((shell.branches[PushTapOpener.profileBranch].routes.single as GoRoute).path, '/profile');
   });
 
   test('the app wraps its tabs, and the click listener passes the screen on before it files the message', () {
