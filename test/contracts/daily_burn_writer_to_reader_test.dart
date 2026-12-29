@@ -290,6 +290,12 @@ void main() {
         'For now the app plans with about 2,400 kcal a day, learned from your '
         'earlier logs. This is not your calorie target.');
 
+    // A restore writes the box and leaves the profile in memory as it was.
+    await profile({...yesterday, 'tdee': 2210});
+    c.read(tick.notifier).bump();
+    await c.pump();
+    expect(burnOf(sub.read())!.soFar, contains('about 2,200 kcal'));
+
     // Under 18: no such entry, not even its progress.
     await profile({'date_of_birth': '${DateTime.now().year - 17}-01-01'});
     c.invalidate(userProfileProvider);

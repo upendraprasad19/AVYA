@@ -248,7 +248,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile, DateTime now) 
 /// hundred, or null.
 ({int kcal, bool learned})? plannedBurnOf(Map<dynamic, dynamic> profile) {
   final tdee = profile['tdee'];
-  if (tdee is! num || !tdee.isFinite || tdee <= 0) return null;
+  if (tdee is! num || !(tdee > 0 && tdee < 1e5)) return null;
   final correction = storedBurnCorrection(
       profile['burn_correction_pct'], profile['burn_correction_basis']);
   return (

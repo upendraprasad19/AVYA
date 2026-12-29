@@ -492,7 +492,9 @@ void main() {
         expect(plannedBurnOf({...corrected, 'lifestyle_activity': 'active_job'}),
             (kcal: 2400, learned: false),
             reason: 'at rest: the formula again');
-        for (final bad in [null, 0, -5, '2684', double.nan, double.infinity]) {
+        for (final bad in [
+          null, 0, -5, '2684', double.nan, double.infinity, 1e19, //
+        ]) {
           expect(plannedBurnOf({'tdee': bad}), isNull, reason: '$bad');
         }
       });
@@ -808,13 +810,15 @@ void main() {
     });
 
     test('a damaged middle is left out and fails nothing', () {
-      for (final bad in [double.infinity, double.nan, 1e300, 200000.0]) {
+      for (final bad in [double.infinity, double.nan, 1e300, 100001.0, 0.0, -5.0]) {
         final t = steps(3, bad);
         expect(t.soFar, isNull, reason: '$bad');
         expect(t.lines, ['3 of 10 days with steps.']);
         expect(sleep(3, bad).soFar, isNull, reason: '$bad');
       }
-      expect(steps(3, 199999).soFar, isNotNull);
+      expect(steps(3, 100000).soFar, isNotNull);
+      expect(sleep(3, 24).soFar, contains('24h'));
+      expect(sleep(3, 24.5).soFar, isNull);
     });
 
     test('a known entry has none', () {

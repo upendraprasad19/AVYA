@@ -19,7 +19,7 @@ The last sentence of the burn lines came from both reviewers (2,700 is what the 
 
 - `CaptainsLogEntry.soFar`, a new field beside `reading`, never set for another state. Its own field on purpose: `reading` of steps and sleep means "known" to the Progress Review and the coach, and neither may state an early number.
 - Steps and sleep: the reading the entry would have, with the rounding it has (`_usualEntry`). Also when the count is full and something else is missing (a phone that has not checked the days, always so on the web; no day in the last week): from 9 days with a number to 10 without one would be a step back.
-- Burn: `plannedBurnOf(profile)` in `target_inputs.dart`, where a stored profile is read for the formula: the stored `tdee`, which MY TARGETS and the Nutrition screen show as TDEE, to the nearest hundred, and whether the user's own correction is in force (`burnCorrectionInForce`). Nothing is worked out again. Null for a missing or damaged value.
+- Burn: `plannedBurnOf(profile)` in `target_inputs.dart`, where a stored profile is read for the formula: the stored `tdee`, which MY TARGETS and the Nutrition screen show as TDEE, to the nearest hundred, and whether the user's own correction is in force (`burnCorrectionInForce`). Read from the box, as those two do; the profile in memory says when to look again, and after a restore the food history does. Nothing is worked out again. Null for a missing or damaged value.
 - No number under the app's calorie floor is printed (the entry's rule since AS4a-1): the line is then left out. The same above 6,000 (`kBurnMaxKcal`), and for a damaged count of steps or nights: a stored value that is no number fails nothing.
 - The entry itself still exists only where `burnShownFromKg` allows it: nobody under 18 or underweight without a goal to gain sees it.
 - While the account's rows may not be on this phone yet and nothing is counted, the card says only what it will tell, so no such line either.
@@ -49,3 +49,7 @@ Ten breaks (the floor, the state, the usable check, an early number in `reading`
 ## Review round 1 (2026-12-29, commit 2d5881098, all checks of GitHub green)
 
 Plan seat: `needs-changes`, 3 P2, 5 P3. Code review: 2 P2, 3 P3. No P0, no P1; both found that nobody gets a number who should not, and that no reader repeats one. Folded: the sentence about the target; bounds for damaged values, with tests; the field is `soFar` (it was `early`, a name lift progress has); the line is body text in bold, not the size of a finished reading; the profile is followed per hundred, not per kilocalorie; the coach's test this plan promised; the registry and the rules file; the limits above.
+
+## Review round 2 (2026-12-29, commit 976f223f1, all checks of GitHub green)
+
+`converged`: no P0, P1 or P2, 5 P3, all folded: the number comes from the box, since a restore does not refresh the profile in memory (with a test); tests for the spoken label, the order and hidden steps while rows may be missing; a bound of its own for sleep and for steps, and nothing at or under 0; no overflow of a huge `tdee`; two stale sentences. Twelve more breaks over the two rounds, each red; a thirteenth (a second signal for the restore) changed nothing, so that line went.

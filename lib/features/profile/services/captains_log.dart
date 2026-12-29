@@ -552,6 +552,7 @@ CaptainsLogEntry? usualSleepEntry(UsualFact? fact) => _usualEntry(
           nights: f.count,
         );
       },
+      most: 24,
     );
 
 /// Null without any day to count.
@@ -565,13 +566,13 @@ CaptainsLogEntry? usualStepsEntry(UsualFact? fact) => _usualEntry(
             : (f.middle / 100).round() * 100,
         days: f.count,
       ),
+      most: 100000,
     );
 
-/// Above any day's steps, let alone a night's hours.
-const double _kSoFarMax = 200000;
-
+/// [most]: the largest middle that can be true.
 CaptainsLogEntry? _usualEntry(CaptainsLogKind kind, UsualFact? fact, int need,
-    CaptainsLogReading Function(UsualFact fact) read) {
+    CaptainsLogReading Function(UsualFact fact) read,
+    {required double most}) {
   if (fact == null) return null;
   final usable = fact.confidence.usable;
   return CaptainsLogEntry(
@@ -581,6 +582,8 @@ CaptainsLogEntry? _usualEntry(CaptainsLogKind kind, UsualFact? fact, int need,
     reading: usable ? read(fact) : null,
     progress: usable ? null : _progress(fact.count, need),
     // A damaged stored value is no middle to round, and no reason to fail.
-    soFar: usable || !(fact.middle < _kSoFarMax) ? null : read(fact),
+    soFar: usable || !(fact.middle > 0 && fact.middle <= most)
+        ? null
+        : read(fact),
   );
 }
