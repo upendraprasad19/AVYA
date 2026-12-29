@@ -18,6 +18,7 @@ void main() {
   test('the muted label colour is readable at a small size on every surface', () {
     for (final surface in [
       AppColors.bg, AppColors.bgDeep, AppColors.bgRaise, AppColors.card, AppColors.cardHi, AppColors.cardTop, //
+      AppColors.input, AppColors.header,
     ]) {
       expect(_contrast(AppColors.textMute, surface), greaterThanOrEqualTo(4.5), reason: '$surface');
     }
