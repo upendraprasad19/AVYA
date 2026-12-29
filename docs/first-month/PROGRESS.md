@@ -3,8 +3,8 @@
 Spec and taskboard live on the board page the founder shared. No user numbers or private data here.
 
 ## Current
-Piece 1, the finish screen, is complete. Piece 2, the early message: built, its last part in review. Piece 3, the
-missed-workout card, in slices: 3a the question on Home, 3b sick days, 3c no gym, 3d something hurts, 3e the
+Pieces 1 (finish screen), 2 (early message) and 7 (small fixes) are complete. Piece 3, the missed workout,
+in slices that go in together: 3a the question on Home, 3b sick days, 3c no gym, 3d something hurts, 3e the
 server's messages.
 
 ## Done
@@ -16,8 +16,9 @@ server's messages.
 - 1e after week 4: PR 733, merged into develop (24de24ce5).
 - 1f promotion after the finish screen: PR 734, merged into develop (6bdff9ed0).
 - 2a-1 day cards: PR 735, merged into develop (c04f5da60).
-
 - 2a-2 the early message: PR 736, merged into develop (aa26c55c5).
+- 2b a tap opens its screen, 2c quarter-hour times and the reminder promise: PR 738, merged into develop (215769ba1).
+- 7 four small fixes: PR 739, merged into develop.
 
 ## In review
 - 3e the server's question messages (plan `docs/plans/2026-12-29-first-month-3e-question-messages.md`).

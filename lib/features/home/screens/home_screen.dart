@@ -335,7 +335,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         // Row 1 keeps the dense `DAILY · DATE · WK · PHASE` eyebrow with
         // anchor glyph. Row 2 collapses the old standalone greeting + the
         // standalone streak pill into a single horizontal row: avatar |
-        // (`GOOD EVENING,` mono eyebrow over `AVYAANSH 👋` Fraunces name,
+        // (`GOOD EVENING,` mono eyebrow over `AVYAANSH` Fraunces name,
         // stack height = 44dp avatar) | streak pill inline-right.
         Builder(builder: (_) {
           final initial = ref.watch(userInitialProvider);
@@ -441,25 +441,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               const SizedBox(height: 2),
                               // Obs 2 sweep (2026-06-02) — a long first name + the
                               // streak pill on the right could clip the greeting
-                              // ("Upendra 👋" fits, longer names didn't). Shrink-
+                              // ("Upendra" fits, longer names didn't). Shrink-
                               // to-fit instead of truncating, same as the Train /
                               // Nutrition titles.
                               FittedBox(
                                 fit: BoxFit.scaleDown,
                                 alignment: Alignment.centerLeft,
-                                child: Text.rich(
-                                  TextSpan(
-                                    children: [
-                                      TextSpan(text: firstName),
-                                      const TextSpan(
-                                        text: ' \u{1F44B}',
-                                        style: TextStyle(
-                                          fontFamily: 'DM Sans',
-                                          fontSize: 18,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                child: Text(
+                                  firstName,
                                   style: AppTypography.h1.copyWith(
                                     fontSize: 22,
                                     height: 1.1,

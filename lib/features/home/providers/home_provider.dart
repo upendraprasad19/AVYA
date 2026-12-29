@@ -156,7 +156,7 @@ final userGreetingProvider =
 //
 // Test #10 obs 1 — header redesign decouples greeting from name. The
 // new layout stacks `GOOD EVENING,` (mono caps eyebrow) above
-// `AVYAANSH 👋` (Fraunces display) inside the avatar height. Existing
+// `AVYAANSH` (Fraunces display) inside the avatar height. Existing
 // userGreetingProvider stays intact for any other consumers; this is
 // additive.
 class UserTimeOfDayNotifier extends Notifier<String> {

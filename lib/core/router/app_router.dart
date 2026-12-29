@@ -1086,8 +1086,8 @@ class StreetlightBeamShape extends ShapeBorder {
     );
     final outerGradient = const RadialGradient(
       colors: [
-        Color(0x1800D4FF), // ~9% opacity at center
-        Color(0x0000D4FF), // transparent at edge
+        Color(0x18D4B270), // ~9% opacity at center
+        Color(0x00D4B270), // transparent at edge
       ],
     ).createShader(outerRect);
     canvas.drawOval(outerRect, Paint()..shader = outerGradient);
@@ -1100,8 +1100,8 @@ class StreetlightBeamShape extends ShapeBorder {
     );
     final innerGradient = const RadialGradient(
       colors: [
-        Color(0x2E00D4FF), // ~18% opacity at center
-        Color(0x0800D4FF), // ~3% opacity at edge
+        Color(0x2ED4B270), // ~18% opacity at center
+        Color(0x08D4B270), // ~3% opacity at edge
       ],
     ).createShader(innerRect);
     canvas.drawRRect(

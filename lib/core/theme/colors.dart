@@ -102,8 +102,9 @@ class AppColors {
   static const textSecondary = Color(0xFFB5BDCB);
   static const textDim = Color(0xFFB5BDCB);
 
-  /// Eyebrow labels · JetBrains Mono caps. JSX `W.textMute`.
-  static const textMute = Color(0xFF5E6B80);
+  /// Eyebrow labels · JetBrains Mono caps. JSX `W.textMute`, made lighter: it
+  /// is used at 8 to 10 px, and 0xFF5E6B80 was under 4.5:1 on every surface.
+  static const textMute = Color(0xFF8490A5);
 
   /// Disabled / placeholder. JSX `W.textGhost`.
   static const textDisabled = Color(0xFF3F495A);

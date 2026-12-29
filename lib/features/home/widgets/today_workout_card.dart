@@ -370,8 +370,6 @@ class _HeroCta extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text('\u{1F4A4}', style: TextStyle(fontSize: 11)),
-            const SizedBox(width: 6),
             Flexible(
               child: FittedBox(
                 fit: BoxFit.scaleDown,

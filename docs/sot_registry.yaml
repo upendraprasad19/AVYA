@@ -6675,8 +6675,8 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 795-969
-        method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter (line 558)
+        line_range: 784-958
+        method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
         notes: presence-pinned (device_pr_rule_caller_wiring_test.dart); no test pumps HomeScreen.
@@ -9756,7 +9756,7 @@ concepts:
         semantic: pass-through
         fields_read: [todayStepLogOf(healthBox.values, istDateStr(nowWall()))]
       - file: lib/features/home/widgets/today_workout_card.dart
-        line_range: 881-890
+        line_range: 879-888
         method: stepsTileNote (CONNECT / APP ONLY unless stepsAreKnown)
         semantic: transformed
         fields_read: [todayStepsProvider, health_sync_enabled]
@@ -12983,7 +12983,6 @@ concepts:
       - { file: lib/features/train/widgets/muscle_recovery_map.dart, reason: "post-codemod reader" }
       - { file: lib/features/train/widgets/rest_timer_modal.dart, reason: "post-codemod reader" }
       - { file: lib/features/train/widgets/workout_receipt_card.dart, reason: "post-codemod reader" }
-      - { file: lib/shared/widgets/badge_unlock_overlay.dart, reason: "post-codemod reader" }
       - { file: lib/shared/widgets/pro_locked_overlay.dart, reason: "post-codemod reader" }
       - { file: lib/shared/widgets/wardroom/**, reason: "Wardroom design primitives may use family helpers + scale constants — out of scope for codemod (define the scales themselves)" }
     regression_test: test/contracts/no_raw_google_fonts_test.dart
@@ -24054,7 +24053,7 @@ concepts:
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 513-513
+        line_range: 502-502
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
