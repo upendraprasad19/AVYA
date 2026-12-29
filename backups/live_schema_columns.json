@@ -562,6 +562,11 @@
       "days",
       "updated_at"
     ],
+    "user_first_weeks": [
+      "user_id",
+      "marks",
+      "updated_at"
+    ],
     "user_open_days": [
       "user_id",
       "opened_on",

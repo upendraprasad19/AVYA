@@ -43,6 +43,7 @@ import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart'
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
+import 'package:icanbefitter/features/home/providers/first_week_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart';
 import 'package:icanbefitter/features/home/providers/missed_question_provider.dart';
@@ -477,6 +478,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/ai_coach/services/coach_log_for_turn.dart': 1,
   'lib/features/auth/providers/auth_invalidation_provider.dart': 1,
   'lib/features/home/providers/device_pr_flags_provider.dart': 1,
+  'lib/features/home/providers/first_week_provider.dart': 1,
   'lib/features/home/providers/home_provider.dart': 19,
   'lib/features/home/providers/missed_question_provider.dart': 1,
   'lib/features/home/providers/pr_series_provider.dart': 1,
@@ -1170,6 +1172,18 @@ List<_Case> _cases() => <_Case>[
         });
       }
     },
+  ),
+  _Case(
+    // First month 4.
+    'hadFirstWeekProvider',
+    hadFirstWeekProvider,
+    isEmpty: (v) => v == false,
+    listen: (c, onError) =>
+        c.listen(hadFirstWeekProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(hadFirstWeekProvider),
+    seed: () => HiveService.instance.workoutBox
+        .put('first_week', '{"marks":{"started":"$_today"}}'),
+    isSeeded: (v) => v == true,
   ),
   _Case(
     // First month 3b.

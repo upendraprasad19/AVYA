@@ -11,6 +11,10 @@ paths:
   - "widgets/sick_days_card.dart"
   - "widgets/days_away_card.dart"
   - "services/missed_question.dart"
+  - "services/first_week.dart"
+  - "providers/first_week_provider.dart"
+  - "widgets/first_week_card.dart"
+  - "widgets/first_week_sheets.dart"
   - "widgets/profile_nudge_card.dart"
   - "widgets/progress_review_news_slot.dart"
   - "widgets/referral_credit_slot.dart"
@@ -21,6 +25,7 @@ paths:
 
 ## What lives here
 
+- `widgets/first_week_card.dart` (first month 4, plan `docs/plans/2026-12-29-first-month-4-first-week.md`): "Your first week" under the day's workout for an account whose sign-up ended on a build with it, seven days or until the day after its last step; ticks come from what is there, not from taps. It also asks the questions of the first visit, one sheet at a time (`services/first_week.dart`): "Want to start today?" on a rest day of the sign-up (`DaySwapOrigin.firstDay`, no free move spent), then the workout time, and only after a time is picked the phone's permission to notify. What it says after that is `workoutReminderReaching`, never a guess. Tests `test/home/first_week_card_test.dart`, `first_week_rule_test.dart`.
 - `widgets/sick_days_card.dart`, the weekly "Is your {part} still sore?" (first month 3d, rules in the Profile topic `edit-profile.md`, `sore_parts`): under the no-gym card, never on sick days. Test `test/home/sore_part_card_test.dart`.
 - `widgets/sick_days_card.dart`, days without a gym (first month 3c): "No gym", until when, I HAVE A GYM AGAIN; on the last day "Still no gym?" with three more, not after a single day. Hidden while sick days show; the streak warning stays. Both draw `widgets/days_away_card.dart`. Test `test/home/no_gym_card_test.dart`.
 - `widgets/sick_days_card.dart` (first month 3b): "Sick days", until when, I'M BETTER; on the last day "Still unwell?" with three more. The streak warning is hidden while it shows. The only way in is the missed-workout card ("Sick or hurt"), which says before the tap whether the streak is protected (`SickDaysCopy.offer`). A sick day is a grey-blue S on the strip and in Train's week, never red. Rules: `lib/core/services/.claude/rules/schedule.md` `user_sick_days`. Test `test/home/sick_days_card_test.dart`.

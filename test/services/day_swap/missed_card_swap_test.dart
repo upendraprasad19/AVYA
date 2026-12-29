@@ -166,6 +166,7 @@ void main() {
     await put(fri, workout(fri, 'Legs + Core'));
     await put(sat, rest(sat));
     expect(await move(fri, sat), isA<DaySwapDone>());
+    expect(await move(fri, sat, origin: DaySwapOrigin.firstDay), isA<DaySwapRefused>());
     expect(row(sat)!['workout_name'], 'Legs + Core');
     expect(row(fri)!['status'], 'rest');
   });

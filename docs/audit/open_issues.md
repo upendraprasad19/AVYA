@@ -7838,3 +7838,13 @@ The fix of OI-782 stops the loss; it does not bring back what was lost. Plan wit
 - **What happens**: `NoGymService.enabled` reads `disable_no_gym`, the switch that guards days without a gym (CLAUDE.md §4.6).
 - **Fix**: when phones show the bodyweight days and the gym workouts coming back, remove the switch and its test.
 - **Tier**: S
+
+## OI-790 — Remove the disable_first_week switch once the first week is confirmed on phones
+
+- **Status**: OPEN
+- **Blocked on**: a build that carries first month 4, then a phone check
+- **Verified**: 2026-12-29, in the code of branch `fm-first-week`
+- **Identified**: 2026-12-29 · filed via mint_oi.sh from branch `fm-first-week`
+- **What happens**: `FirstWeekStore.enabled` reads `disable_first_week`, the switch that guards a new account's first week (CLAUDE.md §4.6).
+- **Fix**: when a new account on a phone was asked its workout time and then the permission to notify, remove the switch and its tests.
+- **Tier**: S

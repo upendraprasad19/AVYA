@@ -61,8 +61,17 @@ int? workoutReminderReaching(Map<String, dynamic> profile) {
 }
 
 /// The phone's own switch for notifications.
-@visibleForTesting
 bool Function() notificationsAllowed = phoneAllowsNotifications;
+
+/// The phone's own question; it opens its settings for whoever refused before.
+Future<void> Function() askToNotify = askPhoneToNotify;
+
+@visibleForTesting
+Future<void> askPhoneToNotify() async {
+  try {
+    await OneSignal.Notifications.requestPermission(true);
+  } catch (_) {/* no answer is a no */}
+}
 
 @visibleForTesting
 bool phoneAllowsNotifications() => OneSignal.Notifications.permission;

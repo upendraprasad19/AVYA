@@ -62,8 +62,12 @@ class TodayWorkoutCard extends StatelessWidget {
   /// Opens the health-sync sheet from the STEPS row. Null = not tappable.
   final VoidCallback? onStepsTap;
 
+  /// The usual workout time in words, printed before the minutes. Null = none.
+  final String? usualTime;
+
   const TodayWorkoutCard({
     super.key,
+    this.usualTime,
     this.workoutTag,
     required this.workoutName,
     this.workoutMode,
@@ -107,6 +111,7 @@ class TodayWorkoutCard extends StatelessWidget {
           Expanded(
             flex: 50,
             child: _HeroCard(
+              usualTime: usualTime,
               workoutTag: workoutTag,
               workoutName: workoutName,
               workoutMode: workoutMode,
@@ -152,6 +157,7 @@ class TodayWorkoutCard extends StatelessWidget {
 // ── Left hero card ─────────────────────────────────────────────────────
 class _HeroCard extends StatelessWidget {
   const _HeroCard({
+    required this.usualTime,
     required this.workoutTag,
     required this.workoutName,
     required this.workoutMode,
@@ -167,6 +173,7 @@ class _HeroCard extends StatelessWidget {
     required this.onViewCard,
   });
 
+  final String? usualTime;
   final String? nextSession;
   final String? workoutTag;
   final String workoutName;
@@ -289,6 +296,17 @@ class _HeroCard extends StatelessWidget {
                 Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    if (usualTime != null)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Text(
+                          usualTime!,
+                          style: AppTypography.monoXs.copyWith(
+                            color: AppColors.accent,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ),
                     if (durationMin != null)
                       Text(
                         '\u23F1 $durationMin MIN',

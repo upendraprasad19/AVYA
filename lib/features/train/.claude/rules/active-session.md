@@ -42,3 +42,5 @@ paths:
 | Pitfall | How to avoid | Source |
 |---|---|---|
 | WarmupCooldownSection RangeError | `didUpdateWidget` resets `_checked` list when `widget.exercises.length` changes. Always guard list length on rebuild. | (relocated 2026-05-18 — see docs/diagnoses/INDEX.md, a local build: CLAUDE.md §4.1.5) |
+
+- **How a set is logged (first month 4):** in a new account's first week (`inFirstWeek`) the first-use box "On every exercise" gets the line `FirstWeekCopy.howToLog` (only with the LOG button), and after it "How this works" opens the box again. Everybody else sees the box as before, once. Test `test/features/train/first_week_help_test.dart`.
