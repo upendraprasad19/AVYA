@@ -189,7 +189,8 @@ class SickDaysService {
     if (!day.isProtected) {
       return (row: {...entry, 'reason': kSickReason}, refused: false);
     }
-    if (!rebuild) return (row: null, refused: true);
+    // The sick row itself, changed (a skip), is no plan for the day either.
+    if (!rebuild || isSickRow(entry)) return (row: null, refused: true);
     _keep(date, day, {...entry, 'date': date});
     return (row: sickRestRow({...entry, 'date': date}), refused: false);
   }

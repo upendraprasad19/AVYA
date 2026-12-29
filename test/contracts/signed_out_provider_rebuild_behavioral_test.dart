@@ -47,6 +47,7 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.dart';
 import 'package:icanbefitter/features/home/providers/missed_question_provider.dart';
 import 'package:icanbefitter/features/home/providers/pr_series_provider.dart';
+import 'package:icanbefitter/features/home/providers/sick_days_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_plan_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_serving_view_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_supplements_active_provider.dart';
@@ -479,6 +480,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/home/providers/home_provider.dart': 19,
   'lib/features/home/providers/missed_question_provider.dart': 1,
   'lib/features/home/providers/pr_series_provider.dart': 1,
+  'lib/features/home/providers/sick_days_provider.dart': 1,
   'lib/features/home/widgets/health_reconnect_slot.dart': 3,
   'lib/features/home/widgets/home_weight_trend_card.dart': 1,
   'lib/features/nutrition/providers/diet_plan_provider.dart': 2,
@@ -1168,6 +1170,18 @@ List<_Case> _cases() => <_Case>[
         });
       }
     },
+  ),
+  _Case(
+    // First month 3b.
+    'sickSpanProvider',
+    sickSpanProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(sickSpanProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(sickSpanProvider),
+    seed: () => HiveService.instance.workoutBox.put(
+        'sick_days', '{"at":1,"days":{"$_today":{"p":true}}}'),
+    isSeeded: (v) => v != null,
   ),
   _Case(
     'macroTargetsProvider',

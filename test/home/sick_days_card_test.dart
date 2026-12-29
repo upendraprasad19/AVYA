@@ -158,6 +158,21 @@ void main() {
     final day = workoutDayDataFromScheduleRow(Map<String, dynamic>.from(row(tue)),
         w: 1, finisherContext: FinisherShowContextReader.read());
     expect((day.isSick, day.isRest, day.name), (true, false, 'PULL'));
+    // Trained after all.
+    await t.runAsync(() => HiveService.instance.workoutBox.put('schedule_$tue', {...row(tue), 'status': 'completed'}));
+    c.invalidate(calendarWeekProvider);
+    await frames(t);
+    expect(find.text('S'), findsNWidgets(4));
+    await end(t);
+  });
+
+  testWidgets('switched off: no way in', (t) async {
+    clock(tue, '09:00');
+    await t.runAsync(() => HiveService.instance.configBox.put(SickDaysStore.killSwitch, true));
+    await pump(t);
+    await tap(t, 'Another reason');
+    expect(find.text('What was it?'), findsOneWidget);
+    expect(find.text('Sick or hurt'), findsNothing);
     await end(t);
   });
 

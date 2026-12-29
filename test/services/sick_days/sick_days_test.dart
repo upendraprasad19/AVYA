@@ -292,6 +292,19 @@ void main() {
             everyElement(isNot('sick')));
       });
 
+      test('an extra week lays the sessions on the chosen days, the sick ones too', () async {
+        await rebuild();
+        clock('2031-03-25');
+        await service.add(isPro: true);
+        clock('2031-04-07');
+        await HiveService.instance.userBox.put('profile',
+            {...HiveService.instance.userBox.get('profile') as Map, 'days_per_week': 6});
+        await MigratedKey.write('preferred_training_days', [0, 1, 2, 4, 5, 6]);
+        expect(await WorkoutScheduleWriteService.instance.holdWeek(), HoldWeekOutcome.written);
+        expect([for (var i = 0; i < 7; i++) row(DaySwapRules.addDays('2031-04-07', i))['type']],
+            [for (var i = 0; i < 7; i++) i == 3 ? 'rest' : 'workout']);
+      });
+
       test('a repeated phase pins the workouts of the sick days too', () async {
         clock(mon);
         await HiveService.instance.workoutBox.deleteAll(['schedule_$mon', 'schedule_$tue']);
@@ -410,7 +423,20 @@ void main() {
             .upsertScheduled(date: DaySwapRules.utcDate(wed), entry: workout(wed, 'Hotel'), source: source);
         expect(r.errorMessage, WorkoutWriteService.sickDayRefusedMessage);
       }
+      await WorkoutScheduleWriteService.instance.markSkipped(DaySwapRules.utcDate(wed));
       expect(isSickRestRow(row(wed)), isTrue);
+      expect(store.all()[wed]!.original!['workout_name'], 'Legs');
+      // An extra week writes over it with the plan's own source.
+      final week = await WorkoutWriteService.instance
+          .upsertScheduled(date: DaySwapRules.utcDate(wed), entry: workout(wed, 'Peak'), source: WriteSource.schedSwap);
+      expect(week.success, isTrue);
+      expect(isSickRestRow(row(wed)), isTrue);
+      expect(store.all()[wed]!.original!['workout_name'], 'Peak');
+      final restored = await WorkoutWriteService.instance
+          .upsertScheduled(date: DaySwapRules.utcDate(fri), entry: workout(fri, 'Upper'), source: WriteSource.restore);
+      expect(restored.success, isTrue, reason: 'the restore replays; the rows are brought after it');
+      expect(row(fri)['workout_name'], 'Upper');
+      await service.reconcile();
       final done = await WorkoutWriteService.instance.upsertScheduled(
           date: DaySwapRules.utcDate(wed), entry: workout(wed, 'Walk', status: 'completed'), source: WriteSource.manual);
       expect(done.success, isTrue);
@@ -429,17 +455,21 @@ void main() {
         final r = await swaps.swapDays(dateA: a, dateB: b, origin: DaySwapOrigin.homePicker, isPro: true);
         expect((r as DaySwapRefused).reason, DaySwapRefusal.sick, reason: '$a $b');
       }
-      final direct = await WorkoutWriteService.instance.swapScheduledDays(
-          dateA: DaySwapRules.utcDate(sat),
-          dateB: DaySwapRules.utcDate(fri),
-          build: (live) => DaySwapRules.buildSwap(
-              dateA: sat, dateB: fri, rowA: live.rowA!, rowB: live.rowB!, displacedA: null, displacedB: null, nowMs: 1));
-      expect(direct.errorMessage, WorkoutWriteService.daySwapRefusedMessage);
+      for (final (a, b) in [(sat, fri), (fri, sat)]) {
+        final direct = await WorkoutWriteService.instance.swapScheduledDays(
+            dateA: DaySwapRules.utcDate(a),
+            dateB: DaySwapRules.utcDate(b),
+            build: (live) => DaySwapRules.buildSwap(
+                dateA: a, dateB: b, rowA: live.rowA!, rowB: live.rowB!, displacedA: null, displacedB: null, nowMs: 1));
+        expect(direct.errorMessage, WorkoutWriteService.daySwapRefusedMessage);
+      }
       expect(swaps.weekStates(wed).firstWhere((d) => d.date == fri).lock!.code, 'sick');
 
       // Used up: the row is a workout, and still nobody's to move or ask about.
       await put({...workout(wed, 'Legs'), 'reason': 'sick'});
       expect(swaps.missedOn(wed), isFalse);
+      expect(
+          DaySwapRules.isMissed(date: wed, row: row(wed), today: sat, hasLogs: false, inProgressDate: null), isFalse);
       clock(sun);
       await put(rest(sun));
       expect(swaps.weekStates(wed).firstWhere((d) => d.date == wed).lock, DaySwapRefusal.sick);

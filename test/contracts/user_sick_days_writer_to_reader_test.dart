@@ -240,6 +240,21 @@ void main() {
     expect(((server.row!['days'] as Map)[mon] as Map)['e'], isTrue);
   });
 
+  test('switched off: nothing is sent; both hold the same: nothing is taken over', () async {
+    await HiveService.instance.configBox.put(SickDaysStore.killSwitch, true);
+    store.change({mon: const SickDay(isProtected: true)});
+    await store.sync();
+    expect(sent(), isEmpty);
+    await HiveService.instance.configBox.delete(SickDaysStore.killSwitch);
+    await store.sync();
+    expect(sent(), hasLength(1));
+    store.debugReset();
+    final revision = store.revision.value;
+    expect(await store.sync(), isFalse);
+    expect(sent(), hasLength(2));
+    expect(store.revision.value, revision);
+  });
+
   test('never for another account', () async {
     store.change({mon: const SickDay(isProtected: true)});
     await signIn(_otherUserId);

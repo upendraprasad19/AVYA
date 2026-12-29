@@ -181,8 +181,6 @@ extension _WeekRows on _TrainScreenState {
     // `logged` row) is a done workout: DONE chip, its name, its EX count, its
     // logs on tap. Only a NOT-done rest row renders as rest.
     final restNotDone = day.isRest && !day.isDone;
-    // First month 3b: a sick day, protected (rest) or not, is never missed.
-    final sick = day.isSick && !day.isDone;
     // Today's planned row once something is logged: IN PROGRESS.
     final inProgress = isToday && !day.isDone && !day.isRest && hasLogs;
     // A not-done rest row with logs: LOGGED, expandable.
@@ -192,7 +190,8 @@ extension _WeekRows on _TrainScreenState {
     _RowStatus status;
     if (day.isDone) {
       status = _RowStatus.done;
-    } else if (day.isRest || sick) {
+    } else if (day.isRest || day.isSick) {
+      // First month 3b: a sick day, protected (rest) or not, is never missed.
       status = _RowStatus.rest;
     } else if (isToday) {
       status = _RowStatus.today;
@@ -227,7 +226,7 @@ extension _WeekRows on _TrainScreenState {
       // The mark never shrinks; the name takes what is left.
       Expanded(
         child: DaySwapNameCell(
-          name: restNotDone ? (sick ? 'Sick day' : 'Rest') : day.name,
+          name: restNotDone ? (day.isSick ? 'Sick day' : 'Rest') : day.name,
           style: (restNotDone
                   ? AppTypography.bodySm
                   : AppTypography.h3.copyWith(fontSize: 14))
