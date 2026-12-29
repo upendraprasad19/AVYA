@@ -177,7 +177,8 @@ AimResult aimResultOf(WeeklyAim aim, WeekFacts week) {
     AimKind.restart => week.done,
     // The workout that was meant, also when it was done on another day.
     AimKind.workout => week.doneNames.entries
-            .any((d) => d.key == aim.day || d.value == aim.workout)
+            .any((d) => d.key == aim.day ||
+                WeeklyAimStore.shortName(d.value) == aim.workout)
         ? 1
         : 0,
   };

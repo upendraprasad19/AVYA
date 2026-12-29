@@ -127,6 +127,16 @@ Deno.test("a failed read: nobody is written to, the run says so, and nobody is l
     assertEquals([run.sent, x.pushes.length, run.problem?.startsWith("free_recap_")], [0, 0, true], table);
     assertEquals((await freeRecapTonight(x.sb, SUN, x.deps)).size, 0, table);
   }
+  const options: unknown[] = [];
+  const y = world();
+  const from = y.sb.from;
+  y.sb.from = (table: string) => {
+    const b = from(table), upsert = b.upsert;
+    b.upsert = (payload: unknown, o: unknown) => (options.push(o), upsert(payload));
+    return b;
+  };
+  await sendFreeRecaps(y.sb, y.deps, { todayIST: SUN, dryRun: false });
+  assertEquals(options, [{ onConflict: "user_id" }, { onConflict: "user_id" }], "one row a person");
   const refused = world({ ok: false });
   assertEquals(await sendFreeRecaps(refused.sb, refused.deps, { todayIST: SUN, dryRun: false }), {
     due: 2, sent: 0, errors: 2, problem: "free_recap_pushes_failed",
