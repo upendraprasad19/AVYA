@@ -19,16 +19,12 @@ server's messages.
 - 2a-2 the early message: PR 736, merged into develop (aa26c55c5).
 - 2b a tap opens its screen, 2c quarter-hour times and the reminder promise: PR 738, merged into develop (215769ba1).
 - 7 four small fixes: PR 739, merged into develop.
+- 3a to 3e the missed workout (question, sick days, no gym, something hurts, the server's messages): PR 740, merged into
+  develop (56512f70f).
 
 ## In review
 - 5 the Sunday recap and the weekly aim (plan `docs/plans/2026-12-29-first-month-5-sunday-recap.md`), on top of `fm-first-week`.
 - 4 the first week (plan `docs/plans/2026-12-29-first-month-4-first-week.md`), on top of `fm-missed-workout`.
-- 3e the server's question messages (plan `docs/plans/2026-12-29-first-month-3e-question-messages.md`).
-- 3d something hurts (plan `docs/plans/2026-12-29-first-month-3d-something-hurts.md`). 3a to 3e share one pull
-  request, `fm-missed-workout`.
-- 3c no gym (plan `docs/plans/2026-12-29-first-month-3c-no-gym.md`).
-- 3b sick days (plan `docs/plans/2026-12-29-first-month-3b-sick-days.md`).
-- 3a the missed-workout question on Home (plan `docs/plans/2026-12-29-first-month-3a-missed-card.md`).
 
 ## Migrations and functions live
 - 228 `user_day_cards` and `record_day_cards`, applied 2026-12-29 11:25 IST.
@@ -40,10 +36,11 @@ server's messages.
 - 232 `user_first_weeks` (4), applied 2026-12-29 16:55 IST.
 - 233 `missed_question_other_day` (3e, from the code review), applied 2026-12-29 17:19 IST.
 - 234 `user_weekly_aims` (5), applied 2026-12-29 18:01 IST.
+- `workout-window-closing` v36, `streak-guardian` v46, `morning-alert` v56, `re-engagement` v29 and `protein-gap-alert` v30
+  (3b to 3e), deployed together 2026-12-29 18:47 IST from 56512f70f. Dry runs of the first three
+  answered 200. Rollback sources: 2dfdf59 (closing, morning), 62af7eb (guardian), 63d0234 (the other two).
 
 ## Migrations and functions written but not live
-- `workout-window-closing`, `streak-guardian` and `morning-alert` (3b, 3e), `re-engagement` and `protein-gap-alert`
-  (silent on a sick day), to be deployed together after the merge.
 - `weekly-recap-ready`, `streak-guardian` and `workout-window-closing` (5), to be deployed together after its merge.
 
 ## Questions and asks

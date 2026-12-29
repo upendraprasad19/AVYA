@@ -38,6 +38,7 @@ import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
@@ -83,6 +84,7 @@ import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/providers/referral_eligibility_provider.dart';
 import 'package:icanbefitter/features/profile/providers/referral_summary_provider.dart';
 import 'package:icanbefitter/features/profile/providers/wake_up_time_provider.dart';
+import 'package:icanbefitter/features/profile/providers/week_recap_provider.dart';
 import 'package:icanbefitter/features/profile/providers/weekly_report_data_provider.dart';
 import 'package:icanbefitter/features/train/providers/next_card_provider.dart';
 import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
@@ -535,6 +537,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/profile/providers/referral_eligibility_provider.dart': 1,
   'lib/features/profile/providers/referral_summary_provider.dart': 6,
   'lib/features/profile/providers/wake_up_time_provider.dart': 1,
+  'lib/features/profile/providers/week_recap_provider.dart': 1,
   'lib/features/profile/providers/weekly_report_data_provider.dart': 1,
   'lib/features/profile/widgets/measurements_card.dart': 1,
   'lib/features/profile/widgets/measurements_card_frame.dart': 1,
@@ -1172,6 +1175,27 @@ List<_Case> _cases() => <_Case>[
         });
       }
     },
+  ),
+  // First month 5: both hang on hasWeekRecapProvider.
+  _Case(
+    'weekRecapProvider',
+    weekRecapProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(weekRecapProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(weekRecapProvider),
+    isSeeded: (v) => v != null,
+  ),
+  _Case(
+    'homeAimProvider',
+    homeAimProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(homeAimProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(homeAimProvider),
+    seed: () => HiveService.instance.workoutBox.put('weekly_aims',
+        '{"aims":{"${dayKeyOf(mondayOfIst(nowWall()))}":{"k":"protein","g":4}}}'),
+    isSeeded: (v) => v != null,
   ),
   _Case(
     // First month 4.
