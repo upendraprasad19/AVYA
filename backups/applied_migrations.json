@@ -1862,5 +1862,23 @@
     "diagnose": "n/a",
     "slug": "workout_morning_message",
     "note": "First month 2a-2. workout_reminder_open and workout_reminder_claim re-created with a third kind, morning (same signatures); new function workout_morning_due; the kind check of workout_reminder_sends widened. Founder go in chat 2026-12-29 (merges, deploys and database changes of the first month). No row changed. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 to 228). Rehearsed on a local database first (every case, the rollback, 24 breaks). Live read after: service role only on all five functions, caller's rights, the check with three kinds, the 10 rows as before, nobody due. Rollback: the block at the end of the file, with DISABLE_WORKOUT_REMINDER_TIMING=true set first."
+  },
+  {
+    "migration": "230",
+    "applied_at": "2026-12-29T16:31:18+05:30",
+    "hash": "sha256:25f082f238518c5bf3978685672902dd9dbaa72ee9daf44db15c8305fc67eac2",
+    "applier": "claude-via-node-api",
+    "diagnose": "n/a",
+    "slug": "missed_workout_questions",
+    "note": "First month 3a and 3e. New table public.missed_workout_questions, function record_missed_question and the service-role functions missed_question_due, missed_question_claim, missed_question_release. Founder go in chat 2026-12-29 (merges, deploys and database changes of the first month). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 to 229). Rehearsed on a local database first (0 failures) and read by a context-blind reviewer. Live read after: RLS on, policies select-own, insert-own and update-own for authenticated, anon no execute, SECURITY INVOKER, 0 rows, nobody due. Rollback: the DROPs commented at the end of the file."
+  },
+  {
+    "migration": "231",
+    "applied_at": "2026-12-29T16:31:19+05:30",
+    "hash": "sha256:544bd1059221789f2a47cabd5614781d644f9b4492b7400dd9edf5ee85565535",
+    "applier": "claude-via-node-api",
+    "diagnose": "n/a",
+    "slug": "user_sick_days",
+    "note": "First month 3b (3c and 3d store beside it). New table public.user_sick_days and function record_sick_days. Founder go in chat 2026-12-29 (merges, deploys and database changes of the first month). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations, like 226 to 229). Rehearsed on a local database first (0 failures) and read by a context-blind reviewer. Live read after: RLS on, policies select-own, insert-own and update-own for authenticated, anon no execute, SECURITY INVOKER, 0 rows. Rollback: the DROPs commented at the end of the file."
   }
 ]

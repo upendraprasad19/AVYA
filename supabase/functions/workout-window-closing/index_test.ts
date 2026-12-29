@@ -1295,3 +1295,17 @@ Deno.test("AS7: without a seam the real detailed sender is used", async () => {
   assertEquals([body.released, body.errors], [2, 2]);
   assertEquals(await quiet(() => sendPushNotificationDetailed({ userId: "u", title: "t", message: "m" })).then((r) => r.out), "refused");
 });
+
+Deno.test("3e: whoever was asked at 20:00 what got in the way is not nudged at 21:00", async () => {
+  const row = (user_id: string, missed_on: string, told_at: string | null) => ({ user_id, week_start: mondayOfKey(TODAY), missed_on, told_at });
+  const asked = [row("u1", TODAY, "2026-01-01T14:30:00Z")];
+  const nudged = async (missed_workout_questions: any[], fail = false) => {
+    const t = mkDeps(makeFake({ ...tables(), missed_workout_questions }, (q) => fail && q.table === "missed_workout_questions"));
+    await run(t.deps, "{}");
+    return t.sent.map((p) => p.userId).sort();
+  };
+  assertEquals(await nudged(asked), ["u2"]);
+  assertEquals(await nudged([row("u1", TODAY, null)]), ["u1", "u2"], "the card asked, no message");
+  assertEquals(await nudged([row("u1", "2020-01-06", "2020-01-07T01:30:00Z")]), ["u1", "u2"], "about another day");
+  assertEquals(await nudged(asked, true), ["u1", "u2"], "a second message rather than none");
+});

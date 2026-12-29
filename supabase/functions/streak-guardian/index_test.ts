@@ -109,6 +109,8 @@ function makeFake(
   const queries: FakeQuery[] = [];
   const writes: FakeWrite[] = [];
   const client = {
+    // First month 3e: nobody is due for the question here (its own tests: missed_evening_test.ts).
+    rpc: () => Promise.resolve({ data: [], error: null }),
     from(table: string) {
       const q: FakeQuery = { table, select: "", filters: [] };
       let wantCount = false;

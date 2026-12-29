@@ -58,6 +58,7 @@ import { loadDayVetoes } from "../_shared/schedule_vetoes.ts";
 import { loadMorningFacts, type MorningFacts, NO_FACTS } from "./today_facts.ts";
 import { loadPartialDays } from "../_shared/partial_day_loader.ts";
 import { workoutReminderTimingOn } from "../_shared/workout_reminder.ts";
+import { claimMissed, missedOn, missedQuestionOn, MORNING_DEADLINE_MS, morningQuestion, releaseMissed, within } from "../_shared/missed_question.ts";
 import { type EarlyRun, EarlyTold, type EarlyWorkoutDeps, newEarlyRun, runEarlyWorkout } from "./early_workout.ts";
 import { morningPushFor, weeklyCheckinKillSwitchOn } from "./monday_reminder.ts";
 import { istDayOfWeek } from "../_shared/ist_date.ts";
@@ -129,6 +130,8 @@ interface RunCounts {
  * logCronEndReal`.
  */
 export interface MorningAlertDeps extends EarlyWorkoutDeps {
+  /** Tests only; absent = `MORNING_DEADLINE_MS`. */
+  missedDeadlineMs?: number;
   createClient: typeof createClient;
   loadScheduleRequests: typeof loadScheduleRequests;
   loadDayVetoes: typeof loadDayVetoes;
@@ -361,7 +364,10 @@ async function deliverAlerts(
   dryRun: boolean,
   reminderOff: boolean,
   early: EarlyRun,
+  yesterdayIST: string,
+  problems: string[],
 ): Promise<{
+  asked: number;
   totalAlerts: number;
   pushSent: number;
   wouldSend: number;
@@ -379,6 +385,10 @@ async function deliverAlerts(
   let totalAlerts = 0;
   let offset = 0;
   let hasMore = true;
+  // First month 3e: the question about yesterday's missed workout ends the morning message. After one failure the run
+  // asks nobody else: the messages wait for it once, not on every page.
+  let asked = 0;
+  let asking = missedQuestionOn();
 
   // Theme E · Test #8 — Personalize delivery to each user's wake_up_time.
   // The cron now fires every 15 min; we ask the RPC for users whose
@@ -415,6 +425,21 @@ async function deliverAlerts(
     console.log(
       `morning-alert [deliver]: delivering batch at offset ${offset - PAGE_SIZE}, ${snapshots.length} alerts`,
     );
+
+    const missed = asking
+      ? await within(
+        deps.missedDeadlineMs ?? MORNING_DEADLINE_MS,
+        missedOn(supabaseClient, deps, {
+          day: yesterdayIST,
+          evening: false,
+          users: snapshots.map((s: { user_id: string }) => s.user_id),
+        }),
+        (problem) => {
+          asking = false;
+          problems.push(problem);
+        },
+      )
+      : null;
 
     // Deliver with bounded concurrency
     for (let i = 0; i < snapshots.length; i += CONCURRENCY) {
@@ -466,6 +491,11 @@ async function deliverAlerts(
             return;
           }
 
+          // Claimed right before the push; only a message that goes anyway carries the question.
+          const workout = push.type === "morning_brief" ? missed?.get(snap.user_id) : undefined;
+          const ask = workout !== undefined && await claimMissed(supabaseClient, snap.user_id, yesterdayIST, dryRun);
+          if (ask) asked++;
+
           // A dry run sends nothing and marks nothing (OI-538 Landing 4c).
           if (dryRun) {
             wouldSend++;
@@ -480,18 +510,21 @@ async function deliverAlerts(
             deps,
             snap.user_id,
             "ICANBEFITTER",
-            push.body,
+            ask ? `${push.body} ${morningQuestion(workout!)}` : push.body,
           );
           if (pushOk) {
             pushSent++;
             await markProactiveSent(supabaseClient, snap.user_id, push.type);
+          } else if (ask) {
+            asked--;
+            await releaseMissed(supabaseClient, snap.user_id, yesterdayIST);
           }
         }),
       );
     }
   }
 
-  return { totalAlerts, pushSent, wouldSend, wouldSendFolded, wouldSendReminderOnly };
+  return { asked, totalAlerts, pushSent, wouldSend, wouldSendFolded, wouldSendReminderOnly };
 }
 
 // ── Main handler ──────────────────────────────────────────────────────
@@ -584,7 +617,8 @@ export const handler = async (
         })
         : newEarlyRun();
 
-      const { totalAlerts, pushSent, wouldSend, wouldSendFolded, wouldSendReminderOnly } =
+      const missedProblems: string[] = [];
+      const { asked, totalAlerts, pushSent, wouldSend, wouldSendFolded, wouldSendReminderOnly } =
         await deliverAlerts(
           supabaseClient,
           todayIST,
@@ -593,6 +627,8 @@ export const handler = async (
           dryRun,
           reminderOff,
           early,
+          yesterdayIST,
+          missedProblems,
         );
 
       const elapsed = Date.now() - startTime;
@@ -601,8 +637,8 @@ export const handler = async (
           `${totalAlerts} alerts, ${pushSent} push sent, ${early.sent} early`,
       );
 
-      const summary = [...(dryRun ? ["dry_run"] : []), ...early.problems].join("; ");
-      await logCronEnd(logId, !dryRun && early.failed ? "failed" : "success", {
+      const summary = [...(dryRun ? ["dry_run"] : []), ...early.problems, ...missedProblems].join("; ");
+      await logCronEnd(logId, !dryRun && (early.failed || missedProblems.length > 0) ? "failed" : "success", {
         httpStatus: 200,
         ...(summary ? { errorSummary: summary } : {}),
       });
@@ -613,6 +649,7 @@ export const handler = async (
           total_alerts: totalAlerts,
           push_sent: pushSent,
           early_sent: early.sent,
+          questions_asked: asked,
           elapsed_ms: elapsed,
           ...(dryRun
             ? {

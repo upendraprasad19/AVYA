@@ -109,6 +109,7 @@ q "delete from $T where user_id='$UA'"
 check "days without a time are stored under the server's" t "$(rec $UA "'{}'" NULL >/dev/null; q "select changed_at >= $NOW from $T where user_id='$UA'")"
 
 check "A cannot insert for B" yes "$(q "delete from $T where user_id='$UB'"; has "$(as_user authenticated $UA "insert into $T (user_id, days, changed_at) values ('$UB', '{}', 1);")" 'row-level security')"
+check "a time no clock reaches" yes "$(has "$(as_user authenticated $UA "update $T set changed_at = 9223372036854775807;")" changed_at_check)"
 check "A cannot hand the row over" yes "$(has "$(as_user authenticated $UA "update $T set user_id = '$UB';")" 'permission denied')"
 check "no delete" yes "$(has "$(as_user authenticated $UA "delete from $T;")" 'permission denied')"
 check "nobody signed in" yes "$(has "$(rec '' "'{}'" 1)" 'no authenticated user')"

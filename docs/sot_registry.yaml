@@ -1481,7 +1481,7 @@ concepts:
       - { file: lib/core/services/sync_service.dart, line: 1726, method: "compileDailySnapshot", notes: "Code-review finding 1 (2026-9-21): fitness_summary is ALSO cron-owned (rolling-context writes it), but unlike morning_alert the client DOES carry a local mirror of it in aiContext (buildAiContext() serves both this push and the live ai-proxy chat body, and the chat use case needs it). Sending it here would let the client's lagging/possibly-empty mirror win the merge on a key it does carry. Explicitly removed from the push payload only — buildAiContext()'s direct chat-context use is untouched. Behavioral: test/contracts/daily_snapshot_fitness_summary_omission_test.dart (mutation-proven — reverting the .remove() call reddens both tests)." }
     reader_manifest_complete: false
     readers:
-      - { file: supabase/functions/morning-alert/index.ts, line: 448, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert (read by morningPushFor, monday_reminder.ts, since weight photo timeline slice 4)", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
+      - { file: supabase/functions/morning-alert/index.ts, line: 473, method_or_widget: "deliver mode — snap.snapshot_json?.morning_alert (read by morningPushFor, monday_reminder.ts, since weight photo timeline slice 4)", semantic: latest, notes: "The concrete consumer whose silent skip (if (!alertMsg) return; — no log, no error) motivated this fix." }
       - { file: lib/core/services/sync_service.dart, line_range: 3438-3475, method_or_widget: "_syncFitnessSummary", semantic: latest-that-says-something, notes: "The phone's copy of the nightly summary, asked for as the night asks (rolling-context/summary_carry.ts readSummarySoFar): up to today, the first of five rows whose summary is a text that is not blank. test/sync/fitness_summary_pull_test.dart." }
     cloud:
       table: user_daily_snapshots
@@ -17370,13 +17370,13 @@ concepts:
         fields_read: [weekly_recap.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 375-378
+        line_range: 396-399
         method: inline snapshot read
         semantic: flag-check
         fields_read: [streak_alerts.enabled]
         notes: INLINE reader — does NOT use _shared/notification_prefs.ts.
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 406-409
+        line_range: 410-413
         method: inline snapshot read
         semantic: flag-check
         fields_read: [workout_reminders.enabled]
@@ -17706,7 +17706,7 @@ concepts:
       raw page. Fails SAFE: an empty set sends to nobody, never to everybody.
     writers:
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 182-185
+        line_range: 201-204
         method: eligibility select + gte
         semantic: one-row-gates-and-supplies
       - file: supabase/functions/weekly-recap-ready/index.ts
@@ -22059,13 +22059,13 @@ concepts:
         fields_read: [type, status]
         notes: Strict subset of the walk's no-decision skips (workout_repository.dart _calculateStreak 430).
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 273-299
+        line_range: 294-320
         method: handler (stripPlanned, vetoes, candidates)
         semantic: flag-check
         fields_read: [type, status, completed_at, template_id]
         notes: Today strip-planned, not vetoed, not a ghost, AND fresh; users sorted by last_workout_date, 100-user chunks each read over [its own earliest last_workout_date .. today] (at most 57 days).
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 213-227
+        line_range: 214-228
         method: handler (listed users, today's planned rows, vetoes)
         semantic: flag-check
         fields_read: [type, status, completed_at, workout_name, template_id]
@@ -22967,7 +22967,7 @@ concepts:
       21:00 push may still follow it (the claim's one takeover). test/sql/workout_morning_message_local.sh.
     writers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 446-499
+        line_range: 450-503
         method: handler (claim, send, release)
         notes: The claim is last before the push; only "ok" sends; only a definite refusal ("refused") releases.
       - file: supabase/functions/morning-alert/early_workout.ts
@@ -23102,7 +23102,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/workout-window-closing/index.ts
-        line_range: 365-365
+        line_range: 369-369
         method: handler (safeLoad call; pd -> selectWindowClosingMessage at 444 and windowClosingScreen at 474)
         semantic: aggregated
         fields_read: [left, workoutName]
@@ -23114,7 +23114,7 @@ concepts:
         fields_read: [left, workoutName]
         notes: The early workout message (first month 2a-2); the same line, /train.
       - file: supabase/functions/streak-guardian/index.ts
-        line_range: 346-346
+        line_range: 367-367
         method: handler (safeLoad call; partialDay passed to selectStreakMessage at 434)
         semantic: aggregated
         fields_read: [left, workoutName]
@@ -27945,9 +27945,12 @@ concepts:
       - file: lib/core/services/missed_question_store.dart
         line_range: 1-9999
         method: "MissedQuestionStore.asked / answerPartOfDay / answer / finish; sync (rpc record_missed_question)"
-      - file: supabase/local/drafts/missed_workout_questions.sql
+      - file: supabase/migrations/230_missed_workout_questions.sql
         line_range: 1-9999
-        method: "public.record_missed_question (merge, returns the row)"
+        method: "public.record_missed_question (merge, returns the row); missed_question_claim / _release (told_at, 3e)"
+      - file: supabase/functions/_shared/missed_question.ts
+        line_range: 1-9999
+        method: "claimMissed / releaseMissed (rpc), called by askThisEvening and by morning-alert deliverAlerts"
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/providers/missed_question_provider.dart
@@ -27955,12 +27958,18 @@ concepts:
         method: missedQuestionProvider
         semantic: latest
         fields_read: [missed_on, part_of_day, answer, outcome]
+      - file: supabase/functions/_shared/missed_question.ts
+        line_range: 1-9999
+        method: "missedOn (rpc missed_question_due), askedAbout"
+        semantic: latest
+        fields_read: [missed_on, told_at]
+        notes: First month 3e. askedAbout is asked by workout-window-closing, missedOn by streak-guardian and morning-alert.
     hive:
       box: workoutBox
       key_pattern: missed_question
     cloud:
       table: missed_workout_questions
-      columns: [user_id, week_start, missed_on, part_of_day, answer, note, outcome, asked_at, updated_at]
+      columns: [user_id, week_start, missed_on, part_of_day, answer, note, outcome, asked_at, updated_at, told_at]
       unique_constraint: "(user_id, week_start)"
     behavioral_test_path: test/contracts/missed_workout_questions_writer_to_reader_test.dart
     additional_tests:
@@ -27968,9 +27977,13 @@ concepts:
       - test/home/missed_question_rule_test.dart
       - test/services/day_swap/missed_card_swap_test.dart
       - test/sql/missed_workout_questions_local.sh
+      - supabase/functions/streak-guardian/missed_evening_test.ts
+      - supabase/functions/morning-alert/missed_morning_test.ts
     class_constraints: |
       1. The note is the person's own words: never to Telegram, never into a prompt.
       2. The move it offers is DaySwapOrigin.missedCard: no allowance asked or spent, only onto a true rest row.
+      3. Card and message share the week: one missed day a week, whoever asks first. Who trains mornings is one rule
+         (missed_question_person_fixture.json, read by the Dart test and the SQL rehearsal).
 
   - concept: user_sick_days
     domain: workout
@@ -27985,7 +27998,7 @@ concepts:
       - file: lib/core/services/sick_days/sick_days_service.dart
         line_range: 1-9999
         method: "SickDaysService.add / better / reconcile (rows through WorkoutWriteService.rewriteScheduled); onWrite (asked by upsertScheduled)"
-      - file: supabase/local/drafts/user_sick_days.sql
+      - file: supabase/migrations/231_user_sick_days.sql
         line_range: 1-9999
         method: "public.record_sick_days (the newer change stays, returned)"
     reader_manifest_complete: true

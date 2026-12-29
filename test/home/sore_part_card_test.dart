@@ -134,7 +134,7 @@ void main() {
   }
 
   testWidgets('the knee: into the profile, out of the plan, the missed workout moves without it', (t) async {
-    expect(days('knee'), isNotEmpty);
+    expect(days('knee'), contains(mon), reason: 'the missed one loads it');
     clock(tue, '09:00');
     await pump(t);
     await tap(t, 'Another reason');
@@ -153,6 +153,33 @@ void main() {
     expect(SickDaysStore.instance.sore, {'knee': tue});
     expect(sorePartToAsk(), isNull);
     expect(sent, contains('lock_coach_extraction_fields {"p_fields":["injuries"]}'), reason: 'the coach may not undo it');
+    await end(t);
+  });
+
+  testWidgets('a plan that could not be built leaves everything as it was, and a second try works', (t) async {
+    // No text where the generator needs one.
+    await t.runAsync(() => HiveService.instance.userBox.put('profile', {...profile(), 'primary_goal': 5}));
+    clock(tue, '09:00');
+    await pump(t);
+    for (final step in ['Another reason', 'Sick or hurt', 'Something hurts', 'Knee', 'Yes, do it']) {
+      await tap(t, step);
+    }
+    expect(answered().$2, isNull);
+    expect(profile()['injuries'], ['none']);
+    expect(SickDaysStore.instance.sore, isEmpty);
+    expect(sent.where((s) => s.startsWith('lock_coach')), isEmpty);
+    SickDaysStore.instance.changeSore({'knee': '2031-06-01'});
+    await t.runAsync(() => HiveService.instance.userBox.put('profile', {...profile(), 'injuries': ['knee']}));
+    final providers = ProviderScope.containerOf(t.element(find.byType(MissedQuestionCard)));
+    expect(await t.runAsync(() => sorePartIsFine(providers, 'knee')), isFalse);
+    expect(profile()['injuries'], ['knee']);
+    expect(SickDaysStore.instance.sore, {'knee': '2031-06-01'}, reason: 'asked again');
+    await t.runAsync(() => HiveService.instance.userBox
+        .put('profile', {...profile(), 'injuries': ['none'], 'primary_goal': 'build_muscle'}));
+    SickDaysStore.instance.changeSore({});
+    await tap(t, 'Yes, do it');
+    await settle(t, () => answered().$2 != null);
+    expect(days('knee'), isEmpty);
     await end(t);
   });
 

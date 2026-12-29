@@ -281,6 +281,22 @@ void main() {
     final whole = service.preview(last, 1).single['exercises'];
     HiveService.instance.workoutBox.put('schedule_$last', row(last)..remove('workout_day_index'));
     expect(service.preview(last, 1).single['exercises'], whole);
+    // The day of the split counts before a name that another day has too.
+    HiveService.instance.workoutBox.put('schedule_$last', {...row(last), 'workout_day_index': 0});
+    final first = workoutsIn(0, 7).first;
+    expect(service.preview(last, 1).single['exercises'], service.preview(first, 1).single['exercises']);
+    expect(service.preview(last, 1).single['exercises'], isNot(whole));
+  });
+
+  test('a sick day that stays a workout day belongs to the sick days', () async {
+    final d = workoutsIn(0, 7).first;
+    await service.start(day(0), 7);
+    await put({...row(d), 'reason': 'sick'});
+    final was = content(d);
+    store.changeNoGym(null);
+    await service.bring();
+    expect(content(d), was);
+    expect(bodyweight(workoutsIn(0, 7).last), isFalse);
   });
 
   test('switched off: nothing new is changed, and the gym workouts come back', () async {
@@ -311,7 +327,9 @@ void main() {
   });
 
   test('the period survives a sick-day change and the other way round', () async {
+    store.changeSore({'knee': mon});
     await service.start(day(0), 3);
+    expect(store.sore, {'knee': mon}, reason: 'what hurts is kept beside it');
     await sick.add(isPro: false);
     expect(store.noGym!.until, day(2));
     await service.more();

@@ -17,8 +17,9 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import '../providers/profile_provider.dart' show userProfileProvider;
 
 /// Stores [updates] and builds the plan again from [from] on. [locks]: fields
-/// the coach may not change by itself afterwards. False when it could not be
-/// saved. [providers] outlives the card.
+/// the coach may not change by itself afterwards. False when it did not work, and
+/// the profile is then what it was: a second try does it all again. [providers]
+/// outlives the card.
 Future<bool> changePlanProfile(
   ProviderContainer providers,
   Map<String, dynamic> updates, {
@@ -26,11 +27,9 @@ Future<bool> changePlanProfile(
   List<String> locks = const [],
 }) async {
   final users = UserRepository.instance;
+  final before = users.getProfile() ?? const <String, dynamic>{};
   try {
     await users.updateProfileFields(updates);
-    if (locks.isNotEmpty) {
-      unawaited(UserRepository.lockCoachExtractionFields(locks));
-    }
     final schedule = WorkoutScheduleService.instance;
     if (schedule.hasPlan()) {
       final profile = users.getProfile() ?? const <String, dynamic>{};
@@ -49,10 +48,20 @@ Future<bool> changePlanProfile(
         injuries: InjuryVocab.fromProfile(profile['injuries']),
       );
     }
+    if (locks.isNotEmpty) {
+      unawaited(UserRepository.lockCoachExtractionFields(locks));
+    }
     unawaited(SyncService.instance.pushSnapshot());
     return true;
   } catch (e, st) {
     unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'plan_change_card'));
+    try {
+      await users.updateProfileFields(
+          {for (final key in updates.keys) key: before[key]});
+    } catch (e, st) {
+      unawaited(
+          ErrorTelemetry.recordNonFatal(e, st, reason: 'plan_change_undo'));
+    }
     return false;
   } finally {
     providers.invalidate(userProfileProvider);

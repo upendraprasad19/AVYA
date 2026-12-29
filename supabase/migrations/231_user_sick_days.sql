@@ -19,7 +19,9 @@ BEGIN
     days       jsonb       NOT NULL,
     changed_at bigint      NOT NULL,
     updated_at timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT user_sick_days_days_check CHECK (jsonb_typeof(days) = 'object' AND octet_length(days::text) <= 262144)
+    CONSTRAINT user_sick_days_days_check CHECK (jsonb_typeof(days) = 'object' AND octet_length(days::text) <= 262144),
+    -- A time no clock reaches (the year 2100) would never be beaten again.
+    CONSTRAINT user_sick_days_changed_at_check CHECK (changed_at BETWEEN 0 AND 4102444800000)
   );
 
   -- A new table gets every privilege for anon and authenticated by default: take all back first.

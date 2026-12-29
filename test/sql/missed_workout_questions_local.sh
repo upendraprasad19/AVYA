@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local rehearsal of public.missed_workout_questions and record_missed_question (first month 3a) in a throwaway supabase/postgres
+# Local rehearsal of public.missed_workout_questions and record_missed_question (first month 3a) and the server's three functions (3e) in a throwaway supabase/postgres
 # container. Never touches prod. The live default privileges on new tables and functions are in the fixture, so the
 # file's REVOKEs are tested. The SQL file is applied VERBATIM, twice.
 #
@@ -39,6 +39,8 @@ UB='bbbbbbbb-0000-0000-0000-00000000000b'
 
 pg <<SQL || { echo "fixture failed"; exit 2; }
 CREATE TABLE public.users (id uuid PRIMARY KEY);
+CREATE TABLE public.user_profile (user_id uuid PRIMARY KEY, preferred_workout_time text);
+CREATE TABLE public.user_day_cards (user_id uuid PRIMARY KEY, days jsonb);
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 CREATE POLICY u_sel ON public.users FOR SELECT USING ((SELECT auth.uid()) = id);
 CREATE POLICY u_upd ON public.users FOR UPDATE USING ((SELECT auth.uid()) = id) WITH CHECK ((SELECT auth.uid()) = id);
@@ -123,6 +125,98 @@ check "no delete" yes "$(has "$(as_user authenticated $UA "delete from $T;")" 'p
 check "nobody signed in" yes "$(has "$(rec '' "'$W'" "'$W'" NULL NULL NULL NULL)" 'no authenticated user')"
 check "anon: function" yes "$(has "$(as_user anon '' "SELECT public.record_missed_question('$W', '$W', NULL, NULL, NULL, NULL);")" 'permission denied')"
 check "anon: table" yes "$(has "$(as_user anon '' "SELECT count(*) FROM $T;")" 'permission denied')"
+# ── The server's side (3e) ──
+U() { printf 'cccccccc-0000-0000-0000-%012d' "$1"; }
+q "truncate $T"
+# number, usual time (SQL literal), has day cards, newest answer to mornings or evenings (SQL literal)
+person() {
+  q "insert into public.users values ('$(U "$1")'); insert into public.user_profile values ('$(U "$1")', $2);"
+  [ "$3" = 1 ] && q "insert into public.user_day_cards values ('$(U "$1")', '{}')"
+  [ "$4" = NULL ] || q "insert into $T (user_id, week_start, missed_on, part_of_day) values ('$(U "$1")', date '$W' - 7, date '$W' - 7, $4)"
+  return 0
+}
+person 1 "'06:30'" 1 NULL
+person 2 "'11:59:59'" 1 "'evening'"
+person 3 "'12:00'" 1 "'morning'"
+person 4 "'19:15'" 1 NULL
+person 5 NULL 1 "'morning'"
+person 6 NULL 1 "'evening'"
+person 7 NULL 1 NULL
+person 8 "'soon'" 1 "'morning'"
+person 9 "'06:30'" 0 NULL
+person 10 " ' 06:30 '" 1 NULL
+due() { q "select coalesce(string_agg(ltrim(right(user_id::text, 12), '0'), ' ' order by user_id), '') from public.missed_question_due($1, $2, ${3:-NULL}, ${4:-NULL}, ${5:-1000})"; }
+MON="date '$W'"; TUE="date '$W' + 1"; SAT="date '$W' + 5"; SUN="date '$W' + 6"
+check "evening: who trains before noon" "1 2 5 8 10" "$(due "$TUE" true)"
+check "the next morning: everybody else" "3 4 6 7" "$(due "$TUE" false)"
+q "insert into $T (user_id, week_start, missed_on, part_of_day) values ('$(U 5)', date '$W' - 14, date '$W' - 14, 'evening')"
+check "the newest part of the day counts" "1 2 5 8 10" "$(due "$TUE" true)"
+check "Saturday is asked" "1 2 5 8 10" "$(due "$SAT" true)"
+check "a Sunday is not" "" "$(due "$SUN" true)$(due "$SUN" false)"
+check "only among the users given" "1 8" "$(due "$TUE" true "array['$(U 1)','$(U 8)','$(U 4)']::uuid[]")"
+check "nobody given" "" "$(due "$TUE" true "'{}'::uuid[]")"
+check "a page" "2 5" "$(due "$TUE" true NULL "'$(U 1)'" 2)"
+check "a page of nothing is one" "1" "$(due "$TUE" true NULL NULL 0)"
+
+claim() { q "select public.missed_question_claim('$(U "$1")', $2, $3)"; }
+told() { q "select concat_ws('|', missed_on - week_start, told_at is not null, coalesce(answer,'-')) from $T where user_id='$(U "$1")' and week_start='$W'"; }
+check "a dry claim" "t" "$(claim 1 "$TUE" true)"
+check "writes nothing" "" "$(told 1)"
+check "the claim" "t" "$(claim 1 "$TUE" false)"
+check "takes the week" "1|t|-" "$(told 1)"
+check "once" "f" "$(claim 1 "$TUE" false)$(q "select ''")"
+check "a dry claim says so too" "f" "$(claim 1 "$TUE" true)"
+check "no other day of that week" "ff" "$(claim 1 "$MON" false)$(claim 1 "$SAT" true)"
+check "nor in the pick" "2 5 8 10" "$(due "$TUE" true)"
+check "nor for another day" "2 5 8 10" "$(due "$SAT" true)"
+check "the next week is free" "1 2 5 8 10" "$(due "$TUE + 7" true)"
+q "select public.missed_question_release('$(U 1)', $MON)" >/dev/null
+check "a release of another day does nothing" "1|t|-" "$(told 1)"
+check "the release" "t" "$(q "select public.missed_question_release('$(U 1)', $TUE)")"
+check "keeps the week for the day" "1|f|-" "$(told 1)"
+check "and the day may be asked again" "1 2 5 8 10|2 5 8 10" "$(due "$TUE" true)|$(due "$SAT" true)"
+check "again" "t" "$(claim 1 "$TUE" false)"
+check "a release with no row" "f" "$(q "select public.missed_question_release('$(U 7)', $TUE)")"
+check "a Sunday is never claimed" "ff" "$(claim 2 "$SUN" false)$(claim 2 "$SUN" true)"
+check "nor no day" "f" "$(claim 2 NULL false)"
+
+# Who is asked when: the fixture the app's own rule is held to.
+FIX="$ROOT/supabase/functions/_shared/testdata/missed_question_person_fixture.json"
+q "insert into public.users select ('dddddddd-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid from generate_series(1, 60) n"
+pg <<SQL
+CREATE TEMP TABLE f AS SELECT n, c->>'usual' usual, c->>'said' said, ('dddddddd-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid u
+  FROM jsonb_array_elements(\$f\$$(cat "$FIX")\$f\$::jsonb->'cases') WITH ORDINALITY x(c, n);
+INSERT INTO public.user_profile SELECT u, usual FROM f;
+INSERT INTO public.user_day_cards SELECT u, '{}' FROM f;
+INSERT INTO $T (user_id, week_start, missed_on, part_of_day) SELECT u, date '$W' - 7, date '$W' - 7, said FROM f WHERE said IS NOT NULL;
+SQL
+WANT="$(q "select string_agg(n::text, ' ' order by n) from jsonb_array_elements(\$f\$$(cat "$FIX")\$f\$::jsonb->'cases') with ordinality x(c, n) where (c->>'evening')::bool")"
+D_IDS="(select array_agg(user_id) from public.user_profile where user_id::text like 'dddd%')"
+check "the fixture: the evening" "$WANT" "$(due "$TUE" true "$D_IDS")"
+check "the fixture: everybody is asked once" "$(q "select count(*) from public.user_profile where user_id::text like 'dddd%'")" "$(( $(due "$TUE" true "$D_IDS" | wc -w) + $(due "$TUE" false "$D_IDS" | wc -w) ))"
+q "delete from public.user_day_cards where user_id::text like 'dddd%'"
+
+# The card came first.
+q "insert into $T (user_id, week_start, missed_on) values ('$(U 2)', '$W', $TUE), ('$(U 5)', '$W', $MON), ('$(U 8)', '$W', $TUE), ('$(U 10)', '$W', $TUE)"
+q "update $T set answer='closed' where user_id='$(U 8)' and week_start='$W'; update $T set outcome='done' where user_id='$(U 10)' and week_start='$W'"
+check "asked on Home, not answered: the message may go" "2" "$(due "$TUE" true)"
+check "dry and real: only that one" "tfff tfff" "$(for d in true false; do for u in 2 5 8 10; do printf %s "$(claim $u "$TUE" $d)"; done; printf ' '; done | sed 's/ $//')"
+check "an answered row is left as it was" "1|f|closed" "$(told 8)"
+
+# The phone and the message meet in the row.
+G="$(as_user authenticated "$(U 1)" "SELECT public.record_missed_question('$W', $TUE, NULL, 'no_time', NULL, NULL);")"
+check "the answer to a message" yes "$(has "$G" '"answer": "no_time"')"
+check "keeps that it was asked by one" "1|t|no_time" "$(told 1)"
+check "a phone cannot write told_at" yes "$(has "$(as_user authenticated "$(U 1)" "update $T set told_at = NULL;")" 'permission denied')"
+check "nor insert it" yes "$(has "$(as_user authenticated "$(U 7)" "insert into $T (user_id, week_start, missed_on, told_at) values ('$(U 7)', '$W', '$W', now());")" 'permission denied')"
+for r in anon authenticated; do
+  check "$r: due" yes "$(has "$(as_user $r "$(U 1)" "select * from public.missed_question_due($TUE, true, NULL, NULL, 10);")" 'permission denied')"
+  check "$r: claim" yes "$(has "$(as_user $r "$(U 1)" "select public.missed_question_claim('$(U 1)', $TUE, false);")" 'permission denied')"
+  check "$r: release" yes "$(has "$(as_user $r "$(U 1)" "select public.missed_question_release('$(U 1)', $TUE);")" 'permission denied')"
+done
+check "service_role: pick, claim, release" "tt" "$(q "begin; set local role service_role; select count(*) >= 0 from public.missed_question_due($TUE, false, NULL, NULL, 10); select public.missed_question_claim('$(U 4)', $TUE, false) and public.missed_question_release('$(U 4)', $TUE); rollback;" | tr -d '\n')"
+
+q "insert into $T (user_id, week_start, missed_on) values ('$UA', '$W', '$W')"
 q "delete from public.users where id='$UA'"
 check "gone with the account" 0 "$(q "select count(*) from $T where user_id='$UA'")"
 

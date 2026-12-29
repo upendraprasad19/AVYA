@@ -12,6 +12,9 @@
  * `scheduled_workouts` row reads `completed`. A failed schedule read (after one retry) sends nobody and ends the
  * cron row `failed`; a failed veto read sends nobody in that chunk.
  *
+ * First month 3e: before the streak messages, whoever trains mornings and missed today's workout is asked "What got in
+ * the way?" (`_shared/missed_question.ts`); whoever was asked gets no streak message. Its failure stops nothing.
+ *
  * Body `{"dry_run": true}` (cron auth still required): computes and returns the counters, sends nothing and marks
  * nothing; its `cron_call_log` row carries `error_summary` `dry_run` and stays `success`. An empty body or `{}` is a
  * real run; any other body answers 400 and ends the row `failed` (`_shared/cron_run_body.ts`).
@@ -23,7 +26,8 @@
 
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { sendPushNotification } from "../_shared/send_notification.ts";
+import { sendPushNotification, sendPushNotificationDetailed } from "../_shared/send_notification.ts";
+import { askThisEvening, type EveningRun, missedQuestionOn } from "../_shared/missed_question.ts";
 import { markProactiveSent, shouldSendProactive } from "../_shared/proactive_dedup.ts";
 import {
   fetchNotificationPrefsDetailed,
@@ -34,7 +38,7 @@ import { logCronStart, logCronEnd as logCronEndReal } from "../_shared/cron_tele
 import { fetchAllByIds, fetchAllPages } from "../_shared/paged_fetch.ts";
 import { loadPartialDays, type PartialDayInfo } from "../_shared/partial_day_loader.ts";
 import { STREAK_RISK_MIN_DAYS, streakRiskEligible } from "../_shared/streak_risk.ts";
-import { addDaysToKey, loadScheduleRequests, SCHEDULE_ROWS_MAX_USERS } from "../_shared/schedule_rows.ts";
+import { addDaysToKey, loadScheduleDays, loadScheduleRequests, SCHEDULE_ROWS_MAX_USERS } from "../_shared/schedule_rows.ts";
 import { completedInCloud, isGhostDay, loadDayVetoes, vetoedByCloudStatus } from "../_shared/schedule_vetoes.ts";
 import { readCronRunBody } from "../_shared/cron_run_body.ts";
 import { isMutedDay, stripDayStatusOf } from "../_shared/strip_day.ts";
@@ -74,6 +78,10 @@ export interface StreakGuardianDeps {
   loadPartialDays: typeof loadPartialDays;
   loadScheduleRequests: typeof loadScheduleRequests;
   sendPushNotification: typeof sendPushNotification;
+  /** First month 3e: the question's own loader, sender and time limit; absent = the real ones. */
+  loadScheduleDays?: typeof loadScheduleDays;
+  sendDetailed?: typeof sendPushNotificationDetailed;
+  eveningDeadlineMs?: number;
   /** Test seam (4a B-pass seat C F2): observes every cron-log end row; absent = the real `logCronEnd`. */
   logCronEnd?: typeof logCronEndReal;
   /** Test seam (4a B-pass seat C F5/F7): the IST date key of the run; absent = the real clock. */
@@ -149,6 +157,17 @@ export const handler = async (
     const supabase = deps.createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY);
     const todayIST = deps.todayIST ? deps.todayIST() : getTodayIST();
 
+    const asked: EveningRun = missedQuestionOn()
+      ? await askThisEvening(
+        supabase,
+        { loadScheduleDays, sendDetailed: sendPushNotificationDetailed, ...deps },
+        { todayIST, dryRun },
+      )
+      : { told: new Set(), sent: 0, problems: [] };
+    const askedStatus = !dryRun && asked.problems.length > 0 ? "failed" : "success";
+    const askedSummary = [...(dryRun ? ["dry_run"] : []), ...asked.problems].join("; ");
+    const askedCounts = dryRun ? { would_ask: asked.told.size } : { questions_sent: asked.sent };
+
     // 1. Find users with a live streak of 7+ days (OI-598: the app's "streak at risk" rule, founder 2026-12-16;
     //    it used to be 2+ finished streak WEEKS while the app's card needed 3+).
     //    OI-79: paged — an un-ranged read caps at 1000 with no error, so past
@@ -181,15 +200,16 @@ export const handler = async (
           .select("user_id, current_streak_days, last_workout_date")
           .gte("current_streak_days", STREAK_RISK_MIN_DAYS),
       { orderBy: "id", label: "streak-guardian streak-users" },
-    )).filter((u) => streakRiskEligible(u.current_streak_days as number));
+    )).filter((u) => streakRiskEligible(u.current_streak_days as number) && !asked.told.has(u.user_id as string));
 
     if (streakUsers.length === 0) {
-      await logCronEnd(logId, "success", { httpStatus: 200, ...(dryRun ? { errorSummary: "dry_run" } : {}) });
+      await logCronEnd(logId, askedStatus, { httpStatus: 200, ...(askedSummary ? { errorSummary: askedSummary } : {}) });
       return new Response(
         JSON.stringify({
           status: "success",
           message: "No users with a 7+ day streak",
           users_checked: 0,
+          ...askedCounts,
           ...(dryRun ? { dry_run: true } : {}),
         }),
         {
@@ -232,12 +252,13 @@ export const handler = async (
     );
 
     if (atRiskUsers.length === 0) {
-      await logCronEnd(logId, "success", { httpStatus: 200, ...(dryRun ? { errorSummary: "dry_run" } : {}) });
+      await logCronEnd(logId, askedStatus, { httpStatus: 200, ...(askedSummary ? { errorSummary: askedSummary } : {}) });
       return new Response(
         JSON.stringify({
           status: "success",
           message: "All streak users have logged today",
           users_checked: streakUsers.length,
+          ...askedCounts,
           ...(dryRun ? { dry_run: true } : {}),
         }),
         {
@@ -458,7 +479,7 @@ export const handler = async (
     }
 
     const summary = [
-      ...(dryRun ? ["dry_run"] : []),
+      ...(askedSummary ? [askedSummary] : []),
       ...(schedule.failed ? ["schedule_read_failed"] : []),
       ...(scheduleRowsEmpty ? ["schedule_rows_empty"] : []),
       ...(vetoFailed > 0 ? [`veto_read_failed users=${vetoFailed}`] : []),
@@ -469,7 +490,7 @@ export const handler = async (
     // A degraded preference read that skipped every candidate is a failed whole read too (hermes delta seat C F3).
     const runStatus = !dryRun && (schedule.failed || vetoAllFailed || (prefsDegraded && candidates.length > 0))
       ? "failed"
-      : "success";
+      : askedStatus;
     console.log(
       `[streak-guardian] at_risk=${atRiskUsers.length} rows_read=${rowsRead} today_planned=${todayPlanned} ` +
         `fresh=${freshCount} sent=${sent} dry_run=${dryRun}`,
@@ -479,6 +500,7 @@ export const handler = async (
       JSON.stringify({
         status: "success",
         users_checked: streakUsers.length,
+        ...askedCounts,
         at_risk: atRiskUsers.length,
         rows_read: rowsRead,
         today_planned: todayPlanned,

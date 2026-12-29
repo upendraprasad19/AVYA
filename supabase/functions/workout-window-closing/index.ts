@@ -58,6 +58,7 @@ import { partialDayWorkoutName } from "../_shared/partial_day_count.ts";
 import { addDaysToKey, loadScheduleDays, type ScheduleDayRow } from "../_shared/schedule_rows.ts";
 import { loadPlannedToday, NOT_READ } from "../_shared/planned_today.ts";
 import { readCronRunBody } from "../_shared/cron_run_body.ts";
+import { askedAbout } from "../_shared/missed_question.ts";
 import { earlyReminder, selectWindowClosingMessage, windowClosingScreen } from "./message.ts";
 import { claimReminder, dueUsers, releaseReminder, type ReminderMode, workoutReminderTimingOn } from "./reminder_timing.ts";
 
@@ -300,10 +301,13 @@ export const handler = async (
       (todayLogs ?? []).map((l: Record<string, unknown>) => l.user_id as string),
     );
 
+    // First month 3e: whoever was asked at 20:00 what got in the way is not told an hour later that the day closes.
+    const asked = await askedAbout(supabase, userIds, todayIST);
+
     // 3. At-risk = planned today but not logged.
     const atRiskByUser = new Map<string, ScheduleDayRow>();
     for (const [uid, row] of todayRowByUser) {
-      if (!loggedUserIds.has(uid)) atRiskByUser.set(uid, row);
+      if (!loggedUserIds.has(uid) && !asked.has(uid)) atRiskByUser.set(uid, row);
     }
 
     if (atRiskByUser.size === 0) {

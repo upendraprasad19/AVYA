@@ -161,8 +161,7 @@ class SickDaysStore {
   /// As [change], for the days without a gym; null ends them.
   void changeNoGym(NoGym? period) => _with(_noGymKey, period?.toMap());
 
-  void changeSore(Map<String, String> parts) =>
-      _with(_soreKey, parts.isEmpty ? null : parts);
+  void changeSore(Map<String, String> parts) => _with(_soreKey, parts);
 
   void _with(String key, Object? value) => _change(all(), {
     ..._others(_read()['days'])..remove(key),

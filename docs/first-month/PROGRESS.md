@@ -20,14 +20,12 @@ server's messages.
 - 2a-2 the early message: PR 736, merged into develop (aa26c55c5).
 
 ## In review
-- 3d something hurts (plan `docs/plans/2026-12-29-first-month-3d-something-hurts.md`). 3a to 3d share one pull
+- 3e the server's question messages (plan `docs/plans/2026-12-29-first-month-3e-question-messages.md`).
+- 3d something hurts (plan `docs/plans/2026-12-29-first-month-3d-something-hurts.md`). 3a to 3e share one pull
   request, `fm-missed-workout`.
 - 3c no gym (plan `docs/plans/2026-12-29-first-month-3c-no-gym.md`).
 - 3b sick days (plan `docs/plans/2026-12-29-first-month-3b-sick-days.md`).
-- 2b a tap opens its screen, 2c quarter-hour times and the reminder promise: one pull request (`fm-quarter-hours`).
 - 3a the missed-workout question on Home (plan `docs/plans/2026-12-29-first-month-3a-missed-card.md`).
-- 2c quarter-hour times and the reminder promise (plan `docs/plans/2026-12-29-first-month-2c-quarter-hours.md`).
-- 2b a tap opens its screen (same pull request; plan `docs/plans/2026-12-29-first-month-2b-tap-opens-screen.md`).
 
 ## Migrations and functions live
 - 228 `user_day_cards` and `record_day_cards`, applied 2026-12-29 11:25 IST.
@@ -35,11 +33,10 @@ server's messages.
 - `workout-window-closing` v35 and `morning-alert` v55 (2a-2), deployed together 2026-12-29 13:24 IST. Dry runs of
   the evening, early and morning modes answered 200; nobody has the early message until a build from 55 on is out.
   Rollback sources: f275269 and 62af7eb.
+- 230 `missed_workout_questions` (3a, 3e) and 231 `user_sick_days` (3b to 3d), applied 2026-12-29 16:31 IST.
 
 ## Migrations and functions written but not live
-- `missed_workout_questions` and `record_missed_question` (3a), number 230 reserved.
-- `user_sick_days` and `record_sick_days` (3b), number 231 reserved; with it `workout-window-closing`,
-  `streak-guardian` and `morning-alert` are deployed again.
+- `workout-window-closing`, `streak-guardian` and `morning-alert` (3b, 3e), to be deployed together after the merge.
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.

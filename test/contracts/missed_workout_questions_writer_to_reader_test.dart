@@ -7,6 +7,7 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
@@ -14,8 +15,10 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/missed_question_store.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
+import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
+import 'package:icanbefitter/features/home/services/missed_question.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -69,6 +72,25 @@ class _Server {
 }
 
 void main() {
+  test('3e: the server asks the same people in the evening as the card does', () {
+    final cases = (jsonDecode(File('supabase/functions/_shared/testdata/missed_question_person_fixture.json')
+        .readAsStringSync()) as Map)['cases'] as List;
+    expect(cases.length, greaterThan(10));
+    for (final c in cases.cast<Map>()) {
+      final usual = clockOf(c['usual']);
+      expect(
+          isMorningPerson(
+                  usualMinute: usual == null ? null : minuteOfClock(usual), partOfDay: c['said'] as String?) ==
+              true,
+          c['evening'],
+          reason: '$c');
+    }
+    // The evening message goes at 20:00 IST (job 20, docs/operations/CRON_REGISTRY.md), when the card appears.
+    expect(kMissedEveningFrom, 20 * 60);
+    expect(File('docs/operations/CRON_REGISTRY.md').readAsStringSync(),
+        contains('| `streak-guardian-daily` (20) | `30 14 * * *` | 20:00 |'));
+  });
+
   final h = SyncHarness();
   late SupabaseClient client;
   late _Server server;
