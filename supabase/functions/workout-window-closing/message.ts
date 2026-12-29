@@ -1,4 +1,5 @@
 import { PARTIAL_DAY_FALLBACK_NAME, type PartialDayInfo } from "../_shared/partial_day_count.ts";
+import type { PushScreen } from "../_shared/send_notification.ts";
 import { clock12, partialDayLine } from "../_shared/workout_reminder.ts";
 
 export { clock12 };
@@ -28,7 +29,7 @@ export function selectWindowClosingMessage(
  * line keeps /ai_coach. Chosen from the same condition as the message, so the
  * two cannot diverge.
  */
-export function windowClosingScreen(pd: PartialDayInfo | null): string {
+export function windowClosingScreen(pd: PartialDayInfo | null): PushScreen {
   return pd && pd.left >= 1 ? "/train" : "/ai_coach";
 }
 

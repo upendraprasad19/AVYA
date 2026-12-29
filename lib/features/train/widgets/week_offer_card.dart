@@ -10,6 +10,9 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/workout_schedule_write_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
+    show userProfileProvider;
+import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/next_card_provider.dart';
@@ -45,6 +48,10 @@ class _WeekOfferCardState extends ConsumerState<WeekOfferCard> {
     final booked = ref.watch(weekBookedShownProvider(widget.surface));
     if (!booked && monday == null) return const SizedBox.shrink();
     final next = booked ? ref.watch(nextCardProvider) : null;
+    final promise = next == null
+        ? null
+        : reminderPromise(next.days,
+            workoutReminderReaching(ref.watch(userProfileProvider)));
     final onDone = widget.onDone;
     return Padding(
       padding: widget.margin,
@@ -73,6 +80,10 @@ class _WeekOfferCardState extends ConsumerState<WeekOfferCard> {
                   style: AppTypography.body),
               if (next.focus.isNotEmpty)
                 Text(next.focus,
+                    style:
+                        AppTypography.body.copyWith(color: AppColors.textDim)),
+              if (promise != null)
+                Text(promise,
                     style:
                         AppTypography.body.copyWith(color: AppColors.textDim)),
             ],
