@@ -24,6 +24,9 @@
 
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/rank_service.dart';
+
+import '../helpers/hive_test_setup.dart';
 
 String _stripComments(String src) => src
     .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
@@ -137,6 +140,28 @@ void main() {
       );
     });
 
+    // a27f04: the check awaits the network, so it can outlive a sign-out.
+    test("nothing local is written into another account's boxes", () async {
+      final dir = await setUpHiveForTests();
+      expect(RankService.localBoxesBelongTo(kTestUserId), isTrue);
+      expect(RankService.localBoxesBelongTo('someone-else'), isFalse);
+      await tearDownHiveForTests(dir);
+      expect(RankService.localBoxesBelongTo(kTestUserId), isFalse);
+
+      final guard =
+          stripped.indexOf('if (!localBoxesBelongTo(user.id)) return;');
+      final cloud = stripped.indexOf(".from('user_profile').update(");
+      expect(cloud, isNonNegative);
+      expect(guard, greaterThan(cloud));
+      expect(
+          stripped.indexOf('updateProfileFields('), greaterThan(guard));
+      expect(
+          RegExp(r'shouldStampPromotionCelebration\(qualified\.code\)\)\s*\{'
+                  r'\s*if \(!localBoxesBelongTo\(user\.id\)\) return;')
+              .hasMatch(stripped),
+          isTrue);
+    });
+
     test('emits rank_promotion_pending_stamped telemetry', () {
       expect(
         stripped.contains("'rank_promotion_pending_stamped'"),
@@ -223,7 +248,7 @@ void main() {
       expect(idx, greaterThan(-1));
       final body = stripped.substring(idx);
       final clearIdx = body.indexOf('clearPendingPromotionRankCode');
-      final pushIdx = body.indexOf('Navigator.of(context, rootNavigator: true)');
+      final pushIdx = body.indexOf('navigator.push(');
       expect(clearIdx, greaterThan(-1));
       expect(pushIdx, greaterThan(-1));
       expect(clearIdx < pushIdx, isTrue,

@@ -112,6 +112,17 @@ Future<void> _resume(WidgetTester tester) async {
 Future<void> _stamp(WidgetTester tester, String code) => tester.runAsync(
     () => UserRepository.instance.setPendingPromotionRankCode(code));
 
+/// The check, then the opening, which writes: both frames in real time.
+Future<void> _stampAndOpen(WidgetTester tester, String code) async {
+  await _stamp(tester, code);
+  await tester.runAsync(() async {
+    await tester.pump();
+    await tester.pump();
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+  });
+  await _settle(tester);
+}
+
 Future<void> _done(WidgetTester tester) =>
     tester.runAsync(() => tester.pumpWidget(const SizedBox()));
 
@@ -213,6 +224,7 @@ void main() {
     await tester.runAsync(() async {
       await UserRepository.instance.setPendingPromotionRankCode(earned);
       await tester.pump();
+      await tester.pump();
       // The stamp is used and the screen not built yet: still due.
       expect(_slot(), isNull);
       expect(find.byType(PromotionCelebrationScreen), findsNothing);
@@ -257,12 +269,68 @@ void main() {
   testWidgets('a celebration taken away by its navigator holds nothing back',
       (tester) async {
     await _app(tester, at: '/home');
-    await _stamp(tester, earned);
-    await tester.runAsync(() async => tester.pump());
-    await _settle(tester);
+    await _stampAndOpen(tester, earned);
     expect(PendingPromotionGate.celebrationDue, isTrue);
     await _done(tester);
     expect(PendingPromotionGate.celebrationDue, isFalse);
+  });
+
+  testWidgets('a rank earned while a celebration is open opens after it',
+      (tester) async {
+    await _app(tester, at: '/home');
+    await _stampAndOpen(tester, earned);
+    final next = kRankLadder[2].code;
+    await _stamp(tester, next);
+    await _settle(tester);
+    expect(_slot(), next);
+    await tester.runAsync(() async {
+      Navigator.of(tester.element(find.byType(PromotionCelebrationScreen)))
+          .pop();
+      for (var i = 0; i < 6; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+      }
+    });
+    await _settle(tester);
+    expect(
+        tester
+            .widget<PromotionCelebrationScreen>(
+                find.byType(PromotionCelebrationScreen))
+            .newRankCode,
+        next);
+    expect(_slot(), isNull);
+    await _done(tester);
+  });
+
+  testWidgets('Home gone before it could open: the stamp stays',
+      (tester) async {
+    await _app(tester, at: '/home');
+    await tester.runAsync(() async {
+      await UserRepository.instance.setPendingPromotionRankCode(earned);
+      // This frame checks and plans the opening; the next one loses Home.
+      await tester.pump();
+      expect(_slot(), earned);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump();
+    });
+    expect(_slot(), earned);
+  });
+
+  testWidgets('a dialog that comes up first: the stamp stays', (tester) async {
+    await _app(tester, at: '/home');
+    final home = tester.element(find.text('HOME SCREEN'));
+    await tester.runAsync(() async {
+      await UserRepository.instance.setPendingPromotionRankCode(earned);
+      await tester.pump();
+      unawaited(showDialog<void>(
+          context: home,
+          builder: (_) => const AlertDialog(content: Text('OVER'))));
+      await tester.pump();
+      await tester.pump();
+    });
+    await _settle(tester);
+    expect(find.byType(PromotionCelebrationScreen), findsNothing);
+    expect(_slot(), earned);
+    await _done(tester);
   });
 
   testWidgets('the floor rank is cleared and nothing opens', (tester) async {

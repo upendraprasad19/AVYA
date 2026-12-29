@@ -37,3 +37,10 @@ messenger; the check on becoming visible; the freeze-notice hold.
 Added after review 3: a stamp landing while Home is in front; the freeze notice on first mount, with
 Home's own order of calls and the real stored notice; a celebration removed with its navigator; and
 the real finish screen's `BACK TO HOME` over a Home already built.
+
+## Code review, folded
+
+- The slot is cleared in the frame that opens the celebration, after a second on-top check, not at the
+  first check: Home gone or covered in between keeps the stamp.
+- `RankService.evaluateAndPromote` writes nothing local once the open boxes are another account's.
+- Reported, not real: a rank stamped while a celebration is open already opens after it (tested).

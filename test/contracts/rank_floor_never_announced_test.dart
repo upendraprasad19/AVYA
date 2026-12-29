@@ -99,15 +99,16 @@ void main() {
       final src = _stripComments(
           File('lib/features/home/widgets/pending_promotion_gate.dart')
               .readAsStringSync());
-      final body = _methodBody(src, 'void _maybeShowPendingPromotion()');
-      final read = body.indexOf('getPendingPromotionRankCode()');
+      final body = _methodBody(src, 'void _open()');
+      final read = body.indexOf('final rankCode = _pending()');
       final action = body.indexOf('pendingPromotionAction(rankCode)');
       final clear = body.indexOf('clearPendingPromotionRankCode()');
       final floorReturn =
           body.indexOf('if (action == PendingPromotionAction.clearOnly) return;');
       final shown = body.indexOf("'rank_promotion_celebration_shown'");
-      final push =
-          body.indexOf('Navigator.of(context, rootNavigator: true)');
+      final push = body.indexOf('navigator.push(');
+      expect(
+          body.contains('Navigator.of(context, rootNavigator: true)'), isTrue);
       for (final (name, at) in [
         ('read', read),
         ('action', action),

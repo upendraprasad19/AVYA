@@ -7362,7 +7362,7 @@ concepts:
           weekly refill on Monday transition. Reads via UserRepository
           to user_progress columns (cloud-mirrored MigratedKey).
       - file: lib/core/services/rank_service.dart
-        line_range: 535-599
+        line_range: 545-609
         method: RankService.rankEvaluationInputs (gate input, read by evaluateAndPromote)
         semantic: pass-through
         fields_read: []
@@ -7911,7 +7911,7 @@ concepts:
         fields_read: [ownLogsBackForCurrentUser]
         notes: 2f7b90, no first reload when the logs are back.
       - file: lib/core/services/rank_service.dart
-        line_range: 535-599
+        line_range: 545-609
         method: rankEvaluationInputs (the write path of evaluateAndPromote)
         semantic: flag-check
         fields_read: [restoreSettledForCurrentUser]
@@ -12652,7 +12652,7 @@ concepts:
       verify `test/sql/rank_floor_trigger_live_verify.sql`.
     writers:
       - file: lib/core/services/rank_service.dart
-        line_range: 224-236
+        line_range: 233-246
         method: RankService.evaluateAndPromote (stamp gate)
         notes: |
           `if (shouldStampPromotionCelebration(qualified.code))` wraps ONLY the
@@ -12672,8 +12672,8 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/widgets/pending_promotion_gate.dart
-        line_range: 84-121
-        method: _maybeShowPendingPromotion
+        line_range: 93-129
+        method: _maybeShowPendingPromotion / _open
         semantic: read
         fields_read: [pending_promotion_rank_code]
         notes: |
@@ -12722,7 +12722,7 @@ concepts:
       `achieved_at`).
     writers:
       - file: lib/core/services/rank_service.dart
-        line_range: 83-252
+        line_range: 88-262
         method: RankService.evaluateAndPromote
         notes: |
           Wraps the cloud user_profile.update + local Hive
@@ -12746,7 +12746,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/rank_service.dart
-        line_range: 254-271
+        line_range: 264-281
         method: RankService.getCurrentRank
         semantic: read
         fields_read: [current_rank_code, current_rank_achieved_at]
@@ -12754,7 +12754,7 @@ concepts:
           Reads UserRepository.getProfile() (Hive userBox['profile'])
           and renders the RankInfo for Profile + Home rank widgets.
       - file: lib/core/services/rank_service.dart
-        line_range: 167-176
+        line_range: 172-181
         method: evaluateAndPromote (self-read for guard)
         semantic: read
         fields_read: [current_rank_code]
@@ -26838,7 +26838,7 @@ concepts:
         fields_read: [last_workout_date, onboarding_completed_at]
         notes: Pure; the app's rule.
       - file: lib/core/services/rank_service.dart
-        line_range: 535-599
+        line_range: 545-609
         method: rankEvaluationInputs
         semantic: derived
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date, progress.deployments_complete, progress.total_workouts_done]
@@ -26850,13 +26850,13 @@ concepts:
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
         notes: OI-538 Landing 4b-ii-a. Pure. The chip's days to the next rank (getNextRank) and the coach's (nextRankView) are ONE function; rank_eta_fixture.json pins it. No TS port exists: the server takes the next rank's time from the snapshot (4b-ii-b, diagnose 4b2b9e).
       - file: lib/core/services/rank_service.dart
-        line_range: 294-398
+        line_range: 304-408
         method: nextRankView / totalWorkoutsDone
         semantic: derived
         fields_read: [profile.current_rank_code, profile.onboarding_completed_at, progress.last_workout_date, progress.total_workouts_done]
         notes: OI-538 Landing 4b-ii-a. The coach's next rank - ONE rankEvaluationInputs call, the chip's number, the rule's open gates (_unmetGates with catchCompletion), the write guard's reason. A throw is NextRankFailed.
       - file: lib/core/services/rank_service.dart
-        line_range: 629-704
+        line_range: 639-714
         method: _unmetGates
         semantic: derived
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
@@ -26925,7 +26925,7 @@ concepts:
       open gates and binding constraint).
     writers:
       - file: lib/core/services/rank_service.dart
-        line_range: 629-704
+        line_range: 639-714
         method: _unmetGates
         notes: The app's rule (4b-ii-a); its view nextRankView feeds the snapshot's next_rank / eta_next_promotion.
     reader_manifest_complete: true

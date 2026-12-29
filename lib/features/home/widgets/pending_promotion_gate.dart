@@ -81,17 +81,34 @@ class _PendingPromotionGateState extends State<PendingPromotionGate>
     if (state == AppLifecycleState.resumed) _maybeShowPendingPromotion();
   }
 
+  /// The pending rank, null without a stamp or a session.
+  static String? _pending() {
+    try {
+      return UserRepository.instance.getPendingPromotionRankCode();
+    } catch (_) {
+      return null; // no session open
+    }
+  }
+
   void _maybeShowPendingPromotion() {
     // Behind another tab, or under a sheet or a window: keep the stamp.
     if (!mounted || !routeOnTop(context)) return;
-    final String? rankCode;
-    try {
-      rankCode = UserRepository.instance.getPendingPromotionRankCode();
-    } catch (_) {
-      return; // no session open
+    if (pendingPromotionAction(_pending()) == PendingPromotionAction.none) {
+      return;
     }
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _open())
+      // Home may be idle: without a frame this would wait for the next touch.
+      ..ensureVisualUpdate();
+  }
+
+  void _open() {
+    // Gone or covered since the check: the stamp stays for the next Home.
+    if (!mounted || !routeOnTop(context)) return;
+    final rankCode = _pending();
     final action = pendingPromotionAction(rankCode);
     if (rankCode == null || action == PendingPromotionAction.none) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
     // Clear the slot BEFORE pushing the modal — guards against re-fire
     // if the user backgrounds the app mid-celebration.
     unawaited(UserRepository.instance.clearPendingPromotionRankCode());
@@ -101,23 +118,14 @@ class _PendingPromotionGateState extends State<PendingPromotionGate>
     unawaited(ErrorTelemetry.logEvent('rank_promotion_celebration_shown',
         message: 'rank_code=$rankCode'));
     PendingPromotionGate._opening = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      try {
-        if (!mounted) return;
-        unawaited(Navigator.of(context, rootNavigator: true)
-            .push(MaterialPageRoute<void>(
-          fullscreenDialog: true,
-          builder: (_) => _Celebration(rankCode: rankCode!, onGone: _onGone),
-        )));
-      } finally {
-        // From here the screen itself says whether it is there.
-        WidgetsBinding.instance.addPostFrameCallback(
-            (_) => PendingPromotionGate._opening = false);
-        WidgetsBinding.instance.ensureVisualUpdate();
-      }
-    });
-    // Home may be idle: without a frame this would wait for the next touch.
-    WidgetsBinding.instance.ensureVisualUpdate();
+    unawaited(navigator.push(MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => _Celebration(rankCode: rankCode, onGone: _onGone),
+    )));
+    // From the next frame the screen itself says whether it is there.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => PendingPromotionGate._opening = false)
+      ..ensureVisualUpdate();
   }
 
   void _onGone() {
