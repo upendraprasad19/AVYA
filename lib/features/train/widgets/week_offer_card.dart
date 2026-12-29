@@ -20,7 +20,13 @@ import '../services/next_card.dart';
 import 'keep_training_phase1_action.dart';
 
 class WeekOfferCard extends ConsumerStatefulWidget {
-  const WeekOfferCard({super.key, this.onDone, this.margin = EdgeInsets.zero});
+  const WeekOfferCard(
+      {super.key,
+      required this.surface,
+      this.onDone,
+      this.margin = EdgeInsets.zero});
+
+  final WeekSurface surface;
 
   /// The booked state's "Back to Home"; null shows no button.
   final VoidCallback? onDone;
@@ -36,7 +42,7 @@ class _WeekOfferCardState extends ConsumerState<WeekOfferCard> {
   @override
   Widget build(BuildContext context) {
     final monday = ref.watch(weekOfferProvider);
-    final booked = ref.watch(weekBookedProvider);
+    final booked = ref.watch(weekBookedShownProvider(widget.surface));
     if (!booked && monday == null) return const SizedBox.shrink();
     final next = booked ? ref.watch(nextCardProvider) : null;
     final onDone = widget.onDone;
@@ -72,7 +78,9 @@ class _WeekOfferCardState extends ConsumerState<WeekOfferCard> {
             ],
             if (!booked) ...[
               const SizedBox(height: 12),
-              WardButton(label: 'KEEP TRAINING', onPressed: _keep),
+              WardButton(
+                  label: 'KEEP TRAINING',
+                  onPressed: _writing ? null : () => _keep(monday!)),
             ] else if (onDone != null) ...[
               const SizedBox(height: 12),
               WardButton(label: 'BACK TO HOME', onPressed: onDone),
@@ -83,12 +91,14 @@ class _WeekOfferCardState extends ConsumerState<WeekOfferCard> {
     );
   }
 
-  Future<void> _keep() async {
+  Future<void> _keep(DateTime monday) async {
     if (_writing) return;
-    _writing = true;
+    // The write also pushes the plan to the cloud: seconds on a slow network.
+    setState(() => _writing = true);
     // Kept past the card: the user may leave while the week is written.
     final container = ProviderScope.containerOf(context, listen: false);
     final messenger = ScaffoldMessenger.of(context);
+    final surface = widget.surface;
     HoldWeekOutcome outcome;
     try {
       outcome = await runFreeTierRepeatWrite(ref);
@@ -97,14 +107,18 @@ class _WeekOfferCardState extends ConsumerState<WeekOfferCard> {
           message: e.runtimeType.toString()));
       outcome = HoldWeekOutcome.failed;
     }
-    _writing = false;
+    if (mounted) {
+      setState(() => _writing = false);
+    } else {
+      _writing = false;
+    }
     switch (outcome) {
       case HoldWeekOutcome.written:
       case HoldWeekOutcome.alreadyHolding:
         if (outcome == HoldWeekOutcome.written) {
           AppEventsService.instance.log('phase_1_cycle_repeat_started');
         }
-        container.read(weekBookedProvider.notifier).mark();
+        container.read(weekBookedProvider(surface).notifier).mark(monday);
         invalidateWorkoutSurfaces(container.invalidate, source: 'week_offer');
         container.invalidate(selectedWeekProvider);
       case HoldWeekOutcome.inFlight:

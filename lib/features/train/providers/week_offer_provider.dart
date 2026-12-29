@@ -51,17 +51,35 @@ final weekOfferProvider = Provider.autoDispose<DateTime?>((ref) {
   return monday;
 });
 
-/// The extra week was booked from the card: the card stays and says so after
-/// the offer has turned to null. Forgotten with the account.
-class WeekBooked extends Notifier<bool> {
+/// Where the card stands: each remembers only its own booking.
+enum WeekSurface { home, finish }
+
+/// The Monday of the extra week booked from this surface's card. Forgotten with
+/// the account.
+class WeekBooked extends Notifier<DateTime?> {
+  WeekBooked(this.surface);
+  final WeekSurface surface;
+
   @override
-  bool build() {
+  DateTime? build() {
     ref.watch(authUserIdTokenProvider);
-    return false;
+    return null;
   }
 
-  void mark() => state = true;
+  void mark(DateTime monday) => state = monday;
 }
 
-final weekBookedProvider =
-    NotifierProvider.autoDispose<WeekBooked, bool>(WeekBooked.new);
+final weekBookedProvider = NotifierProvider.autoDispose
+    .family<WeekBooked, DateTime?, WeekSurface>(WeekBooked.new);
+
+/// Whether the card still says "booked": only until that week starts (Home
+/// lives as long as the app), and not for somebody who is PRO by now. It is
+/// what keeps the card after the offer has turned to null.
+final weekBookedShownProvider =
+    Provider.autoDispose.family<bool, WeekSurface>((ref, surface) {
+  final monday = ref.watch(weekBookedProvider(surface));
+  if (monday == null) return false;
+  if (ref.watch(subscriptionInfoProvider).isPro) return false;
+  ref.watch(todayWorkoutProvider); // the day change re-reads it
+  return istMidnight(nowWall()).isBefore(monday);
+});

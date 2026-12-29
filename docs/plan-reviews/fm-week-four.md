@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/cb5cb3818-review.md
 ---
 
 # Plan review: first month 1e, after week 4

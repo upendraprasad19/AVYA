@@ -16,7 +16,7 @@ Widget _buildCompleteScreen(
   final rank = ref.watch(finishRankProvider);
   final next = ref.watch(nextCardProvider);
   // Both watched: the booked state must outlive the offer.
-  final booked = ref.watch(weekBookedProvider);
+  final booked = ref.watch(weekBookedShownProvider(WeekSurface.finish));
   final showWeek = ref.watch(weekOfferProvider) != null || booked;
   final hasCard = showWeek || next != null;
   final reviewLink = _finishLink('REVIEW WORKOUT',
@@ -44,6 +44,7 @@ Widget _buildCompleteScreen(
                   const SizedBox(height: 24),
                   if (showWeek) ...[
                     WeekOfferCard(
+                        surface: WeekSurface.finish,
                         onDone: () => _leaveFinishForHome(context, ref)),
                     const SizedBox(height: AppSpacing.inlineGap),
                   ] else if (next != null) ...[

@@ -274,7 +274,8 @@ void main() {
     final container = await _container(tester);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: container,
-      child: const MaterialApp(home: Scaffold(body: WeekOfferCard())),
+      child: const MaterialApp(
+          home: Scaffold(body: WeekOfferCard(surface: WeekSurface.home))),
     ));
     await tester.pump();
     await tester.runAsync(() async {
@@ -284,6 +285,46 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your extra week is booked'), findsOneWidget);
     expect(find.text('BACK TO HOME'), findsNothing);
+    // Home lives on: the message ends when the week starts, and for PRO.
+    expect(container.read(weekBookedShownProvider(WeekSurface.home)), isTrue);
+    expect(
+        container.read(weekBookedShownProvider(WeekSurface.finish)), isFalse);
+    setTestClockTo(DateTime(2031, 3, 10, 7));
+    container.invalidate(todayWorkoutProvider);
+    await tester.pumpAndSettle();
+    expect(find.text('Your extra week is booked'), findsNothing);
+    await tester.runAsync(() => tester.pumpWidget(const SizedBox()));
+  });
+
+  testWidgets('booked: not shown to somebody who is PRO by now',
+      (tester) async {
+    await _ready(tester, _seed);
+    final container = await _container(tester,
+        overrides: [subscriptionInfoProvider.overrideWith(_Pro.new)]);
+    container
+        .read(weekBookedProvider(WeekSurface.home).notifier)
+        .mark(DateTime(2031, 3, 10));
+    expect(container.read(weekBookedShownProvider(WeekSurface.home)), isFalse);
+    container.dispose();
+  });
+
+  testWidgets('the button waits while the week is written', (tester) async {
+    await _ready(tester, _seed);
+    final container = await _container(tester);
+    await tester.pumpWidget(UncontrolledProviderScope(
+      container: container,
+      child: const MaterialApp(
+          home: Scaffold(body: WeekOfferCard(surface: WeekSurface.home))),
+    ));
+    await tester.pump();
+    await tester.runAsync(() async {
+      await tester.tap(find.text('KEEP TRAINING'));
+      await tester.pump();
+      expect(
+          tester.widget<WardButton>(find.byType(WardButton)).onPressed, isNull);
+      await Future<void>.delayed(const Duration(seconds: 1));
+    });
+    await tester.pumpAndSettle();
     await tester.runAsync(() => tester.pumpWidget(const SizedBox()));
   });
 
