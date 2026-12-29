@@ -3,9 +3,8 @@
 Spec and taskboard live on the board page the founder shared. No user numbers or private data here.
 
 ## Current
-Pieces 1 (finish screen), 2 (early message) and 7 (small fixes) are complete. Piece 3, the missed workout,
-in slices that go in together: 3a the question on Home, 3b sick days, 3c no gym, 3d something hurts, 3e the
-server's messages.
+All seven pieces are complete and in develop. What is left: the release, which waits for the
+privacy sentence on the website (`docs/operations/GO_LIVE_CHECKLIST.md`, row 3.8) before anything goes to main.
 
 ## Done
 - 1a share card fixes: PR 728, merged into develop (a7f3a2862).
@@ -22,11 +21,11 @@ server's messages.
 - 3a to 3e the missed workout (question, sick days, no gym, something hurts, the server's messages): PR 740, merged into
   develop (56512f70f).
 - 4 the first week: PR 741, merged into develop.
+- 5 the Sunday recap and the weekly aim: PR 742, merged into develop (9822cdc57).
+- 6 who comes back, in the founder's digest: PR 743, merged into develop (9ca0deaff).
 
 ## In review
-- 6 who comes back, in the founder's digest (plan `docs/plans/2026-12-29-first-month-6-who-comes-back.md`), on top of
-  `fm-recap`.
-- 5 the Sunday recap and the weekly aim (plan `docs/plans/2026-12-29-first-month-5-sunday-recap.md`).
+- The release (`fm-release`): the privacy sentence in the app, and the checklist row for the website.
 
 ## Migrations and functions live
 - 228 `user_day_cards` and `record_day_cards`, applied 2026-12-29 11:25 IST.
@@ -43,10 +42,14 @@ server's messages.
 - `workout-window-closing` v36, `streak-guardian` v46, `morning-alert` v56, `re-engagement` v29 and `protein-gap-alert` v30
   (3b to 3e), deployed together 2026-12-29 18:47 IST from 56512f70f. Dry runs of the first three
   answered 200. Rollback sources: 2dfdf59 (closing, morning), 62af7eb (guardian), 63d0234 (the other two).
+- `weekly-recap-ready` v38, `streak-guardian` v47 and `workout-window-closing` v37 (5), deployed together 2026-12-29
+  20:59 IST from 9822cdc57. Dry runs answered 200. Rollback sources: 63d0234 (recap), 56512f7 (the other two).
+- `founder-digest` v24 and `telegram-admin-bot` v21 (6), deployed together 2026-12-29 21:09 IST from 9ca0deaff. The digest
+  refuses an unsigned call (401); it has no dry run, so its first real text is the scheduled one, 08:00 IST.
+  Rollback source: ed2d7a8.
 
 ## Migrations and functions written but not live
-- `weekly-recap-ready`, `streak-guardian` and `workout-window-closing` (5), to be deployed together after its merge.
-- `founder-digest` and `telegram-admin-bot` (6), to be deployed together after its merge.
+- None.
 
 ## Questions and asks
 - Kept from the founder's go: no APK, no AAB, no version bump.
