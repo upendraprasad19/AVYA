@@ -934,7 +934,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/nutrition_read_service.dart
-        line_range: 139-161
+        line_range: 140-162
         method: totalMacrosForDate
         semantic: aggregated
         fields_read: [date, total_calories, total_protein, total_carbs, total_fat, total_fiber]
@@ -3256,7 +3256,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/nutrition_read_service.dart
-        line_range: 139-161
+        line_range: 140-162
         method: totalMacrosForDate
         semantic: aggregated
         fields_read: [date, total_calories, total_protein, total_carbs, total_fat, total_fiber]
@@ -11711,7 +11711,7 @@ concepts:
       (`kcal > 0 ? kcal : 4P+4C+9F`).
     writers:
       - file: lib/core/services/nutrition_read_service.dart
-        line_range: 1-163
+        line_range: 1-164
         method: NutritionReadService
     reader_manifest_complete: true
     readers:
@@ -28009,7 +28009,7 @@ concepts:
         fields_read: [marks]
       - file: lib/core/services/first_week_store.dart
         line_range: 1-9999
-        method: "splashMayAskToNotify (asked by the splash screen), inFirstWeek (the workout screen's help line)"
+        method: "takeNotifyAsk (the splash screen, or Home after a later sign-in), inFirstWeek (the workout screen's help line)"
         semantic: latest
         fields_read: [marks]
     hive:

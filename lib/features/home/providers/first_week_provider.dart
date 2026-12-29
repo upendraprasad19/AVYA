@@ -104,7 +104,9 @@ final firstWeekProvider = Provider<FirstWeek?>((ref) {
               .refusal ==
           null;
   final now = {
-    if (hasTime) ...[FirstWeekMark.timeSet, FirstWeekMark.timeAsked],
+    if (hasTime) FirstWeekMark.timeSet,
+    // Trained: the question does not come any more.
+    if (hasTime || trained) FirstWeekMark.timeAsked,
     if (!kIsWeb && notificationsAllowed()) FirstWeekMark.pushOn,
     if (trained) FirstWeekMark.workout,
     if (meal) FirstWeekMark.meal,

@@ -291,12 +291,34 @@ void main() {
     await pump(t);
     expect(find.byType(Text), findsNothing);
     await end(t);
+    store.debugReset();
+    events.clear();
     await t.runAsync(() async {
       await HiveService.instance.configBox.delete(FirstWeekStore.killSwitch);
       await HiveService.instance.workoutBox.delete(FirstWeekStore.key);
     });
     await pump(t);
     expect(find.byType(Text), findsNothing);
+    expect(events, ['asked, time null'], reason: 'signed in after the splash screen: Home asks to notify');
+    await end(t);
+    await pump(t);
+    expect(events, hasLength(1));
+    await end(t);
+  });
+
+  testWidgets('trained before the time was asked: that question is over, a meal stored long ago counts', (t) async {
+    await t.runAsync(() async {
+      await put(workout(mon, 'Full Body A', status: 'completed'));
+      await HiveService.instance.workoutBox.put('wlog_$mon', {'type': 'workout_log', 'date': mon});
+      await HiveService.instance.nutritionBox
+          .put('0b1f6a52-1c2d-4e3f-8a9b-0c1d2e3f4a5b', {'date': mon, 'meal_type': 'lunch', 'food_name': 'Dal'});
+    });
+    await pump(t);
+    expect(find.text('3 OF 5'), findsOneWidget);
+    expect(store.marks.keys, containsAll(['workout', 'meal', 'time_asked']));
+    expect(store.marks.keys, isNot(contains('time_set')));
+    expect(events, isEmpty);
+    expect(store.takeNotifyAsk(signedUp: true), isTrue, reason: 'at the next start');
     await end(t);
   });
 
@@ -339,9 +361,11 @@ void main() {
   });
 
   testWidgets('the Today card names the time of an account with a first week', (t) async {
-    Future<void> card() async {
+    Future<void> card({double text = 1}) async {
       await t.runAsync(() => t.pumpWidget(ProviderScope(
             child: MaterialApp(
+              builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text)), child: child!),
               home: Scaffold(
                 body: Consumer(
                   builder: (_, ref, _) => TodayWorkoutCard(
@@ -367,6 +391,14 @@ void main() {
     await card();
     expect(find.text('6:00 PM'), findsOneWidget);
     await end(t);
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(200, 1400); // its share of a 390 px phone
+    addTearDown(t.view.reset);
+    await card(text: 2);
+    expect(find.text('6:00 PM'), findsOneWidget);
+    expect(t.takeException(), isNull);
+    await end(t);
+    t.view.reset();
     await t.runAsync(() => HiveService.instance.workoutBox.delete(FirstWeekStore.key));
     await card();
     expect(find.text('6:00 PM'), findsNothing);

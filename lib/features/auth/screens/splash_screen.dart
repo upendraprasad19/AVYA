@@ -425,9 +425,9 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     // OneSignal — fire and forget; don't block navigation on OS permission dialog.
     if (!kIsWeb && !SplashScreen.skipPluginBootForTest) {
       unawaited(OneSignal.initialize(AppConstants.oneSignalAppId));
-      // First month 4: a new account is asked on Home, after its workout time.
-      if (FirstWeekStore.instance.splashMayAskToNotify(
-          signedUp: _signedUp())) {
+      // First month 4: a new account is asked on Home, after its workout time;
+      // whoever signs in after this screen, when Home opens.
+      if (FirstWeekStore.instance.takeNotifyAsk(signedUp: _signedUp())) {
         unawaited(OneSignal.Notifications.requestPermission(true));
       }
       // Wire the in-app inbox — foreground/click listeners mirror every
