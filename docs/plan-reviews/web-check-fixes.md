@@ -16,5 +16,5 @@ bpass_review: docs/reviews/7ef62aced-review.md
 **Round 1:** 17 findings, all folded, the plan split into four units. **Round 2:** new P1s, folded. **Round 3 (delta):** two P1s left, folded; the seat called it converged with them in.
 **Two changes to the plan while building**, written into it: the order of the burn's gaps stays as today, and the Home card uses the existing `changePlanProfile`.
 **Before the code review:** each new screen used once in a browser build with a local server; two faults and one missing hint found and fixed.
-**Code review:** 11 findings, two P1/P2 pairs among them, all answered (`bpass_review`); the fixes had a second look, whose three small findings are fixed and tested, seen by no seat after that.
+**Code review:** 11 findings (one P1, three P2, seven P3), all answered (`bpass_review`); the fixes had a second look, whose three small findings are fixed and tested, seen by no seat after that.
 **Merge:** one, with PR 759 inside, so there is one web build.
