@@ -1,5 +1,6 @@
 // AS2b1 (OI-299): the Captain's Log, assembled from the RESULTS of the learned
-// facts. Pure: values in, values out, no clock, no Hive, no widget. It computes
+// facts. Pure: values in, values out, no Hive, no widget, and no clock but the
+// target resolver's (`plannedTargetOf`, for an incomplete stored pack). It computes
 // no fact of its own (design decision 25; docs/architecture/athlete-state.md).
 // Plans docs/plans/athlete-state-as2b-captains-log-screen.md, D1, D2, D5;
 // athlete-state-as2b2-weight-direction.md, D3 (the weight entry);

@@ -99,25 +99,25 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   Widget _progress() {
     return Row(
       children: [
-        Text(
+        Flexible(child: Text(
           '05 \u00B7 05',
           style: AppTypography.mono.copyWith(
             color: AppColors.accent,
             letterSpacing: 2,
             fontWeight: FontWeight.w700,
           ),
-        ),
+        )),
         const SizedBox(width: 10),
         Expanded(child: Container(height: 1, color: AppColors.accent)),
         const SizedBox(width: 10),
-        Text(
+        Flexible(child: Text(
           'READY',
           style: AppTypography.mono.copyWith(
             color: AppColors.accent,
             letterSpacing: 1.5,
             fontWeight: FontWeight.w700,
           ),
-        ),
+        )),
       ],
     );
   }
@@ -131,14 +131,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           children: [
             const AnchorGlyph(size: 13),
             const SizedBox(width: 8),
-            Text(
+            Flexible(child: Text(
               'YOUR CAMPAIGN',
               style: AppTypography.monoXs.copyWith(
                 color: AppColors.accent,
                 letterSpacing: 3,
                 fontWeight: FontWeight.w700,
               ),
-            ),
+            )),
           ],
         ),
         const SizedBox(height: 6),

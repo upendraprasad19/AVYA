@@ -2,6 +2,8 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
@@ -20,6 +22,7 @@ import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../helpers/hive_test_setup.dart';
+import '../helpers/large_text.dart';
 
 Map<String, dynamic> _profile(String? goal, int kcal, {num? tdee = 2688}) => {
       'primary_goal': goal,
@@ -146,7 +149,7 @@ void main() {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    await tester.pumpWidget(MaterialApp(
+    final reports = await collectOverflows(() => tester.pumpWidget(MaterialApp(
         builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context)
                 .copyWith(textScaler: const TextScaler.linear(3)),
@@ -159,12 +162,8 @@ void main() {
                     exercises: const [],
                     totalVolumeKg: 0,
                     totalSets: 0,
-                    tagline: '')))));
-    final errors = <Object?>[];
-    for (var e = tester.takeException(); e != null; e = tester.takeException()) {
-      errors.add(e);
-    }
-    expect('$errors', isNot(contains('workout_receipt_sheet')));
+                    tagline: ''))))));
+    expect(reportsIn(reports, ['workout_receipt_sheet']), isEmpty);
     expect(tester.getSize(find.ancestor(of: find.text('DISMISS'), matching: find.byType(GestureDetector)).first).width,
         greaterThan(250));
   });
@@ -183,6 +182,39 @@ void main() {
     expect(find.text(WardroomCopy.planWhatIsFree), findsOneWidget);
     expect(tester.getTopLeft(find.text('START')).dy,
         greaterThanOrEqualTo(tester.getBottomLeft(find.text('FOUNDATION')).dy));
+  });
+
+  testWidgets('no phase name is cut on a narrow phone at large text',
+      (tester) async {
+    await tester.runAsync(() async {
+      for (final entry in {
+        'Fraunces': 'assets/fonts/',
+      }.keys) {
+        final loader = FontLoader(entry);
+        for (final face in Directory('assets/fonts')
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.contains('Fraunces') && f.path.endsWith('.ttf'))) {
+          loader.addFont(face.readAsBytes().then(ByteData.sublistView));
+        }
+        await loader.load();
+      }
+    });
+    for (final scale in [1.3, 2.0]) {
+      useLargeTextPhone(tester, textScale: scale, height: 3000);
+      await tester.pumpWidget(ProviderScope(
+          key: UniqueKey(),
+          child: const MaterialApp(home: PlanScreen(data: {'days_per_week': 6}))));
+      await tester.pump();
+      for (final name in ['FOUNDATION', 'CAPACITY', 'CONVERGE', WardroomCopy.planLongHaulTitle]) {
+        expect(
+            tester.renderObject<RenderParagraph>(find.descendant(
+                of: find.text(name), matching: find.byType(RichText))).didExceedMaxLines,
+            isFalse,
+            reason: '$name at $scale');
+      }
+    }
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('the coming burn bar says what it counts towards', (tester) async {
