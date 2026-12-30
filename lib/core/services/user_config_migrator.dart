@@ -115,6 +115,9 @@ class UserConfigMigrator {
     // Per-user: leaked, the next account would see another account's manage
     // link or renewal line. New keys, never in configBox - no _flagKey bump.
     'pro_store', 'pro_auto_renews', 'pro_store_expires_at',
+    // The IST days the store's rating box was asked for (rating_ask.dart).
+    // New keys, never in configBox - no _flagKey bump.
+    'rating_first_asked_on', 'rating_second_asked_on',
   ];
 
   /// Keys that intentionally stay in shared `configBox`.
