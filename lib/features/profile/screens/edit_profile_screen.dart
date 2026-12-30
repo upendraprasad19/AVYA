@@ -2583,9 +2583,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 }
 
 /// Stores an AI body-fat assessment, with or without the screen that asked for it.
-/// The server marks the month's one assessment as used and does not keep the
-/// result, so dropping it here (the screen closed while the AI call ran) lost it
-/// and keeps only the last. Writes nothing when the signed-in account changed meanwhile, or
+/// The server has counted it by then (a free account's only one) and keeps only
+/// the last, so a result dropped because the screen closed during the AI call
+/// would be lost. Writes nothing when the signed-in account changed meanwhile, or
 /// when the stored body fat is no longer what it was when the assessment started:
 /// a value saved since then is the newer one. Both are checked under the profile
 /// write lock.

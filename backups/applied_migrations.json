@@ -1934,5 +1934,14 @@
     "diagnose": "n/a",
     "slug": "body_fat_scans",
     "note": "Body fat piece 1. New table public.body_fat_scans (one row per user; owner read, service role insert and update) and functions body_fat_scan_reserve and body_fat_scan_finish for the service role only. Founder go in chat 2026-12-29 and the on-screen confirmation 2026-12-30. Additive: no existing table, row or grant changes. MCP apply_migration, name body_fat_scans, cloud version 20261230010046. Rehearsed on a local database and read by a context-blind reviewer first. Live read after: RLS on, anon no select and no execute, authenticated select only and no execute. Rollback: the DROPs commented at the end of the file."
+  },
+  {
+    "migration": "238",
+    "applied_at": "2026-12-30T07:54:47+05:30",
+    "hash": "sha256:e985998a91749175c1c39c44e78d07593c2a3a66abec68998b0fc027da21a1f1",
+    "applier": "claude-via-mcp",
+    "diagnose": "n/a",
+    "slug": "body_fat_scans_pro_daily",
+    "note": "Body fat piece 1, founder rule 2026-12-30: PRO gets up to 3 photo estimates a day (IST) instead of one per 30 days. Columns pro_day and pro_results on body_fat_scans; body_fat_scan_reserve and body_fat_scan_finish replaced with the same signatures. Founder told in chat and the on-screen confirmation. No existing row touched (0 rows). MCP apply_migration, name body_fat_scans_pro_daily, cloud version 20261230022447. Rehearsed on a local database first and read by a context-blind reviewer. Live read after: service role only, the daily constant 3. Rollback: the two functions of 237 again, with the previous Edge Function."
   }
 ]

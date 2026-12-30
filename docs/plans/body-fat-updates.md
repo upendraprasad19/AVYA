@@ -92,3 +92,5 @@ scan at once after spending the free one. Free stays one ever; the tries cap
 stays 5 a day and 15 for a free account. Migration 238 replaces the two
 functions (same signatures) and adds `pro_day`, `pro_results`;
 `p_legacy_last` and the 30-day stamp are no longer read.
+A rollback takes the previous function AND the two SQL functions of 237
+together.

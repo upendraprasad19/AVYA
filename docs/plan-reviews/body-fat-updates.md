@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/d65c0c28b-review.md
 ---
 
 # Plan review: one free photo estimate (piece 1)
