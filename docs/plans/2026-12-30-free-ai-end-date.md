@@ -31,8 +31,9 @@ before any plan. The date is needed only when somebody asks for it, so it is mad
    `lock_timeout = '2s'`, service_role only. A stored row wins. Else:
    - `onboarded` = IST date of `user_profile.onboarding_completed_at`, normally the sign-up day. A repair
      can set it later (`auth_session_bootstrapper.dart:448`) and its owner may edit it: it is a range, not
-     a proof. A moment in the future counts as now (review, 2026-12-30: both dates set to 2099 gave an
-     end in 2099). `user_progress.phase_started_at` alone is worse: every phase advance overwrites it
+     a proof. It is held between the sign-up and now, and the start at 60 days from now
+     (reviews, 2026-12-30: 2099 gave an end in 2099; '-infinity' and the last date there is made every call
+     fail, which the server reads as open). `user_progress.phase_started_at` alone is worse: every phase advance overwrites it
      (`pro_phase_advance.dart:559`).
    - With `phase_started_at`: `start_day` = its IST date, held between the Monday of `onboarded`'s week
      and that Monday + 14 days (+ 7 is the normal end; one more week for a sign-up that crosses Sunday
@@ -47,7 +48,8 @@ before any plan. The date is needed only when somebody asks for it, so it is mad
      with AI yet. No date at all: NULL.
 5. `my_free_ai_ends_at() RETURNS timestamptz`, SECURITY DEFINER, authenticated only, no argument. It
    ALWAYS calls `free_ai_ends_at(auth.uid())`, so rows are stored from the first app start while the
-   switch is still off, and returns NULL while it is off.
+   switch is still off, and returns NULL while it is off, and to PRO: a phone that has not read the
+   subscription yet must not show a paying user the end.
 6. All functions: REVOKE ALL FROM PUBLIC, anon, authenticated, then the grants named here, proven with
    `has_function_privilege` in the migration.
 7. Backfill through the same function for every onboarded account. All are test accounts.

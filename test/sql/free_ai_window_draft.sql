@@ -61,7 +61,8 @@ $fn$;
 -- The end date of one user, whatever the switch says; called by the two functions below only. A stored row wins. It is
 -- stored once the plan's start has arrived (a progress row can exist before it, and a date from the sign-up day alone
 -- may be a week early), or 14 days after the sign-up without one. The owner can write user_profile, user_progress and
--- users.created_at over the API: a finished onboarding in the future counts as now, and the sign-up is auth.users'.
+-- users.created_at over the API: the sign-up is auth.users', and the onboarding lies between it and now (also for
+-- 'infinity' and '-infinity', which would make every call fail: the server lets an unread date through).
 CREATE OR REPLACE FUNCTION public.free_ai_window_of(p_uid uuid)
 RETURNS timestamptz
 LANGUAGE plpgsql
@@ -83,13 +84,15 @@ BEGIN
   END IF;
 
   SELECT a.created_at INTO v_signed_up FROM auth.users a WHERE a.id = p_uid;
-  SELECT least(f.onboarding_completed_at, now()) INTO v_onboarded
+  SELECT greatest(least(f.onboarding_completed_at, now()), v_signed_up) INTO v_onboarded
   FROM public.user_profile f WHERE f.user_id = p_uid AND f.onboarding_completed_at IS NOT NULL;
   IF v_onboarded IS NULL THEN
     RETURN public.free_ai_window_end((v_signed_up AT TIME ZONE c_tz)::date);
   END IF;
 
-  SELECT g.phase_started_at INTO v_started FROM public.user_progress g WHERE g.user_id = p_uid;
+  -- 60 days on is past every allowed start; a later one could overflow in the zone conversion.
+  SELECT CASE WHEN g.phase_started_at IS NOT NULL THEN least(g.phase_started_at, now() + interval '60 days') END
+  INTO v_started FROM public.user_progress g WHERE g.user_id = p_uid;
   IF v_started IS NULL AND now() < v_signed_up + interval '14 days' THEN
     RETURN public.free_ai_window_end((v_onboarded AT TIME ZONE c_tz)::date);
   END IF;
@@ -131,14 +134,18 @@ BEGIN
 END
 $fn$;
 
--- The same for the signed-in user of the app.
+-- The same for the signed-in user of the app. NULL for PRO, by the rule of _shared/subscription.ts: a phone that has not
+-- read the subscription yet must not show a paying user the end.
 CREATE OR REPLACE FUNCTION public.my_free_ai_ends_at()
 RETURNS timestamptz
 LANGUAGE sql
 SECURITY DEFINER
 SET search_path = ''
 AS $fn$
-  SELECT public.free_ai_ends_at(auth.uid());
+  SELECT CASE WHEN NOT EXISTS (
+    SELECT 1 FROM public.subscriptions s WHERE s.user_id = auth.uid() AND s.status = 'active' AND s.end_date > now()
+  ) THEN w.ends_at END
+  FROM (SELECT public.free_ai_ends_at(auth.uid()) AS ends_at) w;
 $fn$;
 
 REVOKE ALL ON FUNCTION public.free_ai_window_end(date) FROM PUBLIC, anon, authenticated, service_role;

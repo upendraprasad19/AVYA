@@ -23824,7 +23824,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/providers/free_ai_provider.dart
-        line_range: 1-19
+        line_range: 1-21
         method: freeAiStateProvider
         semantic: display
         fields_read: [free_ai_ends_at]
@@ -25616,7 +25616,7 @@ concepts:
         semantic: cloud-write
     readers:
       - file: lib/shared/widgets/paywall_sheet.dart
-        line_range: 257-308
+        line_range: 263-314
         method: _validatePromoCode — valid == true, else shows data['reason']; the call passes spendsQuotaPerCall (OI-414), so a thrown gateway error reaches the catch after one attempt
         semantic: cloud-read
       - file: supabase/functions/_shared/founder_digest_content.ts
@@ -26048,7 +26048,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/shared/widgets/paywall_sheet.dart
-        line_range: 467-477
+        line_range: 473-483
         method: _PaywallSheetState.build (none-mode branch)
         semantic: flag-check
         fields_read: [showsPurchaseUi]

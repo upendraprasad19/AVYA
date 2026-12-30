@@ -18,6 +18,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
+import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/user_config_migrator.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -25,6 +26,7 @@ import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart'
 import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import 'package:icanbefitter/features/ai_coach/repositories/coach_interaction_repository.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/coach_suggested_actions.dart';
+import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/home/providers/free_ai_ending_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
@@ -34,6 +36,7 @@ import 'package:icanbefitter/features/nutrition/services/food_text_usage_gate.da
 import 'package:icanbefitter/features/nutrition/widgets/cart_auditor_section.dart';
 import 'package:icanbefitter/features/nutrition/widgets/log_food_sheet.dart';
 import 'package:icanbefitter/features/nutrition/widgets/scan_meal_section.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/train/providers/week_offer_provider.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
@@ -149,6 +152,24 @@ void main() {
         FreeAiWindow.ask = () async => null;
         await window.refresh();
         expect(window.endsAt, isNull);
+      });
+
+      test('someone whose payment is being confirmed is not offered PRO again',
+          () async {
+        await MigratedKey.write(
+            FreeAiWindow.endsAtKey, DateTime.utc(2027).toIso8601String());
+        final c = ProviderContainer(overrides: [
+          authStateProvider.overrideWith((ref) => const Stream.empty()),
+          authUserIdTokenProvider.overrideWithValue(kTestUserId),
+        ]);
+        addTearDown(c.dispose);
+        expect(c.read(freeAiStateProvider), FreeAiState.ended);
+        await SubscriptionService.instance.markPaymentInFlight(orderId: 'o1');
+        c.invalidate(subscriptionInfoProvider);
+        expect(c.read(freeAiStateProvider), FreeAiState.open);
+        await SubscriptionService.instance.clearPaymentInFlight();
+        c.invalidate(subscriptionInfoProvider);
+        expect(c.read(freeAiStateProvider), FreeAiState.ended);
       });
 
       test('an answer asked for before it does not take it away', () async {
@@ -414,6 +435,18 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 1));
     }
+
+    testWidgets('the sheet of the last free days does not say it is over',
+        (tester) async {
+      await pump(tester, FreeAiState.endsSoon,
+          const PaywallSheet(feature: PurchaseCopy.freeAiEndedFeature));
+      expect(find.text(PurchaseCopy.freeAiEndsTitle), findsOneWidget);
+      expect(find.text(PurchaseCopy.freeAiEndsSoon), findsOneWidget);
+      expect(find.text(PurchaseCopy.freeAiEnded), findsNothing);
+      expect(find.text('AI coaching is a PRO feature'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 1));
+    });
 
     testWidgets('food text, its mic and the estimate: asked before the cap',
         (tester) async {

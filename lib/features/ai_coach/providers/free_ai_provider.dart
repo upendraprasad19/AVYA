@@ -9,7 +9,9 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 /// [FreeAiWindow.revision]. The server decides again on every call.
 final freeAiStateProvider = Provider<FreeAiState>((ref) {
   if (ref.watch(authUserIdTokenProvider) == '<anon>') return FreeAiState.open;
-  final isPro = ref.watch(subscriptionInfoProvider.select((s) => s.isPro));
+  // A payment being confirmed counts: no offer to someone who has just paid.
+  final isPro = ref.watch(
+      subscriptionInfoProvider.select((s) => s.isPro || s.isVerifying));
   final revision = FreeAiWindow.instance.revision;
   void onChange() => ref.invalidateSelf();
   revision.addListener(onChange);

@@ -157,7 +157,14 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
 
   /// The hero letterhead title. Delegates to the pure, tested
   /// [paywallLetterheadTitle].
-  String get _featureTitle => paywallLetterheadTitle(widget.feature);
+  String get _featureTitle => _freeAiEndsSoon
+      ? PurchaseCopy.freeAiEndsTitle
+      : paywallLetterheadTitle(widget.feature);
+
+  /// Opened from Home's card in the last free days, before the end.
+  bool get _freeAiEndsSoon =>
+      widget.feature == PurchaseCopy.freeAiEndedFeature &&
+      ref.watch(freeAiStateProvider) == FreeAiState.endsSoon;
 
   /// Feature-specific compelling copy for the paywall subtitle.
   String get _featureSubtitle {
@@ -191,10 +198,9 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
       case ProposalCopy.paywallFeature:
         return ProposalCopy.paywallSubtitle;
       case PurchaseCopy.freeAiEndedFeature:
-        // Also opened from Home's card in the last days, before the end.
-        return ref.read(freeAiStateProvider) == FreeAiState.ended
-            ? PurchaseCopy.freeAiEnded
-            : PurchaseCopy.freeAiEndsSoon;
+        return _freeAiEndsSoon
+            ? PurchaseCopy.freeAiEndsSoon
+            : PurchaseCopy.freeAiEnded;
       case 'More Templates':
         return PurchaseCopy.templateLimit(purchaseUi: _sells);
       case 'Day Swaps':

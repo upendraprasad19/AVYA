@@ -80,6 +80,11 @@ account. That is the check-in after days away and the missed-workout question; p
 With a known end date `ratingAskDue` counts from it: the Monday and the Tuesday of its last week
 (`endsAt` - 7 and - 6 days in India). Without one, from the plan's start as today.
 
+## Reviews, 2026-12-30
+
+A payment being confirmed counts as PRO on the phone. The sheet opened from Home's card in the last days is headed
+"Free AI ends on Sunday". Every offer after the end asks the server for the date again.
+
 ## Words that change with the switch (unit E)
 
 They go in with this change, so that the web app is built once: the founder wants one build at the end. A free
