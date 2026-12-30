@@ -224,6 +224,22 @@ class CaptainsLogCopy {
       'Counts from the day your goal was last set.';
   static const String burnNeedsWeighIn =
       'Needs a weigh-in from the last 7 days.';
+  static const String burnNeedsAnswers =
+      'Answer for your low days to get your own number.';
+  static const String burnTooLow =
+      'Your logged days are too low to read a number from.';
+
+  /// About a day logged under half of what the body needs at rest.
+  static String lowDayQuestion(int kcal, String dayKey) =>
+      'Only ${grouped(kcal)} kcal logged on ${dayMonth(dayKey)}. '
+      'Was that all you ate?';
+  static const String lowDayAll = 'THAT WAS ALL';
+  static const String lowDayMissed = 'I MISSED SOME';
+  static String lowDaysMore(int n) => n == 1
+      ? '1 more low day waits for your answer.'
+      : '$n more low days wait for your answer.';
+  static const String lowDayNotSaved =
+      'Your answer could not be saved. Please try again.';
   static const String burnNeedsWeekend =
       'Needs food from two weekend days.';
   static const String burnNeedsSpread =

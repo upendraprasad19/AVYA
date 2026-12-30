@@ -21500,6 +21500,36 @@ concepts:
         method: captainsLogProvider (dailyBurnEntry in captains_log.dart)
         notes: the words are captains_log_text.dart and captains_log_copy.dart; until there is a number the card names the stored tdee (plannedBurnOf, target_inputs.dart) and the calorie target Nutrition shows (plannedTargetOf, captains_log.dart)
     regression_test: test/contracts/daily_burn_writer_to_reader_test.dart
+  - concept: low_food_day_answers
+    domain: nutrition
+    behavioral_test_path: test/contracts/low_food_days_writer_to_reader_test.dart
+    description: >
+      Web check O3: what the user said about a food day logged under half of the
+      calories the body needs at rest. "That was all" lets the day count in the
+      daily burn, "I missed some" and no answer do not; each answer holds for the
+      rounded calories it was given for. Local only, never pushed or restored: a
+      new phone asks again. Plan docs/plans/web-check-coach-food-home.md, A.
+    writers:
+      - file: lib/features/profile/providers/low_food_days_provider.dart
+        line_range: 1-9999
+        method: LowFoodDaysNotifier.answer (owner checked; days older than the longest burn window go)
+    readers:
+      - file: lib/features/profile/providers/daily_burn_provider.dart
+        line_range: 1-9999
+        method: dailyBurnProvider, lowDaysToAskProvider
+        semantic: derive
+        fields_read: [low_food_day_answers]
+      - file: lib/features/profile/services/low_food_days.dart
+        line_range: 1-9999
+        method: lowDayAnswersOf, foodDayStandOf (the one rule, pure)
+        semantic: derive
+        fields_read: [low_food_day_answers]
+    hive:
+      box: userBox
+      key_formula: "kLowFoodDayAnswersKey ('low_food_day_answers', one exact key) -> Map 'YYYY-MM-DD' -> {kcal: int, all: bool}"
+    regression_test: test/contracts/low_food_days_writer_to_reader_test.dart
+    sync_methods: []
+    restore_methods: []
   - concept: schedule_arrangement_stamp
     domain: workout
     description: |

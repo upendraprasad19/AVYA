@@ -241,6 +241,8 @@ bool logAskDue({
         true,
       DailyBurnGap.weighIns ||
       DailyBurnGap.lastWeighIn ||
+      // Enough was logged; what lacks is an answer, and its card asks.
+      DailyBurnGap.lowDays ||
       DailyBurnGap.uneven ||
       null =>
         false,

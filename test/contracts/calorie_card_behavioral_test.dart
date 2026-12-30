@@ -547,6 +547,13 @@ void main() {
       expect(ask(), isNotNull);
     });
 
+    test('the same at 900 kcal on those days: nothing is suggested', () async {
+      await foodOn(sundays(-60, 0), kcal: 900);
+      again();
+      expect(c.read(dailyBurnProvider)!.tooLow, isTrue);
+      expect(raised(), isNull);
+    });
+
     test('someone gaining who does not gain is asked too; a weight that moves '
         'is not', () async {
       await foodOn(sundays(-60, 0));

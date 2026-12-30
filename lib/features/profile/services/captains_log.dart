@@ -147,6 +147,7 @@ class DailyBurnReading extends CaptainsLogReading {
     required this.windowDays,
     required this.asOfKey,
     required this.lowDaysWiden,
+    this.tooLow = false,
   });
 
   final DailyBurnState state;
@@ -164,6 +165,9 @@ class DailyBurnReading extends CaptainsLogReading {
   /// The last day looked at.
   final String asOfKey;
   final bool lowDaysWiden;
+
+  /// The user eats so little that no number is read from it (`veryLowIntake`).
+  final bool tooLow;
 }
 
 class LoggingDaysReading extends CaptainsLogReading {
@@ -445,13 +449,15 @@ CaptainsLogEntry weightDirectionEntry(WeightTrend trend,
 
 /// [burn] null: a user the app shows no such number. [floorKcal], the least the
 /// app ever plans for them: no number under it is handed out. [planned]: what the
-/// target stands on until the logs give a number.
+/// target stands on until the logs give a number. [tooLow]: no number and no
+/// question for somebody who eats this little (`veryLowIntake`).
 CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn,
     {required double floorKcal,
     ({int kcal, bool learned})? planned,
-    PlannedTarget? target}) {
+    PlannedTarget? target,
+    bool tooLow = false}) {
   if (burn == null) return null;
-  final kcal = burn.kcal, error = burn.errorKcal;
+  final kcal = tooLow ? null : burn.kcal, error = burn.errorKcal;
   int hundreds(double x) => (x / 100).round() * 100;
   int? from, to;
   if (kcal != null && error != null) {
@@ -462,7 +468,7 @@ CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn,
   }
   return CaptainsLogEntry(
     kind: CaptainsLogKind.dailyBurn,
-    state: switch (burn.state) {
+    state: tooLow ? CaptainsLogState.noPattern : switch (burn.state) {
       DailyBurnState.known => CaptainsLogState.known,
       DailyBurnState.needsMore => CaptainsLogState.needsMore,
       DailyBurnState.tooFast ||
@@ -470,11 +476,12 @@ CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn,
         CaptainsLogState.noPattern,
     },
     confidence: burn.confidence,
-    progress: burn.state == DailyBurnState.needsMore
+    progress: !tooLow && burn.state == DailyBurnState.needsMore
         ? _furtherBehind((burn.foodDays, kBurnMinFoodDays),
             (burn.weighInDays, kBurnMinWeighIns))
         : null,
-    soFar: burn.state == DailyBurnState.needsMore &&
+    soFar: !tooLow &&
+            burn.state == DailyBurnState.needsMore &&
             planned != null &&
             planned.kcal >= floorKcal &&
             planned.kcal <= kBurnMaxKcal
@@ -491,6 +498,7 @@ CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn,
       windowDays: burn.windowDays,
       asOfKey: burn.asOfKey,
       lowDaysWiden: burn.lowDaysWiden,
+      tooLow: tooLow,
     ),
   );
 }

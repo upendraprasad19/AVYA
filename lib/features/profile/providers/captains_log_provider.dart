@@ -111,6 +111,7 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
             ? null
             : dailyBurnEntry(burn.reading,
                 floorKcal: burn.floorKcal,
+                tooLow: burn.tooLow,
                 planned: plannedBurnOf(profile),
                 target: plannedTargetOf(Map<String, dynamic>.from(profile)));
       case CaptainsLogKind.loggingDays:
