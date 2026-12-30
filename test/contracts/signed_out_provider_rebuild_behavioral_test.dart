@@ -52,6 +52,7 @@ import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.da
 import 'package:icanbefitter/features/home/providers/missed_question_provider.dart';
 import 'package:icanbefitter/features/home/providers/pr_series_provider.dart';
 import 'package:icanbefitter/features/home/providers/sick_days_provider.dart';
+import 'package:icanbefitter/features/home/providers/free_ai_ending_provider.dart';
 import 'package:icanbefitter/features/home/providers/welcome_back_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_plan_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_serving_view_provider.dart';
@@ -486,6 +487,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/auth/providers/auth_invalidation_provider.dart': 1,
   'lib/features/home/providers/device_pr_flags_provider.dart': 1,
   'lib/features/home/providers/first_week_provider.dart': 1,
+  'lib/features/home/providers/free_ai_ending_provider.dart': 1,
   'lib/features/home/providers/home_provider.dart': 19,
   'lib/features/home/providers/missed_question_provider.dart': 1,
   'lib/features/home/providers/pr_series_provider.dart': 1,
@@ -1432,6 +1434,19 @@ List<_Case> _cases() => <_Case>[
     seed: () => HiveService.instance.userBox
         .put(FreeAiWindow.endsAtKey, '2020-01-05T18:30:00.000Z'),
     isSeeded: (v) => v == FreeAiState.ended,
+  ),
+  // Home's card of that account's last free days.
+  _Case(
+    'freeAiEndingProvider',
+    freeAiEndingProvider,
+    listen: (c, onError) => c.listen(freeAiEndingProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(freeAiEndingProvider),
+    isEmpty: (v) => v == null,
+    seed: () => HiveService.instance.userBox.put(
+        FreeAiWindow.endsAtKey,
+        DateTime.now().toUtc().add(const Duration(days: 2)).toIso8601String()),
+    isSeeded: (v) => v != null,
   ),
   _Case(
     'daySwapAllowanceProvider',
