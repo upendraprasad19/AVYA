@@ -1,3 +1,5 @@
+import 'package:icanbefitter/core/constants/purchase_mode.dart';
+import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -25,6 +27,8 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/features/onboarding/widgets/target_weight_dialog.dart';
 import 'package:icanbefitter/features/profile/providers/profile_surface_invalidation.dart';
+import 'package:icanbefitter/features/profile/services/lost_body_fat_result.dart';
+import 'package:icanbefitter/features/profile/widgets/free_body_fat_dialog.dart';
 import 'package:icanbefitter/features/profile/services/body_composition_stats.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_patch.dart';
 import 'package:icanbefitter/core/copy/target_impact_copy.dart';
@@ -1876,7 +1880,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         ],
         const SizedBox(height: 6),
         Text(
-          'Used for lean-mass protein targets. AI photo assessment is PRO, once per month.',
+          'Used for lean-mass protein targets. AI photo estimate: one free. PRO: up to 3 a day.',
           style: AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim),
         ),
       ],
@@ -1899,11 +1903,25 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     SubscriptionService.instance.gateAndVerify(
       'ai_body_composition',
       onPro: _runBfAssessment,
-      onFree: () => showPaywallSheet(
-        context,
-        feature: 'AI Body Composition Assessment',
-      ),
+      onFree: _offerFreeBfAssessment,
     );
+  }
+
+  /// A free user's one photo estimate. The server holds the count.
+  Future<void> _offerFreeBfAssessment() async {
+    if (!mounted) return;
+    // Known spent: say so before asking for a photo.
+    if (UserRepository.instance.freeBodyFatEstimateUsed) return _tellFreeBfUsed();
+    if (!await confirmFreeBodyFatEstimate(context)) return;
+    if (mounted) await _runBfAssessment(useFree: true);
+  }
+
+  Future<void> _tellFreeBfUsed() async {
+    final aboutPro = await showFreeBodyFatUsed(context,
+        PurchaseCopy.freeBodyFatUsed(purchaseUi: showsUpgradeAffordance()));
+    if (aboutPro && mounted) {
+      showPaywallSheet(context, feature: 'AI Body Composition Assessment');
+    }
   }
 
   /// A body-fat result can be stored while this form is open (an assessment
@@ -1929,7 +1947,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     });
   }
 
-  Future<void> _runBfAssessment() async {
+  Future<void> _runBfAssessment({bool useFree = false}) async {
     final picker = ImagePicker();
     final XFile? file = await picker.pickImage(
       source: ImageSource.gallery,
@@ -1946,6 +1964,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final container = ProviderScope.containerOf(context, listen: false);
     // Whose local profile is open: that is where the result will be written.
     final ownerAtStart = HiveUserSession.currentOwnerFullId;
+    // A dialog to open once the spinner is gone (a return in the try still runs it).
+    Future<void> Function()? after;
 
     try {
       final bytes = await file.readAsBytes();
@@ -1968,22 +1988,33 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           imageBase64: base64Image,
           mimeType: 'image/jpeg',
           stats: stats,
+          useFree: useFree,
         );
       } on BodyCompositionAssessmentException catch (ex) {
-        if (!mounted) return;
-        if (ex.code == 'pro_required') {
-          showPaywallSheet(context, feature: 'AI Body Composition Assessment');
-        } else if (ex.code == 'rate_limited') {
-          _showError(ex.nextAllowedAt != null
-              ? 'Next assessment available: ${_formatDate(ex.nextAllowedAt!)}'
-              : 'Already assessed this month. Try again in 30 days.');
-        } else if (ex.code == 'unsuitable_image') {
-          _showError(ex.message);
+        final lost = lostBodyFatResult(ex.result,
+            storedAssessedAt: UserRepository.instance
+                .getProfile()?['body_fat_assessed_at'],
+            now: DateTime.now());
+        if (lost != null) {
+          data = lost;
         } else {
-          _showError(ex.message);
+          if (!mounted) return;
+          if (ex.code == 'free_used') {
+            await _rememberFreeBfUsed(ownerAtStart);
+            after = _tellFreeBfUsed;
+          } else if (ex.code == 'pro_required' && !useFree) {
+            // The phone still said PRO; the server says free. Offer the free one.
+            after = _offerFreeBfAssessment;
+          } else if (ex.code == 'pro_required') {
+            showPaywallSheet(context, feature: 'AI Body Composition Assessment');
+          } else {
+            _showError(ex.message);
+          }
+          return;
         }
-        return;
       }
+
+      if (data['free_spent'] == true) await _rememberFreeBfUsed(ownerAtStart);
 
       final bfLow = (data['bf_low'] as num).toDouble();
       final bfHigh = (data['bf_high'] as num).toDouble();
@@ -2038,7 +2069,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       _showError('Assessment failed. Please try again.');
     } finally {
       if (mounted) setState(() => _isAssessingBf = false);
+      if (mounted) await after?.call();
     }
+  }
+
+  /// The server holds the count; this only saves asking for a photo again.
+  Future<void> _rememberFreeBfUsed(String? ownerAtStart) async {
+    if (HiveUserSession.currentOwnerFullId != ownerAtStart) return;
+    await UserRepository.instance.rememberFreeBodyFatEstimateUsed();
   }
 
   void _showError(String message) {
@@ -2545,9 +2583,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 }
 
 /// Stores an AI body-fat assessment, with or without the screen that asked for it.
-/// The server marks the month's one assessment as used and does not keep the
-/// result, so dropping it here (the screen closed while the AI call ran) lost it
-/// for 30 days. Writes nothing when the signed-in account changed meanwhile, or
+/// The server has counted it by then (a free account's only one) and keeps only
+/// the last, so a result dropped because the screen closed during the AI call
+/// would be lost. Writes nothing when the signed-in account changed meanwhile, or
 /// when the stored body fat is no longer what it was when the assessment started:
 /// a value saved since then is the newer one. Both are checked under the profile
 /// write lock.

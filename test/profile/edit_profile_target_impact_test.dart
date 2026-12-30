@@ -13,8 +13,11 @@
 // chain); a SupabaseClient that never connects (`_save` reads client.auth);
 // a GoRouter ancestor (a successful Save ends in context.go('/profile')).
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
+import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -37,6 +40,7 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart' show to
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/diet_strategy_flags.dart';
 import 'package:icanbefitter/features/profile/screens/edit_profile_screen.dart';
+import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
@@ -50,6 +54,18 @@ class _FakePathProvider extends PathProviderPlatform
   Future<String?> getApplicationDocumentsPath() async => _tmp;
   @override
   Future<String?> getTemporaryPath() async => _tmp;
+}
+
+class _FakeImagePicker extends ImagePickerPlatform
+    with MockPlatformInterfaceMixin {
+  int picks = 0;
+  @override
+  Future<XFile?> getImageFromSource(
+      {required ImageSource source,
+      ImagePickerOptions options = const ImagePickerOptions()}) async {
+    picks++;
+    return XFile.fromData(Uint8List.fromList(const [1, 2, 3]));
+  }
 }
 
 const _user = 'ffff6666-ffff-ffff-ffff-ffffffffffff';
@@ -403,5 +419,125 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
     }
     expect(dialog, findsNothing, reason: 'no second dialog follows');
+  });
+
+  // Body fat piece 1: a free account's one photo estimate.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 8; i++) {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+  }
+
+  Future<_FakeImagePicker> tapAssess(WidgetTester tester) async {
+    final picker = _FakeImagePicker();
+    ImagePickerPlatform.instance = picker;
+    await boot(tester, _profile());
+    await tester.ensureVisible(find.text('AI Assess'));
+    await tester.tap(find.text('AI Assess'));
+    await settle(tester);
+    return picker;
+  }
+
+  /// A loopback server for the scan function, and a signed-in client for it.
+  Future<void> serve(WidgetTester tester, List<Map<String, dynamic>> sent,
+      int status, Map<String, Object?> Function() answer) async {
+    late HttpServer server;
+    await tester.runAsync(() async {
+      HttpOverrides.global = null;
+      server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      server.listen((req) async {
+        final text = await utf8.decodeStream(req);
+        final isScan = req.uri.path.endsWith('assess-body-composition');
+        if (isScan) sent.add(jsonDecode(text) as Map<String, dynamic>);
+        req.response.statusCode = isScan ? status : 404;
+        req.response.headers.contentType = ContentType.json;
+        req.response.write(jsonEncode(isScan ? answer() : {}));
+        await req.response.close();
+      });
+      final client = SupabaseClient('http://127.0.0.1:${server.port}', 'anon-key',
+          authOptions: const AuthClientOptions(autoRefreshToken: false));
+      await client.auth.setInitialSession(jsonEncode({
+        'access_token': 'stub', 'token_type': 'bearer', 'expires_in': 3600,
+        'expires_at': DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000,
+        'refresh_token': 'stub',
+        'user': {'id': _user, 'aud': 'authenticated', 'app_metadata': {}, 'user_metadata': {}, 'created_at': '2026-01-01T00:00:00Z'},
+      }));
+      SupabaseService.clientOverrideForTest = client;
+    });
+    addTearDown(() => tester.runAsync(() => server.close(force: true)));
+  }
+
+  testWidgets('a free user is told it is their one estimate, and declining picks nothing',
+      (tester) async {
+    final picker = await tapAssess(tester);
+    expect(find.text('Your one free estimate'), findsOneWidget);
+    expect(picker.picks, 0, reason: 'no photo before the yes');
+    await tester.tap(find.text('Not now'));
+    await settle(tester);
+    expect(picker.picks, 0);
+  });
+
+  testWidgets('a free user who says yes sends use_free and gets the figure', (tester) async {
+    final sent = <Map<String, dynamic>>[];
+    final picker = await tapAssess(tester);
+    await serve(tester, sent, 200, () => {
+          'bf_low': 18, 'bf_high': 22, 'assessed_at': DateTime.now().toUtc().toIso8601String(),
+        });
+    await tester.tap(find.text('Choose a photo'));
+    await settle(tester);
+    await settle(tester);
+    expect(picker.picks, 1);
+    expect(sent.single['use_free'], isTrue);
+    expect((HiveService.instance.userBox.get('profile') as Map)['body_fat_percent'], 20.0);
+    expect(find.widgetWithText(TextField, '20.0'), findsOneWidget);
+    // The HTTP client's idle-connection timer.
+    await tester.pump(const Duration(seconds: 16));
+  });
+
+  // A build that sells nothing must not say "go PRO" (ADR-0022).
+  testWidgets('a used-up estimate offers no purchase in a build that sells nothing',
+      (tester) async {
+    PurchaseMode.debugOverrideForTests = PurchaseMode.none;
+    addTearDown(() => PurchaseMode.debugOverrideForTests = null);
+    await tapAssess(tester);
+    await serve(tester, [], 403, () => {'error': 'used', 'code': 'free_used'});
+    await tester.tap(find.text('Choose a photo'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.textContaining('used your free photo estimate'), findsOneWidget);
+    expect(find.textContaining('go PRO'), findsNothing);
+    await tester.pump(const Duration(seconds: 16));
+  });
+
+  testWidgets('a used-up answer is remembered: the next tap asks for no photo', (tester) async {
+    final picker = await tapAssess(tester);
+    await serve(tester, [], 403, () => {'error': 'used', 'code': 'free_used'});
+    await tester.tap(find.text('Choose a photo'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Free estimate used'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await settle(tester);
+    await tester.tap(find.text('AI Assess'));
+    await settle(tester);
+    expect(find.text('Free estimate used'), findsOneWidget);
+    expect(find.text('Your one free estimate'), findsNothing);
+    expect(picker.picks, 1);
+    await tester.pump(const Duration(seconds: 16));
+  });
+
+  testWidgets('a phone that still says PRO is offered the free estimate when the server says free', (tester) async {
+    ImagePickerPlatform.instance = _FakeImagePicker();
+    await boot(tester, _profile());
+    await tester.runAsync(() => HiveService.instance.configBox.put('isPro', true));
+    addTearDown(() => tester.runAsync(() => HiveService.instance.configBox.delete('isPro')));
+    await serve(tester, [], 403, () => {'error': 'PRO required', 'code': 'pro_required'});
+    await tester.ensureVisible(find.text('AI Assess'));
+    await tester.tap(find.text('AI Assess'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Your one free estimate'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 16));
   });
 }

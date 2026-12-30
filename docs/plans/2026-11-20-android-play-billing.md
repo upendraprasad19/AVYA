@@ -168,6 +168,7 @@ The phase variant sheet (`showPaywallSheetPhaseVariant`) gets the same treatment
 | Coach overflow menu | `compact_header.dart:273-279` | `Upgrade to PRO` | item removed |
 | Weekly report card | `profile/widgets/weekly_report_card.dart:68,106` | `Upgrade for weekly reports` / `Upgrade for Reports` | `Weekly reports are a PRO feature` |
 | Prediction card | `profile/screens/profile/prediction_card.dart:38` | `Upgrade in Profile → Subscription` | `Prediction refresh is a PRO feature` |
+| Free body fat estimate already used | `core/copy/purchase_copy.dart` `freeBodyFatUsed`, shown by `edit_profile_screen.dart` | `...or go PRO for one every 30 days.` | `...Type your body fat. PRO includes one every 30 days.`; the sheet that opens is the neutral one |
 | Day-swap sheet | `swap_picker_sheet.dart:232` | `See PRO` | unchanged (already neutral) |
 | Phase roadmap CTA + locked rows | `phase_roadmap_screen.dart:183,175,294` | `UPGRADE TO PRO  →` | label neutral; opens the neutral variant |
 | Preview-workout CTA | `preview_workout_screen.dart:232,224` | `UPGRADE TO PRO  →` | same |
