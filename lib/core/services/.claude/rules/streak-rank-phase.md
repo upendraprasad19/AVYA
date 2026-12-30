@@ -30,6 +30,7 @@ paths:
   - "sync_domains/profile_sync_domain.dart"
   - "sync_service.dart"
   - "sync_flags.dart"
+  - "rating_ask.dart"
 ---
 
 # Streak, freezes, rank, phase advance and day rollover
