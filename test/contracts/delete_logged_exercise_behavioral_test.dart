@@ -44,10 +44,16 @@ void main() {
   testWidgets('fonts degrade before any Hive mock', renderFontsFirst);
 
   Future<void> log(String name, {double kg = 40}) async {
+    final run = name == 'Run';
     final r = await WorkoutWriteService.instance.logExercise(
         date: _day,
         exerciseName: name,
-        sets: [ExerciseSet(weightKg: kg, reps: 8)],
+        loggingTypeHint: run ? 'cardio' : null,
+        sets: [
+          run
+              ? const ExerciseSet(weightKg: 0, reps: 0, durationSec: 1200)
+              : ExerciseSet(weightKg: kg, reps: 8),
+        ],
         source: WriteSource.aiCoach);
     expect(r.success, isTrue, reason: r.errorMessage);
   }
@@ -134,6 +140,14 @@ void main() {
     expect(find.text('12'), findsOneWidget);
     expect(_prBuilds, greaterThan(builds));
     expect(tester.takeException(), isNull);
+  });
+
+  // Diagnose f07d3b: the box holds minutes and its column said seconds.
+  testWidgets('a run: the box holds minutes and says so', (tester) async {
+    await open(tester, ['Run']);
+    expect(find.text('20'), findsOneWidget);
+    expect(find.text('MINUTES'), findsOneWidget);
+    expect(find.text('DIST (KM)'), findsOneWidget);
   });
 
   testWidgets('"Keep it" keeps it', (tester) async {

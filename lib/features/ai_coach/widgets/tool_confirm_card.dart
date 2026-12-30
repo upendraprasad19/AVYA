@@ -50,10 +50,6 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
   // demand a deliberate APPLY tap.
   bool _executing = false;
 
-  /// Unit 3C (OI-396): the last execution's result data (a shortened day's `finisherDropped`, a coach injury's
-  /// profile token), so the executed line can say it. Lost on a restart (the plain line shows then).
-  Object? _resultData;
-
   @override
   void initState() {
     super.initState();
@@ -66,10 +62,7 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
         .read(pendingToolIntentsProvider.notifier)
         .confirm(widget.intent.id);
     if (!mounted) return;
-    setState(() {
-      _executing = false;
-      _resultData = result.data;
-    });
+    setState(() => _executing = false);
     if (!result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(result.errorMessage ?? 'Failed')),
@@ -96,10 +89,7 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
         .read(pendingToolIntentsProvider.notifier)
         .retry(widget.intent.id);
     if (!mounted) return;
-    setState(() {
-      _executing = false;
-      _resultData = result.data;
-    });
+    setState(() => _executing = false);
     if (!result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(result.errorMessage ?? 'Failed')),
@@ -222,7 +212,8 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              executedMessageFor(widget.intent, _resultData),
+              widget.intent.executedLine ??
+                  executedMessageFor(widget.intent, null),
               style: AppTypography.bodyM.copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
             ),
           ),

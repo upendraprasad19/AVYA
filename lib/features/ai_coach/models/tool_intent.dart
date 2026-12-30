@@ -111,6 +111,11 @@ class ToolIntent {
   /// reads "No changes were made"). Provider state only, like [outcomeNote].
   final bool nothingChanged;
 
+  /// The line its card shows once it ran (`executedMessageFor` with the result),
+  /// set together with `status == executed`: the card itself is rebuilt by the
+  /// chat list and cannot keep it. Provider state only, like [outcomeNote].
+  final String? executedLine;
+
   const ToolIntent({
     required this.id,
     required this.type,
@@ -123,6 +128,7 @@ class ToolIntent {
     this.outcomeLabel,
     this.outcomeNote,
     this.nothingChanged = false,
+    this.executedLine,
   });
 
   /// Parse from the server's JSON shape returned by ai-proxy.
@@ -160,6 +166,7 @@ class ToolIntent {
     String? outcomeLabel,
     String? outcomeNote,
     bool? nothingChanged,
+    String? executedLine,
   }) {
     return ToolIntent(
       id: id,
@@ -173,6 +180,7 @@ class ToolIntent {
       outcomeLabel: outcomeLabel ?? this.outcomeLabel,
       outcomeNote: outcomeNote ?? this.outcomeNote,
       nothingChanged: nothingChanged ?? this.nothingChanged,
+      executedLine: executedLine ?? this.executedLine,
     );
   }
 

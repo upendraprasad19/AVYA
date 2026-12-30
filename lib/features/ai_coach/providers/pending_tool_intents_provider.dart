@@ -9,6 +9,7 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 
 import '../models/tool_intent.dart';
 import '../services/coach_action_log.dart';
+import '../services/executed_message.dart';
 import '../services/tool_dispatcher.dart';
 import '../services/tool_outcome.dart';
 
@@ -104,6 +105,7 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
                       outcome.hasGaps ? partialPillLabel(outcome) : null,
                   outcomeNote: toolOutcomeNote(outcome),
                   nothingChanged: isNothingChanged(result.data),
+                  executedLine: executedMessageFor(intent, result.data),
                 )
               : i)
           .toList();

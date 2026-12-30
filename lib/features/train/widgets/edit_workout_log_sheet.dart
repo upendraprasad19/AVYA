@@ -469,7 +469,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
       case 'timed':
         return ['SECONDS'];
       case 'cardio':
-        return ['DURATION (S)', 'DIST (KM)'];
+        return ['MINUTES', 'DIST (KM)'];
       case 'distance':
         return ['DIST (M)', 'LOAD (KG)'];
       default: // weight_reps

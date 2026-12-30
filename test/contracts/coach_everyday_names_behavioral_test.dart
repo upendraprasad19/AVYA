@@ -17,6 +17,7 @@ import 'package:icanbefitter/core/services/swap_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
+import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
 import 'package:icanbefitter/features/ai_coach/services/executed_message.dart';
 import 'package:icanbefitter/features/ai_coach/services/tool_dispatcher.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/diff_preview/swap_exercise_diff.dart';
@@ -269,6 +270,30 @@ void main() {
     await tester.runAsync(close);
   });
 
+  // Diagnose a97e24: the chat list rebuilds the card, so what the action said
+  // must not live in the card.
+  testWidgets('the line of a card that ran stays when the card is built anew',
+      (tester) async {
+    final intent = logOf('Plank', seconds: 45);
+    late ProviderContainer c;
+    await tester.runAsync(() async {
+      await open();
+      await planToday(['L_plank'], status: 'completed');
+      c = ProviderContainer();
+      final cards = c.read(pendingToolIntentsProvider.notifier);
+      cards.addIntents([intent]);
+      expect((await cards.confirm(intent.id)).success, isTrue);
+    });
+    await show(tester,
+        ToolConfirmCard(intent: c.read(pendingToolIntentsProvider).single));
+    expect(find.text('Logged. This day was already complete.'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() async {
+      c.dispose();
+      await close();
+    });
+  });
+
   testWidgets('the swap card names both exercises as the library does',
       (tester) async {
     await tester.runAsync(open);
@@ -282,6 +307,18 @@ void main() {
         })));
     expect(find.text('Running (Treadmill)'), findsOneWidget);
     expect(find.text('Plank'), findsOneWidget);
+    await show(
+        tester,
+        SwapExerciseDiff(
+            intent: intentOf('swap_exercise', {
+          'date': today,
+          'exerciseId': 'running',
+          'newExerciseId': 'chest thing',
+        })));
+    expect(
+        find.text('Not in your exercise library: chest thing. '
+            'Did you mean Machine Chest Press?'),
+        findsOneWidget);
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(close);
   });
