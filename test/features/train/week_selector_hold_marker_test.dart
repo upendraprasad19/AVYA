@@ -217,6 +217,44 @@ void main() {
     await tearDownHolds(tester);
   });
 
+  testWidgets('the TODAY pill selects the present week, not only scrolls to it', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await setUpHolds(tester, 0, today: DateTime(2026, 6, 17, 10)); // week 3
+    await pumpSelector(tester);
+
+    await tester.tap(find.byKey(const ValueKey('week-1')));
+    await tester.pump();
+    expect(_lit(tester, 1), isTrue);
+    // A day row open in the list below.
+    container.read(expandedDayProvider.notifier).toggle(2);
+
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('TODAY'));
+    await tester.pumpAndSettle();
+
+    expect(container.read(selectedWeekProvider).week, 3);
+    expect(container.read(selectedWeekProvider).picked, isFalse);
+    expect(_lit(tester, 3), isTrue);
+    expect(_lit(tester, 1), isFalse);
+    expect(find.text('JUN 15–21'), findsOneWidget);
+    expect(container.read(expandedDayProvider), isNull);
+    final chip = tester.getRect(find.byKey(const ValueKey('week-3')));
+    expect(chip.left >= 0 && chip.right <= 360, isTrue, reason: 'the present week is on screen: $chip');
+
+    // A past-phase week on show is cleared as well.
+    container.read(pastWeekSelectionProvider.notifier).select(const PastWeekSelection(
+        phaseNumber: 1, weekInPhase: 1, dates: ['2026-05-04'], phaseStart: '2026-05-04'));
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(-600, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('TODAY'));
+    await tester.pumpAndSettle();
+    expect(container.read(pastWeekSelectionProvider), isNull);
+    await tearDownHolds(tester);
+  });
+
   testWidgets('the PRO groups take holdingToday = false: W5 lights when picked during a hold',
       (tester) async {
     await setUpHolds(tester, 1, today: DateTime(2026, 7, 1, 10));
