@@ -155,7 +155,7 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
     'Weekly AI nutrition report',
     'A written Progress Review every month',
     'Suggestions from your own logs for food, calories and training',
-    'Progress photos with no weekly limit & body composition tracking',
+    'Progress photos with no weekly limit & up to 3 body fat estimates a day',
     'Reasoning tab for advanced coaching',
     'PRO tips on every exercise',
     'Diet plan PDF download',

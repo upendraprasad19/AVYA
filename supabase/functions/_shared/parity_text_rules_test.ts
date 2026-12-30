@@ -81,7 +81,7 @@ Deno.test("manual ON differs from OFF in every combination", () => {
 });
 
 Deno.test("every pair's new text matches exactly once in every served ON variant, and its old text never does", () => {
-  assertEquals(PARITY_MANUAL_PAIRS.length, 17); // 4b-ii-b: + rankLadder, rankQuestionsCeremony, rankAddress, promotionRouting, phaseExample, contractNotRank; 6d-iii: + unknownValues; OI-613: + adherenceSignal.
+  assertEquals(PARITY_MANUAL_PAIRS.length, 18); // 4b-ii-b: + rankLadder, rankQuestionsCeremony, rankAddress, promotionRouting, phaseExample, contractNotRank; 6d-iii: + unknownValues; OI-613: + adherenceSignal; + bodyFatEstimate.
   for (const m of MASKS) {
     const on = withEnv(m, false, captainManual);
     for (const p of PARITY_MANUAL_PAIRS) {

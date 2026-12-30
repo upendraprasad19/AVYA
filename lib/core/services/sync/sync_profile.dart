@@ -800,7 +800,7 @@ extension SyncServiceProfile on SyncService {
       // `coaching_notes` REMOVED from this payload (OI-98 round-3 review).
       // The client is a pure CONSUMER of that column; its writers are
       // `daily-snapshot` (extracted AI facts) and `assess-body-composition`
-      // (the `last_bf_assessed_at` 30-day PRO rate-limit stamp). It was named
+      // (the `last_bf_assessed_at` body-fat stamp of the previous function). It was named
       // unconditionally here as `p['coaching_notes']`, and a key present with a
       // null value still lands in the generated SET list — so a client with no
       // local copy nulled the server's, destroying coach memory and reopening
@@ -1471,7 +1471,7 @@ extension SyncServiceProfile on SyncService {
 ///     merges per key.
 ///   - `coaching_notes` — the client is a pure CONSUMER of it. Its writers are
 ///     `daily-snapshot` (extracted AI facts) and `assess-body-composition` (the
-///     `last_bf_assessed_at` 30-day PRO rate-limit stamp). Naming it here with a
+///     `last_bf_assessed_at` body-fat stamp of the previous function). Naming it here with a
 ///     null local value put an explicit NULL in the generated SET list and wiped
 ///     both.
 ///

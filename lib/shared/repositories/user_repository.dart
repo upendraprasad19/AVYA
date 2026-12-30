@@ -275,6 +275,14 @@ class UserRepository {
 
   // ── Profile ─────────────────────────────────────────────────
 
+  /// The server said this account's one free body fat estimate is spent, or
+  /// gave it. Not synced: the server holds the count (`body_fat_scans`).
+  bool get freeBodyFatEstimateUsed =>
+      _hive.userBox.get('free_body_fat_used') == true;
+
+  Future<void> rememberFreeBodyFatEstimateUsed() =>
+      _hive.userBox.put('free_body_fat_used', true);
+
   /// Returns the user profile map, or null if not yet created.
   Map<String, dynamic>? getProfile() {
     final raw = _hive.userBox.get('profile');
@@ -1450,6 +1458,7 @@ class UserRepository {
     required String imageBase64,
     required String mimeType,
     required Map<String, Object> stats,
+    bool useFree = false,
   }) async {
     try {
       // §2.31: callFunction refreshes the JWT (+ cold-start retry) before the
@@ -1463,8 +1472,11 @@ class UserRepository {
           // and age, each only when the profile holds it. The server prints
           // an absent one as unknown; it invents none.
           ...stats,
+          // A free user asks for their one estimate; without it the server
+          // answers as it always did (`pro_required`).
+          if (useFree) 'use_free': true,
         },
-        // The function records the month's one assessment before it answers,
+        // The function records the assessment before it answers,
         // so a re-send after a gateway error is refused and the result is lost.
         spendsQuotaPerCall: true,
       );
@@ -1483,6 +1495,10 @@ class UserRepository {
     'pro_required',
     'rate_limited',
     'unsuitable_image',
+    'free_used',
+    'in_progress',
+    'too_many',
+    'not_available',
   };
 
   /// The function's own refusal inside a thrown [FunctionException]; null for
@@ -1498,11 +1514,13 @@ class UserRepository {
     }
     final error = details['error'];
     final nextAllowedAt = details['next_allowed_at'];
+    final result = details['result'];
     return BodyCompositionAssessmentException(
       code: code,
       message: error is String ? error : 'Assessment failed',
       status: e.status,
       nextAllowedAt: nextAllowedAt is String ? nextAllowedAt : null,
+      result: result is Map ? Map<String, dynamic>.from(result) : null,
     );
   }
 
@@ -1563,7 +1581,12 @@ class BodyCompositionAssessmentException implements Exception {
     required this.message,
     required this.status,
     this.nextAllowedAt,
+    this.result,
   });
+
+  /// The estimate the server kept, sent with `free_used` and `rate_limited`
+  /// (`lostBodyFatResult` says whether it was never received).
+  final Map<String, dynamic>? result;
 
   /// Server-supplied error code (e.g. 'pro_required', 'rate_limited',
   /// 'unsuitable_image'). May be null for unexpected failures.

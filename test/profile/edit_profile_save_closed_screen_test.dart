@@ -725,18 +725,17 @@ void main() {
         reason: 'the account that asked is left as it was');
   });
 
-  testWidgets('AI Assess: the monthly limit says when the next one is allowed',
+  testWidgets('AI Assess: the daily limit is said in the server\'s words',
       (tester) async {
     await boot(tester, withBodyFat(), pro: true);
     final reply = await startAssessment(tester, 429, const {
-      'error': 'Body composition can only be assessed once every 30 days.',
+      'error': 'That is all 3 estimates for today. Try again tomorrow.',
       'code': 'rate_limited',
-      // 01:30 on the 21st in India.
-      'next_allowed_at': '2026-12-20T20:00:00.000Z',
+      'next_allowed_at': '2026-12-20T18:30:00.000Z',
     });
     await reply();
 
-    expect(find.text('Next assessment available: 21 Dec 2026'), findsOneWidget,
+    expect(find.text('That is all 3 estimates for today. Try again tomorrow.'), findsOneWidget,
         reason: 'events were $events, non-fatals were $nonFatals');
     expect(nonFatals.where((s) => s.startsWith('body_fat_assessment')), isEmpty,
         reason: 'an expected refusal is not an error report');

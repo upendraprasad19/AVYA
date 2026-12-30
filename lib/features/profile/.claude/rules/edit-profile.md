@@ -6,11 +6,13 @@ paths:
   - "screens/profile/profile_content.dart"
   - "screens/profile/screen.dart"
   - "services/goal_change_patch.dart"
+  - "services/lost_body_fat_result.dart"
   - "services/plan_change.dart"
   - "services/sore_part.dart"
   - "services/profile_write_service.dart"
   - "services/workout_time_save.dart"
   - "widgets/body_measurements_sheet.dart"
+  - "widgets/free_body_fat_dialog.dart"
   - "widgets/proposal_cards.dart"
 ---
 
@@ -37,7 +39,7 @@ paths:
 
 | Pitfall | How to avoid | Source |
 |---|---|---|
-| Edit Profile Save fails with "Using ref when a widget is about to or has been unmounted" | A Save outlives its screen (profile write, reschedule dialog, plan regeneration: 10+ s on a slow phone) and a closed screen's `ref` throws. `_save` captures `ProviderScope.containerOf(context, listen: false)` when it starts and makes every provider call after an await through it; a `ref` stays only directly behind a `mounted` check. A new provider call after an await in `_save` uses the container. A closed screen still cannot ask "Reschedule Workouts?": that skip is logged (`profile_edit_reschedule_skipped_closed`) and the plan keeps its old days. The body-fat assessment saves through `saveBodyFatAssessment` even when the screen has closed, because the server counts it as the month's one and keeps no copy; under the profile lock it refuses another account, and a result whose starting body fat has since been replaced (`body_fat_assessment_superseded`: the newer value stays). The call is never re-sent (`spendsQuotaPerCall`) (`d7a2e4`). | diagnose `c4b8d2`, `d7a2e4`, `test/profile/edit_profile_save_closed_screen_test.dart` |
+| Edit Profile Save fails with "Using ref when a widget is about to or has been unmounted" | A Save outlives its screen (profile write, reschedule dialog, plan regeneration: 10+ s on a slow phone) and a closed screen's `ref` throws. `_save` captures `ProviderScope.containerOf(context, listen: false)` when it starts and makes every provider call after an await through it; a `ref` stays only directly behind a `mounted` check. A new provider call after an await in `_save` uses the container. A closed screen still cannot ask "Reschedule Workouts?": that skip is logged (`profile_edit_reschedule_skipped_closed`) and the plan keeps its old days. The body-fat assessment saves through `saveBodyFatAssessment` even when the screen has closed, because the server has counted it (a free account's only one); under the profile lock it refuses another account, and a result whose starting body fat has since been replaced (`body_fat_assessment_superseded`: the newer value stays). The call is never re-sent (`spendsQuotaPerCall`) (`d7a2e4`). | diagnose `c4b8d2`, `d7a2e4`, `test/profile/edit_profile_save_closed_screen_test.dart` |
 
 ## Tests pinning the rules here
 
