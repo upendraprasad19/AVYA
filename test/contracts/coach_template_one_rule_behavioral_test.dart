@@ -736,7 +736,8 @@ void main() {
       }));
       expect(r.success, isFalse);
       expect(r.errorMessage,
-          '"Zottman Curl" is not in your exercise library. Create it first, then ask again.');
+          '"Zottman Curl" is not in your exercise library. Did you mean Curl? '
+          'If not, create it first, then ask again.');
       expect(library(), isEmpty);
     });
 

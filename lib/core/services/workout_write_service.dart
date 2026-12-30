@@ -392,7 +392,8 @@ class WorkoutWriteService {
         }
       }
 
-      return WriteResult.ok(key);
+      return WriteResult.ok(key,
+          setCount: cleanedSets.length, setsBefore: existingSets.length);
     } catch (e, st) {
       // audit-2026-05-11 H-42 — telemetry pair.
       debugPrint('[WorkoutWriteService.logExercise] $e\n$st');

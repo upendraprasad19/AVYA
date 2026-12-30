@@ -36,7 +36,7 @@ import '../../train/services/log_exercise_logic.dart'
         planRepsPrefill;
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
-import '../services/tool_dispatcher.dart' show coachExerciseNameForId;
+import '../services/coach_exercise_name.dart';
 import 'tool_confirm_card.dart' show logSetCardSummary;
 
 /// One number box of a row beside SETS: its label and the most digits it

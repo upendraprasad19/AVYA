@@ -18,6 +18,8 @@ import 'dart:async';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'auto_appended_custom.dart' show isLibraryRow;
+import 'common_exercise_names.dart'
+    show closestExerciseNames, didYouMean, libraryNameForCommon;
 import 'day_swap/day_swap_allowance.dart';
 import 'day_swap/day_swap_copy.dart';
 import 'day_swap/day_swap_result.dart';
@@ -244,7 +246,8 @@ class SwapService {
   /// own, built-in, community), every name compared through
   /// [exerciseDuplicateKey]: 4. the user's own exercise by name (the rows
   /// `getCustomExercises` returns); 5. a built-in by name, then by alias;
-  /// 6. a community row by name, then by alias. A row with no `id` gets its
+  /// 6. a community row by name, then by alias; 7. the built-in an everyday name
+  /// stands for (`common_exercise_names.dart`). A row with no `id` gets its
   /// box key as the id, so the write never stores the typed name as an id.
   /// [keyOf] caches the keys for a caller with many names; it must return
   /// [exerciseDuplicateKey] of its input.
@@ -273,7 +276,48 @@ class SwapService {
             keyOf: key) ??
         ExerciseRepository.firstExactNameWhere(
             hive.exerciseBox, typed, (row) => !isLibraryRow(row),
+            keyOf: key) ??
+        _commonNameRow(hive, name, key);
+  }
+
+  static Map<String, dynamic>? _commonNameRow(
+      HiveService hive, String name, String Function(String) key) {
+    final meant = libraryNameForCommon(name);
+    return meant == null
+        ? null
+        : ExerciseRepository.firstExactNameWhere(
+            hive.exerciseBox, key(meant), isLibraryRow,
             keyOf: key);
+  }
+
+  /// "Did you mean A, B or C?" for a name [resolveCoachExercise] does not know,
+  /// from the exercises the user can pick; null when nothing is close.
+  static String? didYouMeanExercise(HiveService hive, String said) =>
+      didYouMean(closestExerciseNames(said, [
+        ...hive.exerciseBox.values.whereType<Map>(),
+        for (final key in hive.customBox.keys)
+          if (hive.customBox.get(key) case final Map row
+              when ExerciseRepository.isCustomExerciseRow(key, row))
+            row,
+      ]));
+
+  /// The place in [exercises] (a day's rows) the coach means by [idOrName], or
+  /// -1: the stored id or name word for word, else the exercise that name stands
+  /// for ([resolveCoachExercise]).
+  static int slotOfCoachExercise(
+      HiveService hive, List<dynamic> exercises, String idOrName) {
+    int where(bool Function(String id, String name) test) =>
+        exercises.indexWhere((e) =>
+            e is Map &&
+            test('${e['exercise_id'] ?? ''}', '${e['exercise_name'] ?? ''}'));
+    final literal = where((id, name) => id == idOrName || name == idOrName);
+    if (literal != -1) return literal;
+    final row = resolveCoachExercise(hive, idOrName);
+    if (row == null) return -1;
+    final meant = exerciseDuplicateKey(row['name']?.toString() ?? '');
+    return where((id, name) =>
+        (id.isNotEmpty && id == row['id']?.toString()) ||
+        (meant.isNotEmpty && exerciseDuplicateKey(name) == meant));
   }
 
   void _registerLifecycle() {
@@ -925,16 +969,7 @@ class SwapService {
             .toList()
         : <Map<String, dynamic>>[];
 
-    int matchIndex = -1;
-    for (int i = 0; i < exercises.length; i++) {
-      final ex = exercises[i];
-      final id = (ex['exercise_id'] as String?) ?? '';
-      final name = (ex['exercise_name'] as String?) ?? '';
-      if (id == fromExerciseId || name == fromExerciseId) {
-        matchIndex = i;
-        break;
-      }
-    }
+    final matchIndex = slotOfCoachExercise(_hive, exercises, fromExerciseId);
     if (matchIndex == -1) {
       throw SwapExerciseException(
         'exercise_not_in_workout',

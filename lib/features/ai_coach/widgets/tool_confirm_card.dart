@@ -15,8 +15,10 @@ import '../../../core/utils/cardio_format.dart'
 import '../../../core/utils/weight_text.dart' show formatWeightDisplayValue;
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
+import '../services/coach_exercise_name.dart';
 import '../services/coach_meal_log.dart';
 import '../services/executed_message.dart';
+import '../services/log_set_day.dart';
 import 'coach_meal_items_view.dart';
 import 'diff_preview/swap_target_label.dart';
 import '../../train/providers/day_swap_provider.dart';
@@ -330,7 +332,8 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
     if (intent.type == 'log_set') {
       final exerciseId = intent.payload['exerciseId']?.toString() ?? '';
       final name = _resolveExerciseName(exerciseId) ?? exerciseId;
-      return logSetCardSummary(name, intent.payload);
+      final note = logSetDayNote(name, intent.payload);
+      return [logSetCardSummary(name, intent.payload), ?note].join('\n');
     }
     if (intent.type == 'shorten_workout') {
       final minutes = intent.payload['minutes'];
@@ -400,22 +403,10 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
     return lines.join('\n');
   }
 
-  String? _resolveExerciseName(String id) {
-    if (id.isEmpty) return null;
-    final ex = HiveService.instance.exerciseBox.get(id);
-    if (ex is Map && ex['name'] is String) return ex['name'] as String;
-    final cust = HiveService.instance.customBox.get(id);
-    if (cust is Map && cust['name'] is String) return cust['name'] as String;
-    // Custom items may be keyed differently (e.g. custom_exercise_<ts>) with
-    // an inner 'id' field — scan for a match.
-    for (final k in HiveService.instance.customBox.keys) {
-      final v = HiveService.instance.customBox.get(k);
-      if (v is Map && v['id'] == id && v['name'] is String) {
-        return v['name'] as String;
-      }
-    }
-    return null;
-  }
+  /// A name is looked up over every exercise: once, not in each build.
+  final Map<String, String?> _names = {};
+  String? _resolveExerciseName(String id) =>
+      _names.putIfAbsent(id, () => coachExerciseNameForId(id));
 
   String _titleForType(String type) {
     switch (type) {

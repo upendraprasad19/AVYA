@@ -12014,7 +12014,14 @@ concepts:
           ExerciseRepository.isCustomExerciseRow; a built-in by name then alias;
           a community row by name then alias, ExerciseRepository.firstExactNameWhere).
           createTemplate resolves every coach exercise through it before any
-          write. Tests test/contracts/coach_exercise_name_lookup_behavioral_test.dart,
+          write. Last of all (web check O8, 4d7ae1) the built-in an everyday
+          name stands for: kCommonExerciseNames
+          (lib/core/services/common_exercise_names.dart). coachExerciseRow
+          (features/ai_coach/services/coach_exercise_name.dart) is the same
+          lookup for logs and cards; slotOfCoachExercise finds a day's row by it.
+          Tests test/contracts/coach_everyday_names_behavioral_test.dart,
+          test/core/common_exercise_names_test.dart,
+          test/contracts/coach_exercise_name_lookup_behavioral_test.dart,
           test/contracts/exercise_name_unique_in_day_behavioral_test.dart and
           test/ai_coach/coach_swap_card_target_name_test.dart.
     hive_key_prefix: custom_exercise_
@@ -22095,7 +22102,7 @@ concepts:
       eligibility and has no personal-hour gate.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1015-1015
+        line_range: 1016-1016
         method: upsertScheduled
         notes: Every schedule_<date> row the app writes; pushed per IST week by _pushScheduleWeeks (sync_workout.dart 1493).
       - file: lib/features/train/services/workout_completion_bookkeeping.dart
@@ -22300,7 +22307,7 @@ concepts:
       future-prediction onto it through loadCompletionInputs (the same reads, without the rate).
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1015-1015
+        line_range: 1016-1016
         method: upsertScheduled
         notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (sync_workout.dart 1493).
     reader_manifest_complete: true
@@ -22365,7 +22372,7 @@ concepts:
       the app's own code.
     writers:
       - file: lib/core/services/workout_write_service.dart
-        line_range: 1015-1015
+        line_range: 1016-1016
         method: upsertScheduled
         notes: Every schedule_<date> row; pushed per IST week by _pushScheduleWeeks (read through schedule_day_rows).
       - file: lib/core/services/sync/sync_workout.dart

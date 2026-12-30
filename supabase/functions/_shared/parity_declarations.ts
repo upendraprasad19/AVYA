@@ -39,6 +39,9 @@ export const PARITY_TOOL_TEXTS: ReadonlyArray<ParityToolText> = [
     "The replacement exercise: its exact name (a library exercise the user names, or custom_exercises[].name), or a custom exercise's id. It must exist in the user's exercise library (built-in or custom)." },
   { id: "swapExercise.description", tool: "swapExercise", path: "description", new:
     "Name each exercise exactly as the snapshot shows it, or as the user named a library exercise — never invent one." },
+  // Web check O9: named by what it trains.
+  { id: "createCustomTemplate.name", tool: "createCustomTemplate", path: "name", new:
+    "Name of the split, by what it trains (e.g. 'Upper Body Strength', 'Push Pull Legs'), never the user's name, a date or 'Custom'; if the user gives a name, use theirs." },
   { id: "createCustomTemplate.exerciseId", tool: "createCustomTemplate", path: "days.exercises.exerciseId", new:
     "The exercise: its exact name as the snapshot shows it (planned: `current_plan_summary.weekly_sessions[].exercises[].name`; custom: `custom_exercises[].name`) or a library exercise the user named, or a custom exercise's id. Never invent one." },
   { id: "createCustomTemplate.exerciseName", tool: "createCustomTemplate", path: "days.exercises.exerciseName", new:

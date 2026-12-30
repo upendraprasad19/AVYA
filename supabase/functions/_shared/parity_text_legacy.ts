@@ -81,6 +81,8 @@ export const PARITY_TOOL_OLD: Readonly<Record<string, string>> = {
     "ID of the replacement exercise. Must exist in the user's exercise library (built-in or custom). Get IDs from snapshot.today_workout.exercises or snapshot.custom_exercises.",
   "swapExercise.description":
     "Always reference real exercise IDs from the user's snapshot — never invent IDs.",
+  "createCustomTemplate.name":
+    "Name of the split.",
   "createCustomTemplate.exerciseId":
     "Exercise ID. Use the exact `exercise_id` from `snapshot.today_workout.exercises[]` OR `snapshot.custom_exercises[]` for user-created customs. Never invent IDs.",
   "createCustomTemplate.exerciseName":

@@ -87,6 +87,9 @@ Deno.test("weekWorkoutLines / workoutSummaryOf: a whole read prints the numbers 
     "- Days trained: 4", "- Total sets completed: 52", "- PRs hit: 2 (Squat, Row)", "- Average RPE: 7.5",
   ]);
   assertEquals(weekWorkoutLines({ ...whole, prNames: [] })[2], "- PRs hit: 0");
+  // Nobody was asked how hard it was: three lines, none of them about RPE; an old app still gets its key.
+  assertEquals(weekWorkoutLines({ ...whole, avgRpe: "N/A" }), weekWorkoutLines(whole).slice(0, 3));
+  assertEquals(workoutSummaryOf({ ...whole, avgRpe: "N/A" })?.avg_rpe, "N/A");
   assertEquals(workoutSummaryOf(whole), { days_trained: 4, total_sets: 52, prs_hit: 2, avg_rpe: "7.5" });
 });
 

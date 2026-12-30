@@ -35,7 +35,7 @@ export function isOwnWeightAsSet(message: string, args: Readonly<Record<string, 
   const repetitions = Number(args.reps ?? 0) > 1;
   if (repetitions && !own.onlyNumber) return false;
   const text = message.toLowerCase();
-  const exercise = (String(args.exerciseId ?? "").toLowerCase().match(/[\p{L}\p{M}]{3,}/gu) ?? []).filter((w) => !/^(?:body|weight|bodyweight|weigh|current|morning|today)$/.test(w));
+  const exercise = (String(args.exerciseId ?? "").toLowerCase().match(/[\p{L}\p{M}]{3,}/gu) ?? []).filter((w) => !/^(?:body|weight|bodyweight|weigh|current|morning|today|log)$/.test(w));
   if (own.maybeTheLoad) return exercise.length === 0;
   return repetitions
     ? !exercise.some((w) => text.includes(w))

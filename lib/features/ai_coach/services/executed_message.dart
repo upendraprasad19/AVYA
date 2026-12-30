@@ -3,6 +3,7 @@ import 'package:icanbefitter/core/services/swap_service.dart'
 import 'package:icanbefitter/core/utils/injury_vocab.dart';
 
 import '../models/tool_intent.dart';
+import 'log_set_day.dart';
 import 'tool_outcome.dart';
 
 /// The line a coach card shows once its action ran, for [intent], with what
@@ -21,7 +22,7 @@ import 'tool_outcome.dart';
 /// card and the coach cannot differ. Moved here from `tool_confirm_card.dart`
 /// (which re-exports it) so a service can call it.
 String executedMessageFor(ToolIntent intent, Object? resultData) {
-  var base = _executedMessage(intent);
+  var base = _executedMessage(intent, resultData);
   final outcome = toolOutcomeOf(intent.type, resultData);
   if (outcome.hasGaps) base = partialLine(intent.type, base, outcome);
   if (isNothingChanged(resultData)) base = kNothingChangedText;
@@ -41,12 +42,12 @@ String executedMessageFor(ToolIntent intent, Object? resultData) {
   return base;
 }
 
-String _executedMessage(ToolIntent intent) {
+String _executedMessage(ToolIntent intent, Object? resultData) {
   switch (intent.type) {
     case 'swap_exercise':
       return 'Swapped';
     case 'log_set':
-      return 'Logged';
+      return logSetDoneLine(resultData);
     case 'shorten_workout':
       return 'Workout shortened';
     case 'create_custom_exercise':

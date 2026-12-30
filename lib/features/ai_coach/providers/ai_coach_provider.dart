@@ -33,6 +33,7 @@ import '../copy/workout_draft_copy.dart';
 import '../repositories/ai_coach_repository.dart';
 import '../repositories/coach_interaction_repository.dart';
 import '../services/ai_snapshot_builder.dart' show AiSnapshotBuilder;
+import '../services/coach_exercise_name.dart';
 import '../services/coach_log_for_turn.dart';
 import 'coach_shown_suggestion_provider.dart';
 import '../services/coach_meal_log.dart';
@@ -1949,10 +1950,7 @@ TypedLogCoverage typedLogCoverage(List<ToolIntent> intents) {
 String? _resolveExerciseNameForDedup(String exerciseId) {
   if (exerciseId.isEmpty) return null;
   try {
-    final lib = HiveService.instance.exerciseBox.get(exerciseId);
-    if (lib is Map && lib['name'] is String) return lib['name'] as String;
-    final custom = HiveService.instance.customBox.get(exerciseId);
-    if (custom is Map && custom['name'] is String) return custom['name'] as String;
+    return coachExerciseNameForId(exerciseId);
   } catch (_) {
     // Hive unavailable (tests) — unresolved → keep the draft.
   }

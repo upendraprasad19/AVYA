@@ -51,10 +51,12 @@ import '../providers/ai_coach_provider.dart'
 import '../providers/pending_tool_intents_provider.dart'
     show pendingToolIntentsProvider;
 import '../models/tool_intent.dart';
+import 'coach_exercise_name.dart';
 import 'coach_injury_profile.dart';
 import 'coach_meal_log.dart';
 import 'hotel_workout_planner.dart';
 import 'injury_swap_planner.dart';
+import 'log_set_day.dart';
 import 'regenerate_plan_planner.dart';
 import 'reschedule_week_planner.dart';
 import 'schedule_template_planner.dart';
@@ -367,11 +369,9 @@ class ToolDispatcher {
     }
     final schedule = Map<String, dynamic>.from(raw);
     final exercises = (schedule['exercises'] as List?) ?? const [];
-    final stillThere = exercises.any((e) {
-      if (e is! Map) return false;
-      return e['exercise_id'] == exerciseId ||
-          e['exercise_name'] == exerciseId;
-    });
+    final stillThere = SwapService.slotOfCoachExercise(
+            HiveService.instance, exercises, exerciseId) !=
+        -1;
     if (!stillThere) {
       throw const ConcurrentEditException(
           "the exercise to swap is no longer in today's workout");
@@ -391,7 +391,11 @@ class ToolDispatcher {
     } on SwapExerciseException catch (e) {
       unawaited(ErrorTelemetry.logEvent('tool_dispatch_swap_exercise_failed',
           message: '${e.code}: ${e.message}'));
-      return ToolExecutionResult.failure(swapExerciseErrorMessage(e));
+      final maybe = e.code == 'exercise_not_found'
+          ? SwapService.didYouMeanExercise(HiveService.instance, newExerciseId)
+          : null;
+      return ToolExecutionResult.failure(
+          [swapExerciseErrorMessage(e), ?maybe].join(' '));
     }
   }
 
@@ -436,8 +440,9 @@ class ToolDispatcher {
     // Resolve exercise name from local library (Hive exerciseBox or customBox).
     // W3.3 (Batch 11-A): only a RESOLVABLE id is a real library id; a name-as-id
     // fallback must NOT be stored as exercise_id (else the reader spuriously matches).
-    final resolvedName = _resolveExerciseName(exerciseId);
-    final name = resolvedName ?? exerciseId;
+    // The row's own id and name: the coach sends the user's words ("running").
+    final meant = coachExerciseRow(exerciseId);
+    final name = meant?.name ?? exerciseId;
 
     // Plan A A-11: route through WorkoutWriteService.logExercise — ONE call
     // with sets[length=N] yields ONE deterministic exlog row, replacing the
@@ -511,10 +516,11 @@ class ToolDispatcher {
       ),
     );
 
+    final dayWasDone = isDayDone(date);
     final result = await WorkoutWriteService.instance.logExercise(
       date: date,
       exerciseName: name,
-      exerciseId: resolvedName != null ? exerciseId : null, // W3.3: only a real library id
+      exerciseId: meant?.id, // W3.3: only a real id
       sets: exerciseSets,
       loggingTypeHint: loggingTypeHint,
       source: WriteSource.aiCoach,
@@ -533,7 +539,13 @@ class ToolDispatcher {
     await _maybeCompleteScheduledDay(date, schedDateStr, expectedOwner: owner);
 
     return ToolExecutionResult.success(
-        data: {'log_id': result.logKey, 'exercise_name': name});
+        data: {
+          'log_id': result.logKey,
+          'exercise_name': name,
+          kDayAlreadyDoneKey: dayWasDone,
+          kSetsBeforeKey: result.setsBefore ?? 0,
+          kSetsNowKey: result.setCount ?? 0,
+        });
   }
 
   /// Derived workout completion (Unit 1 — coach-completion-tap-card).
@@ -2248,9 +2260,6 @@ class ToolDispatcher {
     }
   }
 
-  String? _resolveExerciseName(String exerciseId) =>
-      coachExerciseNameForId(exerciseId);
-
   /// One sentence for a moved AND a dropped day, for both mappers below.
   static const String _noLongerOnThatDay =
       'That workout is no longer on that day.';
@@ -2297,39 +2306,4 @@ class ToolDispatcher {
         return e.message;
     }
   }
-}
-
-
-/// The name a coach `log_set` id stands for: a library row's, then a custom
-/// row's (by key, then by its nested `id`), else null (the id is then used as
-/// the name). Top-level so the Log workout sheet resolves a row to exactly
-/// the name the dispatcher will log under (OI-693). Reads `exerciseBox` and
-/// `customBox` unguarded: a caller outside a signed-in session guards it.
-String? coachExerciseNameForId(String exerciseId) {
-  final libBox = HiveService.instance.exerciseBox;
-  final customBox = HiveService.instance.customBox;
-
-  final lib = libBox.get(exerciseId);
-  if (lib is Map) {
-    final n = lib['name'];
-    if (n is String && n.isNotEmpty) return n;
-  }
-
-  final custom = customBox.get(exerciseId);
-  if (custom is Map) {
-    final n = custom['name'];
-    if (n is String && n.isNotEmpty) return n;
-  }
-
-  // Fallback: scan customBox for exercises whose nested 'id' matches
-  // (custom items are stored under different keys like
-  // 'custom_exercise_<ts>').
-  for (final key in customBox.keys) {
-    final v = customBox.get(key);
-    if (v is Map && v['id'] == exerciseId) {
-      final n = v['name'];
-      if (n is String && n.isNotEmpty) return n;
-    }
-  }
-  return null;
 }

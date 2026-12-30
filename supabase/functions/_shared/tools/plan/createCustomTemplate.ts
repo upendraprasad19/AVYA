@@ -40,7 +40,7 @@ const schema = z.object({
     const e = customNameError(v, "Template");
     if (e) ctx.addIssue({ code: z.ZodIssueCode.custom, message: e });
   }).describe(
-    "Name of the split. Each day is saved under it with the day name added, e.g. 'Hypertrophy Split - Push Day' (a one-day request is saved under this name alone). A name already in the user's library is refused.",
+    "Name of the split, by what it trains (e.g. 'Upper Body Strength', 'Push Pull Legs'), never the user's name, a date or 'Custom'; if the user gives a name, use theirs. Each day is saved under it with the day name added, e.g. 'Hypertrophy Split - Push Day' (a one-day request is saved under this name alone). A name already in the user's library is refused.",
   ),
   description: z.string().max(200).optional().describe(
     "Optional one-line description of the template's focus.",
