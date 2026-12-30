@@ -181,6 +181,8 @@ const Set<String> kErrorEvents = {
   'measurement_chip_dismiss_failed',
   'measurement_history_read_failed',
   'measurement_prompt_build_failed',
+  'body_fat_prompt_build_failed',
+  'free_body_fat_state_unread',
   'measurement_unit_read_failed',
   'measurement_value_rejected',
   'nutrition_ai_text_analyse_apology_shown',

@@ -63,6 +63,8 @@ import '../widgets/weekly_aim_card.dart';
 import '../widgets/home_phase_slot_card.dart';
 import '../widgets/missed_question_card.dart';
 import '../widgets/welcome_back_card.dart';
+import '../widgets/body_fat_prompt_slot.dart';
+import '../../profile/providers/body_fat_prompt_provider.dart';
 import '../widgets/sick_days_card.dart';
 import '../widgets/unfinished_workout_slot.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
@@ -214,6 +216,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // L2b Landing B — a restore can write `measurement_*` records; the prompt
     // follows through its watch. A no-op until built (flag OFF).
     ref.invalidate(bodyMeasurementsProvider);
+    // The free body fat estimate is read again; the card follows.
+    ref.invalidate(freeBodyFatStateProvider);
   }
 
   /// b4e7a1 — a background restore can now PERSIST an idle-day freeze debit
@@ -507,6 +511,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         // L2b Landing B — body-measurements banner (flag-gated slot; owns its own
         // flag + prompt checks, so an OFF build creates no measurements provider).
         const MeasurementDueSlot(),
+        // The body fat card: the free estimate, the tape ask, PRO's monthly one.
+        const BodyFatPromptSlot(),
         // Unit C (OI-336): in-app notice for a referral credit; renders nothing
         // unless one is waiting, and checks once when it mounts.
         const ReferralCreditSlot(),

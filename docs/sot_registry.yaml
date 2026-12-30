@@ -1949,7 +1949,7 @@ concepts:
       restoreCompletedTickProvider (9e27c4).
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1180-1191
+        line_range: 1200-1211
         method: saveDietPlan + getSavedDietPlan
         notes: |
           Wrappers over MigratedKey.write/read for the
@@ -2226,7 +2226,7 @@ concepts:
           fires syncProfileNow); signed in: pushSnapshot, and the
           coach-extraction lock ONLY when the food type itself changed.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2099-2593
+        line_range: 2100-2597
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         line_range: 1002-1003
@@ -2262,7 +2262,7 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1499-1533
+        line_range: 1500-1534
         method: _buildDietPreferenceChips (FoodTypeChips; no Keto)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2359,7 +2359,7 @@ concepts:
           itself; invalidating a provider that watches userProfileProvider
           from inside it is a CircularDependencyError in debug builds).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2099-2593
+        line_range: 2100-2597
         method: _save (adds diet_strategy only with the flag on, for a chip different from the EFFECTIVE strategy, after confirmEditProfileDietStrategy; PRO re-checked at Save)
         notes: |
           PRESENCE ONLY for the screen wiring (B-pass seat C finding 3): the
@@ -2811,13 +2811,13 @@ concepts:
       test `test/contracts/day_rollover_no_session_behavioral_test.dart`.
     writers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 204-213
+        line_range: 205-214
         method: runRolloverNow
         notes: "Class is DayRolloverObserver (not DayRolloverService — stale name in registry)"
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 330-528
+        line_range: 331-532
         method: _doRolloverWithRef (self-contained)
         semantic: pass-through
         fields_read: [<provider invalidation only — no Hive read>]
@@ -2890,7 +2890,7 @@ concepts:
       - usageWeeksProvider  # bug ff3131, 2026-09-28 — had write-time invalidation, missing rollover leg only
       - bodyMeasurementsProvider  # L2b Landing B, 2026-10-12 — "due" reads the clock; a no-op until built (flag OFF)
     ist_sites:
-      - { file: lib/core/services/day_rollover_service.dart, line: 204, fn: runRolloverNow }
+      - { file: lib/core/services/day_rollover_service.dart, line: 205, fn: runRolloverNow }
     class_constraints: |
       All "today"-derived providers (todayWorkoutProvider,
       dailyNutritionProvider, streakProvider, aiInsightProvider,
@@ -5745,7 +5745,7 @@ concepts:
         semantic: pass-through
         fields_read: [is_pro, expires_at, plan, paymentInFlightOrder]
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1111-1113
+        line_range: 1131-1133
         method: isOnboarded
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -6675,7 +6675,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 796-971
+        line_range: 802-977
         method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -7072,7 +7072,7 @@ concepts:
         semantic: pass-through
         fields_read: [healthBox keys starting with 'water_ml_']
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 438-438
+        line_range: 439-439
         method: _doRolloverWithRef (invalidate waterIntakeProvider at IST midnight)
         semantic: pass-through
         fields_read: [waterIntakeProvider (invalidate only — no value read)]
@@ -7254,7 +7254,7 @@ concepts:
           taken back. Then the row and the snapshot
           are pushed and lib/app.dart tells the screens (onStored, showImportedWeighIn).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2339-2349
+        line_range: 2343-2353
         method: Edit Profile's Save (the weigh-in of a changed weight)
         delegate: true
         notes: "OI-713: a changed weight goes through HealthWriteService.logWeight as today's weigh-in."
@@ -7878,7 +7878,7 @@ concepts:
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 233-273
+        line_range: 234-274
         method: reckonAndNotifyAfterRestore
         notes: |
           Post-restore: reckon + persist (gated by the marker), ONE best-effort LOW
@@ -7918,7 +7918,7 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 219-233
+        line_range: 223-237
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
@@ -8127,11 +8127,11 @@ concepts:
       `streak_progress_service_concurrency_test.dart` greps raw source).
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 638-833
+        line_range: 658-853
         method: mergeCloudProgress
         notes: skips the freeze family and the control-plane keys in the cloud-copy loop when the freeze merge is on.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 849-978
+        line_range: 869-998
         method: _mergeFreezeFamily
         notes: the post-pass; delegates to StreakProgressService.mergeFreezeProgress.
       - file: lib/core/services/sync/sync_profile.dart
@@ -8200,7 +8200,7 @@ concepts:
       date NULL (explicit branch: LEAST(NULL, x) is x).
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 638-833
+        line_range: 658-853
         method: mergeCloudProgress
         notes: the date branch inside the cloud-copy loop; laterIsoDate at 125.
       - file: lib/core/services/sync/sync_profile.dart
@@ -8493,7 +8493,7 @@ concepts:
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2099-2593
+        line_range: 2100-2597
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
@@ -8776,7 +8776,7 @@ concepts:
           stayed NULL -> forced re-onboard on a new device. Now carries the
           column (guarded SyncService._hasValue, never clobbers with null).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1116-1118
+        line_range: 1136-1138
         method: setOnboarded
       - file: lib/core/services/auth_session_bootstrapper.dart
         line_range: 763-1123
@@ -10698,7 +10698,7 @@ concepts:
           _stepMayRun before clearAllData, the wipe, auth.signOut and
           unbindSessionIdentity.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1195-1256
+        line_range: 1215-1276
         method: clearAllData
         semantic: pass-through
         fields_read: []
@@ -13849,6 +13849,31 @@ concepts:
         semantic: display-only
     contract_test_path: test/contracts/weekly_report_canonical_target_test.dart
 
+  - concept: free_body_fat_state
+    presence_only: false
+    behavioral_test_path: test/home/body_fat_prompt_slot_test.dart
+    description: |
+      Whether this account's one free body fat estimate is spent, for the Home
+      card and Edit Profile. The server holds it (body_fat_scans, own row under
+      RLS); the device remembers only "used" (userBox free_body_fat_used).
+    writers:
+      - file: lib/shared/repositories/user_repository.dart
+        method: rememberFreeBodyFatEstimateUsed
+        line_range: 1-9999
+      - file: lib/features/profile/providers/body_fat_prompt_provider.dart
+        method: freeBodyFatStateProvider
+        line_range: 1-9999
+    readers:
+      - file: lib/features/profile/screens/edit_profile_screen.dart
+        method: _offerFreeBfAssessment
+        line_range: 1-9999
+      - file: lib/features/profile/providers/body_fat_prompt_provider.dart
+        method: freeBodyFatStateProvider
+        line_range: 1-9999
+    contract_tests:
+      - test/home/body_fat_prompt_slot_test.dart
+      - test/profile/body_fat_prompt_rules_test.dart
+
   - concept: body_fat_source
     presence_only: false
     behavioral_test_path: test/sync/body_fat_source_push_restore_test.dart
@@ -14125,7 +14150,7 @@ concepts:
         method: InjuryVocab.normalize / canonicalTokens / chipTokens / toggleChip
         notes: canonical 9-token set + read-side alias (back to lower_back, free-text to token); Ship 3 added chipTokens (single chip-UI source == none ∪ canonicalTokens) + chipLabel + pure toggleChip shared by both chip screens
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 1558-1623
+        line_range: 1559-1624
         method: _buildInjuriesChips + profile reader
         notes: chips emit canonical tokens (via InjuryVocab.chipTokens/toggleChip Ship 3); reader normalizes legacy stored values
       - file: lib/features/profile/services/sore_part.dart
@@ -21860,7 +21885,7 @@ concepts:
           without this, the very next extraction pass would silently
           overwrite every pre-existing user's genuine profile values.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1409-1429
+        line_range: 1429-1449
         method: lockCoachExtractionFields
         notes: |
           Client call site: `.rpc('lock_coach_extraction_fields', params: {'p_fields': fields})`.
@@ -21869,7 +21894,7 @@ concepts:
           once, a much smaller harm than blocking the profile save this
           runs alongside.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2310-2325
+        line_range: 2314-2329
         method: "_save (via the pure computeCoachExtractionFieldsToLock helper)"
         notes: |
           Locks only fields that ACTUALLY changed this save (diet_preference /
@@ -21884,7 +21909,7 @@ concepts:
           actually added; a lock that throws or times out is non-fatal
           (accepted residue: an extraction may run before it lands).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1304-1406
+        line_range: 1324-1426
         method: "syncOnboardingToSupabase (onboarding injuries trigger) + shouldLockOnboardingInjuries (pure decision, line 941)"
         notes: |
           Locks 'injuries' when onboarding collected a REAL selection (not
@@ -23275,7 +23300,7 @@ concepts:
         method: adoptServerRow
         notes: server mode only; raises and lowers the used notice, raises streak_freeze_just_back_count.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1077-1094
+        line_range: 1097-1114
         method: clearStreakFreezeNotice
         notes: |
           The ONE clearer: the flag, the two counts and the snapshot in ONE updateProgress delta
@@ -23285,7 +23310,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 235-262
+        line_range: 239-266
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -23845,7 +23870,7 @@ concepts:
       Conflict rule: the last pushed change wins at every device's next restore.
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1159-1176
+        line_range: 1179-1196
         method: setUnitsMetric (profile units_system through ProfileWriteService.patchProfileWith(stillOwner:); no owner or no profile -> no write)
       - file: lib/features/profile/providers/body_measurements_provider.dart
         line_range: 100-154
@@ -23861,7 +23886,7 @@ concepts:
         line_range: 1-56
         method: metricFromProfileValue + inchesFromProfileValue + unitPrefsPushEntries (the one rule)
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1134-1157
+        line_range: 1154-1177
         method: getUnitsMetric (profile first, legacy device key until adopted; TOTAL, a throw answers metric and logs units_pref_read_failed)
       - file: lib/features/profile/providers/body_measurements_provider.dart
         line_range: 162-193
@@ -23943,7 +23968,7 @@ concepts:
           held day lock lets the refresh read a box that lacks this write).
     readers:
       - file: lib/features/profile/services/measurement_prompt_rules.dart
-        line_range: 66-107
+        line_range: 63-104
         method: measurementPromptFor
         semantic: pure-rule
         fields_read: [flag, history known, today, onboarded, last entry, dismissed, baseline skipped]
@@ -24089,11 +24114,11 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 181-217
+        line_range: 183-221
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 509-509
+        line_range: 513-513
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart

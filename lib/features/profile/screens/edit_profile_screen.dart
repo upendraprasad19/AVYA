@@ -31,6 +31,7 @@ import 'package:icanbefitter/features/profile/services/lost_body_fat_result.dart
 import 'package:icanbefitter/features/profile/widgets/free_body_fat_dialog.dart';
 import 'package:icanbefitter/features/profile/services/body_composition_stats.dart';
 import 'package:icanbefitter/features/profile/services/body_fat_save.dart';
+import 'package:icanbefitter/features/profile/providers/body_fat_prompt_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
 import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
 import 'package:icanbefitter/core/copy/measurement_copy.dart';
@@ -2062,7 +2063,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         } else {
           if (!mounted) return;
           if (ex.code == 'free_used') {
-            await _rememberFreeBfUsed(ownerAtStart);
+            await _rememberFreeBfUsed(container, ownerAtStart);
             after = _tellFreeBfUsed;
           } else if (ex.code == 'pro_required' && !useFree) {
             // The phone still said PRO; the server says free. Offer the free one.
@@ -2076,7 +2077,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         }
       }
 
-      if (data['free_spent'] == true) await _rememberFreeBfUsed(ownerAtStart);
+      if (data['free_spent'] == true) await _rememberFreeBfUsed(container, ownerAtStart);
 
       final bfLow = (data['bf_low'] as num).toDouble();
       final bfHigh = (data['bf_high'] as num).toDouble();
@@ -2139,9 +2140,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 
   /// The server holds the count; this only saves asking for a photo again.
-  Future<void> _rememberFreeBfUsed(String? ownerAtStart) async {
+  /// [container], never `ref`: the screen may have closed during the AI call.
+  Future<void> _rememberFreeBfUsed(
+      ProviderContainer container, String? ownerAtStart) async {
     if (HiveUserSession.currentOwnerFullId != ownerAtStart) return;
     await UserRepository.instance.rememberFreeBodyFatEstimateUsed();
+    container.invalidate(freeBodyFatStateProvider);
   }
 
   void _showError(String message) {

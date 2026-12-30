@@ -66,6 +66,7 @@ import 'package:icanbefitter/features/onboarding/providers/onboarding_provider.d
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
 import 'package:icanbefitter/features/profile/providers/measurement_prompt_provider.dart';
+import 'package:icanbefitter/features/profile/providers/body_fat_prompt_provider.dart';
 import 'package:icanbefitter/features/profile/providers/notifications_inbox_provider.dart';
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
 import 'package:icanbefitter/features/profile/providers/card_rights_provider.dart';
@@ -501,6 +502,8 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/nutrition/widgets/move_meal_sheet.dart': 2,
   'lib/features/onboarding/providers/onboarding_provider.dart': 1,
   'lib/features/profile/providers/body_measurements_provider.dart': 3,
+  // The card and the server answer behind it: one watch each.
+  'lib/features/profile/providers/body_fat_prompt_provider.dart': 2,
   'lib/features/profile/providers/measurement_flag_provider.dart': 1,
   'lib/features/profile/providers/measurement_prompt_provider.dart': 1,
   'lib/features/profile/providers/notifications_inbox_provider.dart': 1,
@@ -1448,6 +1451,8 @@ List<_Case> _cases() => <_Case>[
   _Case('usageWeeksProvider', usageWeeksProvider),
   _Case('firstReportViewedProvider', firstReportViewedProvider),
   _Case('measurementPromptProvider', measurementPromptProvider),
+  _Case('bodyFatPromptProvider', bodyFatPromptProvider),
+  _Case('freeBodyFatStateProvider', freeBodyFatStateProvider),
   _Case('promotionHistoryProvider', promotionHistoryProvider),
   _Case('bodyMeasurementsProvider', bodyMeasurementsProvider),
   _Case('measurementsEnabledProvider', measurementsEnabledProvider),

@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 /// Whether (and which) body-measurements prompt to show (L2b Landing B, B3).
 ///
 /// PURE: no Riverpod, no Hive. `none` shows nothing, `baseline` invites a first
@@ -37,7 +35,6 @@ final RegExp _kIstKeyShape = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 /// binds the two with a parity table. Day arithmetic everywhere in this file is
 /// on UTC dates built by this function (no `DateTime(` and no `.toLocal()`),
 /// pinned by a source test.
-@visibleForTesting
 DateTime? parseIstKeyStrict(Object? v) {
   if (v is! String || !_kIstKeyShape.hasMatch(v)) return null;
   final y = int.parse(v.substring(0, 4));

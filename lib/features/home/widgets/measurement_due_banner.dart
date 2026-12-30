@@ -15,13 +15,19 @@ import 'package:icanbefitter/core/theme/typography.dart';
 class MeasurementDueBanner extends StatelessWidget {
   const MeasurementDueBanner({
     super.key,
-    required this.baseline,
+    this.baseline = false,
+    this.message,
+    this.icon = Icons.straighten,
     required this.onOpen,
     required this.onDismiss,
   });
 
   /// True for the never-measured (baseline) variant, false for `due`.
   final bool baseline;
+
+  /// Another card of the same shape (the body fat one) passes its own words.
+  final String? message;
+  final IconData icon;
   final VoidCallback onOpen;
   final VoidCallback onDismiss;
 
@@ -45,14 +51,14 @@ class MeasurementDueBanner extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
                 child: Row(
                   children: [
-                    const Icon(Icons.straighten,
-                        size: 20, color: AppColors.accent),
+                    Icon(icon, size: 20, color: AppColors.accent),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        baseline
-                            ? MeasurementCopy.bannerBaseline
-                            : MeasurementCopy.bannerDue,
+                        message ??
+                            (baseline
+                                ? MeasurementCopy.bannerBaseline
+                                : MeasurementCopy.bannerDue),
                         style: AppTypography.body.copyWith(
                             fontSize: 13,
                             color: AppColors.textDim,
