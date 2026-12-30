@@ -33,8 +33,9 @@ RatingAskKind? ratingAskDue({
   }
   if (secondAskedOn != null || firstAskedOn == istDateStr(today)) return null;
   if (phase != 1 || planStart == null) return null;
-  // Calendar days, whatever the zone of the two values.
-  final day = DateTime.utc(today.year, today.month, today.day)
+  // Today in India, as the stamps are; the start is a stored calendar day.
+  final ist = istDateOf(today);
+  final day = DateTime.utc(ist.year, ist.month, ist.day)
       .difference(DateTime.utc(planStart.year, planStart.month, planStart.day))
       .inDays;
   return day == 21 || day == 22 ? RatingAskKind.weekFour : null;
@@ -61,31 +62,34 @@ class RatingAsk {
     return true;
   }
 
-  // Both live as long as the app runs, each for one account.
-  String? _finishedBy;
-  String? _paywallSeenOn;
+  // Both live as long as the app runs, each for one account on one day.
+  (String?, String)? _finished;
+  (String?, String)? _paywallSeen;
+
+  static (String?, String) get _now =>
+      (HiveUserSession.currentOwnerFullId, istDateStr(nowWall()));
 
   /// A workout was finished and saved just now.
-  void workoutFinished() => _finishedBy = HiveUserSession.currentOwnerFullId;
+  void workoutFinished() => _finished = _now;
 
   /// The PRO sheet was opened: no rating request for the rest of the day.
-  void paywallShown() => _paywallSeenOn = istDateStr(nowWall());
+  void paywallShown() => _paywallSeen = _now;
 
   /// This finished workout asks for nothing (a promotion has the moment).
-  void skip() => _finishedBy = null;
+  void skip() => _finished = null;
 
   bool get waiting =>
       !onWeb &&
-      _finishedBy != null &&
-      _finishedBy == HiveUserSession.currentOwnerFullId;
+      HiveUserSession.currentOwnerFullId != null &&
+      _finished == _now;
 
   /// Asks when an ask is due. One finished workout is looked at once.
   Future<void> askIfDue() async {
     if (!waiting) return;
-    _finishedBy = null;
+    _finished = null;
     try {
       final today = nowWall();
-      if (_paywallSeenOn == istDateStr(today)) return;
+      if (_paywallSeen == _now) return;
       final due = ratingAskDue(
         workoutDays: WorkoutReadService.instance.completedWorkoutDayCount(),
         phase: (UserRepository.instance.getProgress()?['current_phase'] as num?)
@@ -109,8 +113,8 @@ class RatingAsk {
 
   @visibleForTesting
   void reset() {
-    _finishedBy = null;
-    _paywallSeenOn = null;
+    _finished = null;
+    _paywallSeen = null;
     request = _requestFromStore;
     onWeb = kIsWeb;
   }

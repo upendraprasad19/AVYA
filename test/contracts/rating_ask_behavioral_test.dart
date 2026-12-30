@@ -2,9 +2,11 @@
 // unit A): when it is due, and that it comes on Home after a finished workout only.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -13,7 +15,11 @@ import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/rank_ladder_data.dart';
 import 'package:icanbefitter/core/services/rating_ask.dart';
 import 'package:icanbefitter/core/services/user_config_migrator.dart';
+import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/widgets/rating_ask_gate.dart';
+import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -40,6 +46,31 @@ RatingAskKind? _due({
 
 DateTime _day(int n) => DateTime(2031, 3, 3 + n, 19, 30);
 
+class _SeededNotifier extends ActiveWorkoutNotifier {
+  _SeededNotifier(this.seed);
+  final ActiveWorkoutData seed;
+  @override
+  ActiveWorkoutData build() => seed;
+}
+
+/// Saves one push-up set on [day] through the FINISH path.
+Future<void> _finish(DateTime day) async {
+  const ex = ExerciseData(
+      name: 'Push Up', sets: '1', loggingType: 'bodyweight_reps');
+  final c = ProviderContainer(overrides: [
+    authUserIdTokenProvider.overrideWithValue('u'),
+    activeWorkoutProvider.overrideWith(() => _SeededNotifier(ActiveWorkoutData(
+          workoutDay: WorkoutDayData(
+              dayNumber: 1, name: 'Push', date: day, exercises: const [ex]),
+          exercises: const [ex],
+          checkedSets: const {'0-0': true},
+          setInputValues: const {'0-0': SetInputValues(reps: 10)},
+        ))),
+  ]);
+  addTearDown(c.dispose);
+  await c.read(activeWorkoutProvider.notifier).completeWorkout();
+}
+
 void main() {
   group('the rule', () {
     test('first: from the third workout day, once', () {
@@ -55,6 +86,13 @@ void main() {
           if (_due(today: _day(n)) == RatingAskKind.weekFour) n
       ];
       expect(due, [21, 22]);
+    });
+
+    test('second: the day is India\'s, whatever the zone of the clock', () {
+      // Sunday 18:29 and 18:30 UTC: 23:59 and 00:00 in India.
+      expect(_due(today: DateTime.utc(2031, 3, 23, 18, 29)), isNull);
+      expect(_due(today: DateTime.utc(2031, 3, 23, 18, 30)),
+          RatingAskKind.weekFour);
     });
 
     test('second: not twice, not on the first ask\'s day, not later phases', () {
@@ -86,6 +124,7 @@ void main() {
       }
     });
     tearDown(() async {
+      resetTestClock();
       RatingAsk.instance.reset();
       await tearDownHiveForTests(dir);
     });
@@ -156,6 +195,40 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
 
+    testWidgets('waits for a window of the app that lies over Home',
+        (tester) async {
+      shown = false;
+      final router = await app(tester, '/train');
+      RatingAsk.instance.workoutFinished();
+      await leaveFor(tester, router, '/home');
+      unawaited(showDialog<void>(
+          context: tester.element(find.text('HOME')),
+          builder: (_) => const Text('WINDOW')));
+      await pass(tester, const Duration(seconds: 3));
+      await pass(tester, const Duration(seconds: 3));
+      expect(find.text('WINDOW'), findsOneWidget);
+      expect(asked, 0);
+      Navigator.of(tester.element(find.text('WINDOW'))).pop();
+      await pass(tester, const Duration(seconds: 1));
+      await pass(tester, const Duration(seconds: 3));
+      expect(asked, 1);
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('waits while the app is in the background', (tester) async {
+      shown = false;
+      final router = await app(tester, '/train');
+      RatingAsk.instance.workoutFinished();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await leaveFor(tester, router, '/home');
+      await pass(tester, const Duration(seconds: 3));
+      expect(asked, 0);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await pass(tester, const Duration(seconds: 3));
+      expect(asked, 1);
+      await tester.pumpWidget(const SizedBox());
+    });
+
     // The gate that opens the promotion is left out: its own disk write would
     // never end on the test clock. The stamp is what the rating request reads.
     testWidgets('a promotion has the moment to itself', (tester) async {
@@ -164,9 +237,10 @@ void main() {
       await tester.runAsync(() => UserRepository.instance
           .setPendingPromotionRankCode(kRankLadder[1].code));
       await leaveFor(tester, router, '/home');
+      expect(RatingAsk.instance.waiting, isFalse,
+          reason: 'at once: it can be closed within the pause');
       await pass(tester, const Duration(seconds: 3));
       expect(asked, 0);
-      expect(RatingAsk.instance.waiting, isFalse, reason: 'and not later');
       await tester.pumpWidget(const SizedBox());
     });
 
@@ -207,17 +281,81 @@ void main() {
       expect(asked, 2, reason: 'remembered: not asked a third time');
     });
 
+    test('week four stamps the second day, the first stays', () async {
+      setTestClockTo(DateTime(2031, 3, 24, 19));
+      await MigratedKey.write(RatingAsk.firstKey, '2031-03-08');
+      await MigratedKey.write('plan_start_date', '2031-03-03');
+      expect(WorkoutScheduleReadService.instance.getPlanStartDate(), _monday);
+      RatingAsk.instance.workoutFinished();
+      await RatingAsk.instance.askIfDue();
+      expect(asked, 1);
+      expect(first(), '2031-03-08');
+      expect(MigratedKey.read<String>(RatingAsk.secondKey), '2031-03-24');
+    });
+
+    test('a finished workout asks on its own day only', () {
+      setTestClockTo(DateTime(2031, 3, 3, 19));
+      RatingAsk.instance.workoutFinished();
+      expect(RatingAsk.instance.waiting, isTrue);
+      setTestClockTo(DateTime(2031, 3, 4, 7));
+      expect(RatingAsk.instance.waiting, isFalse);
+    });
+
+    test('the PRO sheet of another account or day stops nothing', () async {
+      setTestClockTo(DateTime(2031, 3, 3, 19));
+      RatingAsk.instance.paywallShown();
+      setTestClockTo(DateTime(2031, 3, 4, 19));
+      RatingAsk.instance.workoutFinished();
+      await RatingAsk.instance.askIfDue();
+      expect(asked, 1);
+    });
+
+    test('a store that fails, or an account changed meanwhile: no stamp',
+        () async {
+      RatingAsk.request = () => throw StateError('no activity');
+      RatingAsk.instance.workoutFinished();
+      await RatingAsk.instance.askIfDue();
+      expect(first(), isNull);
+
+      const other = '6f0a13b2-aaaa-bbbb-cccc-dddddddddddd';
+      RatingAsk.request = () async {
+        await HiveUserSession.openForUser(other);
+        return true;
+      };
+      RatingAsk.instance.workoutFinished();
+      await RatingAsk.instance.askIfDue();
+      expect(HiveUserSession.currentOwnerFullId, other);
+      expect(first(), isNull);
+    });
+
+    test('FINISH marks the workout, saving a done day again does not',
+        () async {
+      setTestClockTo(DateTime(2031, 3, 5, 19));
+      await HiveService.instance.workoutBox.put('sched_2031-03-05', {
+        'date': '2031-03-05',
+        'is_workout_day': true,
+        'status': 'scheduled',
+        'workout_name': 'Push',
+        'exercises': [
+          {'name': 'Push Up', 'sets': 1, 'logging_type': 'bodyweight_reps'}
+        ],
+      });
+      await _finish(DateTime(2031, 3, 5));
+      expect(RatingAsk.instance.waiting, isTrue);
+      RatingAsk.instance.skip();
+      await _finish(DateTime(2031, 3, 5));
+      expect(RatingAsk.instance.waiting, isFalse);
+    });
+
     test('both stamps belong to the account', () {
       expect(UserConfigMigrator.userScopedKeys,
           containsAll([RatingAsk.firstKey, RatingAsk.secondKey]));
     });
   });
 
-  // Presence only: the sheets and the FINISH path need the whole app to run.
+  // Presence only: Home and the sheets need the whole app to run.
   test('the hooks are in place', () {
     String src(String p) => File(p).readAsStringSync();
-    expect(src('lib/features/train/providers/train_provider.dart'),
-        contains('if (completedNow) RatingAsk.instance.workoutFinished();'));
     expect(src('lib/features/home/screens/home_screen.dart'),
         contains('child: RatingAskGate('));
     for (final p in ['paywall_sheet', 'paywall_sheet_phase_variant']) {

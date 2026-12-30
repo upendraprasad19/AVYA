@@ -23787,7 +23787,7 @@ concepts:
       is the pure `ratingAskDue`.
     writers:
       - file: lib/core/services/rating_ask.dart
-        line_range: 83-108
+        line_range: 87-113
         method: RatingAsk.askIfDue
         notes: |
           The only writer. Only after the store said it has a box, and only for the account that finished the workout

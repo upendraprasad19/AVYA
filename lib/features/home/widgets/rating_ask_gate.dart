@@ -28,17 +28,29 @@ class _RatingAskGateState extends State<RatingAskGate> {
     super.didChangeDependencies();
     // Read for its dependencies: they bring this back when Home comes in front.
     routeOnTop(context);
+    _wait();
+  }
+
+  void _wait() {
     _timer?.cancel();
-    if (RatingAsk.instance.waiting) {
-      _timer = Timer(RatingAskGate.pause, _ask);
-    }
+    if (!RatingAsk.instance.waiting) return;
+    // Here too: one closed within the pause would be gone when [_ask] looks.
+    if (PendingPromotionGate.celebrationDue) return RatingAsk.instance.skip();
+    _timer = Timer(RatingAskGate.pause, _ask);
   }
 
   void _ask() {
     if (!mounted) return;
+    // Another tab in front: its return brings this back.
+    if (!TickerMode.valuesOf(context).enabled) return;
+    // A window of the app's navigator, or the app in the background, tells
+    // nobody here when it is over: look again.
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (!routeOnTop(context) ||
+        (life != null && life != AppLifecycleState.resumed)) {
+      return _wait();
+    }
     if (PendingPromotionGate.celebrationDue) return RatingAsk.instance.skip();
-    // Covered since: the next time Home is in front.
-    if (!routeOnTop(context)) return;
     unawaited(RatingAsk.instance.askIfDue());
   }
 
