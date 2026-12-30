@@ -37,12 +37,17 @@ export function makeFake(tables: Record<string, any[]>, rpcRows: any[] = [], fai
         head = o?.head === true;
         return b;
       };
-      for (const op of ["eq", "neq", "in", "is", "gt", "gte", "lte", "not", "contains"]) {
+      for (const op of ["eq", "neq", "in", "is", "gt", "gte", "lt", "lte", "not", "contains"]) {
         b[op] = (col: string, ...rest: unknown[]) => {
           q.filters.push([op, col, op === "not" ? rest : rest[0]]);
           return b;
         };
       }
+      // `a.is.null,a.eq.false`: the two operators the callers use.
+      b.or = (terms: string) => {
+        q.filters.push(["or", "", terms.split(",").map((t) => t.split("."))]);
+        return b;
+      };
       for (const op of ["insert", "upsert", "update"] as const) {
         b[op] = (payload: unknown) => {
           write = { table, op, payload, filters: q.filters };
@@ -77,6 +82,11 @@ export function makeFake(tables: Record<string, any[]>, rpcRows: any[] = [], fai
               case "gt": return v !== null && v !== undefined && String(v) > String(val);
               case "contains": return Object.keys(val as Record<string, unknown>).every((k) => v?.[k] !== undefined);
               case "gte": return v !== null && v !== undefined && String(v) >= String(val);
+              case "lt":
+                return v !== null && v !== undefined &&
+                  (typeof v === "number" && typeof val === "number" ? v < val : String(v) < String(val));
+              case "or":
+                return (val as string[][]).some(([c, o, x]) => o === "is" ? (r[c] ?? null) === null : r[c] !== null && r[c] !== undefined && String(r[c]) === x);
               case "lte": return v !== null && v !== undefined && String(v) <= String(val);
               case "not": {
                 const [nop, nval] = val as [string, string];

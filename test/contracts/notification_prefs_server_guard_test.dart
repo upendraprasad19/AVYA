@@ -65,8 +65,11 @@ String _strip(String src) => src
     .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '')
     .replaceAll(RegExp(r'^\s*//.*$', multiLine: true), '');
 
-String _code(String fn) =>
-    _strip(File('$_fnDir/$fn/index.ts').readAsStringSync());
+/// `check_in.ts` holds re-engagement's run.
+String _code(String fn) => [
+      for (final f in ['index.ts', if (fn == 're-engagement') 'check_in.ts'])
+        _strip(File('$_fnDir/$fn/$f').readAsStringSync()),
+    ].join('\n');
 
 /// True when [src] orders a `user_daily_snapshots` read by `snapshot_date`
 /// DESCENDING — i.e. most-recent-known preferences win.

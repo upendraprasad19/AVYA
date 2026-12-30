@@ -23,6 +23,7 @@ import '../widgets/completeness_nudge.dart';
 import '../widgets/home_weight_trend_card.dart';
 import '../providers/home_provider.dart';
 import '../providers/missed_question_provider.dart';
+import '../providers/welcome_back_provider.dart';
 import '../providers/sick_days_provider.dart';
 import '../providers/device_pr_flags_provider.dart';
 import '../../train/providers/train_provider.dart';
@@ -61,6 +62,7 @@ import '../widgets/first_week_card.dart';
 import '../widgets/weekly_aim_card.dart';
 import '../widgets/home_phase_slot_card.dart';
 import '../widgets/missed_question_card.dart';
+import '../widgets/welcome_back_card.dart';
 import '../widgets/sick_days_card.dart';
 import '../widgets/unfinished_workout_slot.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
@@ -491,6 +493,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           );
         }),
         const RestoreIssueBanner(),
+        // Two or more workouts missed in a row: in the place of the question.
+        WelcomeBackCard(onStart: () => _startTodayWorkout(context, ref)),
         // First month 3a: the question about a missed workout, in the place of
         // the streak warning.
         const MissedQuestionCard(),
@@ -608,7 +612,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   // -- Streak Warning -------------------------------------------------
 
   Widget _buildStreakWarning(WidgetRef ref) {
-    if (ref.watch(missedQuestionProvider) != null ||
+    if (ref.watch(welcomeBackProvider) != null ||
+        ref.watch(missedQuestionProvider) != null ||
         ref.watch(sickSpanProvider) != null) {
       return const SizedBox.shrink();
     }

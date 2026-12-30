@@ -2,11 +2,13 @@
 //
 // Value types of the day-swap engine (spec §5.1). Pure: no Hive, no I/O.
 
-/// Where a swap request came from. One engine (spec §2); three origins differ:
+/// Where a swap request came from. One engine (spec §2); four origins differ:
 /// `coach` gets no missed-day rescue, `missedCard` (Home's question about a
 /// missed workout, first month 3a) neither asks nor spends the week's free
 /// move, and only moves the missed workout (dateA) onto a rest day (dateB), and `firstDay`
 /// ("Want to start today?", first month 4) does the same with the first workout.
+/// `welcomeBack` (the card after two or more missed workouts) is `missedCard`
+/// that may also trade places with today's planned workout.
 enum DaySwapOrigin {
   trainDrag,
   trainPicker,
@@ -14,9 +16,14 @@ enum DaySwapOrigin {
   coach,
   finishCard,
   missedCard,
-  firstDay;
+  firstDay,
+  welcomeBack;
 
-  bool get spendsAllowance => this != missedCard && this != firstDay;
+  bool get spendsAllowance =>
+      this != missedCard && this != firstDay && this != welcomeBack;
+
+  /// Whether today may be a workout day.
+  bool get ontoWorkoutDay => this == welcomeBack;
 }
 
 /// Why a day cannot take part in a swap (spec §5.2).

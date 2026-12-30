@@ -229,6 +229,21 @@ class MissedQuestionStore {
   /// The question about [day] is on screen: it takes the week.
   void asked(String day) => _change(day, (r) => r);
 
+  /// The question about [day] was opened from the welcome-back card: it takes
+  /// its week from a day that was only asked about, as the server's
+  /// `record_missed_question` does.
+  void takeWeek(String day) {
+    if (HiveUserSession.currentOwnerFullId == null) return;
+    final monday = DaySwapRules.mondayOf(day);
+    final had = week(monday);
+    if (had != null &&
+        (had.missedOn == day || had.answer != null || had.outcome != null)) {
+      return;
+    }
+    _put(monday, MissedQuestionRecord(missedOn: day, partOfDay: had?.partOfDay));
+    unawaited(sync());
+  }
+
   void answerPartOfDay(String day, String part) => _change(
       day,
       (r) => MissedQuestionRecord(

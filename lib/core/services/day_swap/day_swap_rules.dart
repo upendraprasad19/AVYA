@@ -142,7 +142,8 @@ class DaySwapRules {
 
   // ── Missed-day rescue (OI-348 P3, docs/plans/oi348-landing3d.md) ──
   //
-  // A past day may swap ONLY with TODAY, only when today is a true rest day,
+  // A past day may swap ONLY with TODAY, only when today is a true rest day
+  // (for the welcome-back card also a planned workout, [isWorkoutHost]),
   // only inside the same Mon–Sun week (the pair rule is [pairRefusal]'s). A
   // past day is rescuable ("missed") when its row is a planned training day
   // with no logs and no session in progress. Everything else about a past day
@@ -155,6 +156,14 @@ class DaySwapRules {
       row != null &&
       row['type'] == 'rest' &&
       row['status'] == 'rest' &&
+      !isSickRow(row);
+
+  /// Today's own planned workout, which only `DaySwapOrigin.welcomeBack` lets
+  /// trade places with a missed one.
+  static bool isWorkoutHost(Map<String, dynamic>? row) =>
+      row != null &&
+      row['status'] == 'planned' &&
+      !isRest(row) &&
       !isSickRow(row);
 
   /// A past planned training day with no logs and no live session.
