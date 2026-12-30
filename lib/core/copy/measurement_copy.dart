@@ -89,6 +89,8 @@ class MeasurementCopy {
   static const String tapeUse = 'Use it';
   static const String tapeNotNow = 'Not now';
   static const String tapeNewerKept = 'Your newer body fat value was kept.';
+  static const String tapeFailed =
+      'That did not finish. Check your body fat in Edit Profile.';
 
   /// The dialog's question. [current] is the stored figure, if any.
   static String tapeQuestion(double estimate, double? current) {

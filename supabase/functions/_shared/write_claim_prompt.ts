@@ -10,7 +10,8 @@
 //
 // Kill switch DISABLE_WRITE_CLAIM_RULE (exactly "true" disables): every
 // builder then returns today's bytes (golden-pinned against origin/main by
-// write_claim_prompt_test.ts), and writeClaimSuffix returns "".
+// write_claim_prompt_test.ts), and writeClaimSuffix returns "". The proxies'
+// waterSizes and neck swaps apply on top whatever this switch says.
 //
 // OI-348 Landing 3b (plan docs/plans/oi348-landing3b.md, diagnose b3f7a1):
 // with the meal-items rule ON a food tag no longer auto-saves either: the app

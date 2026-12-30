@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/measurement_copy.dart';
+import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -98,26 +99,40 @@ Future<void> offerTapeEstimate({
   if (use != true) return;
   // UTC: the cloud column is a timestamptz, and the label's day is read from it.
   final assessedAt = now.toUtc();
-  final wrote = await saveBodyFatAssessment(
-    container: container,
-    ownerAtStart: owner,
-    ownerNow: () => HiveUserSession.currentOwnerFullId,
-    bodyFatAtStart: profile['body_fat_percent'],
-    updates: {
-      'body_fat_percent': estimate,
-      'body_fat_assessed_at': assessedAt.toIso8601String(),
-      kBodyFatSourceKey:
-          bodyFatSourceLabel(BodyFatSourceKind.tape, estimate, assessedAt),
-    },
-  );
-  if (!wrote) {
+  var wrote = false;
+  void say(String message) {
     if (context.mounted && HiveUserSession.currentOwnerFullId == owner) {
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          const SnackBar(content: Text(MeasurementCopy.tapeNewerKept)));
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(message)));
     }
-    return;
   }
-  await container.read(userProfileProvider.notifier).recalculateTargets();
+
+  try {
+    wrote = await saveBodyFatAssessment(
+      container: container,
+      ownerAtStart: owner,
+      ownerNow: () => HiveUserSession.currentOwnerFullId,
+      bodyFatAtStart: profile['body_fat_percent'],
+      updates: {
+        'body_fat_percent': estimate,
+        'body_fat_assessed_at': assessedAt.toIso8601String(),
+        kBodyFatSourceKey:
+            bodyFatSourceLabel(BodyFatSourceKind.tape, estimate, assessedAt),
+      },
+    );
+    if (!wrote) {
+      say(MeasurementCopy.tapeNewerKept);
+      return;
+    }
+    await container.read(userProfileProvider.notifier).recalculateTargets();
+  } catch (e, st) {
+    unawaited(ErrorTelemetry.recordNonFatal(e, st,
+        reason: 'tape_estimate_apply_failed'));
+    say(MeasurementCopy.tapeFailed);
+  }
+  // The figure may be stored although the recompute failed: the screens and the
+  // open form must still take it.
+  if (!wrote) return;
   invalidateProfileDerivedSurfaces(container.invalidate,
       source: 'tape_body_fat');
   unawaited(SyncService.instance.pushSnapshot());

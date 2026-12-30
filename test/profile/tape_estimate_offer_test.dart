@@ -11,6 +11,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/tape_body_fat.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/tape_estimate_offer.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -30,6 +31,11 @@ Map<String, dynamic> _profile() => {
       'daily_calories': 2000,
       'protein_grams': 150,
     };
+
+class _NoRecompute extends UserProfileNotifier {
+  @override
+  Future<void> recalculateTargets() async => throw StateError('disk full');
+}
 
 void main() {
   final now = DateTime.utc(2026, 12, 30, 6);
@@ -74,14 +80,19 @@ void main() {
           [tearDownHiveForTests(dir), Future<void>.delayed(bound)]);
     });
 
-    Future<void> run(WidgetTester tester, String answer) async {
+    Future<void> run(WidgetTester tester, String answer,
+        {bool recomputeThrows = false}) async {
       await tester.runAsync(
           () => HiveService.instance.userBox.put('profile', _profile()));
       SyncService.pausedForSimulation = true;
       addTearDown(() => SyncService.pausedForSimulation = false);
       applied = 0;
       await tester.pumpWidget(ProviderScope(
-        overrides: [authUserIdTokenProvider.overrideWithValue(kTestUserId)],
+        overrides: [
+          authUserIdTokenProvider.overrideWithValue(kTestUserId),
+          if (recomputeThrows)
+            userProfileProvider.overrideWith(_NoRecompute.new),
+        ],
         child: MaterialApp(
           home: Scaffold(
             body: Builder(
@@ -127,6 +138,18 @@ void main() {
       expect(stored()['protein_grams'], isNot(150), reason: 'the targets were recomputed');
       expect(applied, 1);
       await close(tester);
+    });
+
+    testWidgets('a failed target recompute is said, and the screens still take the stored figure',
+        (tester) async {
+      await run(tester, 'Use it', recomputeThrows: true);
+      expect(stored()['body_fat_percent'], 17.0);
+      expect(applied, 1);
+      expect(find.text('That did not finish. Check your body fat in Edit Profile.'),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await close(tester);
+      await tester.pump(const Duration(seconds: 6));
     });
 
     testWidgets('Not now writes nothing', (tester) async {

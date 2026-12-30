@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/7eb954d69-review.md
 ---
 
 # Plan review: tape measurements (step B)
