@@ -1,3 +1,5 @@
+import 'package:icanbefitter/core/constants/purchase_mode.dart';
+import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'dart:async';
 import 'dart:convert';
@@ -1985,8 +1987,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         } else {
           if (!mounted) return;
           if (ex.code == 'free_used') {
-            _showError('You\'ve used your free photo estimate. Type your body fat, '
-                'or go PRO for one every 30 days.');
+            _showError(PurchaseCopy.freeBodyFatUsed(
+              purchaseUi: showsUpgradeAffordance()));
             showPaywallSheet(context, feature: 'AI Body Composition Assessment');
           } else if (ex.code == 'pro_required') {
             showPaywallSheet(context, feature: 'AI Body Composition Assessment');

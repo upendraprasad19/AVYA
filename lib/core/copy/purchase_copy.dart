@@ -84,6 +84,13 @@ class PurchaseCopy {
       ? 'This feature requires PRO. Upgrade to unlock it.'
       : 'This feature requires PRO.';
 
+  /// Edit Profile: a free account asks for a second AI body fat estimate.
+  static String freeBodyFatUsed({required bool purchaseUi}) => purchaseUi
+      ? 'You\'ve used your free photo estimate. Type your body fat, or go PRO '
+          'for one every 30 days.'
+      : 'You\'ve used your free photo estimate. Type your body fat. PRO '
+          'includes one every 30 days.';
+
   /// The plan-expired card's button.
   static String deployToPhase(int nextPhase, {required bool purchaseUi}) =>
       purchaseUi

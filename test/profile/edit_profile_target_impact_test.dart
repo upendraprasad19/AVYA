@@ -17,6 +17,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -438,19 +439,9 @@ void main() {
     return picker;
   }
 
-  testWidgets('a free user is told it is their one estimate, and declining picks nothing',
-      (tester) async {
-    final picker = await tapAssess(tester);
-    expect(find.text('Your one free estimate'), findsOneWidget);
-    expect(picker.picks, 0, reason: 'no photo before the yes');
-    await tester.tap(find.text('Not now'));
-    await settle(tester);
-    expect(picker.picks, 0);
-  });
-
-  testWidgets('a free user who says yes sends use_free and gets the figure', (tester) async {
-    final sent = <Map<String, dynamic>>[];
-    final picker = await tapAssess(tester);
+  /// A loopback server for the scan function, and a signed-in client for it.
+  Future<void> serve(WidgetTester tester, List<Map<String, dynamic>> sent,
+      int status, Map<String, Object?> Function() answer) async {
     late HttpServer server;
     await tester.runAsync(() async {
       HttpOverrides.global = null;
@@ -459,11 +450,9 @@ void main() {
         final text = await utf8.decodeStream(req);
         final isScan = req.uri.path.endsWith('assess-body-composition');
         if (isScan) sent.add(jsonDecode(text) as Map<String, dynamic>);
-        req.response.statusCode = isScan ? 200 : 404;
+        req.response.statusCode = isScan ? status : 404;
         req.response.headers.contentType = ContentType.json;
-        req.response.write(jsonEncode(isScan
-            ? {'bf_low': 18, 'bf_high': 22, 'assessed_at': DateTime.now().toUtc().toIso8601String()}
-            : {}));
+        req.response.write(jsonEncode(isScan ? answer() : {}));
         await req.response.close();
       });
       final client = SupabaseClient('http://127.0.0.1:${server.port}', 'anon-key',
@@ -477,6 +466,24 @@ void main() {
       SupabaseService.clientOverrideForTest = client;
     });
     addTearDown(() => tester.runAsync(() => server.close(force: true)));
+  }
+
+  testWidgets('a free user is told it is their one estimate, and declining picks nothing',
+      (tester) async {
+    final picker = await tapAssess(tester);
+    expect(find.text('Your one free estimate'), findsOneWidget);
+    expect(picker.picks, 0, reason: 'no photo before the yes');
+    await tester.tap(find.text('Not now'));
+    await settle(tester);
+    expect(picker.picks, 0);
+  });
+
+  testWidgets('a free user who says yes sends use_free and gets the figure', (tester) async {
+    final sent = <Map<String, dynamic>>[];
+    final picker = await tapAssess(tester);
+    await serve(tester, sent, 200, () => {
+          'bf_low': 18, 'bf_high': 22, 'assessed_at': DateTime.now().toUtc().toIso8601String(),
+        });
     await tester.tap(find.text('Choose a photo'));
     await settle(tester);
     await settle(tester);
@@ -485,6 +492,21 @@ void main() {
     expect((HiveService.instance.userBox.get('profile') as Map)['body_fat_percent'], 20.0);
     expect(find.widgetWithText(TextField, '20.0'), findsOneWidget);
     // The HTTP client's idle-connection timer.
+    await tester.pump(const Duration(seconds: 16));
+  });
+
+  // A build that sells nothing must not say "go PRO" (ADR-0022).
+  testWidgets('a used-up estimate offers no purchase in a build that sells nothing',
+      (tester) async {
+    PurchaseMode.debugOverrideForTests = PurchaseMode.none;
+    addTearDown(() => PurchaseMode.debugOverrideForTests = null);
+    await tapAssess(tester);
+    await serve(tester, [], 403, () => {'error': 'used', 'code': 'free_used'});
+    await tester.tap(find.text('Choose a photo'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.textContaining('used your free photo estimate'), findsOneWidget);
+    expect(find.textContaining('go PRO'), findsNothing);
     await tester.pump(const Duration(seconds: 16));
   });
 }
