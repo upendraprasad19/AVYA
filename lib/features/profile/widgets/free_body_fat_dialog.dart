@@ -22,3 +22,24 @@ Future<bool> confirmFreeBodyFatEstimate(BuildContext context) async =>
       ),
     ) ??
     false;
+
+/// Says the free estimate is spent. True when the user asks to see PRO.
+Future<bool> showFreeBodyFatUsed(BuildContext context, String message) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: const Text('Free estimate used'),
+        content: Text(message),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(false),
+            child: const Text('Close'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(true),
+            child: const Text('About PRO'),
+          ),
+        ],
+      ),
+    ) ??
+    false;

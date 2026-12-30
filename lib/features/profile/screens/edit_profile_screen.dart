@@ -1909,8 +1909,19 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   /// A free user's one photo estimate. The server holds the count.
   Future<void> _offerFreeBfAssessment() async {
-    if (!mounted || !await confirmFreeBodyFatEstimate(context)) return;
+    if (!mounted) return;
+    // Known spent: say so before asking for a photo.
+    if (UserRepository.instance.freeBodyFatEstimateUsed) return _tellFreeBfUsed();
+    if (!await confirmFreeBodyFatEstimate(context)) return;
     if (mounted) await _runBfAssessment(useFree: true);
+  }
+
+  Future<void> _tellFreeBfUsed() async {
+    final aboutPro = await showFreeBodyFatUsed(context,
+        PurchaseCopy.freeBodyFatUsed(purchaseUi: showsUpgradeAffordance()));
+    if (aboutPro && mounted) {
+      showPaywallSheet(context, feature: 'AI Body Composition Assessment');
+    }
   }
 
   /// A body-fat result can be stored while this form is open (an assessment
@@ -1953,6 +1964,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final container = ProviderScope.containerOf(context, listen: false);
     // Whose local profile is open: that is where the result will be written.
     final ownerAtStart = HiveUserSession.currentOwnerFullId;
+    var offerFreeAfter = false;
 
     try {
       final bytes = await file.readAsBytes();
@@ -1987,9 +1999,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         } else {
           if (!mounted) return;
           if (ex.code == 'free_used') {
-            _showError(PurchaseCopy.freeBodyFatUsed(
-              purchaseUi: showsUpgradeAffordance()));
-            showPaywallSheet(context, feature: 'AI Body Composition Assessment');
+            await _rememberFreeBfUsed(ownerAtStart);
+            if (mounted) await _tellFreeBfUsed();
+          } else if (ex.code == 'pro_required' && !useFree) {
+            // The phone still said PRO; the server says free. Offer the free one.
+            offerFreeAfter = true;
           } else if (ex.code == 'pro_required') {
             showPaywallSheet(context, feature: 'AI Body Composition Assessment');
           } else if (ex.code == 'rate_limited') {
@@ -2002,6 +2016,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           return;
         }
       }
+
+      if (useFree) await _rememberFreeBfUsed(ownerAtStart);
 
       final bfLow = (data['bf_low'] as num).toDouble();
       final bfHigh = (data['bf_high'] as num).toDouble();
@@ -2057,6 +2073,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     } finally {
       if (mounted) setState(() => _isAssessingBf = false);
     }
+    if (offerFreeAfter) await _offerFreeBfAssessment();
+  }
+
+  /// The server holds the count; this only saves asking for a photo again.
+  Future<void> _rememberFreeBfUsed(String? ownerAtStart) async {
+    if (HiveUserSession.currentOwnerFullId != ownerAtStart) return;
+    await UserRepository.instance.rememberFreeBodyFatEstimateUsed();
   }
 
   void _showError(String message) {

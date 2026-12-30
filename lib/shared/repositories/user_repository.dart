@@ -276,6 +276,14 @@ class UserRepository {
   // ── Profile ─────────────────────────────────────────────────
 
   /// Returns the user profile map, or null if not yet created.
+  /// The server said this account's one free body fat estimate is spent, or
+  /// gave it. Not synced: the server holds the count (`body_fat_scans`).
+  bool get freeBodyFatEstimateUsed =>
+      _hive.userBox.get('free_body_fat_used') == true;
+
+  Future<void> rememberFreeBodyFatEstimateUsed() =>
+      _hive.userBox.put('free_body_fat_used', true);
+
   Map<String, dynamic>? getProfile() {
     final raw = _hive.userBox.get('profile');
     if (raw == null) return null;

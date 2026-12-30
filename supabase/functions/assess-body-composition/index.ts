@@ -6,7 +6,7 @@ import { asAuthoredPrompt } from "../_shared/sanitize_for_prompt.ts";
 import { bodyStatsLine } from "../_shared/body_stats_line.ts";
 import { ageYearsOn } from "../_shared/age_years.ts";
 import { istDateStr } from "../_shared/ist_date.ts";
-import { runReserved } from "./scan_gate.ts";
+import { refusalBeforeScan, refusalFor, runReserved } from "./scan_gate.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -63,29 +63,19 @@ serve(async (req: Request) => {
       use_free,
     } = body;
 
-    // A free user gets ONE estimate and must ask for it: an old app, or one that
-    // still believes it is PRO, is answered as before.
-    if (!isPro && use_free !== true) {
-      return json({ error: "PRO required", code: "pro_required" }, 403);
-    }
-    if (!isPro) {
-      const { data: who } = await supabase
+    let age: number | null = null;
+    if (!isPro && use_free === true) {
+      const { data: who, error: whoError } = await supabase
         .from("user_profile")
         .select("date_of_birth")
         .eq("user_id", userId)
         .maybeSingle();
-      const age = ageYearsOn(who?.date_of_birth, istDateStr());
-      if (age === null || age < 18) {
-        return json({ error: "The photo estimate is for adults.", code: "not_available" }, 403);
-      }
+      // A failed read is not "no date of birth".
+      if (whoError) throw whoError;
+      age = ageYearsOn(who?.date_of_birth, istDateStr());
     }
-
-    if (!image_base64 || typeof image_base64 !== "string") {
-      return json({ error: "Missing image_base64" }, 400);
-    }
-    if (image_base64.length > 3_000_000) {
-      return json({ error: "Photo too large", code: "unsuitable_image" }, 413);
-    }
+    const early = refusalBeforeScan(isPro, use_free, age, image_base64);
+    if (early) return json(early.body, early.status);
 
     // The stamp of estimates made before body_fat_scans, in
     // user_preferences.coaching_notes; still written below (rollback path).
@@ -207,27 +197,8 @@ Return ONLY valid JSON — no markdown, no code fences:
     if (outcome === null || "lost" in outcome) return json({ error: "AI assessment failed" }, 502);
     if ("failed" in outcome) return outcome.failed;
     if ("refused" in outcome) {
-      const { outcome: why, result: stored, counted_at } = outcome.refused;
-      if (why === "free_used") {
-        return json({ error: "Your free estimate is used.", code: "free_used", result: stored }, 403);
-      }
-      if (why === "rate_limited") {
-        const nextAllowed = new Date(
-          new Date(counted_at!).getTime() + 30 * 86_400_000,
-        ).toISOString();
-        return json(
-          {
-            error: "Body composition can only be assessed once every 30 days.",
-            code: "rate_limited",
-            next_allowed_at: nextAllowed,
-            result: stored,
-          },
-          429,
-        );
-      }
-      return why === "in_progress"
-        ? json({ error: "An estimate is already running.", code: "in_progress" }, 429)
-        : json({ error: "Too many tries. Try again tomorrow, or type your body fat.", code: "too_many" }, 429);
+      const refused = refusalFor(isPro, outcome.refused);
+      return json(refused.body, refused.status);
     }
 
     const assessedAt = outcome.result["assessed_at"] as string;

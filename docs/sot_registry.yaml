@@ -1949,7 +1949,7 @@ concepts:
       restoreCompletedTickProvider (9e27c4).
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1172-1183
+        line_range: 1180-1191
         method: saveDietPlan + getSavedDietPlan
         notes: |
           Wrappers over MigratedKey.write/read for the
@@ -2226,7 +2226,7 @@ concepts:
           fires syncProfileNow); signed in: pushSnapshot, and the
           coach-extraction lock ONLY when the food type itself changed.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2023-2513
+        line_range: 2039-2536
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         line_range: 996-997
@@ -2359,7 +2359,7 @@ concepts:
           itself; invalidating a provider that watches userProfileProvider
           from inside it is a CircularDependencyError in debug builds).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2023-2513
+        line_range: 2039-2536
         method: _save (adds diet_strategy only with the flag on, for a chip different from the EFFECTIVE strategy, after confirmEditProfileDietStrategy; PRO re-checked at Save)
         notes: |
           PRESENCE ONLY for the screen wiring (B-pass seat C finding 3): the
@@ -5745,7 +5745,7 @@ concepts:
         semantic: pass-through
         fields_read: [is_pro, expires_at, plan, paymentInFlightOrder]
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1103-1105
+        line_range: 1111-1113
         method: isOnboarded
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -7254,7 +7254,7 @@ concepts:
           taken back. Then the row and the snapshot
           are pushed and lib/app.dart tells the screens (onStored, showImportedWeighIn).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2210-2220
+        line_range: 2233-2243
         method: Edit Profile's Save (the weigh-in of a changed weight)
         delegate: true
         notes: "OI-713: a changed weight goes through HealthWriteService.logWeight as today's weigh-in."
@@ -8127,11 +8127,11 @@ concepts:
       `streak_progress_service_concurrency_test.dart` greps raw source).
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 630-825
+        line_range: 638-833
         method: mergeCloudProgress
         notes: skips the freeze family and the control-plane keys in the cloud-copy loop when the freeze merge is on.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 841-970
+        line_range: 849-978
         method: _mergeFreezeFamily
         notes: the post-pass; delegates to StreakProgressService.mergeFreezeProgress.
       - file: lib/core/services/sync/sync_profile.dart
@@ -8200,7 +8200,7 @@ concepts:
       date NULL (explicit branch: LEAST(NULL, x) is x).
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 630-825
+        line_range: 638-833
         method: mergeCloudProgress
         notes: the date branch inside the cloud-copy loop; laterIsoDate at 125.
       - file: lib/core/services/sync/sync_profile.dart
@@ -8493,7 +8493,7 @@ concepts:
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2023-2513
+        line_range: 2039-2536
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
@@ -8776,7 +8776,7 @@ concepts:
           stayed NULL -> forced re-onboard on a new device. Now carries the
           column (guarded SyncService._hasValue, never clobbers with null).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1108-1110
+        line_range: 1116-1118
         method: setOnboarded
       - file: lib/core/services/auth_session_bootstrapper.dart
         line_range: 763-1123
@@ -10698,7 +10698,7 @@ concepts:
           _stepMayRun before clearAllData, the wipe, auth.signOut and
           unbindSessionIdentity.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1187-1248
+        line_range: 1195-1256
         method: clearAllData
         semantic: pass-through
         fields_read: []
@@ -21831,7 +21831,7 @@ concepts:
           without this, the very next extraction pass would silently
           overwrite every pre-existing user's genuine profile values.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1401-1421
+        line_range: 1409-1429
         method: lockCoachExtractionFields
         notes: |
           Client call site: `.rpc('lock_coach_extraction_fields', params: {'p_fields': fields})`.
@@ -21840,7 +21840,7 @@ concepts:
           once, a much smaller harm than blocking the profile save this
           runs alongside.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2230-2245
+        line_range: 2253-2268
         method: "_save (via the pure computeCoachExtractionFieldsToLock helper)"
         notes: |
           Locks only fields that ACTUALLY changed this save (diet_preference /
@@ -21855,7 +21855,7 @@ concepts:
           actually added; a lock that throws or times out is non-fatal
           (accepted residue: an extraction may run before it lands).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1296-1398
+        line_range: 1304-1406
         method: "syncOnboardingToSupabase (onboarding injuries trigger) + shouldLockOnboardingInjuries (pure decision, line 941)"
         notes: |
           Locks 'injuries' when onboarding collected a REAL selection (not
@@ -23246,7 +23246,7 @@ concepts:
         method: adoptServerRow
         notes: server mode only; raises and lowers the used notice, raises streak_freeze_just_back_count.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1069-1086
+        line_range: 1077-1094
         method: clearStreakFreezeNotice
         notes: |
           The ONE clearer: the flag, the two counts and the snapshot in ONE updateProgress delta
@@ -23816,7 +23816,7 @@ concepts:
       Conflict rule: the last pushed change wins at every device's next restore.
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1151-1168
+        line_range: 1159-1176
         method: setUnitsMetric (profile units_system through ProfileWriteService.patchProfileWith(stillOwner:); no owner or no profile -> no write)
       - file: lib/features/profile/providers/body_measurements_provider.dart
         line_range: 100-154
@@ -23832,7 +23832,7 @@ concepts:
         line_range: 1-56
         method: metricFromProfileValue + inchesFromProfileValue + unitPrefsPushEntries (the one rule)
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1126-1149
+        line_range: 1134-1157
         method: getUnitsMetric (profile first, legacy device key until adopted; TOTAL, a throw answers metric and logs units_pref_read_failed)
       - file: lib/features/profile/providers/body_measurements_provider.dart
         line_range: 162-193
@@ -28358,12 +28358,15 @@ concepts:
       Written only by assess-body-composition through body_fat_scan_reserve and
       body_fat_scan_finish. The app never reads the table; it gets the outcome
       in the answer and takes a lost result only while it is fresh and newer.
+      (The comment in migration 237 that says the app reads its row is wrong.)
+      userBox free_body_fat_used is only this phone's note that the free one is
+      spent (UserRepository.freeBodyFatEstimateUsed), so no photo is asked for.
     writers:
       - file: supabase/functions/assess-body-composition/scan_gate.ts
         method: runReserved
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/assess-body-composition/index.ts
-        method: "serve handler (refusals)"
+        method: "serve handler (refusals, scan_gate.ts refusalFor)"
       - file: lib/features/profile/services/lost_body_fat_result.dart
         method: lostBodyFatResult

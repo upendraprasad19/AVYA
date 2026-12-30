@@ -43,6 +43,9 @@ export async function runReserved<T>(
     const kept = await finish(done.result);
     if (!kept.error && kept.data === true) return done;
     console.error("[assess-body-composition] finish failed", kept.error);
+    // A result the database refuses must not hold the reservation for 5 minutes. Harmless if the first call did
+    // commit: the token is cleared by then.
+    if (kept.error) await finish(null);
     return { lost: true };
   } finally {
     if (!ended) {
@@ -50,4 +53,49 @@ export async function runReserved<T>(
       if (released.error) console.error("[assess-body-composition] release failed", released.error);
     }
   }
+}
+
+export type Refusal = { status: number; body: Record<string, unknown> };
+
+/** Over this an image is refused before anything is reserved (about 6 MB; a web PNG is not re-encoded). */
+export const MAX_IMAGE_CHARS = 8_000_000;
+
+/** What is refused before the reservation. `age` is null when the profile states no usable date of birth. */
+export function refusalBeforeScan(pro: boolean, useFree: unknown, age: number | null, image: unknown): Refusal | null {
+  // A free user gets ONE estimate and must ask for it: an old app, or one that still believes it is PRO, is answered
+  // as before.
+  if (!pro && useFree !== true) return { status: 403, body: { error: "PRO required", code: "pro_required" } };
+  if (!pro && (age === null || age < 18)) {
+    const error = age === null
+      ? "Add your date of birth in Edit Profile to use the photo estimate."
+      : "The photo estimate is for adults.";
+    return { status: 403, body: { error, code: "not_available" } };
+  }
+  if (!image || typeof image !== "string") return { status: 400, body: { error: "Missing image_base64" } };
+  if (image.length > MAX_IMAGE_CHARS) return { status: 413, body: { error: "Photo too large", code: "unsuitable_image" } };
+  return null;
+}
+
+/** The answer to a reservation the database did not give. */
+export function refusalFor(pro: boolean, r: Reservation): Refusal {
+  if (r.outcome === "free_used") {
+    return { status: 403, body: { error: "Your free estimate is used.", code: "free_used", result: r.result } };
+  }
+  if (r.outcome === "rate_limited") {
+    return {
+      status: 429,
+      body: {
+        error: "Body composition can only be assessed once every 30 days.",
+        code: "rate_limited",
+        next_allowed_at: new Date(new Date(r.counted_at!).getTime() + 30 * 86_400_000).toISOString(),
+        result: r.result,
+      },
+    };
+  }
+  if (r.outcome === "in_progress") {
+    return { status: 429, body: { error: "An estimate is already running.", code: "in_progress" } };
+  }
+  // A free account can be at its 15 tries in all, so "tomorrow" is not promised to it.
+  const when = pro ? "tomorrow" : "later";
+  return { status: 429, body: { error: `Too many tries. Try again ${when}, or type your body fat.`, code: "too_many" } };
 }

@@ -509,4 +509,21 @@ void main() {
     expect(find.textContaining('go PRO'), findsNothing);
     await tester.pump(const Duration(seconds: 16));
   });
+
+  testWidgets('a used-up answer is remembered: the next tap asks for no photo', (tester) async {
+    final picker = await tapAssess(tester);
+    await serve(tester, [], 403, () => {'error': 'used', 'code': 'free_used'});
+    await tester.tap(find.text('Choose a photo'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Free estimate used'), findsOneWidget);
+    await tester.tap(find.text('Close'));
+    await settle(tester);
+    await tester.tap(find.text('AI Assess'));
+    await settle(tester);
+    expect(find.text('Free estimate used'), findsOneWidget);
+    expect(find.text('Your one free estimate'), findsNothing);
+    expect(picker.picks, 1);
+    await tester.pump(const Duration(seconds: 16));
+  });
 }
