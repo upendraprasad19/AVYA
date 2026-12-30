@@ -65,6 +65,9 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
   late final List<EditLogExerciseRow> _rows;
   bool _saving = false;
 
+  /// The log being deleted. SAVE waits for it, and a delete waits for SAVE.
+  String? _deleting;
+
   @override
   void initState() {
     super.initState();
@@ -99,7 +102,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
   // ExerciseSet.fromMap exactly). Service handles fire-and-forget sync; PRs
   // are the app's PR rule over the rows (no stored flag, OI-538 4e-i-b3-ii-b).
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || _deleting != null) return;
     setState(() => _saving = true);
     // OI-538 4e-i-b2a-i: captured before the first await. A sheet dismissed
     // mid-save is disposed, and its `ref` then throws (`_assertNotDisposed`,
@@ -155,12 +158,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
     // syncWorkoutData + pushSnapshot fire-and-forget per row. Runs on a
     // partial failure too, so the rows that did save show at once, and on a
     // dismissed sheet (through the captured container, OI-538 4e-i-b2a-i).
-    container.invalidate(currentPlanProvider);
-    container.invalidate(calendarWeekProvider);
-    container.invalidate(streakProvider);
-    container.invalidate(todayWorkoutProvider);
-    container.invalidate(allExercisePRsProvider);
-    container.invalidate(lastPerformanceProvider); // AS5a-0: the LAST line
+    _refreshReaders(container);
 
     if (!mounted) return;
 
@@ -205,6 +203,64 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
         backgroundColor: AppColors.card,
       ),
     );
+  }
+
+  void _refreshReaders(ProviderContainer container) {
+    container.invalidate(currentPlanProvider);
+    container.invalidate(calendarWeekProvider);
+    container.invalidate(streakProvider);
+    container.invalidate(todayWorkoutProvider);
+    container.invalidate(allExercisePRsProvider);
+    container.invalidate(lastPerformanceProvider); // AS5a-0: the LAST line
+  }
+
+  // ── Delete handler (web check O7) ─────────────────────────────
+  /// Deletes one logged exercise with all its sets, here and in the cloud
+  /// (`deleteLog` queues the cloud's row). The day itself is not touched: one
+  /// marked as done stays done.
+  Future<void> _delete(EditLogExerciseRow row) async {
+    if (_saving || _deleting != null) return;
+    final container = ProviderScope.containerOf(context, listen: false);
+    setState(() => _deleting = row.logId);
+    var gone = false;
+    try {
+      final yes = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => _DeleteLogDialog(
+            name: row.exerciseName, last: _rows.length == 1),
+      );
+      if (yes != true) return;
+      final result = await WorkoutWriteService.instance.deleteLog(
+        logKey: row.logId,
+        allowUndo: false,
+        source: WriteSource.editSheet,
+      );
+      gone = result.success;
+      if (gone) _refreshReaders(container);
+      if (!gone && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Could not delete ${row.exerciseName}. Please try again.',
+              style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w700),
+            ),
+            behavior: SnackBarBehavior.floating,
+            backgroundColor: AppColors.card,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _deleting = null;
+          if (gone) _rows.remove(row);
+        });
+        // Its boxes are still on screen until the next frame.
+        if (gone) {
+          WidgetsBinding.instance.addPostFrameCallback((_) => row.dispose());
+        }
+      }
+    }
   }
 
   // The save delegates to WorkoutWriteService.editLog (Plan A Task A-14). No
@@ -329,13 +385,30 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              row.exerciseName,
-              style: AppTypography.h3.copyWith(fontSize: 14),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    row.exerciseName,
+                    style: AppTypography.h3.copyWith(fontSize: 14),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+                IconButton(
+                  key: ValueKey('delete_log_${row.logId}'),
+                  tooltip: 'Delete ${row.exerciseName}',
+                  constraints:
+                      const BoxConstraints(minWidth: 48, minHeight: 48),
+                  icon: const Icon(Icons.delete_outline,
+                      color: AppColors.textDim, size: 20),
+                  onPressed: _saving || _deleting != null
+                      ? null
+                      : () => _delete(row),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 4),
             if (row.hasPerSetData)
               _buildPerSetFields(row)
             else
@@ -717,7 +790,8 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
                   )
                 : WardButton(
                     label: 'SAVE CHANGES',
-                    onPressed: _rows.isEmpty ? null : _save,
+                    onPressed:
+                        _rows.isEmpty || _deleting != null ? null : _save,
                     variant: WardButtonVariant.primary,
                     size: WardButtonSize.medium,
                     fullWidth: true,
@@ -727,6 +801,48 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
       ),
     );
   }
+}
+
+class _DeleteLogDialog extends StatelessWidget {
+  const _DeleteLogDialog({required this.name, required this.last});
+
+  final String name;
+
+  /// Nothing is left of this day after it.
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        backgroundColor: AppColors.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.cardM),
+          side: const BorderSide(color: AppColors.border),
+        ),
+        title: Text('Delete $name?', style: AppTypography.h3),
+        content: SingleChildScrollView(
+          child: Text(
+            last
+                ? 'All its sets are removed from this day. It is the last '
+                    'exercise here; a day marked as done stays done.'
+                : 'All its sets are removed from this day.',
+            style: AppTypography.bodyM.copyWith(color: AppColors.textDim),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('Keep it',
+                style: AppTypography.bodyM.copyWith(color: AppColors.textDim)),
+          ),
+          TextButton(
+            key: const Key('delete_log_confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('Delete',
+                style: AppTypography.bodyM.copyWith(
+                    color: AppColors.bad, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      );
 }
 
 /// The edit sheet's first failed row, recorded as ONE unit (3c-2c B-pass):
