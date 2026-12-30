@@ -79,6 +79,9 @@ const String kRouting = 'supabase/functions/_shared/day_swap_routing.ts';
 const String kReferral = 'supabase/functions/redeem-referral/index.ts';
 const String kAlert = 'supabase/functions/_shared/payment_alert.ts';
 const String kBodyComp ='supabase/functions/assess-body-composition/index.ts';
+const String kScanGate = 'supabase/functions/assess-body-composition/scan_gate.ts';
+const String kPaywallSheet = 'lib/shared/widgets/paywall_sheet.dart';
+const String kManual = 'supabase/functions/_shared/captain_manual.ts';
 /// Said by every pin failure: where the pins live.
 const String kPinHint = ' [pins: kUseLines / kSqlFingerprints / kRefScanFiles / kSwapScanFiles in test/contracts/server_constants_parity_test.dart: read the change, then update]';
 const String kStacking = 'supabase/functions/_shared/subscription_stacking.ts';
@@ -231,7 +234,7 @@ Map<String, String> loadRepo() {
 
   walk('supabase/functions', (p) => p.endsWith('.ts'));
   walk('supabase/migrations', (p) => p.endsWith('.sql'));
-  walk('supabase/local/drafts', (p) => p.endsWith('body_fat_scans.sql'));
+  walk('supabase/local/drafts', (p) => p.endsWith('_pro_daily.sql'));
   walk('lib', (p) => p.endsWith('.dart'));
   return out;
 }
@@ -709,24 +712,30 @@ List<(String, int)> rupeeScan(Map<String, String> repo) {
 List<String> checkBodyComposition(Map<String, String> repo) {
   final out = <String>[];
   try {
-    final src = _src(repo, kBodyComp);
-    final code = tsCodeOnly(src);
-    // The 30 days are checked in the database now; the function only adds them
-    // for `next_allowed_at`. The file is the migration, or its draft before the apply.
+    // PRO's estimates a day. The database counts; the function's message and the
+    // app's copy state the number. The file is the migration, or its draft.
     final sql = repo.entries
-        .where((e) => e.key.endsWith('body_fat_scans.sql'))
+        .where((e) => e.key.endsWith('body_fat_scans_pro_daily.sql'))
         .map((e) => e.value.split('\n').where((l) => !l.trimLeft().startsWith('--')).join('\n'))
         .first;
-    final since = RegExp(r"interval '(\d+) days'").allMatches(sql).toList();
-    final ms = RegExp(r'(\d+)\s*\*\s*86_?400_?000').allMatches(code).toList();
-    if (since.length != 1 || ms.length != 1) {
-      throw StateError('body composition: ${since.length} / ${ms.length} interval sites (want 1 / 1)');
+    final limits = RegExp(r'c_pro_daily CONSTANT integer := (\d+);').allMatches(sql).toList();
+    if (limits.length != 1 || RegExp(r'c_pro_daily').allMatches(sql).length != 2) {
+      throw StateError('body composition: the daily constant has ${limits.length} definitions (want 1, used once)');
     }
-    final message = oneNumber(tsStrings(src), RegExp(r'once every (\d+) days'), 'body composition message');
-    final app = oneNumber(dartStrings(_src(repo, kEditProfile)), RegExp(r'Try again in (\d+) days'), 'edit_profile fallback');
-    for (final n in [int.parse(since.single.group(1)!), int.parse(ms.single.group(1)!), message]) {
-      if (n != app) out.add('P6 $kBodyComp states $n days, the app fallback $app');
-    }
+    final server = int.parse(limits.single.group(1)!);
+    final said = <String, int>{
+      'the function message': oneNumber(
+          tsStrings(_src(repo, kScanGate)), RegExp(r'all (\d+) estimates for today'), 'body composition message'),
+      'the profile caption':
+          oneNumber(dartStrings(_src(repo, kEditProfile)), RegExp(r'PRO: up to (\d+) a day'), 'edit_profile caption'),
+      'the paywall line': oneNumber(
+          dartStrings(_src(repo, kPaywallSheet)), RegExp(r'up to (\d+) body fat estimates a day'), 'paywall line'),
+      'the coach manual': oneNumber(
+          tsStrings(_src(repo, kManual)), RegExp(r'PRO: up to (\d+) a day; free: one'), 'manual line'),
+    };
+    said.forEach((what, n) {
+      if (n != server) out.add('P6 $what states $n a day, the database $server');
+    });
   } on StateError catch (e) {
     out.add('P6 ${e.message}');
   }
@@ -1108,12 +1117,13 @@ void main() {
   });
 
   group('body composition mutants', () {
-    test('the server interval, its message, the app fallback', () {
-      final sql = _repo.keys.singleWhere((k) => k.endsWith('body_fat_scans.sql'));
-      _redWith(_with(sql, (s) => s.replaceFirst("interval '30 days'", "interval '28 days'")), 'states 28 days', 'the SQL interval');
-      _redWith(_with(kBodyComp, (s) => s.replaceFirst('once every 30 days', 'once every 31 days')), 'states 31 days', 'message');
-      _redWith(_with(kEditProfile, (s) => s.replaceFirst('Try again in 30 days.', 'Try again in 31 days.')),
-          'the app fallback 31', 'fallback');
+    test('the daily limit: the database, the message and the three copies', () {
+      final sql = _repo.keys.singleWhere((k) => k.endsWith('body_fat_scans_pro_daily.sql'));
+      _redWith(_with(sql, (s) => s.replaceFirst('integer := 3;', 'integer := 4;')), 'the database 4', 'the SQL limit');
+      _redWith(_with(kScanGate, (s) => s.replaceFirst('all 3 estimates', 'all 2 estimates')), 'states 2 a day', 'message');
+      _redWith(_with(kEditProfile, (s) => s.replaceFirst('up to 3 a day', 'up to 5 a day')), 'states 5 a day', 'caption');
+      _redWith(_with(kPaywallSheet, (s) => s.replaceFirst('up to 3 body fat', 'up to 6 body fat')), 'states 6 a day', 'paywall');
+      _redWith(_with(kManual, (s) => s.replaceFirst('PRO: up to 3 a day; free', 'PRO: up to 7 a day; free')), 'states 7 a day', 'manual');
     });
   });
 
@@ -1145,7 +1155,6 @@ void main() {
       line(kStacking, 'end.getDate() + days', 'end.getDate() + days + 1', 'plainEndDate');
       line(kSwapIndex, 'mapQuotaResult(rpcResult, limit)', 'mapQuotaResult(rpcResult, limit + 1)', 'swap limit echo');
       line(kSwapLogic, 'used: limit, limit }', 'used: limit + 1, limit }', 'swap result echo');
-      line(kBodyComp, '30 * 86_400_000,', '30 * 86_400_000 * 2,', 'next allowed date doubled');
       line(kTelegram, '(YEARLY_PRICE_INR / 12)', '(YEARLY_PRICE_INR / 6)', 'telegram MRR');
     });
 
@@ -1454,14 +1463,7 @@ const Map<String, List<String>> kUseLines = {
     r'''.select("coaching_notes")''',
     r'''if (prefRow?.coaching_notes) {''',
     r'''coachingNotes = JSON.parse(prefRow.coaching_notes as string);''',
-    r'''const lastAssessed = coachingNotes["last_bf_assessed_at"] as string | undefined;''',
-    r'''const legacyStamp = lastAssessed && !Number.isNaN(Date.parse(lastAssessed))''',
-    r'''? new Date(lastAssessed).toISOString()''',
     r'''assessed_at: new Date().toISOString(),''',
-    r'''const nextAllowed = new Date(''',
-    r'''new Date(counted_at!).getTime() + 30 * 86_400_000,''',
-    r''').toISOString();''',
-    r'''next_allowed_at: nextAllowed,''',
     r'''const assessedAt = outcome.result["assessed_at"] as string;''',
     r'''coachingNotes["last_bf_assessed_at"] = assessedAt;''',
     r'''{ user_id: userId, coaching_notes: JSON.stringify(coachingNotes) },''',

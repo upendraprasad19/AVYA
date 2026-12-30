@@ -83,3 +83,12 @@ SQL rehearsal in local docker: every outcome, stale token, new IST day, finish
 false. Deno: the function's branches with a fake database. Dart: routing (PRO,
 free, confirm declined), each code's message, the lost-answer rule as a pure
 function. `applied_migrations.json`, `live_schema_columns.json`, SoT entry.
+
+## Change after review (founder, 2026-12-30)
+
+PRO is **up to 3 estimates a day** (IST), no longer one per 30 days; the app
+asks a PRO user once a month (step C's reminder). This also lets a new PRO user
+scan at once after spending the free one. Free stays one ever; the tries cap
+stays 5 a day and 15 for a free account. Migration 238 replaces the two
+functions (same signatures) and adds `pro_day`, `pro_results`;
+`p_legacy_last` and the 30-day stamp are no longer read.

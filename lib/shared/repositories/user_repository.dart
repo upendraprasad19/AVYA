@@ -275,7 +275,6 @@ class UserRepository {
 
   // ── Profile ─────────────────────────────────────────────────
 
-  /// Returns the user profile map, or null if not yet created.
   /// The server said this account's one free body fat estimate is spent, or
   /// gave it. Not synced: the server holds the count (`body_fat_scans`).
   bool get freeBodyFatEstimateUsed =>
@@ -284,6 +283,7 @@ class UserRepository {
   Future<void> rememberFreeBodyFatEstimateUsed() =>
       _hive.userBox.put('free_body_fat_used', true);
 
+  /// Returns the user profile map, or null if not yet created.
   Map<String, dynamic>? getProfile() {
     final raw = _hive.userBox.get('profile');
     if (raw == null) return null;
@@ -1476,7 +1476,7 @@ class UserRepository {
           // answers as it always did (`pro_required`).
           if (useFree) 'use_free': true,
         },
-        // The function records the month's one assessment before it answers,
+        // The function records the assessment before it answers,
         // so a re-send after a gateway error is refused and the result is lost.
         spendsQuotaPerCall: true,
       );

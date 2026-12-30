@@ -77,7 +77,7 @@ serve(async (req: Request) => {
     const early = refusalBeforeScan(isPro, use_free, age, image_base64);
     if (early) return json(early.body, early.status);
 
-    // The stamp of estimates made before body_fat_scans, in
+    // The stamp the previous version of this function read, in
     // user_preferences.coaching_notes; still written below (rollback path).
     const { data: prefRow } = await supabase
       .from("user_preferences")
@@ -92,14 +92,8 @@ serve(async (req: Request) => {
       } catch { /* ignore parse error, start fresh */ }
     }
 
-    const lastAssessed = coachingNotes["last_bf_assessed_at"] as string | undefined;
-    // Something else in that blob may not be a date; the database would refuse it.
-    const legacyStamp = lastAssessed && !Number.isNaN(Date.parse(lastAssessed))
-      ? new Date(lastAssessed).toISOString()
-      : null;
-
-    // ── The allowance (one for life free, one per 30 days PRO) ───
-    const outcome = await runReserved<Response>(supabase, userId, isPro, legacyStamp, async () => {
+    // ── The allowance (one for life free, 3 a day PRO) ───
+    const outcome = await runReserved<Response>(supabase, userId, isPro, async () => {
     // ── Gemini Vision call ───────────────────────────────────────
     const prompt =
       `You are a clinical body composition assessment tool. Estimate the body fat percentage from this photo.
@@ -203,14 +197,15 @@ Return ONLY valid JSON — no markdown, no code fences:
 
     const assessedAt = outcome.result["assessed_at"] as string;
 
-    // ── Persist rate-limit timestamp ─────────────────────────────
+    // ── The previous version's timestamp (rollback path) ─────────
     coachingNotes["last_bf_assessed_at"] = assessedAt;
     await supabase.from("user_preferences").upsert(
       { user_id: userId, coaching_notes: JSON.stringify(coachingNotes) },
       { onConflict: "user_id" },
     );
 
-    return json(outcome.result);
+    // The app remembers a spent free estimate, so it asks for no photo again.
+    return json(isPro ? outcome.result : { ...outcome.result, free_spent: true });
   } catch (err) {
     // Sanitised 5xx: never leak raw exception / upstream provider text.
     const requestId = crypto.randomUUID().split("-")[0];

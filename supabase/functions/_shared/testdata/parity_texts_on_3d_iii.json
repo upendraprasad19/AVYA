@@ -17,7 +17,7 @@
   "phaseExample": "- CEREMONIAL (rare) — promotions, milestones. \"Phase I complete. Carry on.\"\n",
   "contractNotRank": "\nThe 200 workouts are the contract's promise about the plan, not a rank gate: never say reaching 200 workouts promotes the user; ranks follow the ladder gates.\n",
   "adherenceSignal": "- adherence dropping (read snapshot.workout_adherence_4w: the planned training days of the last 28 days and how many were completed, the app's own count; snapshot.workout_adherence, when present, is the same count over 90 days; when neither is present call getProgressSummary and read adherence_pct; never work adherence out from workout_logs_count or from snapshot.cadence, which count logged workouts and not planned days)",
-  "bodyFatEstimate": "- Photo timeline, and an AI body fat estimate from a photo every 30 days (free: one, ever, adults only; Edit Profile, AI Assess)"
+  "bodyFatEstimate": "- Photo timeline, and AI body fat estimates from a photo (PRO: up to 3 a day; free: one, ever, adults only; Edit Profile, AI Assess)"
  },
  "anti_fabrication_on": "\nIMPORTANT — Anti-fabrication rule:\nDo NOT invent statistics. NEVER cite percentages, averages, frequencies,\nor trends about the user's missed workouts, skipped days, attendance\npatterns, or behavior unless the snapshot's \"today_workout\",\n\"yesterday_workout\", \"this_week_workouts\", \"coach_notices\",\n\"nutrition_trend_7d\", or \"meals_today\" actually contains data supporting\nthat claim. If asked about behavior with insufficient data, say so\nhonestly: \"I don't have enough data on your Monday pattern yet\" — never\nmake up a number.\n",
  "tool_texts": {

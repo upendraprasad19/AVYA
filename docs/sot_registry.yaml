@@ -2226,7 +2226,7 @@ concepts:
           fires syncProfileNow); signed in: pushSnapshot, and the
           coach-extraction lock ONLY when the food type itself changed.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2039-2536
+        line_range: 2036-2533
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         line_range: 996-997
@@ -2359,7 +2359,7 @@ concepts:
           itself; invalidating a provider that watches userProfileProvider
           from inside it is a CircularDependencyError in debug builds).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2039-2536
+        line_range: 2036-2533
         method: _save (adds diet_strategy only with the flag on, for a chip different from the EFFECTIVE strategy, after confirmEditProfileDietStrategy; PRO re-checked at Save)
         notes: |
           PRESENCE ONLY for the screen wiring (B-pass seat C finding 3): the
@@ -7254,7 +7254,7 @@ concepts:
           taken back. Then the row and the snapshot
           are pushed and lib/app.dart tells the screens (onStored, showImportedWeighIn).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2233-2243
+        line_range: 2230-2240
         method: Edit Profile's Save (the weigh-in of a changed weight)
         delegate: true
         notes: "OI-713: a changed weight goes through HealthWriteService.logWeight as today's weigh-in."
@@ -8493,7 +8493,7 @@ concepts:
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2039-2536
+        line_range: 2036-2533
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
@@ -21840,7 +21840,7 @@ concepts:
           once, a much smaller harm than blocking the profile save this
           runs alongside.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2253-2268
+        line_range: 2250-2265
         method: "_save (via the pure computeCoachExtractionFieldsToLock helper)"
         notes: |
           Locks only fields that ACTUALLY changed this save (diet_preference /
@@ -28354,7 +28354,7 @@ concepts:
     behavioral_test_path: test/profile/lost_body_fat_result_test.dart
     description: |
       The server's record of AI body-fat photo estimates: one for life for a
-      free user, one per 30 days for PRO, 5 tries a day, 15 for a free account.
+      free user, 3 a day (IST) for PRO, 5 tries a day, 15 for a free account.
       Written only by assess-body-composition through body_fat_scan_reserve and
       body_fat_scan_finish. The app never reads the table; it gets the outcome
       in the answer and takes a lost result only while it is fresh and newer.

@@ -8,6 +8,9 @@ CONTAINER=as6c-pgtest
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 MIG=$(ls "$ROOT"/supabase/migrations/*_body_fat_scans.sql 2>/dev/null | head -1 || true)
 FILE="${1:-${MIG:-$ROOT/supabase/local/drafts/body_fat_scans.sql}}"
+# The later rule (PRO: 3 a day) is applied on top, as it was live.
+DAILY=$(ls "$ROOT"/supabase/migrations/*_body_fat_scans_pro_daily.sql 2>/dev/null | head -1 || true)
+DAILY="${DAILY:-$ROOT/supabase/local/drafts/body_fat_scans_pro_daily.sql}"
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
@@ -43,7 +46,7 @@ SQL
 
 checks() {  # checks <db> <file>
   db=$1
-  for n in 1 2; do psql_db "$db" --single-transaction < "$2" >"$WORK/out" 2>&1 || { echo "apply $n: $(tail -2 "$WORK/out")"; return 1; }; done
+  for n in 1 2; do cat "$2" "$DAILY" | psql_db "$db" --single-transaction >"$WORK/out" 2>&1 || { echo "apply $n: $(tail -2 "$WORK/out")"; return 1; }; done
   is() { got=$(psql_db "$db" -c "$3" 2>&1 | tail -1); [ "$got" = "$2" ] || { echo "$1: got [$got], expected [$2]"; return 1; }; }
   refused() { got=$(psql_db "$db" -c "$3" 2>&1) && { echo "$1: not refused"; return 1; }; case "$got" in *"$2"*) ;; *) echo "$1: [$got]"; return 1 ;; esac; }
   S="SET ROLE service_role;"
@@ -62,17 +65,24 @@ checks() {  # checks <db> <file>
   is 'success' t "$(fin $A "$(tok $A)" false "$R")" || return 1
   is 'spent, cleared' 't|t|15' "SELECT free_used_at IS NOT NULL, reserved_token IS NULL AND reserved_at IS NULL, last_result ->> 'bf_low' FROM public.body_fat_scans WHERE user_id = '$A'" || return 1
   is 'free used' 'free_used|15|t' "$S SELECT outcome, result ->> 'bf_low', counted_at IS NOT NULL FROM public.body_fat_scan_reserve('$A', false, NULL)" || return 1
-  is 'now PRO, inside 30 days' 'rate_limited|15' "$S SELECT outcome, result ->> 'bf_low' FROM public.body_fat_scan_reserve('$A', true, NULL)" || return 1
-  is 'age it' set "$(set_ $A "last_scan_at = now() - interval '31 days'")" || return 1
-  is 'PRO after 30 days' ok "$(res $A true NULL)" || return 1
-  is 'PRO success' t "$(fin $A "$(tok $A)" true "$R")" || return 1
+  is 'a new PRO scans at once' ok "$(res $A true NULL)" || return 1
+  is 'PRO 1' t "$(fin $A "$(tok $A)" true "$R")" || return 1
+  is 'second' ok "$(res $A true NULL)" || return 1
+  is 'a failed PRO try' t "$(fin $A "$(tok $A)" true NULL)" || return 1
+  is 'still second' ok "$(res $A true NULL)" || return 1
+  is 'PRO 2' t "$(fin $A "$(tok $A)" true "$R")" || return 1
+  is 'third' ok "$(set_ $A "attempts = 0"); $(res $A true NULL)" || return 1
+  is 'PRO 3' t "$(fin $A "$(tok $A)" true "$R")" || return 1
+  is 'fourth is refused' 'rate_limited|15' "$S SELECT outcome, result ->> 'bf_low' FROM public.body_fat_scan_reserve('$A', true, NULL)" || return 1
+  is 'a new day' ok "$(set_ $A "pro_day = pro_day - 1, attempt_day = attempt_day - 1"); $(res $A true NULL)" || return 1
+  is 'PRO after midnight' t "$(fin $A "$(tok $A)" true "$R")" || return 1
+  is 'counts from one again' 1 "SELECT pro_results FROM public.body_fat_scans WHERE user_id = '$A'" || return 1
   # A PRO who then lapses has never used a free one.
   is 'PRO spends no free one' ok "$(res $B true NULL)" || return 1
   is 'B success' t "$(fin $B "$(tok $B)" true "$R")" || return 1
   is 'lapsed PRO has the free one' ok "$(res $B false NULL)" || return 1
   is 'B release' t "$(fin $B "$(tok $B)" false NULL)" || return 1
-  is 'legacy stamp limits PRO' rate_limited "$(set_ $B "last_scan_at = NULL"); $(res $B true "now() - interval '2 days'")" || return 1
-  is 'legacy stamp not for free' ok "$(res $B false "now() - interval '2 days'")" || return 1
+  is 'a free try' ok "$(res $B false NULL)" || return 1
   old=$(tok $B)
   is 'a stale reservation is taken over' ok "$(set_ $B "reserved_at = now() - interval '6 minutes'"); $(res $B false NULL)" || return 1
   is 'the old token finishes nothing' f "$(fin $B "$old" false "$R")" || return 1
@@ -84,7 +94,7 @@ checks() {  # checks <db> <file>
   is 'counts from one' 1 "SELECT attempts FROM public.body_fat_scans WHERE user_id = '$B'" || return 1
   is 'B release 3b' t "$(fin $B "$(tok $B)" false NULL)" || return 1
   is 'fifteen free tries in all' too_many "$(set_ $B "free_attempts = 15, attempts = 0"); $(res $B false NULL)" || return 1
-  is 'not for PRO' ok "$(set_ $B "last_scan_at = NULL"); $(res $B true NULL)" || return 1
+  is 'not for PRO' ok "$(res $B true NULL)" || return 1
   is 'B release 4' t "$(fin $B "$(tok $B)" true NULL)" || return 1
   is 'own row only' 1 "SET ROLE authenticated; SET request.jwt.claim.sub = '$A'; SELECT count(*) FROM public.body_fat_scans" || return 1
   refused 'no write by a user' 'permission denied' "SET ROLE authenticated; UPDATE public.body_fat_scans SET free_used_at = NULL" || return 1

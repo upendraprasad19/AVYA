@@ -238,7 +238,7 @@ export const PARITY_MANUAL_NEW = {
     "- adherence dropping (read snapshot.workout_adherence_4w: the planned training days of the last 28 days and how many were completed, the app's own count; snapshot.workout_adherence, when present, is the same count over 90 days; when neither is present call getProgressSummary and read adherence_pct; never work adherence out from workout_logs_count or from snapshot.cadence, which count logged workouts and not planned days)",
   // A free account gets one AI body fat estimate (body_fat_scans). OFF restores the line before it.
   bodyFatEstimate:
-    "- Photo timeline, and an AI body fat estimate from a photo every 30 days (free: one, ever, adults only; Edit Profile, AI Assess)",
+    "- Photo timeline, and AI body fat estimates from a photo (PRO: up to 3 a day; free: one, ever, adults only; Edit Profile, AI Assess)",
 } as const;
 
 export const CAPTAIN_MANUAL = `

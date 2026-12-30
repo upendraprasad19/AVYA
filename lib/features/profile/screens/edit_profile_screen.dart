@@ -1880,7 +1880,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         ],
         const SizedBox(height: 6),
         Text(
-          'Used for lean-mass protein targets. AI photo estimate: one free, then PRO every 30 days.',
+          'Used for lean-mass protein targets. AI photo estimate: one free. PRO: up to 3 a day.',
           style: AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim),
         ),
       ],
@@ -1964,7 +1964,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     final container = ProviderScope.containerOf(context, listen: false);
     // Whose local profile is open: that is where the result will be written.
     final ownerAtStart = HiveUserSession.currentOwnerFullId;
-    var offerFreeAfter = false;
+    // A dialog to open once the spinner is gone (a return in the try still runs it).
+    Future<void> Function()? after;
 
     try {
       final bytes = await file.readAsBytes();
@@ -2000,16 +2001,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           if (!mounted) return;
           if (ex.code == 'free_used') {
             await _rememberFreeBfUsed(ownerAtStart);
-            if (mounted) await _tellFreeBfUsed();
+            after = _tellFreeBfUsed;
           } else if (ex.code == 'pro_required' && !useFree) {
             // The phone still said PRO; the server says free. Offer the free one.
-            offerFreeAfter = true;
+            after = _offerFreeBfAssessment;
           } else if (ex.code == 'pro_required') {
             showPaywallSheet(context, feature: 'AI Body Composition Assessment');
-          } else if (ex.code == 'rate_limited') {
-            _showError(ex.nextAllowedAt != null
-                ? 'Next assessment available: ${_formatDate(ex.nextAllowedAt!)}'
-                : 'Already assessed this month. Try again in 30 days.');
           } else {
             _showError(ex.message);
           }
@@ -2017,7 +2014,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         }
       }
 
-      if (useFree) await _rememberFreeBfUsed(ownerAtStart);
+      if (data['free_spent'] == true) await _rememberFreeBfUsed(ownerAtStart);
 
       final bfLow = (data['bf_low'] as num).toDouble();
       final bfHigh = (data['bf_high'] as num).toDouble();
@@ -2072,8 +2069,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       _showError('Assessment failed. Please try again.');
     } finally {
       if (mounted) setState(() => _isAssessingBf = false);
+      if (mounted) await after?.call();
     }
-    if (offerFreeAfter) await _offerFreeBfAssessment();
   }
 
   /// The server holds the count; this only saves asking for a photo again.
@@ -2588,7 +2585,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 /// Stores an AI body-fat assessment, with or without the screen that asked for it.
 /// The server marks the month's one assessment as used and does not keep the
 /// result, so dropping it here (the screen closed while the AI call ran) lost it
-/// for 30 days. Writes nothing when the signed-in account changed meanwhile, or
+/// and keeps only the last. Writes nothing when the signed-in account changed meanwhile, or
 /// when the stored body fat is no longer what it was when the assessment started:
 /// a value saved since then is the newer one. Both are checked under the profile
 /// write lock.

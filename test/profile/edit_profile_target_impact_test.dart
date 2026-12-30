@@ -526,4 +526,18 @@ void main() {
     expect(picker.picks, 1);
     await tester.pump(const Duration(seconds: 16));
   });
+
+  testWidgets('a phone that still says PRO is offered the free estimate when the server says free', (tester) async {
+    ImagePickerPlatform.instance = _FakeImagePicker();
+    await boot(tester, _profile());
+    await tester.runAsync(() => HiveService.instance.configBox.put('isPro', true));
+    addTearDown(() => tester.runAsync(() => HiveService.instance.configBox.delete('isPro')));
+    await serve(tester, [], 403, () => {'error': 'PRO required', 'code': 'pro_required'});
+    await tester.ensureVisible(find.text('AI Assess'));
+    await tester.tap(find.text('AI Assess'));
+    await settle(tester);
+    await settle(tester);
+    expect(find.text('Your one free estimate'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 16));
+  });
 }

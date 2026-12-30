@@ -23,10 +23,9 @@ export async function runReserved<T>(
   db: ScanDb,
   userId: string,
   pro: boolean,
-  legacyLast: string | null,
   work: () => Promise<Work<T>>,
 ): Promise<null | { refused: Reservation } | { failed: T } | { lost: true } | { result: Record<string, unknown> }> {
-  const reserved = await db.rpc("body_fat_scan_reserve", { p_uid: userId, p_pro: pro, p_legacy_last: legacyLast });
+  const reserved = await db.rpc("body_fat_scan_reserve", { p_uid: userId, p_pro: pro, p_legacy_last: null });
   const row = (Array.isArray(reserved.data) ? reserved.data[0] : reserved.data) as Reservation | null | undefined;
   if (reserved.error || !row) {
     console.error("[assess-body-composition] reserve failed", reserved.error);
@@ -76,8 +75,15 @@ export function refusalBeforeScan(pro: boolean, useFree: unknown, age: number | 
   return null;
 }
 
+/** The next IST midnight after [now] (IST is UTC+5:30, no summer time): when the daily limit starts again. */
+export function nextIstMidnight(now: Date): string {
+  const ist = 19_800_000;
+  const day = 86_400_000;
+  return new Date((Math.floor((now.getTime() + ist) / day) + 1) * day - ist).toISOString();
+}
+
 /** The answer to a reservation the database did not give. */
-export function refusalFor(pro: boolean, r: Reservation): Refusal {
+export function refusalFor(pro: boolean, r: Reservation, now = new Date()): Refusal {
   if (r.outcome === "free_used") {
     return { status: 403, body: { error: "Your free estimate is used.", code: "free_used", result: r.result } };
   }
@@ -85,9 +91,9 @@ export function refusalFor(pro: boolean, r: Reservation): Refusal {
     return {
       status: 429,
       body: {
-        error: "Body composition can only be assessed once every 30 days.",
+        error: "That is all 3 estimates for today. Try again tomorrow.",
         code: "rate_limited",
-        next_allowed_at: new Date(new Date(r.counted_at!).getTime() + 30 * 86_400_000).toISOString(),
+        next_allowed_at: nextIstMidnight(now),
         result: r.result,
       },
     };
