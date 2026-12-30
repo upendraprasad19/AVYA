@@ -8,6 +8,7 @@ paths:
   - "ai-media-proxy/index.ts"
   - "ai-proxy/index.ts"
   - "assess-body-composition/index.ts"
+  - "assess-body-composition/scan_gate.ts"
   - "daily-snapshot/index.ts"
   - "rolling-context/index.ts"
   - "weekly-report/index.ts"

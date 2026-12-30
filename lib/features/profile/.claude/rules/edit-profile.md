@@ -6,11 +6,13 @@ paths:
   - "screens/profile/profile_content.dart"
   - "screens/profile/screen.dart"
   - "services/goal_change_patch.dart"
+  - "services/lost_body_fat_result.dart"
   - "services/plan_change.dart"
   - "services/sore_part.dart"
   - "services/profile_write_service.dart"
   - "services/workout_time_save.dart"
   - "widgets/body_measurements_sheet.dart"
+  - "widgets/free_body_fat_dialog.dart"
   - "widgets/proposal_cards.dart"
 ---
 
