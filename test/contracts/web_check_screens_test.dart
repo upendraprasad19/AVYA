@@ -1,5 +1,13 @@
 // The founder's web check of 2026-12-30: one test per screen fix (docs/plans/web-check-screens.md).
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/copy/wardroom_copy.dart';
+import 'package:icanbefitter/core/utils/fact_confidence.dart';
+import 'package:icanbefitter/features/onboarding/screens/plan_screen.dart';
+import 'package:icanbefitter/features/profile/services/daily_burn.dart';
+import 'package:icanbefitter/features/profile/widgets/captains_log/captains_log_entry_card.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
@@ -11,6 +19,7 @@ import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import '../helpers/hive_test_setup.dart';
 
 Map<String, dynamic> _profile(String? goal, int kcal, {num? tdee = 2688}) => {
       'primary_goal': goal,
@@ -22,6 +31,10 @@ Map<String, dynamic> _profile(String? goal, int kcal, {num? tdee = 2688}) => {
     };
 
 void main() {
+  late Directory dir;
+  setUpAll(() async => dir = await setUpHiveForTests());
+  tearDownAll(() => tearDownHiveForTests(dir));
+
   group('the burn card names the target, and a reason only when it is true', () {
     PlannedTarget? of(String? goal, int kcal, {num? tdee = 2688}) =>
         plannedTargetOf(_profile(goal, kcal, tdee: tdee));
@@ -127,4 +140,72 @@ void main() {
     expect(tester.getSize(find.ancestor(of: find.text('DISMISS'), matching: find.byType(GestureDetector)).first).height,
         greaterThanOrEqualTo(48));
   });
+
+  testWidgets('the card actions fit a short narrow phone at large text',
+      (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+        builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: const TextScaler.linear(3)),
+            child: child!),
+        home: Scaffold(
+            body: WorkoutReceiptSheet(
+                receiptData: WorkoutReceiptData(
+                    date: DateTime(2031, 3, 10),
+                    workoutName: 'LEGS',
+                    exercises: const [],
+                    totalVolumeKg: 0,
+                    totalSets: 0,
+                    tagline: '')))));
+    final errors = <Object?>[];
+    for (var e = tester.takeException(); e != null; e = tester.takeException()) {
+      errors.add(e);
+    }
+    expect('$errors', isNot(contains('workout_receipt_sheet')));
+    expect(tester.getSize(find.ancestor(of: find.text('DISMISS'), matching: find.byType(GestureDetector)).first).width,
+        greaterThan(250));
+  });
+
+  testWidgets('the plan screen says what is free and what is PRO',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(const ProviderScope(
+        child: MaterialApp(home: PlanScreen(data: {'days_per_week': 6}))));
+    await tester.pump();
+    expect(find.text('FREE'), findsOneWidget);
+    expect(find.text('PRO'), findsNWidgets(3));
+    expect(find.text(WardroomCopy.planLongHaulTitle), findsOneWidget);
+    expect(find.text(WardroomCopy.planWhatIsFree), findsOneWidget);
+    expect(tester.getTopLeft(find.text('START')).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.text('FOUNDATION')).dy));
+  });
+
+  testWidgets('the coming burn bar says what it counts towards', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: CaptainsLogEntryCard(
+                entry: dailyBurnEntry(_burnSoFar, floorKcal: 1200)!))));
+    expect(find.text(CaptainsLogCopy.burnBarHeading), findsOneWidget);
+  });
 }
+
+const DailyBurn _burnSoFar = (
+  state: DailyBurnState.needsMore,
+  confidence: FactConfidence.notEnoughData,
+  kcal: null,
+  errorKcal: null,
+  kcalAsLogged: null,
+  kgPerWeek: null,
+  foodDays: 13,
+  weighInDays: 8,
+  windowDays: 56,
+  asOfKey: '2031-03-10',
+  lowDaysWiden: false,
+  weekendsThin: false,
+  missing: DailyBurnGap.foodDays,
+);

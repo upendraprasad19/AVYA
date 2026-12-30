@@ -102,6 +102,10 @@ class WardPhaseBlock extends StatelessWidget {
                       ),
                       if (tag != null)
                         WardChip(label: tag!, tone: WardChipTone.gold),
+                      // Under the title, not beside it: beside it the chip
+                      // cut the phase name at large text.
+                      if (active)
+                        const WardChip(label: 'START', tone: WardChipTone.gold),
                     ],
                   ),
                   const SizedBox(height: 4),
@@ -115,10 +119,6 @@ class WardPhaseBlock extends StatelessWidget {
                 ],
               ),
             ),
-            if (active) ...[
-              const SizedBox(width: 10),
-              const WardChip(label: 'START', tone: WardChipTone.gold),
-            ],
           ],
         ),
       ),

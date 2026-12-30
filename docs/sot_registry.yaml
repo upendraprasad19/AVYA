@@ -295,7 +295,7 @@ concepts:
           in Test #15.3 Bug 6 (`e1f8a2`). Per-set duration accepts both
           `duration_sec` (canonical) and `duration_seconds` (legacy/restore).
       - file: lib/features/train/widgets/workout_receipt_sheet.dart
-        line_range: 97-132
+        line_range: 97-135
         method: WorkoutReceiptSheet Edit button
         semantic: pass-through
         fields_read: [routes through EditWorkoutLogSheet.show(date)]

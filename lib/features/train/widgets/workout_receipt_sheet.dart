@@ -117,11 +117,14 @@ class _WorkoutReceiptSheetState extends State<WorkoutReceiptSheet> {
                   const Icon(Icons.edit_outlined,
                       size: 14, color: AppColors.accent),
                   const SizedBox(width: 8),
-                  Text(
-                    'AMEND LOG',
-                    style: AppTypography.monoXs.copyWith(
-                      color: AppColors.accent,
-                      letterSpacing: 2.4,
+                  Flexible(
+                    child: Text(
+                      'AMEND LOG',
+                      textAlign: TextAlign.center,
+                      style: AppTypography.monoXs.copyWith(
+                        color: AppColors.accent,
+                        letterSpacing: 2.4,
+                      ),
                     ),
                   ),
                 ],
