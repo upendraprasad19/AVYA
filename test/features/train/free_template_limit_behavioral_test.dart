@@ -194,6 +194,20 @@ void main() {
     }
   });
 
+  testWidgets('deleting one of seven frees a place', (tester) async {
+    await _hold(tester, 7);
+    await _pump(tester, _Gate(false), _door());
+    final ref = ProviderScope.containerOf(tester.element(find.text('CREATE')));
+    expect(ref.read(templatesProvider), hasLength(7));
+    await tester.runAsync(() =>
+        ref.read(templatesProvider.notifier).deleteTemplate('tmpl_3'));
+    expect(_held(), 6);
+    await tester.tap(find.text('CREATE'));
+    await _frames(tester);
+    expect(find.text('BUILDER'), findsOneWidget);
+    await _end(tester);
+  });
+
   testWidgets('a restore\'s templates are listed and counted at once (d4b7e2)',
       (tester) async {
     await _hold(tester, 3);

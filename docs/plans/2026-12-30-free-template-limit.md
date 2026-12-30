@@ -31,14 +31,15 @@ were plain; the code review checks them in the built code.
   and the neutral body follows (mode none, and a Play build without its key).
 - More than 7 already (PRO ended, a restore): all stay, open, can be scheduled, edited and deleted.
 - Client-side by choice: a server refusal would break the sync of a lapsed PRO's own rows. Two saves
-  at the same instant could reach 8: harmless.
+  at the same instant could reach 8, and so could a save before a new phone's first restore has ended: harmless.
+  Between two accounts the list is empty for a moment; no screen of the builder is reachable then.
 
 ## A true PRO list
 
 `_proBenefits` (`paywall_sheet.dart`) and `_bullets` (`paywall_sheet_phase_variant.dart`) become one
 list, `lib/core/copy/pro_benefits.dart`. The main sheet with its Play and neutral bodies scrolls and
 draws all of it. The phase sheet now scrolls too and draws five named lines of the same list (new
-plans, Progress Review, weekly report, coach messages, suggestions).
+plans, a coach that can change the plan, Progress Review, weekly report, coach messages).
 
 Dropped, free or not existing: Reasoning tab, PRO tips on every exercise, diet plan PDF, adjustable
 portions, voice notes, AI morning alerts (`morning-alert/index.ts:246`: free and PRO get the same
@@ -49,7 +50,7 @@ gate and no code path), "Photo transformation timeline".
 |---|---|
 | New plans after week 4, for every phase | `featurePhases2To12` |
 | 20 coach messages a day, not 7 | `proAiMessagesPerDay`, `freeAiMessagesPerDay` |
-| Photos and videos in the coach chat | `featurePhotoAnalysis` |
+| Photos in the coach chat (no screen sends a video) | `featurePhotoAnalysis` |
 | 10 meal scans and 10 cart scans a day, not 3 and 1 | the four scan constants |
 | Weekly AI nutrition report | `featureWeeklyAiReport` (words kept: a test and the screen use them) |
 | A written Progress Review every month | free gets one, once |

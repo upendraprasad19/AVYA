@@ -12,7 +12,7 @@ abstract final class ProBenefits {
       '${AppConstants.proAiMessagesPerDay} coach messages a day, '
       'not ${AppConstants.freeAiMessagesPerDay}';
   static const coachChangesPlan = 'A coach that can change your plan in chat';
-  static const coachMedia = 'Photos and videos in the coach chat';
+  static const coachMedia = 'Photos in the coach chat';
   static const scans = '${AppConstants.proScanMealPerDay} meal scans and '
       '${AppConstants.proCartAuditorPerDay} cart scans a day, '
       'not ${AppConstants.freeScanMealPerDay} and '
