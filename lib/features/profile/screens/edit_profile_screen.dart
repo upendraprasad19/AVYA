@@ -101,7 +101,7 @@ String goalChangeLabel(String token) => FitnessGoals.isKnown(token) ? FitnessGoa
 /// 60, and 90 for `advanced` only (the PROFILE level, as `SessionBudget.minutesForLevel` reads it).
 @visibleForTesting
 List<int> sessionDurationOptions(String experience) =>
-    SessionBudget.sessionLengths.where((m) => sessionDurationForExperience(m, experience) == m).toList();
+    SessionBudget.lengthsFor(experience);
 
 /// OI-488 (Unit 3B): the selected session length after the experience chip changes to [experience]: above 60 below
 /// advanced becomes [SessionBudget.maxMinutesBelowAdvanced] (the rule `SessionBudget.minutesForLevel` applies to the
@@ -146,6 +146,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   DietStrategy _originalDietStrategy = kDefaultDietStrategy;
   String _pacePreference = 'balanced'; // Bug #24
   int? _sessionDuration; // 30, 45, 60, 90
+
+  /// A length is stored, or was tapped here. Without it the plan's default is
+  /// never written as if the user had chosen it (web check O14).
+  bool _sessionChosen = false;
   String _physiqueFocus = 'balanced'; // balanced, glutes_legs, chest_shoulders_arms, strength
   String _fitnessExperience = 'intermediate'; // beginner, intermediate, advanced
   List<String> _injuries = ['none'];
@@ -363,6 +367,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     // double such as 90.0 is a number here and not a cast error. The nine live
     // rows already stamped 90 keep 90.
     _sessionDuration = SessionBudget.initialSessionDuration(profile);
+    _sessionChosen = profile['session_duration_minutes'] != null;
     _physiqueFocus = goalSeed.focus;
     _fitnessExperience = (profile['fitness_experience'] as String?) ?? 'intermediate';
     final rawInjuries = profile['injuries'];
@@ -469,7 +474,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   String get _formContent => [
         _gender, _goal, _equipment, _anyOrder(_equipmentExclusions),
         _anyOrder(_equipmentOwned), _daysPerWeek, _lifestyleActivity, _foodType,
-        _dietStrategy, _pacePreference, _sessionDuration, _physiqueFocus,
+        _dietStrategy, _pacePreference, _sessionDuration, _sessionChosen,
+        _physiqueFocus,
         _fitnessExperience, _anyOrder(_injuries), _dateOfBirth, _wakeUpTime,
         _preferredWorkoutTime, _heightController.text, _weightController.text,
         _targetWeightController.text, _cityController.text,
@@ -566,7 +572,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             child: Row(
               children: [
                 GestureDetector(
-                  onTap: () => context.go('/profile'),
+                  onTap: _leave,
                   behavior: HitTestBehavior.opaque,
                   child: Padding(
                     padding:
@@ -1374,6 +1380,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   // ── Session Duration ─────────────────────────────────────────────
 
+  /// Back to where the form was opened: Home and the Progress Review push it,
+  /// and a `go` left it lying on their tab (web check O14).
+  void _leave() =>
+      context.canPop() ? context.pop() : context.go('/profile');
+
   Widget _buildSessionDurationSelector() {
     final options = sessionDurationOptions(_fitnessExperience);
     return Column(
@@ -1388,9 +1399,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           spacing: 8,
           runSpacing: 8,
           children: options.map((min) {
-            final selected = _sessionDuration == min;
+            final selected = _sessionChosen && _sessionDuration == min;
             return GestureDetector(
-              onTap: () => setState(() => _sessionDuration = min),
+              onTap: () => setState(() {
+                _sessionDuration = min;
+                _sessionChosen = true;
+              }),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 padding:
@@ -2303,7 +2317,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         'wake_up_time': ?wakeIso,
         'preferred_workout_time': ?pwtIso,
         ..._bodyFatUpdates(),
-        if (_sessionDuration != null)
+        if (_sessionChosen && _sessionDuration != null)
           'session_duration_minutes': _sessionDuration,
         'physique_focus': _physiqueFocus,
         'fitness_experience': _fitnessExperience,
@@ -2623,7 +2637,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             backgroundColor: AppColors.ok,
           ),
         );
-        context.go('/profile');
+        _leave();
       }
     } catch (e) {
       final errStr = e.toString();

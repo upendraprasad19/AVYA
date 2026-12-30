@@ -25121,6 +25121,14 @@ concepts:
       - file: lib/core/services/auth_session_bootstrapper.dart
         method: hydrateFromCloud (user_profile cloud to Hive merge)
         semantic: the restore leg: the whole cloud row is merged into the Hive profile, this field included, as a skipSync hydration
+      - file: lib/features/home/widgets/session_length_question.dart
+        line_range: 1-9999
+        method: SessionLengthQuestion._choose
+        semantic: writes session_duration_minutes from Home's card (web check O14), with or without a new plan (changePlanProfile)
+      - file: lib/features/onboarding/providers/onboarding_provider.dart
+        line_range: 1-9999
+        method: completeOnboarding
+        semantic: writes session_duration_minutes when setup asked for it, before the first plan is generated
     readers:
       - file: lib/shared/repositories/plan_engine/training_history_analyzer.dart
         method: sessionMinutesFromProfile

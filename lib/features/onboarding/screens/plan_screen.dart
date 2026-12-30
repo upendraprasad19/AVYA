@@ -595,6 +595,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             ? selectedInjuries.map((e) => e.toString()).toList()
             : <String>['none'],
       );
+      // Only what was asked: another way in stores no length, and Home asks.
+      final minutes = widget.data['session_duration_minutes'];
+      if (minutes is int) {
+        notifier.setAnswer('session_duration_minutes', minutes);
+      }
       notifier.setAnswer('start_date', 'this_monday');
 
       final phase = await notifier.completeOnboarding();

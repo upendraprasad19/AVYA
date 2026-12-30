@@ -23,6 +23,7 @@ paths:
   - "widgets/first_week_sheets.dart"
   - "widgets/weekly_aim_card.dart"
   - "widgets/profile_nudge_card.dart"
+  - "widgets/session_length_question.dart"
   - "widgets/progress_review_news_slot.dart"
   - "widgets/rating_ask_gate.dart"
   - "widgets/referral_credit_slot.dart"
@@ -56,3 +57,4 @@ paths:
 ## Tests pinning the rules here
 
 - `test/contracts/subscription_expiry_banner_test.dart`
+- `ProfileNudgeCard` asks for the workout length in the card itself (`session_length_question.dart`, web check O14): one tap stores it; another length than the plan's asks once whether to rebuild (`changePlanProfile`). Other missing fields open the profile form with `push`, which returns here (`_leave` of the form pops).

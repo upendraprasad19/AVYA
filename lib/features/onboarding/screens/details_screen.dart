@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/injury_vocab.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Step 04 · 05 of the stepped onboarding flow — training details capture.
@@ -58,6 +59,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
   late int _daysPerWeek;
   late String _equipment;
   late List<String> _injuries;
+  late int _minutes;
 
   // ── Experience ────────────────────────────────────────────────────────
   static const _experiences = <_ChipOption<String>>[
@@ -143,7 +145,20 @@ class _DetailsScreenState extends State<DetailsScreen> {
         ? rawInjuries.map((e) => e.toString()).toList()
         : <String>['none'];
     if (_injuries.isEmpty) _injuries = <String>['none'];
+    _minutes = SessionBudget.initialSessionDuration({
+      'session_duration_minutes': widget.data['session_duration_minutes'],
+      'fitness_experience': _experience,
+    });
   }
+
+  /// 90 minutes is for advanced users only, so it goes with the level.
+  void _setExperience(String level) => setState(() {
+        _experience = level;
+        _minutes = SessionBudget.initialSessionDuration({
+          'session_duration_minutes': _minutes,
+          'fitness_experience': level,
+        });
+      });
 
   /// Shared none-toggle (pinned by injury_chip_vocab_contract_test.dart) — same
   /// logic Edit Profile uses, so the two chips can't diverge.
@@ -161,6 +176,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
       'days_per_week':      _daysPerWeek,
       'equipment_access':   _equipment,
       'injuries':           _injuries,
+      'session_duration_minutes': _minutes,
     };
     context.go('/onboarding/plan', extra: enriched);
   }
@@ -197,7 +213,7 @@ class _DetailsScreenState extends State<DetailsScreen> {
                           options: _experiences,
                           selected: _experience,
                           description: _experienceDescriptions[_experience] ?? '',
-                          onSelect: (v) => setState(() => _experience = v),
+                          onSelect: _setExperience,
                         ),
                         const SizedBox(height: 10),
                         _ChipSection<String>(
@@ -226,6 +242,18 @@ class _DetailsScreenState extends State<DetailsScreen> {
                         _InjuriesSection(
                           selected: _injuries,
                           onToggle: _toggleInjury,
+                        ),
+                        // Last: on a small phone the questions above stay in sight.
+                        const SizedBox(height: 10),
+                        _ChipSection<int>(
+                          label: 'MINUTES / WORKOUT',
+                          options: [
+                            for (final m in SessionBudget.lengthsFor(_experience))
+                              _ChipOption(value: m, label: '$m'),
+                          ],
+                          selected: _minutes,
+                          description: 'Your workouts are made to fit this.',
+                          onSelect: (v) => setState(() => _minutes = v),
                         ),
                       ],
                     ),

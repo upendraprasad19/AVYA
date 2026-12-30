@@ -88,13 +88,9 @@ chat_suffix_test, parity_text_rules_test, captain_manual_*_test, week_facts_test
 ## D. Home card (O14)
 The dead tap was not reproduced (browser rig, 2026-12-30). Fixed faults:
 D1 the card asks in place: "How long is your usual workout?" 30 / 45 / 60 (90 for advanced), 48 px, and "Not now" (the
-3-day dismissal). One tap saves with `updateProfileIf` and an owner check. Another length than the plan uses: one
-question, "Rebuild your workouts from today to fit N minutes?", then `replanFromToday(profile)`, extracted from Edit
-Profile (:2585) and used by both; it reads the STORED
-profile (repository, not the provider, which may lag) after the save; Edit Profile calls the same function: goal via `goalFormSeed`, `equipmentAccessOf`, `days_per_week` (default 4 as the form) and `chosenTrainingDays` of it,
-injuries normalised as the form does (:370-377), `fitness_experience`, and `current_phase` of the progress; finished workouts are kept
-(generateAndScheduleFromDate). A failed rebuild says "Saved. Your workouts could not be rebuilt; try again in Edit
-Profile." and the old plan stays. 60 with nothing stored changes no plan: no
+3-day dismissal). One tap saves with `updateProfileIf` and an owner check. Another length than the plan uses: one question, rebuild or
+keep the plan; the rebuild is the existing `changePlanProfile` (plan_change.dart: save, rebuild from today, undo the
+profile when that fails), so nothing is extracted from Edit Profile. 60 with nothing stored changes no plan: no
 question.
 D2 other missing fields still open the form; the dismiss target becomes 48 px.
 D3 a form opened with `push` (profile_nudge_card.dart:48, body_fat_prompt_slot.dart:34, progress_review_screen.dart:70)
