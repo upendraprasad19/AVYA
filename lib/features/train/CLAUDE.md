@@ -21,7 +21,7 @@ Screens:
 
 - `screens/train/screen.dart` — phase plan + week selector + today's workout + completed-day expanded view.
 - `screens/active_workout/screen.dart` — live logging UI driven by `logging_type` (see below).
-- `template_builder_screen.dart` — user-built workout template (PRO).
+- `template_builder_screen.dart` — user-built workout template (free: 7 at a time, `services/template_limit_gate.dart`; PRO: no limit).
 - `screens/phase_roadmap_screen.dart` — 12-week phase roadmap (added Test #2).
 - `screens/preview_workout_screen.dart` — locked-week real workout preview (Test #2 / Q7).
 

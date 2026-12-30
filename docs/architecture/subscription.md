@@ -19,6 +19,7 @@ scan_meal_pro          → 3 scans/day (free = 3/month)
 cart_auditor_pro       → 3 scans/day (free = 1/month)
 ai_text_log_pro        → 10 text logs/day (free = 3/day)
 morning_alert_pro      → AI-personalised morning message (free = generic push)
+templates_unlimited    → more than 7 templates of the user's own (free = 7 at a time). Local PRO check
 adaptive_workouts      → AI workout adjustments from biometrics (Phase 2)
 weekly_check           → the suggestion cards of the user's own log (free = the two open ones: calories back toward the formula, workout reminder time). Local PRO check
 ```

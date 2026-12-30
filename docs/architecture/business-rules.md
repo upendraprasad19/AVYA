@@ -11,7 +11,7 @@ status: scaffold
 
 ## FREE Forever
 - Phase 1 workout plan (4 weeks, auto-generated locally — workout + nutrition split)
-- Workout template builder; after week 4, one more week of Phase 1 at a time (hold week)
+- Workout template builder, 7 templates kept at a time (`AppConstants.freeTemplateLimit`, checked where the builder makes one; deleting one makes room); after week 4, one more week of Phase 1 at a time (hold week)
 - Food database logging (5,000 items, standard portions)
 - Adjustable food portions
 - AI food text analysis — 10 text logs/day
@@ -32,6 +32,7 @@ status: scaffold
 
 ## PRO — ₹349/month or ₹2,999/year
 - Auto-generate new plans after Week 4 (all phases, no end point)
+- Own templates without a limit (a PRO that ended keeps all it has). What the PRO sheets promise is one list, `lib/core/copy/pro_benefits.dart`: a line stands there only while code makes it true.
 - AI food text analysis — unlimited (server-side abuse ceiling 200/day)
 - Scan meal camera — 10 scans/day (soft cap warning at 7/10)
 - Cart Auditor — 10 scans/day (soft cap warning at 7/10)

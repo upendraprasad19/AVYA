@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/copy/payment_copy.dart';
+import 'package:icanbefitter/core/copy/pro_benefits.dart';
 import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
@@ -148,19 +149,7 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
   /// neutral body applies to it exactly as to `none`.
   bool get _sells => PurchaseMode.current.showsRazorpay || _playBody;
 
-  static const List<String> _proBenefits = [
-    'Dedicated AI coaching with higher daily limits',
-    'AI food analysis & meal scanning (camera)',
-    'Generate new plans after Week 4 (all phases, no end point)',
-    'Weekly AI nutrition report',
-    'A written Progress Review every month',
-    'Suggestions from your own logs for food, calories and training',
-    'Progress photos with no weekly limit & up to 3 body fat estimates a day',
-    'Reasoning tab for advanced coaching',
-    'PRO tips on every exercise',
-    'Diet plan PDF download',
-    'Adjustable food portions',
-  ];
+  static final List<String> _proBenefits = ProBenefits.all;
 
   /// The hero letterhead title. Delegates to the pure, tested
   /// [paywallLetterheadTitle].
@@ -173,16 +162,12 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
         return 'You crushed Phase 1. Unlock progressive phases to keep building strength and muscle.';
       case 'Higher daily AI coach limit':
         return 'Dedicated coaching with higher daily limits.';
-      case 'Deep Analysis':
-        return 'Unlock advanced reasoning for detailed workout and nutrition analysis.';
       case 'Scan Meal':
         return 'Snap a photo of your plate and get instant macro breakdown.';
       case 'Cart Auditor':
         return 'Audit your grocery cart for macro-friendly swaps and better nutrition.';
       case 'AI Food Analysis':
         return 'Let AI analyse what you ate and log it instantly with accurate macros.';
-      case 'Voice Notes':
-        return 'Just talk to your coach. Tap the mic, say it, and log hands-free.';
       case 'Weekly AI Report':
         return 'Receive detailed weekly nutrition insights powered by AI.';
       case ProgressPhotoCopy.paywallFeature:
@@ -201,6 +186,8 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
         return 'A daily supplement card and a protein shake in your plan.';
       case ProposalCopy.paywallFeature:
         return ProposalCopy.paywallSubtitle;
+      case 'More Templates':
+        return PurchaseCopy.templateLimit(purchaseUi: _sells);
       case 'Day Swaps':
         return 'Life happens. Move a workout to another day this week without losing your plan.';
       default:

@@ -2,7 +2,6 @@ import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 
 import 'package:icanbefitter/core/services/app_events_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -11,6 +10,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/workout_schedule_write_service.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
+import '../services/template_limit_gate.dart';
 import 'keep_training_phase1_action.dart';
 
 /// Day-29+ free-tier UI shown on Home + Train when Phase 1 has
@@ -116,7 +116,7 @@ class _PlanExpiredCardState extends ConsumerState<PlanExpiredCard> {
 
   void _handleTemplateBuilder() {
     AppEventsService.instance.log('phase_1_day_29_template_builder_tapped');
-    context.go('/train/template-builder');
+    openNewTemplate(context, ref);
   }
 
   @override

@@ -80,7 +80,7 @@ const String kReferral = 'supabase/functions/redeem-referral/index.ts';
 const String kAlert = 'supabase/functions/_shared/payment_alert.ts';
 const String kBodyComp ='supabase/functions/assess-body-composition/index.ts';
 const String kScanGate = 'supabase/functions/assess-body-composition/scan_gate.ts';
-const String kPaywallSheet = 'lib/shared/widgets/paywall_sheet.dart';
+const String kProBenefits = 'lib/core/copy/pro_benefits.dart';
 const String kManual = 'supabase/functions/_shared/captain_manual.ts';
 /// Said by every pin failure: where the pins live.
 const String kPinHint = ' [pins: kUseLines / kSqlFingerprints / kRefScanFiles / kSwapScanFiles in test/contracts/server_constants_parity_test.dart: read the change, then update]';
@@ -729,7 +729,7 @@ List<String> checkBodyComposition(Map<String, String> repo) {
       'the profile caption':
           oneNumber(dartStrings(_src(repo, kEditProfile)), RegExp(r'PRO: up to (\d+) a day'), 'edit_profile caption'),
       'the paywall line': oneNumber(
-          dartStrings(_src(repo, kPaywallSheet)), RegExp(r'up to (\d+) body fat estimates a day'), 'paywall line'),
+          dartStrings(_src(repo, kProBenefits)), RegExp(r'up to (\d+) body fat estimates a day'), 'paywall line'),
       'the coach manual': oneNumber(
           tsStrings(_src(repo, kManual)), RegExp(r'PRO: up to (\d+) a day; free: one'), 'manual line'),
     };
@@ -1122,7 +1122,7 @@ void main() {
       _redWith(_with(sql, (s) => s.replaceFirst('integer := 3;', 'integer := 4;')), 'the database 4', 'the SQL limit');
       _redWith(_with(kScanGate, (s) => s.replaceFirst('all 3 estimates', 'all 2 estimates')), 'states 2 a day', 'message');
       _redWith(_with(kEditProfile, (s) => s.replaceFirst('up to 3 a day', 'up to 5 a day')), 'states 5 a day', 'caption');
-      _redWith(_with(kPaywallSheet, (s) => s.replaceFirst('up to 3 body fat', 'up to 6 body fat')), 'states 6 a day', 'paywall');
+      _redWith(_with(kProBenefits, (s) => s.replaceFirst('up to 3 body fat', 'up to 6 body fat')), 'states 6 a day', 'paywall');
       _redWith(_with(kManual, (s) => s.replaceFirst('PRO: up to 3 a day; free', 'PRO: up to 7 a day; free')), 'states 7 a day', 'manual');
     });
   });

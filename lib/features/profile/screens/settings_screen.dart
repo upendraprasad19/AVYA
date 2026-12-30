@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -326,7 +327,9 @@ class _SubscriptionStatus extends StatelessWidget {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  isPro ? 'ACTIVE \u00B7 PRO' : '30-DAY COACH TRIAL',
+                  isPro
+                      ? 'ACTIVE \u00B7 PRO'
+                      : '${AppConstants.freeAiMessagesPerDay} COACH MESSAGES A DAY',
                   style: AppTypography.monoXs.copyWith(
                     fontSize: 9,
                     color: AppColors.textMute,
