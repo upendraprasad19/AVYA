@@ -7881,3 +7881,13 @@ The fix of OI-782 stops the loss; it does not bring back what was lost. Plan wit
 - **Rules**: an empty section says what is missing; a safety flag hides weight, goal and food; one free ever, then PRO each month, as today.
 - **Fix**: plan, two reviews, build; the server part needs the founder's own yes to deploy.
 - **Tier**: L (Edge Function)
+
+## OI-794 — The live chat tests no longer reach the model: their shared free account is past its 4 weeks of AI
+
+- **Status**: OPEN
+- **Blocked on**: the founder's own go for a change of live data (one test account)
+- **Verified**: 2026-12-31, CI run 52844474183: `ai-proxy` answered the test account with `FREE_AI_ENDED`, as it should
+- **Identified**: 2026-12-31 · filed via mint_oi.sh from branch `web-check-fixes`
+- **What happens**: T15, T18 and T19 of `test/edge_functions/ai_proxy_test.dart` send one chat each with the shared free account. Since the end of the free AI is on (2026-12-30) they check that answer and never see one of the model, so a broken live chat would not turn them red. The tests of the function's own code are not affected.
+- **Fix**: give the test account PRO for a long time (one row, no code), and let the three tests refuse `FREE_AI_ENDED` for it.
+- **Tier**: S
