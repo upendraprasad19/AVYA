@@ -37,6 +37,7 @@ const _inRange = <String, ({double cm, String card})>{
   'waist': (cm: 80, card: 'Waist: 80.0cm'),
   'hips': (cm: 95, card: 'Hips: 95.0cm'),
   'arms': (cm: 35, card: 'Arms: 35.0cm'),
+  'neck': (cm: 38, card: 'Neck: 38.0cm'),
 };
 
 /// Values implausible as centimetres, per the bounds of L2b Landing A: below a
@@ -84,7 +85,7 @@ void main() {
     });
 
     test('anything that is not a site token is dropped, case included', () {
-      for (final t in ['thighs', 'Waist', 'neck', '', ' waist']) {
+      for (final t in ['thighs', 'Waist', 'wrist', '', ' waist']) {
         expect(parse({'type': t, 'value_cm': 50}), isEmpty, reason: "'$t'");
       }
       expect(parse({'value_cm': 50}), isEmpty, reason: 'no type at all');
@@ -180,7 +181,7 @@ void main() {
     testWidgets(
       'a token that is not a site writes nothing and reports failure',
       (tester) => withHandler(tester, (run, measurementKeys) async {
-        for (final t in ['thighs', 'Waist', 'neck', '']) {
+        for (final t in ['thighs', 'Waist', 'wrist', '']) {
           expect(
             await run({'type': t, 'value_cm': 50}),
             isFalse,

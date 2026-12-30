@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/utils/tape_body_fat.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -51,7 +52,12 @@ class BodyFatDefaultHealer {
       final bf = (profile['body_fat_percent'] as num?)?.toDouble();
       final assessed = profile['body_fat_assessed_at'];
       // Only the fabricated default: exactly 18.0 AND never explicitly assessed.
-      if (bf != _fabricatedDefault || assessed != null) return;
+      // A figure that says where it came from (18.0 typed, say) is the user's.
+      if (bf != _fabricatedDefault ||
+          assessed != null ||
+          bodyFatSourceOf(profile) != null) {
+        return;
+      }
 
       // 1) Clear the CLOUD column FIRST (durable — see class doc).
       final uid = SupabaseService.instance.currentUser?.id;

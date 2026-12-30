@@ -138,7 +138,7 @@ void main() {
       final authored = media.indexOf('asAuthoredPrompt(');
       final tail = media.indexOf(
           // OI-591: + waterSizes (the app's water sizes follow the parity switch).
-          'mediaIcbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !mediaSuffixOff, waterSizes: mediaParityTextOn }) +\n      writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn })');
+          'mediaIcbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !mediaSuffixOff, waterSizes: mediaParityTextOn, neck: true }) +\n      writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn })');
       expect(count(media, 'const mediaParityTextOn = !isParityTextRulesDisabled();'), 1);
       final fence = media.indexOf('if (snapshot_json)');
       expect(authored, isNot(-1));

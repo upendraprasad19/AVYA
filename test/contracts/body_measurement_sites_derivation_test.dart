@@ -38,10 +38,14 @@ const _consumers = <String, String>{
 
 const _registryPath = 'lib/core/constants/body_measurement_sites.dart';
 
-// A list literal that starts with a site token: ['waist', ... / ['chest', ...
-final _siteListLiteral = RegExp(r"\[\s*'(chest|waist|hips|arms)'\s*,");
+/// Body-PART vocabularies, not measurement lists: they share the words 'hips'
+/// and 'neck' with the registry but name injuries.
+const _bodyPartVocabularies = {'lib/core/utils/injury_vocab.dart'};
 
-final _siteToken = RegExp('''(['"])(chest|waist|hips|arms)\\1''');
+// A list literal that starts with a site token: ['waist', ... / ['chest', ...
+final _siteListLiteral = RegExp(r"\[\s*'(chest|waist|hips|arms|neck)'\s*,");
+
+final _siteToken = RegExp('''(['"])(chest|waist|hips|arms|neck)\\1''');
 
 /// A bracket pair holding no nested bracket, call, statement or arrow: a flat
 /// list / set / map literal of plain values. Function bodies always hold a `;`
@@ -114,7 +118,9 @@ void main() {
       if (f is! File || !f.path.endsWith('.dart')) continue;
       scanned++;
       final path = f.path.replaceAll(r'\', '/'); // Windows walks with `\`
-      if (path == _registryPath) continue;
+      if (path == _registryPath || _bodyPartVocabularies.contains(path)) {
+        continue;
+      }
       for (final lit in multiSiteLiterals(f.readAsStringSync())) {
         offenders.add('$path: ${lit.replaceAll(RegExp(r'\s+'), ' ')}');
       }

@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/utils/tape_body_fat.dart';
 import 'package:icanbefitter/core/utils/age_years.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -556,6 +557,9 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
         // (the profile push is a column whitelist).
         'diet_serving_view': 'grams',
         'body_fat_percent': bodyFatPercent,
+        if (bodyFatPercent != null)
+          'body_fat_source': bodyFatSourceLabel(
+              BodyFatSourceKind.typed, bodyFatPercent, DateTime.now()),
         'start_date': startDateKey,
         if (city != null && city.isNotEmpty) 'city': city,
         'bmr': targets.bmr,
@@ -953,6 +957,8 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
         'tdee': profile['tdee'],
         'body_fat_percent': profile['body_fat_percent'],
         'body_fat_assessed_at': profile['body_fat_assessed_at'],
+        if (profile['body_fat_source'] != null)
+          'body_fat_source': profile['body_fat_source'],
         'session_duration_minutes': profile['session_duration_minutes'],
         'physique_focus': profile['physique_focus'],
         'avatar_url': profile['avatar_url'],

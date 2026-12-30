@@ -16,7 +16,7 @@ class MeasurementCopy {
   // ── Sheet ─────────────────────────────────────────────────────────────
   static const sheetEyebrow = 'BODY MEASUREMENTS';
   static const introFirst =
-      'Four numbers give your coach a baseline. Fill in any you have, skip the rest.';
+      'Five numbers give your coach a baseline. Fill in any you have, skip the rest.';
   static const introLater = 'Fill in only what you measured today.';
   static const unitCm = 'CM';
   static const unitIn = 'IN';
@@ -84,6 +84,30 @@ class MeasurementCopy {
   /// latest value ([shortDate] comes from `formatShortIstDate`).
   static String cardTileTitle(String label, String shortDate) =>
       '${label.toUpperCase()} · $shortDate';
+
+  static const String tapeTitle = 'Tape estimate';
+  static const String tapeUse = 'Use it';
+  static const String tapeNotNow = 'Not now';
+  static const String tapeNewerKept = 'Your newer body fat value was kept.';
+  static const String tapeFailed =
+      'That did not finish. Check your body fat in Edit Profile.';
+
+  /// The dialog's question. [current] is the stored figure, if any.
+  static String tapeQuestion(double estimate, double? current) {
+    final had = current == null ? '' : ' (you have ${current.toStringAsFixed(0)}%)';
+    return 'Your measurements give ${estimate.toStringAsFixed(0)}% body fat$had. '
+        'Using it updates your calorie and protein targets.';
+  }
+
+  /// Edit Profile: opens the measurements sheet.
+  static const String tapeButton = 'Measure with tape';
+
+  /// Where the stored body fat came from. [shortDate] from `formatShortIstDate`.
+  static String bodyFatSource(String kind, String shortDate) => switch (kind) {
+        'photo' => 'From a photo estimate, $shortDate',
+        'tape' => 'From your tape measurements, $shortDate',
+        _ => 'Typed by you, $shortDate',
+      };
 
   /// "79.5 cm" / "31.3 in": [value] is already in the unit [inches] names.
   static String cardValue(double value, {required bool inches}) =>

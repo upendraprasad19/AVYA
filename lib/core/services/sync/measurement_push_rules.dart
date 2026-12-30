@@ -17,6 +17,8 @@ import 'package:icanbefitter/core/constants/body_measurement_sites.dart';
 /// `SyncService._hasNumber`, which is a private static and not reachable).
 bool isPushableMeasurementSite(Object? v) => v is num && v.isFinite;
 
+const _addedSites = {'neck'};
+
 /// The payload every APK before this change sent: EVERY site, `notes` and
 /// `created_at` (when known), nulls included. Key order equals that shape. It
 /// is the fingerprint's source and, with the kill switch set, the wire body.
@@ -28,7 +30,11 @@ Map<String, dynamic> measurementLegacyPayload({
 }) => <String, dynamic>{
   'user_id': userId,
   'date': date,
-  for (final site in kBodyMeasurementSites) site: log[site],
+  // A site added after those APKs joins only when held, so a day without it
+  // keeps the bytes it had (no re-push of history, nothing blanked).
+  for (final site in kBodyMeasurementSites)
+    if (!_addedSites.contains(site) || isPushableMeasurementSite(log[site]))
+      site: log[site],
   'notes': log['notes'],
   'created_at': ?createdAt,
 };

@@ -1,7 +1,9 @@
 ---
 paths:
   - "providers/body_measurements_provider.dart"
+  - "providers/measurement_flag_provider.dart"
   - "providers/profile_provider.dart"
+  - "services/body_fat_save.dart"
   - "screens/edit_profile_screen.dart"
   - "screens/profile/profile_content.dart"
   - "screens/profile/screen.dart"
@@ -24,6 +26,7 @@ paths:
   - Profile key `diet_supplements` (diet plan Unit 4a; a bool, absent = off): written ONLY by `UserProfileNotifier.setDietSupplements` from the Diet Plan screen's Supplements switch, never by Edit Profile (its Save does not touch the key; a restore merge or a stored `false` stay as they are). Edit Profile's date of birth feeds the age gate: a date that makes the user under 18, or that cannot be read, hides the Supplements section and removes the shake and the card (the stored choice is kept). Nothing reads the key raw except `dietSupplementsInputsProvider` (it reads Hive, and is rebuilt on the restore tick because a restore never touches `userProfileProvider`'s state); everything else goes through `dietSupplementsActive` (`lib/core/utils/diet_supplements_rule.dart`), and the section shows the STORED choice (a lapsed user can still turn it off).
   - Profile key `diet_serving_view` (OI-517; 'portions' | 'grams', absent = portions; LOCAL ONLY, never pushed): written ONLY by `setDietServingView` (`lib/features/nutrition/services/diet_serving_view_actions.dart`, through `updateProfile`) from the switch on the Diet chart's calorie card, and by `completeOnboarding` (a new user = grams). Edit Profile's Save does not touch it. Read only through `dietServingViewProvider` (it reads Hive and rebuilds on the restore tick).
 - **Number fields (number-field 3a-2, plan `docs/plans/number-field-3a.md`):** Edit Profile's height, weight, target and body fat and the body-measurements fields are the shared `WardNumberInput` (`lib/shared/widgets/wardroom/CLAUDE.md`): the tap that focuses a field selects its text, a comma is read as a dot, and an edit is REFUSED (the text kept) rather than rewritten or cut. Limits: height 3.0 (metric) / 3.1 (imperial TOTAL inches, prefilled `(cm / 2.54).toStringAsFixed(1)`), weight and target 3.1, body fat 2.1, measurements 3.1. A prefilled value is never rewritten and an edit of it is judged by its own digits, so an untouched field still equals its initial text and the stored-kg rule (`resolveFieldKg`) saves the exact stored kg. Edit Profile's text fields and number fields share ONE decoration (`_fieldDecoration`). Behaviour change on the measurements sheet: an over-long paste (`1234.56`, `82.37`) used to be CUT to a number the user did not enter; now it is refused. Tests: the 3a-2 cases in `test/profile/edit_profile_goal_target_test.dart`, the rewritten filter case in `test/features/profile/body_measurements_sheet_test.dart`.
+- **Body fat and its source** (`body_fat_source`): SAVE writes the label with the figure (`_bodyFatUpdates`): `photo` only when the field still holds the photo's own midpoint with its new assessment date, else `typed`, and a typed figure sets no `body_fat_assessed_at`. The line under the field says the source, and is hidden while the field holds an unsaved edit. `Measure with tape` (hidden with `measurementsEnabledProvider` off) opens the measurements sheet; `Use it` there puts the stored figure into the field, replacing an unsaved edit, so SAVE cannot undo it. Tests `edit_profile_save_closed_screen_test.dart`.
 
 ## Single-source-of-truth contracts
 

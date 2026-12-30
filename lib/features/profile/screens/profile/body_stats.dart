@@ -4,7 +4,8 @@ extension _BodyStats on _ProfileScreenState {
 
   // ── #3 Body Stats Card ──────────────────────────────────────────
 
-  Widget _buildBodyStatsInner(double? weight, double? target, double? bmi, double? bodyFat) {
+  /// [bodyFatSource]: where the body fat figure came from, or null.
+  Widget _buildBodyStatsInner(double? weight, double? target, double? bmi, double? bodyFat, String? bodyFatSource) {
     // Format weight/target according to the user's units preference.
     String fmtWeight(double? kg) {
       if (kg == null) return '\u2014';
@@ -46,8 +47,22 @@ extension _BodyStats on _ProfileScreenState {
             _statCell('Body Fat', bodyFat != null ? '${bodyFat.toStringAsFixed(0)}%' : '\u2014', AppColors.warn),
           ],
         ),
+        if (bodyFatSource != null) ...[
+          const SizedBox(height: 8),
+          Text(
+            'Body fat: ${bodyFatSource[0].toLowerCase()}${bodyFatSource.substring(1)}',
+            style: AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim),
+          ),
+        ],
       ],
     );
+  }
+
+  String? _bodyFatSourceLine(Map<String, dynamic> profile) {
+    final source = bodyFatSourceOf(profile);
+    if (source == null) return null;
+    return MeasurementCopy.bodyFatSource(source.kind.name,
+        formatShortIstDate(source.date, todayIst: istTodayStr()));
   }
 
   Widget _statCell(String label, String value, Color color) {

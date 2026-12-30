@@ -298,7 +298,7 @@ void main() {
 
     test("an unregistered or blank part fails, writes nothing, emits no event "
         '(the handler pre-filters, so only a direct call can reach this)', () async {
-      for (final part in ['thigh', ' ', '', 'neck', 'thighs']) {
+      for (final part in ['thigh', ' ', '', 'wrist', 'thighs']) {
         final res = await log(part, 80);
         expect(res.success, isFalse, reason: "'$part'");
       }

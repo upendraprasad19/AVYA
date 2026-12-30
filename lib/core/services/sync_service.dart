@@ -2046,6 +2046,8 @@ class SyncService {
           'tdee': p['tdee'],
           'body_fat_percent': p['body_fat_percent'],
           'body_fat_assessed_at': p['body_fat_assessed_at'],
+          if (p['body_fat_source'] != null)
+            'body_fat_source': p['body_fat_source'],
           'session_duration_minutes': p['session_duration_minutes'],
           'physique_focus': p['physique_focus'],
           'avatar_url': p['avatar_url'],

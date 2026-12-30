@@ -21,6 +21,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive/hive.dart';
+import 'package:icanbefitter/features/profile/services/body_fat_save.dart';
+import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
+import 'package:icanbefitter/core/utils/tape_body_fat.dart';
 import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
@@ -642,6 +645,9 @@ void main() {
     expect(stored['body_fat_percent'], 18.0);
     expect(stored['body_fat_assessed_at'], '2026-11-26T04:00:00.000Z');
     expect(stored['body_fat_range'], '16-20%');
+    expect(bodyFatSourceOf(stored)!.kind, BodyFatSourceKind.photo);
+    expect(bodyFatSourceOf(stored)!.date, '2026-11-26',
+        reason: 'the day of the assessment, not of the write');
     expect(nonFatals.where((s) => s.startsWith('body_fat_assessment')), isEmpty,
         reason: '$nonFatals');
   });
@@ -759,4 +765,55 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('7:15 AM'), findsOneWidget);
   });
+  // ── Body fat: where the figure came from ─────────────────────────────────
+
+  testWidgets('a typed figure is stored as typed, with no assessment date of its own',
+      (tester) async {
+    await boot(tester, withBodyFat());
+    await tester.ensureVisible(bodyFatField);
+    await tester.enterText(bodyFatField, '21');
+    await tester.pump();
+    await editCityAndSave(tester);
+    await settle(tester);
+
+    final stored = await storedProfile(tester);
+    expect(stored['body_fat_percent'], 21.0);
+    expect(bodyFatSourceOf(stored)!.kind, BodyFatSourceKind.typed);
+    expect(stored['body_fat_assessed_at'], '2026-09-01T04:00:00.000Z');
+  });
+
+  testWidgets('Measure with tape then Use it: the tape figure replaces an unsaved edit and survives SAVE',
+      (tester) async {
+    await boot(tester, withBodyFat());
+    await tester.ensureVisible(bodyFatField);
+    await tester.enterText(bodyFatField, '30');
+    await tester.pump();
+
+    final measure = find.text('Measure with tape');
+    await tester.ensureVisible(measure);
+    await tester.runAsync(() => tester.tap(measure));
+    await settle(tester);
+    Finder site(int i) => find
+        .descendant(of: find.byType(BodyMeasurementsSheet), matching: find.byType(TextField))
+        .at(i);
+    await tester.enterText(site(1), '85'); // waist
+    await tester.enterText(site(4), '38'); // neck
+    await tester.pump();
+    final save = find.descendant(
+        of: find.byType(BodyMeasurementsSheet), matching: find.byType(ElevatedButton));
+    await tester.ensureVisible(save);
+    await tester.runAsync(() => tester.tap(save));
+    await settle(tester);
+    await tester.runAsync(() => tester.tap(find.text('Use it')));
+    await settle(tester);
+    expect(bodyFatText(tester), '17.0');
+
+    await editCityAndSave(tester);
+    await settle(tester);
+    final stored = await storedProfile(tester);
+    expect(stored['city'], 'Pune', reason: 'the Save really ran');
+    expect(stored['body_fat_percent'], 17.0);
+    expect(bodyFatSourceOf(stored)!.kind, BodyFatSourceKind.tape);
+  });
+
 }

@@ -14,9 +14,10 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/measurement_units.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
+import 'package:icanbefitter/features/profile/services/tape_estimate_offer.dart';
 
 /// The body-measurements entry sheet (L2b Landing B, B4): four optional fields
-/// (chest, waist, hips, arms), a cm / inch control, a per-site "Last:" hint and
+/// (chest, waist, hips, arms, neck), a cm / inch control, a per-site "Last:" hint and
 /// one Save. Nothing here is PRO-gated.
 ///
 /// **The unit control changes how the digits are READ and never rewrites them.**
@@ -25,9 +26,14 @@ import 'package:icanbefitter/features/profile/providers/body_measurements_provid
 /// `inchesUsed` are all derived in [build] from (text, active unit), so a
 /// toggle recomputes everything at once and every typed digit stays as typed.
 class BodyMeasurementsSheet extends ConsumerStatefulWidget {
-  const BodyMeasurementsSheet({super.key});
+  const BodyMeasurementsSheet({super.key, this.onBodyFatApplied});
 
-  static Future<void> show(BuildContext context) {
+  final VoidCallback? onBodyFatApplied;
+
+  /// [onBodyFatApplied] runs after the user accepted a tape estimate offered on
+  /// Save (the sheet is closed by then).
+  static Future<void> show(BuildContext context,
+      {VoidCallback? onBodyFatApplied}) {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -35,7 +41,8 @@ class BodyMeasurementsSheet extends ConsumerStatefulWidget {
       // this the handle and the unit control sit under the status bar.
       useSafeArea: true,
       backgroundColor: Colors.transparent,
-      builder: (_) => const BodyMeasurementsSheet(),
+      builder: (_) =>
+          BodyMeasurementsSheet(onBodyFatApplied: onBodyFatApplied),
     );
   }
 
@@ -157,7 +164,11 @@ class _BodyMeasurementsSheetState extends ConsumerState<BodyMeasurementsSheet> {
     }
     unawaited(HapticFeedback.lightImpact());
     final messenger = ScaffoldMessenger.of(context);
-    Navigator.of(context).pop();
+    // Both outlive the sheet, which the offer below does too.
+    final navigator = Navigator.of(context);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final onApplied = widget.onBodyFatApplied;
+    navigator.pop();
     messenger.showSnackBar(
       SnackBar(
         content: Text(
@@ -172,6 +183,13 @@ class _BodyMeasurementsSheetState extends ConsumerState<BodyMeasurementsSheet> {
         duration: const Duration(seconds: 2),
       ),
     );
+    unawaited(offerTapeEstimate(
+      context: navigator.context,
+      container: container,
+      saved: sites,
+      latest: before,
+      onApplied: onApplied,
+    ));
   }
 
   /// The one-line acknowledgement: a neutral delta for exactly one held site,

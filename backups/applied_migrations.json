@@ -1943,5 +1943,14 @@
     "diagnose": "n/a",
     "slug": "body_fat_scans_pro_daily",
     "note": "Body fat piece 1, founder rule 2026-12-30: PRO gets up to 3 photo estimates a day (IST) instead of one per 30 days. Columns pro_day and pro_results on body_fat_scans; body_fat_scan_reserve and body_fat_scan_finish replaced with the same signatures. Founder told in chat and the on-screen confirmation. No existing row touched (0 rows). MCP apply_migration, name body_fat_scans_pro_daily, cloud version 20261230022447. Rehearsed on a local database first and read by a context-blind reviewer. Live read after: service role only, the daily constant 3. Rollback: the two functions of 237 again, with the previous Edge Function."
+  },
+  {
+    "migration": "239",
+    "applied_at": "2026-12-30T10:02:10+05:30",
+    "hash": "sha256:34157ea8d321dc826e045b293b4f30764c59df1d0cb329b7f05395fce9971dbd",
+    "applier": "claude-via-mcp",
+    "diagnose": "n/a",
+    "slug": "tape_body_fat",
+    "note": "Body fat step B: body_measurements.neck (numeric) and user_profile.body_fat_source (text), both nullable, no default, no row touched. Founder approval of the merge and deploys 2026-12-30 and the on-screen confirmation. MCP apply_migration, name tape_body_fat, cloud version 20261230043205. Live read after: both columns present and nullable. Rollback: drop the two columns."
   }
 ]
