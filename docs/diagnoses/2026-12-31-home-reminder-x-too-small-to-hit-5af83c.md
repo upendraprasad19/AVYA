@@ -32,7 +32,7 @@ proposed_fix: |
 regression_test_planned: |
   test/contracts/home_session_length_behavioral_test.dart
 mutation_proof: |
-  The button put back to 22 px: 1 test red.
+  The old bare icon (22 px) put back: 1 test red. The `constraints` line alone changes nothing: Material pads the button to 48 by itself.
 impact_analysis: |
   Home's reminder only.
 touched_layers_checked:

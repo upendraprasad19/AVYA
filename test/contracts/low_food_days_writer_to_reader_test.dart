@@ -194,12 +194,36 @@ void main() {
       }
     });
 
+    test('a user who eats very little: a number there is gives no range', () {
+      final burn = _burn(three, answers: _said(three, all: true));
+      expect(burn.kcal, isNotNull);
+      DailyBurnReading of({required bool tooLow}) =>
+          dailyBurnEntry(burn, floorKcal: 1200, tooLow: tooLow)!.reading!
+              as DailyBurnReading;
+      expect(of(tooLow: false).toKcal, isNotNull);
+      expect((of(tooLow: true).fromKcal, of(tooLow: true).toKcal), (null, null));
+    });
+
+    test('in the middle of a week the answers count too', () {
+      DailyBurn read(Map<String, LowDayAnswer> answers) => dailyBurnThisWeek(
+            [for (var a = 1; a <= 55; a++) _day(a, three.contains(a) ? 340 : 2000)],
+            [for (var a = 0; a <= 55; a++) (_key(a), 80.0)],
+            todayKey: _key(-2),
+            restingKcal: 1600,
+            answers: answers,
+          );
+      final open = read(const {}), said = read(_said(three, all: true));
+      expect((open.asOfKey, said.asOfKey), (_asOf, _asOf));
+      expect(said.foodDays, open.foodDays + 3);
+    });
+
     test('stored answers: junk is left out and old days go', () {
       expect(
           lowDayAnswersOf({
             '2026-12-01': {'kcal': 340, 'all': true},
             '2026-12-02': {'kcal': '340', 'all': true},
             'x': {'kcal': 1, 'all': true},
+            '2026-12-04': {'kcal': 340, 'all': 'yes'},
             '2026-12-03': 4,
           }),
           {'2026-12-01': (kcal: 340, all: true)});
@@ -320,6 +344,21 @@ void main() {
           [(date: daysAgo(3), kcal: 400)]);
     });
 
+    test('a low day early in the window is asked about, and the last weeks '
+        'leave one out as well', () async {
+      await tenWeeks((d) => d == 45 || d == 10 ? 340 : 2000);
+      final c = container();
+      c.listen(captainsLogProvider, (_, _) {});
+      expect([for (final d in c.read(lowDaysToAskProvider)) d.date],
+          [daysAgo(10), daysAgo(45)]);
+      final before = c.read(dailyBurnProvider)!.lastWeeks!.foodDays;
+      await c.read(lowFoodDaysProvider.notifier).answer(
+          c.read(lowDaysToAskProvider).first,
+          all: true);
+      await c.pump();
+      expect(c.read(dailyBurnProvider)!.lastWeeks!.foodDays, before + 1);
+    });
+
     test('somebody who eats very little is not asked, and sees no number',
         () async {
       await tenWeeks((_) => 600);
@@ -390,10 +429,19 @@ void main() {
       expect(said, [(days.first, true), (days.first, false)]);
     });
 
+    testWidgets('a double tap answers once', (tester) async {
+      final said = await pump(tester, days);
+      final all = find.byKey(const Key('low_food_day_all'));
+      await tester.tap(all);
+      await tester.tap(all);
+      await tester.pumpAndSettle();
+      expect(said, hasLength(1));
+    });
+
     testWidgets('an answer that could not be kept is said', (tester) async {
       await pump(tester, [days.last], keeps: false);
       await tester.tap(find.byKey(const Key('low_food_day_all')));
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
       await tester.pump();
       expect(find.text('Your answer could not be saved. Please try again.'),
           findsOneWidget);
@@ -425,6 +473,8 @@ class _Answers extends LowFoodDaysNotifier {
   @override
   Future<bool> answer(LowFoodDay day, {required bool all}) async {
     said.add((day, all));
+    // As a real save: the second tap comes while it runs.
+    await Future<void>.delayed(const Duration(milliseconds: 50));
     return keeps;
   }
 }

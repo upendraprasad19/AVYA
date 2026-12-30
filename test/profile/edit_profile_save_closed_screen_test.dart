@@ -307,9 +307,12 @@ void main() {
       (tester) async {
     await boot(tester, _profile());
     final sixty = find.text('About 60 min');
+    FontWeight? weight() => tester.widget<Text>(sixty).style?.fontWeight;
+    expect(weight(), FontWeight.w500, reason: 'nobody chose it yet');
     await tester.ensureVisible(sixty);
     await tester.tap(sixty);
     await tester.pump();
+    expect(weight(), FontWeight.w700);
     await tester.ensureVisible(find.text('SAVE'));
     await tester.tap(find.text('SAVE'));
     await settleUntil(tester, () => find.text('PROFILE').evaluate().isNotEmpty);

@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
@@ -151,6 +152,29 @@ void main() {
     expect(profile()['session_duration_minutes'], 30);
     expect(sets('2031-06-09'), before);
   });
+
+  for (final answer in ['session_length_keep_plan', 'session_length_rebuild']) {
+    testWidgets('another account by the time of the answer ($answer): '
+        'nothing is stored there', (t) async {
+      await t.runAsync(() async {
+        await store();
+        await plan();
+      });
+      await pump(t);
+      await tap(t, 'session_length_30');
+      await t.runAsync(() async {
+        await HiveUserSession.openForUser('7a1b2c3d-1111-2222-3333-444444444444');
+        await store();
+        await plan();
+      });
+      final theirs = sets('2031-06-09');
+      await tap(t, answer);
+      await frames(t);
+      expect(profile()['session_duration_minutes'], isNull);
+      expect(sets('2031-06-09'), theirs);
+      await t.runAsync(() => HiveUserSession.openForUser(kTestUserId));
+    });
+  }
 
   testWidgets('60 is what the plan uses: one tap, no question', (t) async {
     await t.runAsync(() async {
