@@ -26,6 +26,7 @@ export async function aiAccessFor(
     const { data: endsAt, error } = await client.rpc("free_ai_ends_at", { p_uid: userId });
     if (error) return failed(error);
     if (endsAt === null) return "open";
+    if (typeof endsAt !== "string") return failed(null); // Date.parse(1) is a day in 2001: "ended"
     const end = Date.parse(endsAt);
     if (Number.isNaN(end)) return failed(null);
     return now.getTime() >= end ? "ended" : "open";

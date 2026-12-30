@@ -53,5 +53,7 @@ Deno.test("any read that fails: unknown", async () => {
   assertEquals(await aiAccessFor(stub({ subs: bad }), UID, late), "unknown");
   assertEquals(await aiAccessFor(stub({ end: bad }), UID, late), "unknown");
   assertEquals(await aiAccessFor(stub({ end: { data: "soon", error: null } }), UID, late), "unknown");
+  assertEquals(await aiAccessFor(stub({ end: { data: 1, error: null } }), UID, late), "unknown");
+  assertEquals(await aiAccessFor(stub({ end: { data: undefined, error: null } }), UID, late), "unknown");
   assertEquals(await aiAccessFor(stub({ end: () => { throw new TypeError("net"); } }), UID, late), "unknown");
 });

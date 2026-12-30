@@ -23787,7 +23787,7 @@ concepts:
       is the pure `ratingAskDue`.
     writers:
       - file: lib/core/services/rating_ask.dart
-        line_range: 87-113
+        line_range: 95-122
         method: RatingAsk.askIfDue
         notes: |
           The only writer. Only after the store said it has a box, and only for the account that finished the workout
@@ -23795,7 +23795,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/rating_ask.dart
-        line_range: 23-113
+        line_range: 26-122
         method: ratingAskDue via RatingAsk.askIfDue
         semantic: decision
         fields_read: [rating_first_asked_on, rating_second_asked_on]
@@ -23824,7 +23824,7 @@ concepts:
         fields_read: [free_ai_ends_at]
         notes: No screen reads it yet (unit D of the main plan).
       - file: supabase/functions/_shared/ai_access.ts
-        line_range: 17-42
+        line_range: 17-43
         method: aiAccessFor
         semantic: decision
         fields_read: [ends_at]
