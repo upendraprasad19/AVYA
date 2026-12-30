@@ -3,6 +3,9 @@
 // `YYYY-MM-DD`, IST minutes of the day.
 
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
+import 'package:icanbefitter/core/services/missed_question_store.dart'
+    show MissedQuestionRecord;
+import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 
 /// 8 PM: from here a morning person's workout of today counts as missed.
@@ -21,6 +24,22 @@ bool? isMorningPerson({required int? usualMinute, required String? partOfDay}) =
         : partOfDay == null
             ? null
             : partOfDay == 'morning';
+
+/// [isMorningPerson] of [profile]'s usual time, else of what the person said.
+bool? morningPersonOf(Map<String, dynamic> profile,
+    MissedQuestionRecord? record, String? partOfDay) {
+  final usual = clockOf(profile['preferred_workout_time']);
+  return isMorningPerson(
+      usualMinute: usual == null ? null : minuteOfClock(usual),
+      partOfDay: record?.partOfDay ?? partOfDay);
+}
+
+/// The first name, empty when there is none.
+String firstNameOf(Map<String, dynamic> profile) {
+  final full = profile['full_name'];
+  final first = full is String ? full.trim().split(' ').first : '';
+  return first == 'User' ? '' : first;
+}
 
 /// The day the question is about, null when there is none to ask. `evening`:
 /// asked on the missed day itself, else on the day after. [asked] is the day

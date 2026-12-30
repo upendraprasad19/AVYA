@@ -123,6 +123,7 @@ const _generalOnly = <String, Map<String, String>>{
     'compute-coach-signals/index.ts': 'no topic rule names it',
     'compute-coach-signals/signals.ts': 'no topic rule names it',
     'founder-digest/index.ts': 'for the founder, the rules in CLAUDE.md are enough',
+    're-engagement/check_in.ts': 'no topic rule names it',
     're-engagement/index.ts': 'no topic rule names it',
     're-engagement/message.ts': 'no topic rule names it',
     'revenuecat-reconcile/index.ts': 'its rules are in docs/architecture/payment.md',

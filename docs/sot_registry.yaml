@@ -6675,7 +6675,7 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 791-966
+        line_range: 796-971
         method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -7918,7 +7918,7 @@ concepts:
           The ONE persist gate: marker == live uid == Hive owner AND a non-empty
           schedule. Gated off => a read-only count.
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 217-231
+        line_range: 219-233
         method: invalidateOnBackgroundRestore
         semantic: pass-through
         notes: |
@@ -23256,7 +23256,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 233-260
+        line_range: 235-262
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -24060,11 +24060,11 @@ concepts:
       measurements surfaces and what each is allowed to do.
     writers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 179-215
+        line_range: 181-217
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 505-505
+        line_range: 509-509
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
@@ -27945,6 +27945,35 @@ concepts:
       unique_constraint: "(user_id, opened_on)"
     behavioral_test_path: test/contracts/user_open_days_writer_to_reader_test.dart
 
+  - concept: welcome_back
+    domain: workout
+    description: |
+      Home's card after two or more missed workouts in a row (plan docs/plans/2026-12-30-welcome-back.md): the day it
+      was put away, and the missed day whose question was opened from it. On the phone only.
+    writers:
+      - file: lib/core/services/welcome_back_store.dart
+        line_range: 1-9999
+        method: "WelcomeBackStore.putAway (from WelcomeBackCard: START TODAY, X, a done move, the question's button)"
+    reader_manifest_complete: true
+    readers:
+      - file: lib/features/home/providers/welcome_back_provider.dart
+        line_range: 1-9999
+        method: welcomeBackProvider
+        semantic: latest
+        fields_read: [done_on]
+      - file: lib/features/home/providers/missed_question_provider.dart
+        line_range: 1-9999
+        method: missedQuestionProvider
+        semantic: latest
+        fields_read: [done_on, ask]
+    hive:
+      box: workoutBox
+      key_pattern: welcome_back
+    behavioral_test_path: test/home/welcome_back_card_test.dart
+    additional_tests:
+      - test/home/welcome_back_rule_test.dart
+      - test/services/day_swap/welcome_back_swap_test.dart
+
   - concept: missed_workout_questions
     domain: workout
     description: |
@@ -27954,7 +27983,7 @@ concepts:
     writers:
       - file: lib/core/services/missed_question_store.dart
         line_range: 1-9999
-        method: "MissedQuestionStore.asked / answerPartOfDay / answer / finish; sync (rpc record_missed_question)"
+        method: "MissedQuestionStore.asked / takeWeek / answerPartOfDay / answer / finish; sync (rpc record_missed_question)"
       - file: supabase/migrations/230_missed_workout_questions.sql
         line_range: 1-9999
         method: "missed_question_claim / _release (told_at, 3e)"

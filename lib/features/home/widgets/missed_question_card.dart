@@ -36,7 +36,9 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/widgets/workout_time_sheet.dart';
 
 import '../providers/missed_question_provider.dart';
+import '../providers/welcome_back_provider.dart';
 import '../services/missed_question.dart';
+import 'home_question_box.dart';
 import 'sick_days_card.dart';
 
 /// Nothing while there is nothing to ask. What was answered comes from the
@@ -91,6 +93,7 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
 
   void _look() {
     if (!mounted) return;
+    ref.invalidate(welcomeBackProvider);
     ref.invalidate(missedQuestionProvider);
     _armEvening();
     unawaited(_store.sync());
@@ -125,48 +128,17 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
       });
     }
     final (title, body) = _step(q);
-    return Container(
+    return HomeQuestionBox(
       key: const ValueKey('missed-question'),
-      margin: const EdgeInsets.fromLTRB(
-          AppSpacing.screenPadding, 0, AppSpacing.screenPadding, 12),
-      padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.33)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  MissedQuestionCopy.eyebrow(q.workout, evening: q.evening),
-                  style: AppTypography.mono
-                      .copyWith(color: AppColors.accent, letterSpacing: 2),
-                ),
-              ),
-              Semantics(
-                label: 'Close',
-                button: true,
-                child: InkWell(
-                  key: const ValueKey('missed-question-close'),
-                  onTap: _busy ? null : () => _close(q),
-                  child: const SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Icon(Icons.close,
-                        size: 18, color: AppColors.textSecondary),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          Text(title, style: AppTypography.h3),
-          ...body,
-        ],
-      ),
+      eyebrow: q.older
+          ? MissedQuestionCopy.eyebrowOlder(
+              MissedQuestionCopy.weekday(DaySwapRules.utcDate(q.day)),
+              q.workout)
+          : MissedQuestionCopy.eyebrow(q.workout, evening: q.evening),
+      closeKey: const ValueKey('missed-question-close'),
+      onClose: _busy ? null : () => _close(q),
+      title: title,
+      children: body,
     );
   }
 
@@ -430,11 +402,7 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
   // ── Parts ──────────────────────────────────────────────────────
 
   /// The first name, empty when there is none.
-  String get _name {
-    final full = ref.watch(userProfileProvider)['full_name'];
-    final first = full is String ? full.trim().split(' ').first : '';
-    return first == 'User' ? '' : first;
-  }
+  String get _name => firstNameOf(ref.watch(userProfileProvider));
 
   Widget _line(String text) => Padding(
         padding: const EdgeInsets.only(top: 6),
@@ -575,10 +543,13 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
     final messenger = ScaffoldMessenger.of(context);
     final swaps = ref.read(daySwapControllerProvider);
     // From the missed day on: its workout is built around the place too, and
-    // moves as it is then.
+    // moves as it is then. A day of an earlier week can move no more.
+    final today = istTodayStr();
+    final sameWeek =
+        DaySwapRules.mondayOf(q.day) == DaySwapRules.mondayOf(today);
     final done = await workAroundSorePart(
         ProviderScope.containerOf(context, listen: false), part,
-        from: istMidnight(DaySwapRules.utcDate(q.day)));
+        from: istMidnight(DaySwapRules.utcDate(sameWeek ? q.day : today)));
     if (!done) {
       _say(messenger, SoreCopy.failed);
       if (mounted) setState(() => _busy = false);

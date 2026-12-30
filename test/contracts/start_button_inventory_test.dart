@@ -74,13 +74,13 @@ void main() {
     }
   });
 
-  test('the Home screen routes both of its START buttons to one method', () {
+  test('the Home screen routes all its START buttons to one method', () {
     final src = _code('lib/features/home/screens/home_screen.dart');
     expect(src, contains('beginWorkoutWithReadiness'));
     expect(RegExp(r'onStart:[^\n]*\(\) => _startTodayWorkout\(context, ref\)')
         .allMatches(src)
-        .length, 2,
-        reason: 'the Today card and the calendar day sheet');
+        .length, 3,
+        reason: 'the Today card, the calendar day sheet, the welcome-back card');
   });
 
   test('the START copy constant is still unused (else wire its button first)',

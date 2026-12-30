@@ -1,184 +1,172 @@
-/**
- * Deno unit tests for `re-engagement`'s pure RPC-row mapper.
- *
- * Run:
- *   deno test --allow-env supabase/functions/re-engagement/index_test.ts
- *
- * Scope: pure-function tests of `mapFallbackCandidates`, following the
- * compute-admin-metrics-daily/index_test.ts convention — the serve handler
- * is NOT exercised here (needs live SUPABASE_URL + service-role env + the
- * deployed public.find_reengagement_silent_candidates() RPC). The RPC's own
- * anti-join correctness is verified live in
- * test/sql/reengagement_silent_candidates_verify.sql (OI-48, diagnose a4e1c9).
- */
-
-import {
-  assertEquals,
-  assertStrictEquals,
-} from "https://deno.land/std@0.224.0/testing/asserts.ts";
-import { mapFallbackCandidates } from "./index.ts";
+// The noon check-in: whom it goes to, once a day, and what a dry run does
+// (plan docs/plans/2026-12-30-welcome-back.md, section 5).
+// deno-lint-ignore-file no-explicit-any
+import { assertEquals, assertRejects } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { makeFake, TEST_CRON_SECRET, withCronSecret } from "../morning-alert/fake_run.ts";
+import { ranBefore, runCheckIn } from "./check_in.ts";
 import { buildReengagementMessage } from "./message.ts";
 
-Deno.test("mapFallbackCandidates projects RPC rows into parallel candidate list + name map", () => {
-  const rows = [
-    { user_id: "u1", full_name: "Alice" },
-    { user_id: "u2", full_name: "Bob" },
-  ];
-  const { candidates, names } = mapFallbackCandidates(rows);
-  assertEquals(candidates, ["u1", "u2"]);
-  assertEquals(names.get("u1"), "Alice");
-  assertEquals(names.get("u2"), "Bob");
+const NOW = new Date("2031-06-20T06:30:00Z"); // Friday 12:00 IST
+const TODAY = "2031-06-20";
+/** An IST clock time as the UTC instant the database returns. */
+const ist = (day: string, clock: string) => new Date(`${day}T${clock}+05:30`).toISOString();
+const user = (id: string, last_active_at: string | null, over: Record<string, unknown> = {}) => ({
+  id, full_name: `${id} Rao`, last_active_at, is_deleted: false, ...over,
 });
 
-Deno.test("mapFallbackCandidates defaults a null full_name to null, not undefined — Map.get on a missing key is also undefined, so the caller must be able to tell 'present but null' apart", () => {
-  const rows = [{ user_id: "u1", full_name: null }];
-  const { candidates, names } = mapFallbackCandidates(rows);
-  assertEquals(candidates, ["u1"]);
-  assertStrictEquals(names.get("u1"), null);
-  assertStrictEquals(names.has("u1"), true);
+function world(tables: Record<string, any[]>, opts: { ok?: boolean; fail?: (q: any) => boolean } = {}) {
+  const fake = makeFake({
+    users: [], coach_memory: [], user_preferences: [], user_daily_snapshots: [], user_sick_days: [], ...tables,
+  }, [], opts.fail);
+  const pushes: any[] = [], marked: string[] = [];
+  const run = (dryRun = false, now = NOW) =>
+    runCheckIn(fake.sb, {
+      send: (p) => {
+        pushes.push(p);
+        return Promise.resolve(opts.ok ?? true);
+      },
+      markSent: (id) => {
+        marked.push(id);
+        return Promise.resolve();
+      },
+    }, { now, dryRun });
+  return { ...fake, pushes, marked, run };
+}
+
+Deno.test("day 3, 7 and 14 in IST days, to the minute; no other day, nobody without a day", async () => {
+  const w = world({
+    users: [
+      user("two", ist("2031-06-18", "00:00:00")),
+      user("three_late", ist("2031-06-17", "23:59:59")), // 60 hours: the old 72-hour cutoff left it out
+      user("three_early", ist("2031-06-17", "00:00:00")),
+      user("four", ist("2031-06-16", "23:59:59")),
+      user("seven", ist("2031-06-13", "18:00:00")),
+      user("eight", ist("2031-06-12", "18:00:00")),
+      user("fourteen", ist("2031-06-06", "09:00:00")),
+      user("fifteen", ist("2031-06-05", "23:59:59")),
+      user("never", null),
+    ],
+  });
+  const counts = await w.run();
+  assertEquals(w.pushes.map((p) => p.userId), ["three_early", "three_late", "seven", "fourteen"]);
+  assertEquals(counts, { day_3: 2, day_7: 1, day_14: 1, sent: 4, prefs_off: 0, sick: 0, errors: 0 });
+  assertEquals(w.marked, ["three_early", "three_late", "seven", "fourteen"]);
 });
 
-Deno.test("mapFallbackCandidates on an empty RPC result returns an empty candidate list and an empty map — the zero-silent-users happy path", () => {
-  const { candidates, names } = mapFallbackCandidates([]);
-  assertEquals(candidates, []);
-  assertEquals(names.size, 0);
+Deno.test("the run after midnight IST counts from the new day", async () => {
+  const w = world({ users: [user("a", ist("2031-06-18", "10:00:00"))] });
+  await w.run(false, new Date("2031-06-20T18:29:00Z"));
+  assertEquals(w.pushes.length, 0);
+  await w.run(false, new Date("2031-06-20T18:30:00Z"));
+  assertEquals(w.pushes.length, 1);
 });
 
-Deno.test("mapFallbackCandidates preserves RPC row order — the RPC has no ORDER BY, but the map must not silently reorder what it's given", () => {
-  const rows = [
-    { user_id: "z", full_name: "Zoe" },
-    { user_id: "a", full_name: "Amy" },
-  ];
-  const { candidates } = mapFallbackCandidates(rows);
-  assertEquals(candidates, ["z", "a"]);
+Deno.test("not to a deleted account, with the switch off, or on a sick day", async () => {
+  const at = ist("2031-06-17", "10:00:00");
+  const w = world({
+    users: [user("gone", at, { is_deleted: true }), user("off", at), user("sick", at), user("null_flag", at, { is_deleted: null })],
+    user_preferences: [{ user_id: "off", notification_preferences: { re_engagement: { enabled: false } } }],
+    user_sick_days: [{ user_id: "sick", days: { [TODAY]: {} } }],
+  });
+  const counts = await w.run();
+  assertEquals(w.pushes.map((p) => p.userId), ["null_flag"]);
+  assertEquals([counts.day_3, counts.sent, counts.prefs_off, counts.sick], [3, 1, 1, 1]);
 });
 
-Deno.test("re-engagement's Path B source no longer issues a per-user query loop — the old .from('workout_logs')/.from('nutrition_logs')/.from('weight_logs') calls inside a for-loop are gone, replaced by one .rpc( call outside any loop", async () => {
-  const src = await Deno.readTextFile(
-    new URL("./index.ts", import.meta.url),
-  );
-  const rpcIdx = src.indexOf("find_reengagement_silent_candidates");
-  if (rpcIdx === -1) {
-    throw new Error("expected a call to find_reengagement_silent_candidates");
-  }
-  // The three per-table calls that used to live inside the per-user loop
-  // must not appear anywhere in the file any more — they were fully
-  // replaced by the RPC, not merely supplemented.
-  const perTableCalls = [
-    '.from("workout_logs")',
-    '.from("nutrition_logs")',
-    '.from("weight_logs")',
-  ];
-  for (const call of perTableCalls) {
-    if (src.includes(call)) {
-      throw new Error(
-        `expected ${call} to be gone (replaced by the RPC), but it is still present`,
+Deno.test("the name: what the coach was told, none in private mode, the account's without a coach row", async () => {
+  const at = ist("2031-06-17", "10:00:00");
+  const w = world({
+    users: ["a", "b", "c", "d"].map((id) => user(id, at, { full_name: "Asha Rao" })),
+    coach_memory: [
+      { user_id: "a", preferred_name: "Ashu", private_mode: false },
+      { user_id: "b", preferred_name: "Ashu", private_mode: true },
+      { user_id: "c", preferred_name: null, private_mode: null },
+    ],
+  });
+  await w.run();
+  assertEquals(w.pushes.map((p) => p.message), ["Ashu", null, null, "Asha"].map(buildReengagementMessage));
+  assertEquals([w.pushes[0].title, w.pushes[0].screen], ["Just checking in", "/ai_coach"]);
+});
+
+Deno.test("a dry run counts and sends nothing; a refused push is an error and is not marked", async () => {
+  const users = [user("a", ist("2031-06-17", "10:00:00"))];
+  const dry = world({ users });
+  assertEquals((await dry.run(true)).sent, 1);
+  assertEquals([dry.pushes.length, dry.marked.length, dry.writes.length], [0, 0, 0]);
+  const refused = world({ users }, { ok: false });
+  const counts = await refused.run();
+  assertEquals([counts.sent, counts.errors, refused.marked.length], [0, 1, 0]);
+});
+
+Deno.test("a failed read of the accounts fails the run", async () => {
+  await assertRejects(() => world({}, { fail: (q) => q.table === "users" }).run());
+});
+
+Deno.test("another run of today that began before and did not fail stops this one", async () => {
+  const row = (id: number, status: string, started_at = "2031-06-20T06:30:00.000Z", function_name = "re-engagement") => ({
+    id, status, started_at, function_name,
+  });
+  const before = (rows: any[], ownId: number | null = 10, fail = false) =>
+    ranBefore(makeFake({ cron_call_log: rows }, [], () => fail).sb, ownId, NOW);
+  assertEquals(await before([row(10, "started")]), false, "its own row");
+  assertEquals(await before([row(9, "success"), row(10, "started")]), true);
+  assertEquals(await before([row(9, "started"), row(10, "started")]), true, "died halfway, or still running");
+  assertEquals(await before([row(9, "failed"), row(10, "started")]), false);
+  assertEquals(await before([row(10, "started"), row(11, "started")]), false, "the lower id sends");
+  assertEquals(await before([row(9, "success", "2031-06-19T18:29:59.000Z")]), false, "yesterday in IST");
+  assertEquals(await before([row(9, "success", "2031-06-19T18:30:00.000Z")]), true);
+  assertEquals(await before([row(9, "success", undefined, "morning-alert")]), false);
+  assertEquals(await before([row(9, "success")], null), true, "its own row could not be written");
+  assertEquals(await before([row(9, "success")], 10, true), false, "a failed question does not stop it");
+});
+
+Deno.test("the handler: a second run and a dry run send nothing, an unknown body is refused", async () => {
+  const env: Record<string, string> = {
+    SUPABASE_URL: "https://fake-project.supabase.test", SUPABASE_SERVICE_ROLE_KEY: "k",
+    ONESIGNAL_APP_ID: "app", ONESIGNAL_REST_API_KEY: "key",
+  };
+  const had = Object.fromEntries(Object.keys(env).map((k) => [k, Deno.env.get(k)]));
+  for (const [k, v] of Object.entries(env)) Deno.env.set(k, v);
+  const serve = Deno.serve, realFetch = globalThis.fetch;
+  let handler!: (r: Request) => Promise<Response>;
+  let earlier: unknown[] = [];
+  let urls: string[] = [];
+  try {
+    (Deno as any).serve = (h: any) => {
+      handler = h;
+    };
+    globalThis.fetch = ((input: any, init?: RequestInit) => {
+      const url = String(input?.url ?? input), method = init?.method ?? "GET";
+      urls.push(`${method} ${url}`);
+      const body = !url.includes("cron_call_log") ? [] : method === "POST" ? { id: 10 } : method === "GET" ? earlier : [];
+      return Promise.resolve(Response.json(body));
+    }) as typeof fetch;
+    await import("./index.ts?handler");
+    const call = (body: string) => {
+      urls = [];
+      return withCronSecret(() =>
+        handler(new Request("https://x.test", { method: "POST", body, headers: { Authorization: `Bearer ${TEST_CRON_SECRET}` } }))
       );
-    }
-  }
-});
+    };
+    const asked = () => urls.filter((u) => u.includes("/users?")).length;
 
-// ── Hermes L34 regression guards ────────────────────────────────────────
-// This batch converted Path B's per-user "skip this user on read error"
-// handling into ONE whole-invocation throw (a single SQL statement cannot
-// partially fail per-row), which makes cron_call_log.error_summary the
-// only durable record of a Path B failure. These pin the observability of
-// that now-fatal leg. Source-shape assertions (PRESENCE class per
-// CLAUDE.md rule 21) — the serve handler needs live env + a deployed RPC,
-// so the runtime path is exercised by the live cron, not here.
-
-Deno.test("cron telemetry does not record a bare String(err) — a supabase-js PostgrestError is a plain object, so String() yields '[object Object]' and the failure telemetry carries nothing (Hermes L34 F1; same bug-class fixed at compute-coach-signals:92-98)", async () => {
-  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  if (/errorSummary:\s*String\(err\)/.test(src)) {
-    throw new Error(
-      "errorSummary uses a bare String(err) — must unwrap .message first, " +
-        "else a PostgrestError serializes to '[object Object]'",
-    );
-  }
-  if (!src.includes("{ message?: string } | null)?.message")) {
-    throw new Error(
-      "expected the .message-unwrapping guard on errorSummary",
-    );
-  }
-});
-
-Deno.test("Path A and Path B failures are distinguishable in cron_call_log — both throws carry a path tag, else one catch serializes them identically and a regression in either is invisible (Hermes L34 F2)", async () => {
-  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  for (const tag of ["path_a coach_memory fetch failed", "path_b find_reengagement_silent_candidates rpc failed"]) {
-    if (!src.includes(tag)) {
-      throw new Error(`expected a tagged throw containing "${tag}"`);
-    }
-  }
-  // The untagged bare re-throws must be gone, not merely supplemented.
-  for (const bare of ["if (memError) throw memError;", "if (fallbackErr) throw fallbackErr;"]) {
-    if (src.includes(bare)) {
-      throw new Error(`expected "${bare}" to be replaced by a tagged throw`);
-    }
-  }
-});
-
-Deno.test("markProactiveSent is NOT wrapped in a local try and no mark-failure counter exists — the helper is non-throwing by contract, so a wrapper would be dead code emitting a permanently-0 metric that falsely asserts 'dedup bookkeeping never failed' (Hermes L34 F3, reverted after verifying the helper)", async () => {
-  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  const helper = await Deno.readTextFile(
-    new URL("../_shared/proactive_dedup.ts", import.meta.url),
-  );
-  // Pin the PREMISE, not just the shape: if markProactiveSent ever grows a
-  // throwing path, this test fails and the call site must be revisited.
-  const body = helper.slice(helper.indexOf("export async function markProactiveSent"));
-  const fnBody = body.slice(0, body.indexOf("\n}\n") + 3);
-  if (!/try\s*\{[\s\S]*\}\s*catch\s*\(/.test(fnBody)) {
-    throw new Error(
-      "markProactiveSent no longer swallows its own errors — re-evaluate " +
-        "whether re-engagement's bare call site needs a local guard",
-    );
-  }
-  if (src.includes("markFailures")) {
-    throw new Error(
-      "markFailures counter is back — it can only ever be 0 while the " +
-        "helper is non-throwing, which is worse than omitting it",
-    );
-  }
-});
-
-Deno.test("buildReengagementMessage: with a name", () => {
-  assertEquals(
-    buildReengagementMessage("Rahul"),
-    "Rahul — haven't heard from you in a few days. Everything okay? No judgment — just tell me what happened and we reset.",
-  );
-});
-
-Deno.test("buildReengagementMessage: null name omits greeting", () => {
-  assertEquals(
-    buildReengagementMessage(null),
-    "haven't heard from you in a few days. Everything okay? No judgment — just tell me what happened and we reset.",
-  );
-});
-
-Deno.test("re-engagement no longer calls Gemini", async () => {
-  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  if (src.includes("geminiChat(")) {
-    throw new Error("expected geminiChat( to be gone from re-engagement/index.ts");
-  }
-});
-
-Deno.test("both success responses carry the same key set — the zero-candidate early return previously omitted prefs_off (Hermes L34 F4)", async () => {
-  const src = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
-  // Every key the main-path response emits must also appear in the
-  // early-return object literal.
-  const earlyReturnKeys = [
-    "from_memory: 0",
-    "from_fallback: 0",
-    "sent: 0",
-    "prefs_off: 0",
-    "dedup_skipped: 0",
-    "errors: 0",
-  ];
-  for (const key of earlyReturnKeys) {
-    if (!src.includes(key)) {
-      throw new Error(
-        `zero-candidate early return is missing "${key}" — its shape must ` +
-          "match the main-path response",
-      );
-    }
+    const first = await call("{}");
+    assertEquals([first.status, (await first.json()).status, asked()], [200, "success", 3]);
+    earlier = [{ id: 9 }];
+    const second = await call("{}");
+    assertEquals([(await second.json()).status, asked()], ["already_ran", 0]);
+    const dry = await call('{"dry_run": true}');
+    assertEquals([(await dry.json()).dry_run, asked()], [true, 3]);
+    assertEquals(urls.filter((u) => u.includes("cron_call_log")), [], "never today's run");
+    const odd = await call('{"dryrun": true}');
+    await odd.body?.cancel();
+    assertEquals([odd.status, asked()], [400, 0]);
+    const stranger = await handler(new Request("https://x.test", { method: "POST" }));
+    await stranger.body?.cancel();
+    assertEquals(stranger.status, 401);
+  } finally {
+    (Deno as any).serve = serve;
+    globalThis.fetch = realFetch;
+    for (const [k, v] of Object.entries(had)) v === undefined ? Deno.env.delete(k) : Deno.env.set(k, v);
   }
 });

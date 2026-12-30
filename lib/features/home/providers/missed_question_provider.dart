@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/services/missed_question_store.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
 import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
+import 'package:icanbefitter/core/services/welcome_back_store.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -19,6 +20,7 @@ import 'package:icanbefitter/features/train/providers/train_provider.dart'
 import 'package:icanbefitter/features/train/providers/phase_build_running_provider.dart';
 
 import '../services/missed_question.dart';
+import 'welcome_back_provider.dart';
 
 typedef MissedQuestion = ({
   /// The missed day and its workout.
@@ -27,6 +29,9 @@ typedef MissedQuestion = ({
 
   /// Asked on the missed day itself.
   bool evening,
+
+  /// Before yesterday: opened from the welcome-back card.
+  bool older,
 
   /// Trains before noon; null until known, which the card asks first.
   bool? morningPerson,
@@ -45,17 +50,9 @@ typedef MissedQuestion = ({
   MissedQuestionRecord? record,
 });
 
-final _storeRevision = Provider<int>((ref) {
-  final revision = MissedQuestionStore.instance.revision;
-  void onChange() => ref.invalidateSelf();
-  revision.addListener(onChange);
-  ref.onDispose(() => revision.removeListener(onChange));
-  return revision.value;
-});
-
 final missedQuestionProvider = Provider<MissedQuestion?>((ref) {
   if (ref.watch(authUserIdTokenProvider) == '<anon>') return null;
-  ref.watch(_storeRevision);
+  ref.watch(missedQuestionRevisionProvider);
   ref.watch(todayWorkoutProvider);
   final profile = ref.watch(userProfileProvider);
   final inProgress = ref.watch(activeWorkoutProvider.select(inProgressDateOf));
@@ -69,23 +66,39 @@ final missedQuestionProvider = Provider<MissedQuestion?>((ref) {
     return null;
   }
 
+  ref.watch(welcomeBackRevisionProvider);
+  if (ref.watch(welcomeBackProvider) != null) return null;
+
   final now = nowWall();
   final today = istDateStr(now);
   final store = MissedQuestionStore.instance;
-  final record = store.week(DaySwapRules.mondayOf(today));
+  final welcome = WelcomeBackStore.instance;
+  // That card was put away today: only the day whose question was opened from
+  // it, and this evening's, are asked about.
+  final putAway = WelcomeBackStore.enabled && welcome.doneOn == today;
+  var opened = putAway ? welcome.ask : null;
+  var record = store.week(DaySwapRules.mondayOf(opened ?? today));
+  if (opened != null &&
+      (record?.missedOn != opened || record?.outcome != null)) {
+    opened = null;
+    record = store.week(DaySwapRules.mondayOf(today));
+  }
   if (record?.outcome != null) return null;
   final usual = clockOf(profile['preferred_workout_time']);
-  final morningPerson = isMorningPerson(
-      usualMinute: usual == null ? null : minuteOfClock(usual),
-      partOfDay: record?.partOfDay ?? store.partOfDay);
+  final morningPerson = morningPersonOf(profile, record, store.partOfDay);
   final swaps = ref.read(swapServiceProvider);
-  final asked = missedQuestionDay(
-    today: today,
-    minute: istMinuteOf(now),
-    morningPerson: morningPerson,
-    asked: record?.missedOn,
-    missed: swaps.missedOn,
-  );
+  final asked = opened == null
+      ? missedQuestionDay(
+          today: today,
+          minute: istMinuteOf(now),
+          morningPerson: morningPerson,
+          asked: record?.missedOn,
+          missed: (day) =>
+              !(putAway && day != today) && swaps.missedOn(day),
+        )
+      : swaps.missedOn(opened)
+          ? (day: opened, evening: opened == today)
+          : null;
   if (asked == null) return null;
 
   final schedule = ref.read(workoutScheduleReadServiceProvider);
@@ -108,12 +121,12 @@ final missedQuestionProvider = Provider<MissedQuestion?>((ref) {
         calendarDayStatusOf(row, isPast: false, isToday: i == 0);
     if (status == CalendarDayStatus.planned && !isSickRow(row)) nextInDays = i;
   }
-  final name = schedule
-      .getScheduleForDate(asked.evening ? midnight : ahead(-1))?['workout_name'];
   return (
     day: asked.day,
-    workout: name is String && name.trim().isNotEmpty ? name.trim() : 'Workout',
+    workout: workoutNameOf(
+        schedule.getScheduleForDate(DateTime.parse(asked.day))),
     evening: asked.evening,
+    older: !asked.evening && asked.day != DaySwapRules.addDays(today, -1),
     morningPerson: morningPerson,
     usual: usual,
     target: free ? target : null,

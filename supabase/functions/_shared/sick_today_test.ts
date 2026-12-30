@@ -41,7 +41,8 @@ Deno.test("nobody given: nothing asked; a failed read mutes nobody", async () =>
 });
 
 Deno.test("the reminders that read no schedule ask it before they send", async () => {
-  for (const fn of ["re-engagement", "protein-gap-alert"]) {
+  // re-engagement: its own index_test.ts runs it with somebody sick.
+  for (const fn of ["protein-gap-alert"]) {
     const src = await Deno.readTextFile(new URL(`../${fn}/index.ts`, import.meta.url));
     const asked = src.indexOf("await fetchSickToday(supabase,");
     const skipped = src.indexOf("if (sickToday.has(userId))");

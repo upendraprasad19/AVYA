@@ -38,6 +38,10 @@ abstract final class MissedQuestionCopy {
   ];
   static String weekday(DateTime day) => _weekdays[day.weekday - 1];
 
+  /// A missed day before yesterday, opened from the welcome-back card.
+  static String eyebrowOlder(String weekday, String workout) =>
+      "${weekday.toUpperCase()}'S ${workout.toUpperCase()}";
+
   static String eyebrow(String workout, {required bool evening}) =>
       "${evening ? "TODAY'S" : "YESTERDAY'S"} ${workout.toUpperCase()}";
 

@@ -347,9 +347,11 @@ class SwapService {
 
   /// OI-348 P3: today can host a rescue — it passes every lock of its own
   /// and is a TRUE rest row ([DaySwapRules.isRescueHost]).
+  /// [workoutHost]: a planned workout hosts one too (`welcomeBack` alone).
   bool _todayHostsRescue(String today, Map<String, dynamic>? todayRow,
-          String? inProgressDate) =>
-      DaySwapRules.isRescueHost(todayRow) &&
+          String? inProgressDate, {bool workoutHost = false}) =>
+      (DaySwapRules.isRescueHost(todayRow) ||
+          (workoutHost && DaySwapRules.isWorkoutHost(todayRow))) &&
       DaySwapRules.lockOf(
             date: today,
             row: todayRow,
@@ -407,8 +409,45 @@ class SwapService {
   /// Whether [date] (today or before) holds a planned workout nobody did: no
   /// log, no session in progress, no draft that can still be finished, and not
   /// before the user's first day.
-  bool missedOn(String date, {String? inProgressDate}) {
-    final row = _row(date);
+  bool missedOn(String date, {String? inProgressDate}) => _missed(
+      date, _row(date),
+      inProgressDate: inProgressDate,
+      logDates: _lazyLogDates(),
+      anchorKey: _lazyAnchorKey());
+
+  /// The missed workouts since the last trained day, the newest first: back
+  /// from yesterday, [days] days at most. A day that was trained ends it, a day
+  /// without a workout to miss is passed over. Empty once today is trained or
+  /// begun.
+  List<String> missedRun({String? inProgressDate, int days = 34}) {
+    final logDates = _lazyLogDates();
+    final anchorKey = _lazyAnchorKey();
+    final today = istTodayStr();
+    final run = <String>[];
+    if (_row(today)?['status'] == 'completed' || _hasLoggedSets(today, today)) {
+      return run;
+    }
+    for (var i = 1; i <= days; i++) {
+      final date = DaySwapRules.addDays(today, -i);
+      final row = _row(date);
+      if (row?['status'] == 'completed' || _hasAnyLogs(date, logDates)) break;
+      if (_missed(date, row,
+          inProgressDate: inProgressDate,
+          logDates: logDates,
+          anchorKey: anchorKey)) {
+        run.add(date);
+      }
+    }
+    return run;
+  }
+
+  bool _missed(
+    String date,
+    Map<String, dynamic>? row, {
+    required String? inProgressDate,
+    required Set<String> Function() logDates,
+    required String? Function() anchorKey,
+  }) {
     if (row == null ||
         row['status'] != 'planned' ||
         DaySwapRules.isRest(row) ||
@@ -419,9 +458,9 @@ class SwapService {
         date == UnfinishedWorkoutStore.read()?.startDay) {
       return false;
     }
-    final anchor = WorkoutRepository.instance.earliestUserAnchorKey();
+    final anchor = anchorKey();
     if (anchor != null && date.compareTo(anchor) < 0) return false;
-    return !_hasAnyLogs(date, _lazyLogDates());
+    return !_hasAnyLogs(date, logDates);
   }
 
   /// Lazy, memoized `datesWithExerciseLogs()` for one call.
@@ -451,6 +490,7 @@ class SwapService {
     required String today,
     String? inProgressDate,
     bool rescueOn = false,
+    bool workoutHost = false,
   }) {
     if (!rescueOn) {
       for (final (date, row) in [(dateA, rowA), (dateB, rowB)]) {
@@ -473,6 +513,7 @@ class SwapService {
           ? rowA
           : (dateB == today ? rowB : _row(today)),
       inProgressDate: inProgressDate,
+      workoutHost: workoutHost,
     );
     final logDates = _lazyLogDates();
     final anchorKey = _lazyAnchorKey();
@@ -496,9 +537,11 @@ class SwapService {
     required String today,
     required Map<String, dynamic>? todayRow,
     required String? inProgressDate,
+    bool workoutHost = false,
   }) =>
       DaySwapRules.mondayOf(anyDateInWeek) == DaySwapRules.mondayOf(today) &&
-      _todayHostsRescue(today, todayRow, inProgressDate);
+      _todayHostsRescue(today, todayRow, inProgressDate,
+          workoutHost: workoutHost);
 
   /// Mon–Sun states of the week containing [anyDateInWeek] (spec §6.1,
   /// §6.3). Reads only; logs nothing.
@@ -577,7 +620,8 @@ class SwapService {
     final lock = _firstLock(dateA, rows[dateA], dateB, rows[dateB],
         today: istTodayStr(),
         inProgressDate: inProgressDate,
-        rescueOn: _rescueOn(origin));
+        rescueOn: _rescueOn(origin),
+        workoutHost: origin?.ontoWorkoutDay ?? false);
     return DaySwapPreview(
       allowance: allowance,
       // Same precedence as swapDays' `build` (allowance, then locks), so the
@@ -670,11 +714,15 @@ class SwapService {
     final rescueOn = _rescueOn(origin);
     // OI-348 P3: a pair that passed every lock with a date before today is a
     // missed-day rescue (the pair rule only lets a past date move to today).
-    final String? rescuedDate = !rescueOn
+    final String? pastDate = !rescueOn
         ? null
         : (dateA.compareTo(today) < 0
             ? dateA
             : (dateB.compareTo(today) < 0 ? dateB : null));
+    // Set by `build` from the live rows: a missed workout that trades places
+    // with today's workout leaves a missed workout behind, so nothing is
+    // rescued there (no mark, no freeze back).
+    String? rescuedDate;
     DaySwapRefused? refusal;
     RestRunWarning? warning;
 
@@ -686,19 +734,30 @@ class SwapService {
         return null;
       }
       final lock = _firstLock(dateA, live.rowA, dateB, live.rowB,
-          today: today, inProgressDate: inProgressDate, rescueOn: rescueOn);
+          today: today,
+          inProgressDate: inProgressDate,
+          rescueOn: rescueOn,
+          workoutHost: origin.ontoWorkoutDay);
       if (lock != null) {
         refusal = lock;
         return null;
       }
       // The day was a rest day when the card offered it; nothing the user has
-      // not missed may move.
+      // not missed may move (`welcomeBack`: today's workout trades places).
       if (!origin.spendsAllowance &&
-          (!DaySwapRules.isRescueHost(live.rowB) ||
-              DaySwapRules.isRest(live.rowA))) {
+          (!(DaySwapRules.isRescueHost(live.rowB) ||
+                  (origin.ontoWorkoutDay &&
+                      DaySwapRules.isWorkoutHost(live.rowB))) ||
+              DaySwapRules.isRest(live.rowA) ||
+              (origin.ontoWorkoutDay &&
+                  !(pastDate == dateA && dateB == today)))) {
         refusal = DaySwapRefused(reason: DaySwapRefusal.noRow, date: dateB);
         return null;
       }
+      rescuedDate = DaySwapRules.isWorkoutHost(
+              pastDate == dateA ? live.rowB : live.rowA)
+          ? null
+          : pastDate;
       final rows = <String, Map<String, dynamic>?>{
         for (final d in DaySwapRules.weekDates(dateA))
           d: d == dateA ? live.rowA : (d == dateB ? live.rowB : _row(d)),

@@ -109,8 +109,8 @@ void main() {
     // One shared method, used by the card AND the sheet; no second copy of
     // the begin-workout sequence.
     expect(RegExp(r'_startTodayWorkout\(context, ref\)').allMatches(src).length,
-        2,
-        reason: 'the Today card and the day sheet both call it');
+        3,
+        reason: 'the Today card, the day sheet and the welcome-back card call it');
     expect('beginWorkoutWithReadiness('.allMatches(src).length, 1,
         reason: 'the start sequence lives in ONE method');
     // B-pass F2: the sheet is only startable when the day resolves, so START

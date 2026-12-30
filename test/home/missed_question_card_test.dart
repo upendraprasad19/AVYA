@@ -383,7 +383,8 @@ void main() {
     expect(
         home,
         contains('Widget _buildStreakWarning(WidgetRef ref) {\n'
-            '    if (ref.watch(missedQuestionProvider) != null ||\n'
+            '    if (ref.watch(welcomeBackProvider) != null ||\n'
+            '        ref.watch(missedQuestionProvider) != null ||\n'
             '        ref.watch(sickSpanProvider) != null) {\n'
             '      return const SizedBox.shrink();'));
   });

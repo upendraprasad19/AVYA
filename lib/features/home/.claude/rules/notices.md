@@ -6,6 +6,10 @@ paths:
   - "widgets/goal_reached_slot.dart"
   - "widgets/home_notice_card.dart"
   - "widgets/missed_question_card.dart"
+  - "widgets/home_question_box.dart"
+  - "widgets/welcome_back_card.dart"
+  - "providers/welcome_back_provider.dart"
+  - "services/welcome_back.dart"
   - "providers/missed_question_provider.dart"
   - "providers/sick_days_provider.dart"
   - "widgets/sick_days_card.dart"
@@ -26,6 +30,7 @@ paths:
 
 ## What lives here
 
+- `widgets/welcome_back_card.dart` (plan `docs/plans/2026-12-30-welcome-back.md`): "Good to see you" from two missed workouts in a row on (`SwapService.missedRun`, up to the last trained day), once per break (`WelcomeBackStore.doneOn`), in the place of the missed question and the streak warning. Today's workout is the button; the first missed one of this week can be done instead (`DaySwapOrigin.welcomeBack`); "What got in the way?" opens the question about the last missed one, kept as `ask` for that day. Hidden while a draft, sick days, no-gym days or an untrained first week speak. Tests `test/home/welcome_back_card_test.dart`, `welcome_back_rule_test.dart`.
 - `widgets/first_week_card.dart` (first month 4, plan `docs/plans/2026-12-29-first-month-4-first-week.md`): "Your first week" under the day's workout for an account whose sign-up ended on a build with it, seven days or until the day after its last step; ticks come from what is there, not from taps. It also asks the questions of the first visit, one sheet at a time (`services/first_week.dart`): "Want to start today?" on a rest day of the sign-up (`DaySwapOrigin.firstDay`, no free move spent), then the workout time, and only after a time is picked the phone's permission to notify. What it says after that is `workoutReminderReaching`, never a guess. Tests `test/home/first_week_card_test.dart`, `first_week_rule_test.dart`.
 - `widgets/weekly_aim_card.dart` (first month 5): "This week's aim", under the first-week card, from the Monday after a free user took one in the Sunday recap. What it counts is `homeAimProvider` (`lib/features/profile/.claude/rules/reports.md`). Test `test/profile/week_recap_test.dart`.
 - `widgets/sick_days_card.dart`, the weekly "Is your {part} still sore?" (first month 3d, rules in the Profile topic `edit-profile.md`, `sore_parts`): under the no-gym card, never on sick days. Test `test/home/sore_part_card_test.dart`.
