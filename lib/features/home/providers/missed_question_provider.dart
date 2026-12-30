@@ -50,17 +50,9 @@ typedef MissedQuestion = ({
   MissedQuestionRecord? record,
 });
 
-final _storeRevision = Provider<int>((ref) {
-  final revision = MissedQuestionStore.instance.revision;
-  void onChange() => ref.invalidateSelf();
-  revision.addListener(onChange);
-  ref.onDispose(() => revision.removeListener(onChange));
-  return revision.value;
-});
-
 final missedQuestionProvider = Provider<MissedQuestion?>((ref) {
   if (ref.watch(authUserIdTokenProvider) == '<anon>') return null;
-  ref.watch(_storeRevision);
+  ref.watch(missedQuestionRevisionProvider);
   ref.watch(todayWorkoutProvider);
   final profile = ref.watch(userProfileProvider);
   final inProgress = ref.watch(activeWorkoutProvider.select(inProgressDateOf));

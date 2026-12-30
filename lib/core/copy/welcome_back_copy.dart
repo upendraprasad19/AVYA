@@ -19,7 +19,7 @@ abstract final class WelcomeBackCopy {
 
   static String streak({required bool restDay}) => restDay
       ? 'Your streak starts again with your next workout.'
-      : 'Your streak starts again today.';
+      : 'Train today and your streak starts again.';
 
   static String move(String weekday, String workout, {required bool restDay}) =>
       "Do $weekday's $workout ${restDay ? 'today' : 'instead'}";

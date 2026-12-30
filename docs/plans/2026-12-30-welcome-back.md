@@ -9,7 +9,7 @@ Tier L (schedule write, Edge Function). Inline, branch `welcome-back`, PR into `
 trained (row `completed`, or any log) ends it. A day `SwapService.missedOn` calls missed is taken. Every other day
 (rest, sick, no row, before the first day) is passed over. `missedOn` alone cannot say which: false there means both
 "trained" and "nothing planned". So one new method, `SwapService.missedRun()`, asks trained first (`completed` or
-`_hasAnyLogs`), then missed, with one lazy log-date pass and one anchor read for the whole walk; `missedOn` and it
+`_hasAnyLogs`), then missed, with one lazy log-date pass and one anchor read for the whole walk; empty once today is trained or begun; `missedOn` and it
 share one private check.
 
 The card stands when `run` has 2 or more and none of these holds:
@@ -34,7 +34,8 @@ Between the restore banner and the missed question, same box as the question, X 
 - Workout day: "No catching up needed. Today is {Lower}." Button START TODAY: puts the card away, then Home's own
   `_startTodayWorkout`.
 - Rest day: "No catching up needed. Today is a rest day. Next is {Arms} {tomorrow / on Monday}." No main button.
-- Streak 0 and something was trained before: "Your streak starts again today." (rest day: "with your next workout.")
+- Streak 0 and something was trained before: "Train today and your streak starts again." (rest day: "Your streak starts again with
+  your next workout.")
 - "Do {Tuesday}'s {Pull} instead" (rest day: "Do ... today"): the FIRST missed workout of this Monday-to-Sunday week,
   shown only when `preview` has no refusal. On a workout day it asks first, in the card: "Do Pull today? Then Lower is
   left out this week." DO PULL / KEEP LOWER (back to the card). On a rest day it moves at once, as the question's card does. A move that

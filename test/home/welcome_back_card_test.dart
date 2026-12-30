@@ -172,7 +172,7 @@ void main() {
     await pump(t);
     expect(find.text('Good to see you, Asha.'), findsOneWidget);
     expect(find.text('No catching up needed. Today is Lower.'), findsOneWidget);
-    expect(find.text('Your streak starts again today.'), findsOneWidget);
+    expect(find.text('Train today and your streak starts again.'), findsOneWidget);
     expect(button("Do Tuesday's Pull instead"), findsOneWidget);
     expect(button('What got in the way?'), findsOneWidget);
     expect(question, findsNothing);
@@ -277,6 +277,33 @@ void main() {
     await tap(t, "I'm sick");
     expect(SickDaysService.instance.current(), isNotNull);
     neither();
+    await end(t);
+  });
+
+  testWidgets('two taps on START TODAY in one frame start once', (t) async {
+    await seed(t, fri, '09:00');
+    await pump(t);
+    await t.runAsync(() async {
+      await t.tap(button('Start today'));
+      await t.tap(button('Start today'));
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await t.pump();
+    });
+    expect(starts, 1);
+    await end(t);
+  });
+
+  testWidgets('answered elsewhere while the card stands: the button goes', (t) async {
+    await seed(t, fri, '09:00');
+    await pump(t);
+    expect(button('What got in the way?'), findsOneWidget);
+    await t.runAsync(() async {
+      questions.answer(tue, 'no_time', outcome: 'done');
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await t.pump();
+    });
+    expect(card, findsOneWidget);
+    expect(button('What got in the way?'), findsNothing);
     await end(t);
   });
 

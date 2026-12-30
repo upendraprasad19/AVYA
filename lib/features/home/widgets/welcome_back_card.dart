@@ -81,6 +81,8 @@ class _WelcomeBackCardState extends ConsumerState<WelcomeBackCard> {
       if (w.streakOver) _line(WelcomeBackCopy.streak(restDay: today == null)),
       if (today != null)
         _button(WelcomeBackCopy.start, () {
+          // A second tap in the same frame.
+          if (_store.doneOn == istTodayStr()) return;
           _store.putAway();
           widget.onStart();
         }),

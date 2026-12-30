@@ -415,25 +415,22 @@ class SwapService {
       logDates: _lazyLogDates(),
       anchorKey: _lazyAnchorKey());
 
-  /// Whether [date] was trained: its workout is done, or anything is logged.
-  bool trainedOn(String date) => _trained(date, _row(date), _lazyLogDates());
-
-  bool _trained(String date, Map<String, dynamic>? row,
-          Set<String> Function() logDates) =>
-      row?['status'] == 'completed' || _hasAnyLogs(date, logDates);
-
   /// The missed workouts since the last trained day, the newest first: back
   /// from yesterday, [days] days at most. A day that was trained ends it, a day
-  /// without a workout to miss is passed over.
+  /// without a workout to miss is passed over. Empty once today is trained or
+  /// begun.
   List<String> missedRun({String? inProgressDate, int days = 34}) {
     final logDates = _lazyLogDates();
     final anchorKey = _lazyAnchorKey();
     final today = istTodayStr();
     final run = <String>[];
+    if (_row(today)?['status'] == 'completed' || _hasLoggedSets(today, today)) {
+      return run;
+    }
     for (var i = 1; i <= days; i++) {
       final date = DaySwapRules.addDays(today, -i);
       final row = _row(date);
-      if (_trained(date, row, logDates)) break;
+      if (row?['status'] == 'completed' || _hasAnyLogs(date, logDates)) break;
       if (_missed(date, row,
           inProgressDate: inProgressDate,
           logDates: logDates,

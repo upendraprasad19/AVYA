@@ -1,6 +1,7 @@
 // What Home's welcome-back card shows (plan
 // docs/plans/2026-12-30-welcome-back.md).
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
@@ -42,14 +43,19 @@ typedef WelcomeBack = ({
   bool streakOver,
 });
 
-/// Rebuilds with every change of [WelcomeBackStore].
-final welcomeBackRevisionProvider = Provider<int>((ref) {
-  final revision = WelcomeBackStore.instance.revision;
+int _follow(Ref ref, ValueNotifier<int> revision) {
   void onChange() => ref.invalidateSelf();
   revision.addListener(onChange);
   ref.onDispose(() => revision.removeListener(onChange));
   return revision.value;
-});
+}
+
+/// Rebuild with every change of [WelcomeBackStore] and [MissedQuestionStore],
+/// a server's reply included.
+final welcomeBackRevisionProvider =
+    Provider<int>((ref) => _follow(ref, WelcomeBackStore.instance.revision));
+final missedQuestionRevisionProvider =
+    Provider<int>((ref) => _follow(ref, MissedQuestionStore.instance.revision));
 
 String workoutNameOf(Map<String, dynamic>? row) {
   final name = row?['workout_name'];
@@ -59,6 +65,7 @@ String workoutNameOf(Map<String, dynamic>? row) {
 final welcomeBackProvider = Provider<WelcomeBack?>((ref) {
   if (ref.watch(authUserIdTokenProvider) == '<anon>') return null;
   ref.watch(welcomeBackRevisionProvider);
+  ref.watch(missedQuestionRevisionProvider);
   final todayRow = ref.watch(todayWorkoutProvider);
   final profile = ref.watch(userProfileProvider);
   final inProgress = ref.watch(activeWorkoutProvider.select(inProgressDateOf));
@@ -78,7 +85,6 @@ final welcomeBackProvider = Provider<WelcomeBack?>((ref) {
   if (!restDay && !DaySwapRules.isWorkoutHost(todayRow)) return null;
   final today = istTodayStr();
   final swaps = ref.read(swapServiceProvider);
-  if (swaps.trainedOn(today)) return null;
   final run = swaps.missedRun();
   if (!welcomeBackStands(run, doneOn: WelcomeBackStore.instance.doneOn)) {
     return null;

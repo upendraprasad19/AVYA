@@ -159,7 +159,8 @@ void main() {
     await put(workout(thu, 'Upper'));
     await HiveService.instance.workoutBox.put('exlog_${wed}_x', {'date': wed, 'exercise_name': 'Row'});
     expect(engine.missedRun(), [thu], reason: 'a logged set is training, also on a sick day');
-    expect((engine.trainedOn(wed), engine.trainedOn(mon), engine.trainedOn(tue)), (true, true, false));
+    await put(workout(fri, 'Lower', status: 'completed'));
+    expect(engine.missedRun(), isEmpty, reason: 'today is trained');
   });
 
   test('the run: across weeks, 34 days at most, not before the first day', () async {
