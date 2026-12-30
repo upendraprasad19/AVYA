@@ -32,6 +32,7 @@ import 'package:icanbefitter/core/services/custom_exercise_rules.dart'
 import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/logged_unknown_rules.dart'
     show entryUnknownOf, withEntryUnknown;
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/coach_card_outcome_outbox.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
@@ -388,6 +389,7 @@ class SyncService {
     // was in the background changes what the server answers (a refund, a day
     // that is no longer a miss). Guards and throttles itself.
     StreakSettle.instance.request('resume');
+    unawaited(FreeAiWindow.instance.refresh(force: false));
   }
 
   /// OI-287 (diagnose 1e852c): makes the account's swap counts the phone
@@ -2093,6 +2095,7 @@ class SyncService {
       );
 
       await MigratedKey.delete('pending_onboarding_sync');
+      unawaited(FreeAiWindow.instance.refresh());
       debugPrint('[SyncService._replayPendingOnboardingSync] success — flag cleared');
     } catch (e, st) {
       debugPrint('[SyncService._replayPendingOnboardingSync] failed: $e '

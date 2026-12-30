@@ -1,0 +1,7 @@
+# First day of the plan | the instant free AI ends (00:00 in India), read by test/sql/free_ai_window_local.sh and by
+# test/contracts/free_ai_window_end_behavioral_test.dart (the app's own plan_end + 1 day).
+2026-12-28|2027-01-25
+2026-12-30|2027-01-25
+2027-01-03|2027-01-25
+2027-01-04|2027-02-01
+2028-02-29|2028-03-27

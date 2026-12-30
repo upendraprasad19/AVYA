@@ -33,6 +33,7 @@ import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 
 // ── Profile providers (biometrics from health sync) ──
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import 'package:icanbefitter/features/profile/providers/body_fat_prompt_provider.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
@@ -482,6 +483,7 @@ class DayRolloverObserver with WidgetsBindingObserver {
     // The body fat card counts days, and reads the free estimate again.
     ref.invalidate(bodyFatPromptProvider);
     ref.invalidate(freeBodyFatStateProvider);
+    ref.invalidate(freeAiStateProvider);
 
     // ── Profile providers ──
     // Plan-review round 1 finding (docs/plan-reviews/reps-secs-invalidation-fixes.md)

@@ -115,6 +115,8 @@ class UserConfigMigrator {
     // Per-user: leaked, the next account would see another account's manage
     // link or renewal line. New keys, never in configBox - no _flagKey bump.
     'pro_store', 'pro_auto_renews', 'pro_store_expires_at',
+    // The date free AI ends and when it was last asked: one account's.
+    'free_ai_ends_at', 'free_ai_asked_at',
   ];
 
   /// Keys that intentionally stay in shared `configBox`.
