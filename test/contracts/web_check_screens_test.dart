@@ -180,6 +180,8 @@ void main() {
     expect(find.text('PRO'), findsNWidgets(3));
     expect(find.text(WardroomCopy.planLongHaulTitle), findsOneWidget);
     expect(find.text(WardroomCopy.planWhatIsFree), findsOneWidget);
+    // the step rule takes the width: READY ends at the content's right edge (800 - 22)
+    expect(tester.getTopRight(find.text('READY')).dx, closeTo(778, 1));
     expect(tester.getTopLeft(find.text('START')).dy,
         greaterThanOrEqualTo(tester.getBottomLeft(find.text('FOUNDATION')).dy));
   });

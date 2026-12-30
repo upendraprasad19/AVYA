@@ -96,10 +96,17 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     );
   }
 
+  /// A progress-row label at its own width, so the rule between the two takes
+  /// the rest; at large text it shrinks instead of pushing past the edge.
+  Widget _capped(Widget label) => ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 110),
+        child: FittedBox(fit: BoxFit.scaleDown, child: label),
+      );
+
   Widget _progress() {
     return Row(
       children: [
-        Flexible(child: Text(
+        _capped(Text(
           '05 \u00B7 05',
           style: AppTypography.mono.copyWith(
             color: AppColors.accent,
@@ -110,7 +117,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         const SizedBox(width: 10),
         Expanded(child: Container(height: 1, color: AppColors.accent)),
         const SizedBox(width: 10),
-        Flexible(child: Text(
+        _capped(Text(
           'READY',
           style: AppTypography.mono.copyWith(
             color: AppColors.accent,
