@@ -128,3 +128,9 @@ new column and key.
     `_bodyFatAssessedAt` differs from the seed AND the parsed field equals the
     photo's own midpoint (kept in state). Otherwise `typed`, and the pending
     `body_fat_assessed_at` is not written.
+
+## v4: adults only (founder, 2026-12-30)
+
+17. No estimate is offered to a user under 18 or with no usable date of birth
+    (`ageYearsOn`), as for the photo estimate. The measurements themselves are
+    saved as before.

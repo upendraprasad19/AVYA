@@ -285,6 +285,7 @@ void main() {
           'gender': 'male',
           'height_cm': 175.0,
           'body_fat_percent': 25.0,
+          'date_of_birth': '1995-06-15',
         }),
       );
       await openA(tester, overrides(flag: true, prompt: MeasurementPrompt.due));

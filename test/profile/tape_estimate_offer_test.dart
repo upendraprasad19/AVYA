@@ -60,6 +60,15 @@ void main() {
       expect(f({'arms': 34, 'hips': 95}), isNull, reason: 'hips do not count for a man');
     });
 
+    test('adults only: under 18, or no date of birth, gets no estimate', () {
+      for (final dob in <Object?>['2008-12-31', null, 'unknown']) {
+        expect(f({'waist': 85}, stored, {..._profile(), 'date_of_birth': dob}),
+            isNull, reason: '$dob');
+      }
+      expect(f({'waist': 85}, stored, {..._profile(), 'date_of_birth': '2008-12-30'}), 17,
+          reason: 'the 18th birthday is today');
+    });
+
     test('a woman needs hips', () {
       final woman = {..._profile(), 'gender': 'female', 'height_cm': 162.0};
       expect(f({'waist': 72, 'neck': 32}, const {}, woman), isNull);
