@@ -15,7 +15,7 @@ extension _TemplatesSection on _TrainScreenState {
           OwnItemsHeader(
             title: 'MY TEMPLATES',
             actionLabel: '+ CREATE',
-            onAction: () => context.go('/train/template-builder'),
+            onAction: () => openNewTemplate(context, ref),
           ),
           const SizedBox(height: 10),
 
@@ -24,7 +24,7 @@ extension _TemplatesSection on _TrainScreenState {
               lead: 'No templates yet — tap ',
               action: '+ CREATE',
               tail: ' to build one.',
-              onAction: () => context.go('/train/template-builder'),
+              onAction: () => openNewTemplate(context, ref),
             )
           else
             ...templates.map((tmpl) {

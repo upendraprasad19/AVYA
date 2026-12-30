@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/core/copy/pro_benefits.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -232,8 +233,8 @@ class Phase2BenefitsCard extends StatelessWidget {
     const benefits = [
       'New exercises with progressive overload',
       'Power + hypertrophy split for faster gains',
-      'AI-personalised workout adjustments',
-      'Advanced coaching cues and PRO tips',
+      ProBenefits.coachChangesPlan,
+      ProBenefits.progressReview,
       'All phases unlock, with no end point',
     ];
 

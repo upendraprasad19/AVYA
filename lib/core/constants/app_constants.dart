@@ -74,8 +74,15 @@ class AppConstants {
   // AS3b-2: the suggestion cards of the PRO weekly check. LOCAL PRO check only
   // (gateAndVerify): a card made on the device costs the server nothing.
   static const String featureWeeklyCheck = 'weekly_check';
+  // More than [freeTemplateLimit] templates of the user's own. LOCAL PRO check
+  // only (gateAndVerify): a template costs the server nothing.
+  static const String featureTemplatesPro = 'templates_unlimited';
 
   // ── Free Tier Limits ──────────────────────────────────────
+
+  /// Templates a free user can keep at a time. Checked where one is made in the
+  /// Template Builder (`template_limit_gate.dart`); PRO has no limit.
+  static const int freeTemplateLimit = 7;
 
   /// Maximum AI coach messages per day for free users.
   /// Must match FREE_CHAT_DAILY_CAP in supabase/functions/_shared/ai_limits.ts

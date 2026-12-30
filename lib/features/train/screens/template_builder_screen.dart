@@ -23,6 +23,7 @@ import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../home/providers/home_provider.dart';
 import '../providers/train_provider.dart';
+import '../services/template_limit_gate.dart';
 import '../widgets/create_custom_exercise_sheet.dart';
 import '../widgets/exercise_card.dart';
 
@@ -407,10 +408,7 @@ class _TemplateBuilderScreenState
     if (nameError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            nameError,
-            style: AppTypography.bodySm,
-          ),
+          content: Text(nameError, style: AppTypography.bodySm),
           backgroundColor: AppColors.bad,
         ),
       );
@@ -428,8 +426,10 @@ class _TemplateBuilderScreenState
       return;
     }
 
-    setState(() => _isSaving = true);
-
+    setState(() => _isSaving = true); // before the await: one tap, one save
+    final may = _editingTemplateId != null || await mayCreateTemplate(context, ref);
+    if (!may && mounted) setState(() => _isSaving = false);
+    if (!may || !mounted) return;
     try {
       final templateData = {
         'name': name,

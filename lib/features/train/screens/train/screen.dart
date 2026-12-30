@@ -36,6 +36,7 @@ import 'package:icanbefitter/shared/widgets/own_items_section.dart';
 import '../../providers/train_provider.dart';
 import '../../services/log_exercise_logic.dart' show plannedRepsText;
 import '../../services/past_week_days.dart';
+import '../../services/template_limit_gate.dart';
 import 'package:icanbefitter/features/home/widgets/weight_log_sheet.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart'
     show waterNumbersProvider;

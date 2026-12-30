@@ -8,6 +8,8 @@
 /// and the CLOSE word are the founder's (Q4b, 2026-11-20).
 library;
 
+import 'package:icanbefitter/core/constants/app_constants.dart';
+
 class PurchaseCopy {
   PurchaseCopy._();
 
@@ -66,6 +68,13 @@ class PurchaseCopy {
   /// The coach composer hint at the daily limit (the purchase build says
   /// `Daily limit reached — Go PRO`).
   static const String dailyLimitReached = 'Daily limit reached';
+
+  /// The PRO sheet when a free user is at the template limit.
+  static String templateLimit({required bool purchaseUi}) {
+    const room = 'Free keeps ${AppConstants.freeTemplateLimit} templates. '
+        'Delete one to make room';
+    return purchaseUi ? '$room, or go PRO for as many as you like.' : '$room.';
+  }
 
   /// Weekly report card, locked (the purchase build says
   /// `Upgrade for weekly reports` / `Upgrade for Reports`).

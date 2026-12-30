@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
+import 'package:icanbefitter/core/copy/pro_benefits.dart';
 import 'package:icanbefitter/core/services/rating_ask.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -42,19 +43,12 @@ void showPaywallSheetPhaseVariant(BuildContext context) {
 class _PaywallSheetPhaseBody extends StatelessWidget {
   const _PaywallSheetPhaseBody();
 
-  static const _bullets = [
-    'Auto-generate all phases after Phase I as you complete each block',
-    'Dedicated AI coaching with higher daily limits',
-    'Weekly AI report powered by Gemini Pro reasoning',
-    'Adaptive plans from your biometrics',
-    'Photo transformation timeline',
-    'Voice notes + AI-personalised morning alerts',
-    'A written Progress Review every month',
-  ];
+  // Five lines of the one list: the main sheet, one tap on, has them all.
+  static final _bullets = ProBenefits.phasePitch;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         20,
         20,

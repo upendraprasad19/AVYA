@@ -3567,6 +3567,7 @@ final restTimerProvider =
 class TemplatesNotifier extends Notifier<List<Map<String, dynamic>>> {
   @override
   List<Map<String, dynamic>> build() {
+    ref.watch(restoreCompletedTickProvider); // d4b7e2: a restore writes the box itself
     final token = ref.watch(authUserIdTokenProvider); // c4055a — rebuild on auth change
     // a2d9f4: '<anon>' = no session to read (sign-out / account-swap window).
     // The raw box getter throws there, so serve the empty value; the token
