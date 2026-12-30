@@ -317,6 +317,19 @@ void main() {
     await end(t);
   });
 
+  testWidgets('last week\'s question answered in the morning: the evening one about today still comes', (t) async {
+    await seed(t, nextMon, '09:00', rows: [workout(nextMon, 'Push')], usual: '06:30');
+    await pump(t);
+    await tap(t, 'What got in the way?');
+    await tap(t, 'No time');
+    await tap(t, 'OK');
+    neither();
+    setTestClockTo(ist(nextMon, '20:05'));
+    await pump(t);
+    expect(find.text("TODAY'S PUSH"), findsOneWidget);
+    await end(t);
+  });
+
   testWidgets('one missed: the question as before, no card', (t) async {
     await seed(t, wed, '09:00');
     await pump(t);

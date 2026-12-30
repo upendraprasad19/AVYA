@@ -64,10 +64,7 @@ final welcomeBackProvider = Provider<WelcomeBack?>((ref) {
   final inProgress = ref.watch(activeWorkoutProvider.select(inProgressDateOf));
   // Today's row is not to be believed while a phase is being built (OI-646).
   if (ref.watch(phaseBuildRunningProvider)) return null;
-  // No row: the plan is over, which has a card of its own.
-  if (profile.isEmpty || todayRow == null || !WelcomeBackStore.enabled) {
-    return null;
-  }
+  if (profile.isEmpty || !WelcomeBackStore.enabled) return null;
   // Home speaks of these first.
   if (inProgress != null ||
       UnfinishedWorkoutStore.read() != null ||
@@ -76,6 +73,7 @@ final welcomeBackProvider = Provider<WelcomeBack?>((ref) {
       ref.watch(noGymProvider) != null) {
     return null;
   }
+  // Neither, or no row at all: the plan is over, which has a card of its own.
   final restDay = DaySwapRules.isRest(todayRow);
   if (!restDay && !DaySwapRules.isWorkoutHost(todayRow)) return null;
   final today = istTodayStr();

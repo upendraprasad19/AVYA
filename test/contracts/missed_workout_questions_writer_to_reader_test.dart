@@ -175,6 +175,17 @@ void main() {
     expect((store.week(mon)!.missedOn, store.week(mon)!.answer), (mon, null));
   });
 
+  test('from the welcome-back card: a week only asked about is taken, an answered or closed one never', () async {
+    store.asked(mon);
+    await store.sync();
+    store.takeWeek(tue);
+    store.answer(tue, 'no_time', outcome: 'done');
+    await store.sync();
+    expect((store.week(mon)!.missedOn, server.rows[mon]!['missed_on'], server.rows[mon]!['answer']), (tue, tue, 'no_time'));
+    store.takeWeek(mon);
+    expect((store.week(mon)!.missedOn, store.week(mon)!.answer), (tue, 'no_time'));
+  });
+
   test('another phone asked about another day: its row is taken over', () async {
     server.rows[mon] = {'missed_on': wed, 'part_of_day': 'evening', 'answer': 'closed', 'note': null, 'outcome': 'done'};
     store.asked(mon);
