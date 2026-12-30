@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/utils/roman_numeral.dart';
 import 'package:icanbefitter/core/utils/age_years.dart';
 import 'dart:async';
 
@@ -23,7 +24,7 @@ import 'package:icanbefitter/core/constants/equipment_defaults.dart';
 /// commit (`design_handoff_wardroom/src/screens/onboarding.jsx`
 /// PlanScreen, lines 285–382).
 ///
-/// Shows the three-phase campaign outline plus a 4-stat Phase I
+/// Shows the campaign outline (Phase I free, the rest PRO) plus a 4-stat Phase I
 /// targets card, then the pledge card and the single "I COMMIT" button
 /// (onboarding-fuse-commit, 2026-11-14: the Muster question and the
 /// separate Induction screen are gone). The button reuses the existing
@@ -151,7 +152,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
               height: 1.08,
             ),
             children: [
-              const TextSpan(text: '12-week '),
+              const TextSpan(text: 'Your '),
               TextSpan(
                 text: goalLabel,
                 style: const TextStyle(
@@ -159,7 +160,7 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
                   color: AppColors.accent,
                 ),
               ),
-              const TextSpan(text: '\nprotocol.'),
+              const TextSpan(text: '\nplan.'),
             ],
           ),
         ),
@@ -205,12 +206,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         4;
 
     final phases = <(String, String, String, String, bool)>[
-      ('I', 'FOUNDATION', 'WEEKS 1–4',
+      (toRoman(1), 'FOUNDATION', 'WEEKS 1–4',
           'Technique, baselines, $selectedDays days/week.', true),
-      ('II', 'CAPACITY', 'WEEKS 5–8',
+      (toRoman(2), 'CAPACITY', 'WEEKS 5–8',
           'Volume push, $selectedDays days/week, mid-deload.', false),
-      ('III', 'CONVERGE', 'WEEKS 9–12',
+      (toRoman(3), 'CONVERGE', 'WEEKS 9–12',
           'Peak strength, lean targets, taper.', false),
+      (toRoman(4), WardroomCopy.planLongHaulTitle, WardroomCopy.planLongHaulWeeks,
+          WardroomCopy.planLongHaulWhat, false),
     ];
 
     return Column(
@@ -223,21 +226,19 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             weeksLabel: phases[i].$3,
             description: phases[i].$4,
             active: phases[i].$5,
+            tag: i == 0 ? 'FREE' : 'PRO',
           ),
           if (i < phases.length - 1)
-            Container(
-              height: 1,
-              decoration: BoxDecoration(
-                border: Border(
-                  bottom: BorderSide(
-                    color: AppColors.line2,
-                    width: 1,
-                    style: BorderStyle.solid,
-                  ),
-                ),
-              ),
-            ),
+            const Divider(height: 1, thickness: 1, color: AppColors.line2),
         ],
+        const SizedBox(height: 6),
+        Text(
+          WardroomCopy.planWhatIsFree,
+          style: AppTypography.bodySm.copyWith(
+            color: AppColors.textDim,
+            height: 1.4,
+          ),
+        ),
       ],
     );
   }
@@ -594,6 +595,11 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
             ? selectedInjuries.map((e) => e.toString()).toList()
             : <String>['none'],
       );
+      // Only what was asked: another way in stores no length, and Home asks.
+      final minutes = widget.data['session_duration_minutes'];
+      if (minutes is int) {
+        notifier.setAnswer('session_duration_minutes', minutes);
+      }
       notifier.setAnswer('start_date', 'this_monday');
 
       final phase = await notifier.completeOnboarding();

@@ -229,7 +229,8 @@ Deno.test("every tool-text entry matches exactly once under ON and its old text 
   // OI-538 Landing 3d-v: + createCustomTemplate.askOnce. Landing 4c: + getNutritionHistory.completeDays / .aggregation, getProgressSummary.completeDays. Landing 4b-ii-b: + getPromotionStatus.description / .scenarioCadence. Landing 4e-ii-b: + getProgressSummary.adherence. OI-600: + modifyWorkoutForInjury.severity. OI-601: + logMealByText.suggestMeal. OI-604: + createCustomExercise.name.
   // OI-403: + modifyWorkoutForInjury.description.
   // OI-767: + modifyWorkoutForInjury.whenNot.
-  assertEquals(PARITY_TOOL_TEXTS.length, 31);
+  // Web check O9: + createCustomTemplate.name.
+  assertEquals(PARITY_TOOL_TEXTS.length, 32);
   assertEquals(Object.keys(PARITY_TOOL_OLD).sort(), PARITY_TOOL_TEXTS.map((r) => r.id).sort());
   for (const [wc, mi] of STATES) {
     const on = declsFor(wc, mi);

@@ -140,6 +140,7 @@ Map<String, dynamic> _dayTo(WorkoutDayData d) => {
       'isRest': d.isRest,
       'isDone': d.isDone,
       'isSick': d.isSick,
+      'joinedLater': d.joinedLater,
       'exercises': [for (final e in d.exercises) _exerciseTo(e)],
       'warmup': [for (final e in d.warmup) _exerciseTo(e)],
       'cooldown': [for (final e in d.cooldown) _exerciseTo(e)],
@@ -159,6 +160,7 @@ WorkoutDayData _dayFrom(Map<String, dynamic> m) => WorkoutDayData(
       isRest: m['isRest'] as bool,
       isDone: m['isDone'] as bool,
       isSick: m['isSick'] == true, // absent in a session of an older build
+      joinedLater: m['joinedLater'] == true, // absent in an older build
       exercises: _exercises(m['exercises']),
       warmup: _exercises(m['warmup']),
       cooldown: _exercises(m['cooldown']),

@@ -134,7 +134,7 @@ void main() {
             ),
           ),
         ));
-        expect(find.text('× 12 reps'), findsOneWidget, reason: type);
+        expect(find.text('12 reps'), findsOneWidget, reason: type);
         expect(find.textContaining('0 kg'), findsNothing, reason: type);
       }
     });

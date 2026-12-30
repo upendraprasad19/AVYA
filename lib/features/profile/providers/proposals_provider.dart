@@ -125,13 +125,15 @@ final burnCandidateProvider = Provider.autoDispose<Proposal?>((ref) {
   try {
     final today = istTodayStr();
     if (calorieCardRests(ProposalCode.n5, decisions, today)) return null;
-    final burn = ref.watch(dailyBurnProvider);
+    final view = ref.watch(dailyBurnProvider);
+    // Nothing is suggested from the logs of somebody who eats very little.
+    final burn = view != null && view.tooLow ? null : view;
     final p = burnProposalOf(
       ref.watch(userProfileProvider),
       reading: burn?.reading,
       lastWeeks: burn?.lastWeeks,
       kg: ref.watch(goalForecastProvider.select((v) => v?.weightKg)),
-      floorKcal: burn?.floorKcal ?? 0,
+      floorKcal: view?.floorKcal ?? 0,
       now: nowWall(),
       bodyFatCalcDisabled:
           HiveService.instance.configBox.get('disable_bodyfat_calc') == true,

@@ -26,7 +26,7 @@ void main() {
       expect(find.text('20 kg × 10 reps'), findsOneWidget);
     });
 
-    testWidgets('bodyweight_reps: "× 10 reps"', (tester) async {
+    testWidgets('bodyweight_reps: "10 reps"', (tester) async {
       await _pump(
         tester,
         const WardSetChips(
@@ -36,7 +36,7 @@ void main() {
           ],
         ),
       );
-      expect(find.text('× 10 reps'), findsOneWidget);
+      expect(find.text('10 reps'), findsOneWidget);
     });
 
     testWidgets('weighted_bodyweight: "+10 kg × 8 reps"', (tester) async {

@@ -16,6 +16,8 @@ import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/weight_trend.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
 
+import 'low_food_days.dart';
+
 /// The windows asked, in days up to the day of the reading: the longest that
 /// passes answers.
 const List<int> kBurnWindows = [56, 42, 28];
@@ -38,6 +40,12 @@ const double _tunedGapDays = 14;
 /// A food day under this share of the user's middle food day is a low day or one
 /// they did not finish logging; nothing tells which.
 const double kBurnLowDayShare = 0.5;
+
+/// One in this many food days may be a low day nobody answered for
+/// ([FoodDayStand.unanswered]); with more of them the window gives no number.
+/// Leaving out the days of somebody who fasts once a week makes the number too
+/// high: right for 42 % of such users, against 84 % with those days in.
+const int kBurnUnansweredOneIn = 10;
 
 /// The error, as a share of the estimate, up to which a reading is a good one,
 /// and the least the shown range is wide either way.
@@ -65,7 +73,16 @@ enum DailyBurnState {
 }
 
 /// What a window is short of; the first one that applies.
-enum DailyBurnGap { foodDays, weighIns, lastWeighIn, weekend, spread, uneven }
+/// `lowDays`: too many low days are not answered for ([kBurnUnansweredOneIn]).
+enum DailyBurnGap {
+  foodDays,
+  weighIns,
+  lastWeighIn,
+  lowDays,
+  weekend,
+  spread,
+  uneven,
+}
 
 /// [kcal] and [errorKcal] (one standard error) only when [state] is `known`.
 /// [foodDays], [weighInDays] and [windowDays] (the days really looked at) are
@@ -95,7 +112,14 @@ typedef DailyBurn = ({
   DailyBurnGap? missing,
 });
 
-typedef _Food = ({int day, double kcal, bool weekend});
+/// [whole]: the user said this low day was all they ate.
+typedef _Food = ({int day, double kcal, bool weekend, bool whole});
+
+/// No day before this one is in any window of this week: the longest one can end
+/// on Monday, up to six days before [todayKey].
+String oldestBurnDay(String todayKey) =>
+    dayKeyOf(parseDayKey(mondayOfDayKey(todayKey))!
+        .subtract(Duration(days: kBurnWindows.first)));
 
 /// The reading of this week: as of its Monday while that is `known`, else as of
 /// [todayKey]. So a first reading comes the day it can, and from the next Monday
@@ -106,27 +130,40 @@ DailyBurn dailyBurnThisWeek(
   required String todayKey,
   String? sinceKey,
   List<int> windows = kBurnWindows,
+  double? restingKcal,
+  Map<String, LowDayAnswer> answers = const {},
 }) {
   final monday = mondayOfDayKey(todayKey);
   if (monday != todayKey) {
     final reading = dailyBurnOf(days, ins,
-        asOfKey: monday, sinceKey: sinceKey, windows: windows);
+        asOfKey: monday,
+        sinceKey: sinceKey,
+        windows: windows,
+        restingKcal: restingKcal,
+        answers: answers);
     if (reading.state == DailyBurnState.known) return reading;
   }
   return dailyBurnOf(days, ins,
-      asOfKey: todayKey, sinceKey: sinceKey, windows: windows);
+      asOfKey: todayKey,
+      sinceKey: sinceKey,
+      windows: windows,
+      restingKcal: restingKcal,
+      answers: answers);
 }
 
 /// The burn of the user whose history is [days] and whose weigh-ins are [ins]
 /// (one a day, as `weighIns` gives them), as of [asOfKey]; the food of that day
 /// is still being logged and does not count. [sinceKey]: the day the goal last
-/// changed; nothing before it counts.
+/// changed; nothing before it counts. A day under half of [restingKcal] counts
+/// only with the user's word for it in [answers]; null: every day counts.
 DailyBurn dailyBurnOf(
   List<NutritionDay> days,
   List<(String, double)> ins, {
   required String asOfKey,
   String? sinceKey,
   List<int> windows = kBurnWindows,
+  double? restingKcal,
+  Map<String, LowDayAnswer> answers = const {},
 }) {
   DailyBurn? progress;
   DailyBurn? tooFast;
@@ -137,7 +174,8 @@ DailyBurn dailyBurnOf(
     final asOf = parseDayKey(asOfKey);
     if (from == null || asOf == null) throw StateError('daily burn: no window');
     final length = math.max(0, asOf.difference(from).inDays + 1);
-    final food = _foodDays(days, from, length);
+    final (:food, :unanswered) =
+        _foodDays(days, from, length, restingKcal, answers);
     DailyBurn answer(DailyBurnState state,
             {double? kcal,
             double? error,
@@ -164,7 +202,7 @@ DailyBurn dailyBurnOf(
           missing: missing,
         );
 
-    final missing = _missing(trend, food, length, ins, asOf);
+    final missing = _missing(trend, food, unanswered, length, ins, asOf);
     if (missing != null) {
       progress ??= answer(DailyBurnState.needsMore, missing: missing);
       continue;
@@ -201,8 +239,14 @@ DailyBurn dailyBurnOf(
 double dailyBurnHalfRange(double kcal, double error) =>
     math.max(error, kBurnHighErrorShare * kcal);
 
-/// The food days of the [length] days from [from] on, the last one not counted.
-List<_Food> _foodDays(List<NutritionDay> days, DateTime from, int length) {
+/// The food days of the [length] days from [from] on, the last one not counted,
+/// and how many low ones are left out until the user answers for them.
+({List<_Food> food, int unanswered}) _foodDays(
+    List<NutritionDay> days,
+    DateTime from,
+    int length,
+    double? restingKcal,
+    Map<String, LowDayAnswer> answers) {
   final byDay = <int, NutritionDay>{};
   for (final d in days) {
     final date = parseDayKey(d.date);
@@ -210,11 +254,28 @@ List<_Food> _foodDays(List<NutritionDay> days, DateTime from, int length) {
     final day = date.difference(from).inDays;
     if (day >= 0 && day < length - 1) byDay[day] = d;
   }
-  return [
-    for (final MapEntry(key: day, value: d) in byDay.entries)
-      if (isGoodLoggingDay(d) && d.calories.isFinite && d.calories > 0)
-        (day: day, kcal: d.calories, weekend: isWeekendDayKey(d.date)),
-  ];
+  final food = <_Food>[];
+  var unanswered = 0;
+  for (final MapEntry(key: day, value: d) in byDay.entries) {
+    if (!isGoodLoggingDay(d) || !d.calories.isFinite || d.calories <= 0) {
+      continue;
+    }
+    final stand = foodDayStandOf(d, restingKcal: restingKcal, answers: answers);
+    switch (stand) {
+      case FoodDayStand.unanswered:
+        unanswered++;
+      case FoodDayStand.unfinished:
+        break;
+      case FoodDayStand.normal || FoodDayStand.confirmed:
+        food.add((
+          day: day,
+          kcal: d.calories,
+          weekend: isWeekendDayKey(d.date),
+          whole: stand == FoodDayStand.confirmed,
+        ));
+    }
+  }
+  return (food: food, unanswered: unanswered);
 }
 
 /// Whether weekend days were logged less than half as often as the other days of
@@ -229,9 +290,15 @@ bool _weekendsThin(List<_Food> food, DateTime from, int length) {
   return 2 * logged * others < (food.length - logged) * weekends;
 }
 
-DailyBurnGap? _missing(WeightTrend trend, List<_Food> food, int length,
-    List<(String, double)> ins, DateTime asOf) {
-  if (food.length < kBurnMinFoodDays) return DailyBurnGap.foodDays;
+DailyBurnGap? _missing(WeightTrend trend, List<_Food> food, int unanswered,
+    int length, List<(String, double)> ins, DateTime asOf) {
+  final logged = food.length + unanswered;
+  final tooManyOpen = unanswered * kBurnUnansweredOneIn > logged;
+  // Enough days were logged and only the answers lack: no word of logging more.
+  final answersLack = tooManyOpen && logged >= kBurnMinFoodDays;
+  if (food.length < kBurnMinFoodDays && !answersLack) {
+    return DailyBurnGap.foodDays;
+  }
   if (trend.earlyDays + trend.lateDays < kBurnMinWeighIns) {
     return DailyBurnGap.weighIns;
   }
@@ -243,6 +310,7 @@ DailyBurnGap? _missing(WeightTrend trend, List<_Food> food, int length,
     return age >= 0 && age <= kWeightTrendMaxLastWeighInAgeDays;
   });
   if (!fresh) return DailyBurnGap.lastWeighIn;
+  if (answersLack) return DailyBurnGap.lowDays;
   final weekend = food.where((f) => f.weekend).length;
   if (weekend < kBurnMinWeekendDays) return DailyBurnGap.weekend;
   final early = food.where((f) => f.day < length ~/ 2).length;
@@ -273,15 +341,18 @@ DailyBurnGap? _missing(WeightTrend trend, List<_Food> food, int length,
       math.pow(_tunedGapDays / trend.centreGapDays!, 1.5);
   final error = math.sqrt(weight * weight + foodPart + blind * blind);
 
-  // The low days were low, or they were not finished: the range spans both.
+  // The low days were low, or they were not finished: the range spans both. One
+  // the user answered for was low.
   final cut = kBurnLowDayShare * _middle([...other, ...weekend]);
-  List<double> finished(List<double> v) {
-    final rest = [for (final x in v) if (x >= cut) x];
-    return rest.isEmpty ? v : rest;
+  List<double> finished({required bool atWeekend}) {
+    final all = [for (final f in food) if (f.weekend == atWeekend) f];
+    final rest = [for (final f in all) if (f.whole || f.kcal >= cut) f.kcal];
+    return rest.isEmpty ? [for (final f in all) f.kcal] : rest;
   }
 
   final lowDays =
-      (_usualDay(finished(other), finished(weekend)) - usual) / 2;
+      (_usualDay(finished(atWeekend: false), finished(atWeekend: true)) - usual) /
+          2;
   return (kcal: kcal + lowDays, error: error + lowDays, lowDays: lowDays);
 }
 

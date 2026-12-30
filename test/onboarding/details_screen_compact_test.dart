@@ -114,6 +114,42 @@ void main() {
     expect(planExtra?['equipment_access'], 'home_dumbbells');
   });
 
+  testWidgets('the workout length: 60 unless another is tapped, kept by ADJUST '
+      'PLAN, and 90 only for advanced', (tester) async {
+    await phone(tester);
+    await tester.pumpWidget(build(const {}));
+    expect(find.text('90'), findsNothing);
+    await tapContinue(tester);
+    expect(planExtra?['session_duration_minutes'], 60);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(build(const {'session_duration_minutes': 30}));
+    await tapContinue(tester);
+    expect(planExtra?['session_duration_minutes'], 30);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(build(const {}));
+    await tester.tap(find.text('Advanced'));
+    await tester.pump();
+    await tester.ensureVisible(find.text('90'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('90'));
+    await tester.pump();
+    await tapContinue(tester);
+    expect(planExtra?['session_duration_minutes'], 90);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(build(const {
+      'session_duration_minutes': 90,
+      'fitness_experience': 'advanced',
+    }));
+    await tester.tap(find.text('Beginner'));
+    await tester.pump();
+    expect(find.text('90'), findsNothing);
+    await tapContinue(tester);
+    expect(planExtra?['session_duration_minutes'], 60);
+  });
+
   testWidgets('injuries start collapsed: summary row only, chips hidden',
       (tester) async {
     await phone(tester);

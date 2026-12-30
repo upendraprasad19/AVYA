@@ -19,6 +19,7 @@
 // answers GoogleFonts' fetch-and-save path and the network failure surfaces
 // as a loud test error.
 import 'dart:io';
+import 'package:icanbefitter/features/ai_coach/services/coach_exercise_name.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -858,15 +859,15 @@ void main() {
       await tester.runAsync(tearDownHive);
     });
 
-    testWidgets('a row whose id the library does not hold is a rep row, as for '
-        'the dispatcher (which looks the type up by the same name)',
+    testWidgets('a row whose id the library does not hold goes by its name, as '
+        'for the dispatcher (which logs it under the same name)',
         (tester) async {
       await tester.runAsync(setUpHive);
       final todayKey = istDateStr(nowWall());
       await tester.runAsync(() async {
         // The NAME "Plank" is a timed library exercise, but this row's id is
-        // not in the box: the dispatcher logs it under the id string, whose
-        // type the library does not know. The sheet must agree.
+        // not in the box: the dispatcher logs it under the plan's name (until
+        // 4d7ae1 under the id string). The sheet must agree.
         await HiveService.instance.exerciseBox
             .put('E1', {'name': 'Plank', 'logging_type': 'timed'});
         await HiveService.instance.workoutBox.put(
@@ -885,8 +886,9 @@ void main() {
         child: const MaterialApp(home: Scaffold(body: LogWorkoutSheet())),
       ));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.widgetWithText(TextField, 'SEC'), findsNothing);
-      expect(find.widgetWithText(TextField, 'REPS'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'SEC'), findsOneWidget);
+      expect(find.widgetWithText(TextField, 'REPS'), findsNothing);
+      expect(coachLogExercise('ex_unknown').name, 'Plank');
       await tester.runAsync(tearDownHive);
     });
   });

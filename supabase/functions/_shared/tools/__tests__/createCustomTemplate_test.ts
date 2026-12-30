@@ -262,3 +262,10 @@ Deno.test("createCustomTemplate — metadata", () => {
   assertEquals(createCustomTemplateTool.family, "plan");
   assertEquals(createCustomTemplateTool.confirmationClass, "destructive");
 });
+
+Deno.test("createCustomTemplate: the model is told to name it by what it trains (web check O9)", () => {
+  // deno-lint-ignore no-explicit-any
+  const name = (createCustomTemplateTool.schema as any).shape.name.description as string;
+  assertEquals(name.includes("by what it trains"), true);
+  assertEquals(name.includes("never the user's name, a date or 'Custom'; if the user gives a name, use theirs"), true);
+});

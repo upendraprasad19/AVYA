@@ -74,6 +74,7 @@ import 'package:icanbefitter/features/profile/providers/notifications_inbox_prov
 import 'package:icanbefitter/features/profile/providers/captains_log_provider.dart';
 import 'package:icanbefitter/features/profile/providers/card_rights_provider.dart';
 import 'package:icanbefitter/features/profile/providers/daily_burn_provider.dart';
+import 'package:icanbefitter/features/profile/providers/low_food_days_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
@@ -515,6 +516,7 @@ const _kTokenWatchSites = <String, int>{
   // 2 = the watch in build() + the read in the guard; build() reads no box, so
   // no `_cases()` entry (captains_log_announced_behavioral_test.dart).
   'lib/features/profile/providers/captains_log_news_provider.dart': 2,
+  'lib/features/profile/providers/low_food_days_provider.dart': 1,
   'lib/features/profile/providers/captains_log_provider.dart': 1,
   'lib/features/profile/providers/daily_burn_provider.dart': 1,
   'lib/features/profile/providers/goal_forecast_provider.dart': 1,
@@ -990,6 +992,15 @@ List<_Case> _cases() => <_Case>[
     listen: (c, onError) => c.listen(dailyBurnProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(dailyBurnProvider),
+  ),
+  _Case(
+    'lowFoodDaysProvider (the answers about low food days)',
+    lowFoodDaysProvider,
+    isEmpty: (v) => v is Map && v.isEmpty,
+    seed: () => HiveService.instance.userBox.put(kLowFoodDayAnswersKey, {
+      '2026-12-28': {'kcal': 340, 'all': true},
+    }),
+    isSeeded: (v) => v is Map && v.length == 1,
   ),
   _Case(
     'goalForecastProvider (AS1b3, the one forecast sentence)',

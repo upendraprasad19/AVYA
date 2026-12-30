@@ -58,6 +58,8 @@ Map<String, dynamic> _sessionMap(String uid, int expiry) {
   };
 }
 
+final _setsAt = <int?, int>{};
+
 void main() {
   final h = SyncHarness();
   late SupabaseClient client;
@@ -122,7 +124,7 @@ void main() {
   /// Long enough for anything already on its way to arrive.
   Future<void> settle() => Future<void>.delayed(const Duration(seconds: 2));
 
-  Future<void> finishOnboarding() async {
+  Future<void> finishOnboarding([Map<String, dynamic> more = const {}]) async {
     final c = ProviderContainer();
     addTearDown(c.dispose);
     final n = c.read(onboardingProvider.notifier);
@@ -137,6 +139,7 @@ void main() {
       'fitness_experience': 'beginner',
       'days_per_week': 4,
       'equipment_access': 'bodyweight',
+      ...more,
     }.entries) {
       n.setAnswer(key, value);
     }
@@ -160,6 +163,27 @@ void main() {
   int planReads() => h.server.requests
       .where((r) => r.method == 'GET' && r.table == 'user_workout_plan')
       .length;
+
+  // Web check O14 (D5): the workout length asked in setup is in the profile
+  // before the first plan is made; without an answer nothing is stored.
+  for (final minutes in [30, null]) {
+    test('setup with ${minutes ?? 'no'} minutes: the first plan is sized to it',
+        () async {
+      await finishOnboarding({'session_duration_minutes': ?minutes});
+      final p = HiveService.instance.userBox.get('profile') as Map;
+      expect(p['session_duration_minutes'], minutes);
+      final sets = [
+        for (final k in HiveService.instance.workoutBox.keys)
+          if ('$k'.startsWith('schedule_'))
+            for (final e in ((HiveService.instance.workoutBox.get(k)
+                    as Map)['exercises'] as List? ??
+                const []))
+              ((e as Map)['sets'] as num).toInt(),
+      ].fold(0, (a, b) => a + b);
+      _setsAt[minutes] = sets;
+      if (minutes == null) expect(_setsAt[30]!, lessThan(sets));
+    });
+  }
 
   group('onboarding', () {
     test('sends the week rows and one plan row with its weeks, then reloads', () async {

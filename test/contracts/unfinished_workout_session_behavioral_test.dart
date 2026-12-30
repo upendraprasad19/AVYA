@@ -170,7 +170,7 @@ void main() {
       final full = ActiveWorkoutData(
         workoutDay: WorkoutDayData(
           dayNumber: 3, name: 'Day', subtitle: 'sub', dateLabel: 'Fri', //
-          date: midnight(fri), isRest: true, isDone: true, isSick: true,
+          date: midnight(fri), isRest: true, isDone: true, isSick: true, joinedLater: true,
           exercises: const [e], warmup: const [e], cooldown: const [e],
           finisher: const [e], finisherSeconds: 540, budgetMinutes: 45,
           weekMode: 'BUILD', loggedExerciseCount: 7,
@@ -395,6 +395,29 @@ void main() {
       open();
       expect(s().isChatLoggedDone(2), isTrue);
       expect(s().isChatLogged(0), isFalse);
+    });
+
+    test('a coach log deleted while the app was closed does not show as done',
+        () async {
+      at(fri, '18:00');
+      await WorkoutWriteService.instance.logExercise(
+        date: midnight(fri),
+        exerciseName: 'Test Curl',
+        sets: const [ExerciseSet(weightKg: 12, reps: 10)],
+        source: WriteSource.aiCoach,
+      );
+      n().startWorkout(push(fri));
+      expect(s().isChatLoggedDone(2), isTrue);
+      log(0);
+      await kill();
+      await WorkoutWriteService.instance.deleteLog(
+        logKey: WorkoutWriteService.exlogKey(midnight(fri), 'Test Curl'),
+        allowUndo: false,
+        source: WriteSource.editSheet,
+      );
+      open();
+      expect(s().hasInProgressSession, isTrue);
+      expect(s().isExerciseDone(2), isFalse);
     });
 
     test('killed inside COMPLETE: the second COMPLETE doubles nothing',

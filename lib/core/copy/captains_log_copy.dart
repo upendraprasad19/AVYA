@@ -200,20 +200,46 @@ class CaptainsLogCopy {
   static String burnProgress(int food, int foodNeeded, int ins, int insNeeded) =>
       '$food of $foodNeeded food days and $ins of '
       '$insNeeded weigh-ins.';
-  /// Under a coming burn: what the calorie target stands on until then.
-  static String burnPlanned(int kcal) =>
-      'For now the app plans with about ${grouped(kcal)} kcal a day, from your '
-      'height, weight, age and activity. Your own number comes from your logs. '
-      'This is not your calorie target.';
-  static String burnPlannedLearned(int kcal) =>
-      'For now the app plans with about ${grouped(kcal)} kcal a day, learned '
-      'from your earlier logs. This is not your calorie target.';
+  /// Under a coming burn: what the app plans with until then, and the calorie
+  /// target beside it. [direction]: see `PlannedTarget`.
+  static String burnPlanned(int kcal,
+      {bool learned = false, int? target, int direction = 0}) {
+    final from = learned ? ', learned from your earlier logs' : '';
+    final beside = target == null
+        ? 'This is not your calorie target.'
+        : 'Your target is ${grouped(target)}${switch (direction) {
+            -1 => ', lower so that you lose weight',
+            1 => ', higher so that you gain',
+            _ => '',
+          }}.';
+    return 'For now the app plans with about ${grouped(kcal)} kcal a day '
+        '(an estimate)$from. $beside';
+  }
+  /// Over the bar of the coming burn: what the bar counts towards.
+  static const String burnBarHeading =
+      'Getting your own number from your logs';
   static const String burnFoodDay =
       'A food day has food at two or more different meals.';
   static const String burnFromGoal =
       'Counts from the day your goal was last set.';
   static const String burnNeedsWeighIn =
       'Needs a weigh-in from the last 7 days.';
+  static const String burnNeedsAnswers =
+      'Answer for your low days to get your own number.';
+  static const String burnTooLow =
+      'Your logged days are too low to read a number from.';
+
+  /// About a day logged under half of what the body needs at rest.
+  static String lowDayQuestion(int kcal, String dayKey) =>
+      'Only ${grouped(kcal)} kcal logged on ${dayMonth(dayKey)}. '
+      'Was that all you ate?';
+  static const String lowDayAll = 'THAT WAS ALL';
+  static const String lowDayMissed = 'I MISSED SOME';
+  static String lowDaysMore(int n) => n == 1
+      ? '1 more low day waits for your answer.'
+      : '$n more low days wait for your answer.';
+  static const String lowDayNotSaved =
+      'Your answer could not be saved. Please try again.';
   static const String burnNeedsWeekend =
       'Needs food from two weekend days.';
   static const String burnNeedsSpread =

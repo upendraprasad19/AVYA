@@ -1,3 +1,4 @@
+import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
 import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -134,7 +135,11 @@ class DayDetailSheet extends StatelessWidget {
         ? WardChip(label: workoutName, tone: WardChipTone.gold, wraps: true)
         : isWorkout
             ? const SizedBox.shrink()
-            : const WardChip(label: 'REST DAY', tone: WardChipTone.neutral);
+            : WardChip(
+                label: DaySwapCopy.isJoinedLater(schedule)
+                    ? DaySwapCopy.joinedLater.toUpperCase()
+                    : 'REST DAY',
+                tone: WardChipTone.neutral);
 
     return WardTwoEnds(
       start: Column(
@@ -173,6 +178,7 @@ class DayDetailSheet extends StatelessWidget {
   // ── Rest Day Body ───────────────────────────────────────────────
 
   Widget _buildRestBody() {
+    final joinedLater = DaySwapCopy.isJoinedLater(schedule);
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.gutter),
       child: Column(
@@ -185,15 +191,17 @@ class DayDetailSheet extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Rest & Recovery',
+            joinedLater ? DaySwapCopy.joinedLater : 'Rest & Recovery',
             style: AppTypography.h2.copyWith(
               color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
           Text(
-            'Focus on light stretching, foam rolling, and staying hydrated. '
-            'Sleep 7-9 hours to maximise muscle recovery and performance gains.',
+            joinedLater
+                ? DaySwapCopy.joinedLaterWhy
+                : 'Focus on light stretching, foam rolling, and staying hydrated. '
+                    'Sleep 7-9 hours to maximise muscle recovery and performance gains.',
             textAlign: TextAlign.center,
             style: AppTypography.body.copyWith(
               color: AppColors.textDim,

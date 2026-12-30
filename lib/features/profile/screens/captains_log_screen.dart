@@ -18,6 +18,7 @@ import '../providers/own_logs_back.dart';
 import '../services/captains_log.dart';
 import '../widgets/burn_correction_line.dart';
 import '../widgets/captains_log/captains_log_entry_card.dart';
+import '../widgets/captains_log/low_food_day_card.dart';
 import '../widgets/profile_row.dart';
 import '../widgets/proposal_cards.dart';
 import '../widgets/stopped_proposals.dart';
@@ -58,6 +59,13 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
           logsBack: logsBack,
         ),
       );
+
+  /// The burn has its question under it, once the user's days are all here.
+  List<Widget> _withQuestion(CaptainsLogEntry entry, Widget card, bool back) => [
+        card,
+        if (back && entry.kind == CaptainsLogKind.dailyBurn)
+          const LowFoodDayCard(),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -123,7 +131,8 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
               ),
             ),
             for (final entry in log.entries)
-              if (entry.state != CaptainsLogState.needsMore) _card(entry),
+              if (entry.state != CaptainsLogState.needsMore)
+                ..._withQuestion(entry, _card(entry), logsBack),
             if (log.hasFailed)
               ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48),
@@ -147,7 +156,9 @@ class _CaptainsLogScreenState extends ConsumerState<CaptainsLogScreen> {
                   ),
                 ),
               ),
-              for (final entry in coming) _card(entry, logsBack: logsBack),
+              for (final entry in coming)
+                ..._withQuestion(
+                    entry, _card(entry, logsBack: logsBack), logsBack),
             ],
             // AS3b-2: the suggestions turned off.
             const StoppedProposals(),

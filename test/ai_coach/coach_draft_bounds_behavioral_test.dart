@@ -142,6 +142,26 @@ void main() {
     await tester.runAsync(() => tester.pumpWidget(const SizedBox()));
   });
 
+  testWidgets('a library exercise is saved with its own id', (tester) async {
+    await ensureHive(tester);
+    await tester.runAsync(() => HiveService.instance.exerciseBox.put('L_curl', {
+          'id': 'L_curl',
+          'name': 'Curl',
+          'logging_type': 'weight_reps',
+        }));
+    late WidgetRef ref;
+    final seed = draft([
+      lift('Curl', [DraftSet(weightKg: 12, reps: 10)]),
+    ]);
+    await pumpWithDraft(tester, seed, (r) => ref = r);
+    await tester.runAsync(() => submitWorkoutDraft(seed, ref));
+    expect(exlogs().single['exercise_id'], 'L_curl');
+    await tester.runAsync(() async {
+      await tester.pumpWidget(const SizedBox());
+      await HiveService.instance.exerciseBox.delete('L_curl');
+    });
+  });
+
   testWidgets('an exercise typed "strength" with 600 kg is a failed index; 21 '
       'sets is a failed index with its own line; -5 kg keeps the card\'s text',
       (tester) async {

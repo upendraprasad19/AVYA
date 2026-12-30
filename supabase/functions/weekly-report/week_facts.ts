@@ -102,7 +102,8 @@ export function weekWorkoutLines(f: WeekWorkoutFacts): string[] {
     `- Days trained: ${f.daysTrained}`,
     `- Total sets completed: ${f.totalSets}`,
     `- PRs hit: ${n}${n > 0 ? ` (${f.prNames.join(", ")})` : ""}`,
-    `- Average RPE: ${f.avgRpe}`,
+    // The app asks nobody how hard a workout was (OI-298): no number, no line, or the report writes about "N/A".
+    ...(f.avgRpe === "N/A" ? [] : [`- Average RPE: ${f.avgRpe}`]),
   ];
 }
 

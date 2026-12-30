@@ -4815,6 +4815,8 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 - **Why**: proximity to failure is the missing half of training stimulus — without it neither autoregulation nor an honest stall diagnosis is possible. Until this lands the athlete state reports `effort: "not_collected"`. Beginners misjudge RIR by several reps, so the spec's proposal is a plain-language per-exercise tap (Easy / Solid / Tough / Max) that does not drive loads during a calibration period.
 - **Constraints**: capture must live in the set logger (one optional per-exercise tap; the logger has no exercise-complete event, so the trigger is defined in its spec); the post-workout completion screen takes no data collection, ever (readiness spec decision #1). Needs one column on `workout_log_exercises` (platform-tier migration), sync/restore work, and OI-280 coordination. Experience source: `user_progress.detected_experience_level` (the Hive `detected_experience` key has no writer). Founder chose to keep this OI open for later pickup rather than close it.
 
+**2026-12-30 (founder, web check):** the weekly report's RPE box always read N/A and is removed. Asking "how hard was that?" after a workout is parked as a later addition.
+
 ## OI-299 — No computed athlete-state digest: the coach has no deterministic multi-month view (weight trend, e1RM, sets per muscle, adherence, coverage, safety flags) to reason over
 
 - **Status**: OPEN
@@ -7785,7 +7787,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
 - **Why**: a body weight is logged by a tag, which no tool's answer names; the refusal spoke of repetitions only.
 - **Fix**: when the user says what they weigh and the model hands `logSet` that number, no set is queued and the model reads where a body weight goes (`_shared/own_weight.ts`).
 - **In the code since `coach-own-weight`** (`b3c95e`, `docs/plans/coach-own-weight.md`). Live since 2026-12-28, 11:14 IST (`ai-proxy` v167, main 859e20951), checked with two messages from one account, deleted afterwards. The message above: the card for the shoulder, a `log_weight` tag of 75, no question. "deadlifted 140 today, one set": no body weight; a card for the lift with one repetition, which the user confirms.
-- **Second half, open**: the stored call of that message names the exercise `log_weight`. After "my weight is 75 kg" and "mera weight aaj 75 kg" a call is stopped only when its exercise has no name but a body weight's, and "log" is not among those words, so for these two the coach asks back as before. **Fix**: "log" joins the words in `isOwnWeightAsSet`; tests with the exercise `log_weight` for both sentences.
+- **Second half, open**: the stored call of that message names the exercise `log_weight`. After "my weight is 75 kg" and "mera weight aaj 75 kg" a call is stopped only when its exercise has no name but a body weight's, and "log" is not among those words, so for these two the coach asks back as before. **Fix**: "log" joins the words in `isOwnWeightAsSet`; tests with the exercise `log_weight` for both sentences. In the code since `web-check-fixes`; closed once `ai-proxy` is deployed with it (the founder's yes).
 - **Tier**: L (Edge Function)
 
 ## OI-785 — One tester's 264 collapsed workout logs still show one set each; the repair is ready and waits for the Android build with the fix
@@ -7868,3 +7870,24 @@ The fix of OI-782 stops the loss; it does not bring back what was lost. Plan wit
 - **What happens**: the helper compares `coach_memory.last_proactive_type` with the day of `coach_memory.updated_at`. Any write to that row (a chat, an extraction) moves `updated_at` to today, so a message whose type is still the last one is taken for already sent today and skipped without a word. It needs that no other message went to the person in between: the PRO Sunday Brief after a week without any other message, a second evening of the same kind in a row.
 - **Fix**: keep the time of the send in a column or row of its own (the free recap does: the kind `recap` in `workout_reminder_sends`) and compare with that, for every caller of `shouldSendProactive`; a test with a chat between two sends. `re-engagement` no longer asks it (2026-12-30, `check_in.ts` `ranBefore`: one run a day).
 - **Tier**: M
+
+## OI-793 — Progress Review: six new sections (training, strength, muscle balance, body, food, what to do next), decided 2026-12-31
+
+- **Status**: OPEN
+- **Blocked on**: the release of the web check fixes (branch `web-check-fixes`); it starts right after, as its own project with its own web build
+- **Verified**: 2026-12-31, the founder's decision in chat (web check, observation O5)
+- **Identified**: 2026-12-31 · filed via mint_oi.sh from branch `web-check-fixes`
+- **What happens**: the Progress Review is short. Decided: the review of today stays on top as the summary; under it six sections of our own fixed sentences, no AI: training, strength, muscle balance, body, food, what to do next.
+- **Rules**: an empty section says what is missing; a safety flag hides weight, goal and food; one free ever, then PRO each month, as today.
+- **Fix**: plan, two reviews, build; the server part needs the founder's own yes to deploy.
+- **Tier**: L (Edge Function)
+
+## OI-794 — The live chat tests no longer reach the model: their shared free account is past its 4 weeks of AI
+
+- **Status**: OPEN
+- **Blocked on**: the founder's own go for a change of live data (one test account)
+- **Verified**: 2026-12-31, CI run 52844474183: `ai-proxy` answered the test account with `FREE_AI_ENDED`, as it should
+- **Identified**: 2026-12-31 · filed via mint_oi.sh from branch `web-check-fixes`
+- **What happens**: T15, T18 and T19 of `test/edge_functions/ai_proxy_test.dart` send one chat each with the shared free account. Since the end of the free AI is on (2026-12-30) they check that answer and never see one of the model, so a broken live chat would not turn them red. The tests of the function's own code are not affected.
+- **Fix**: give the test account PRO for a long time (one row, no code), and let the three tests refuse `FREE_AI_ENDED` for it.
+- **Tier**: S

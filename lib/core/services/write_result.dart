@@ -25,9 +25,11 @@ class WriteResult {
   /// never both see true. False for every other write and every failure.
   final bool newlyCompleted;
 
-  /// Set ONLY by `WorkoutWriteService.editLog`: the sets the log had as this
-  /// edit stored it. Sets that come in later (OI-393) are not in it.
+  /// Set by `WorkoutWriteService.editLog`: the sets the log had as this
+  /// edit stored it. Sets that come in later (OI-393) are not in it. By
+  /// `logExercise` too, with [setsBefore]: the sets it had before this write.
   final int? setCount;
+  final int? setsBefore;
 
   const WriteResult({
     required this.success,
@@ -36,15 +38,17 @@ class WriteResult {
     this.code,
     this.newlyCompleted = false,
     this.setCount,
+    this.setsBefore,
   });
 
   factory WriteResult.ok(String logKey,
-          {bool newlyCompleted = false, int? setCount}) =>
+          {bool newlyCompleted = false, int? setCount, int? setsBefore}) =>
       WriteResult(
           success: true,
           logKey: logKey,
           newlyCompleted: newlyCompleted,
-          setCount: setCount);
+          setCount: setCount,
+          setsBefore: setsBefore);
 
   factory WriteResult.fail(String message) =>
       WriteResult(success: false, errorMessage: message);

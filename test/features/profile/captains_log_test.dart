@@ -453,13 +453,12 @@ void main() {
       test('the words, to the nearest hundred', () {
         expect(
             early(2700),
-            'For now the app plans with about 2,700 kcal a day, from your '
-            'height, weight, age and activity. Your own number comes from your '
-            'logs. This is not your calorie target.');
+            'For now the app plans with about 2,700 kcal a day (an estimate). '
+            'This is not your calorie target.');
         expect(
             early(2400, learned: true),
-            'For now the app plans with about 2,400 kcal a day, learned from '
-            'your earlier logs. This is not your calorie target.');
+            'For now the app plans with about 2,400 kcal a day (an estimate), '
+            'learned from your earlier logs. This is not your calorie target.');
         expect(more(DailyBurnGap.foodDays).soFar, isNull, reason: 'none known');
       });
 
@@ -1103,7 +1102,11 @@ void main() {
         CaptainsLogCopy.sleepSoFar(410, 9),
         CaptainsLogCopy.stepsSoFar(950, 3),
         CaptainsLogCopy.burnPlanned(2700),
-        CaptainsLogCopy.burnPlannedLearned(2400),
+        CaptainsLogCopy.burnPlanned(2400, learned: true),
+        CaptainsLogCopy.burnPlanned(2700, target: 2091, direction: -1),
+        CaptainsLogCopy.burnPlanned(2700, target: 3000, direction: 1),
+        CaptainsLogCopy.burnPlanned(2700, target: 2700),
+        CaptainsLogCopy.burnBarHeading,
         CaptainsLogCopy.failed,
         CaptainsLogCopy.tryAgain,
         CaptainsLogCopy.trainingNoPattern,

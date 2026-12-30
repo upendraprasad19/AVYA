@@ -3,6 +3,7 @@ import '../../../../core/services/hive_service.dart';
 import '../../../../core/services/swap_service.dart' show SwapService;
 import '../../../../core/theme/colors.dart';
 import '../../models/tool_intent.dart';
+import '../../services/coach_exercise_name.dart';
 import 'swap_target_label.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 
@@ -23,7 +24,7 @@ class SwapExerciseDiff extends StatelessWidget {
   Widget build(BuildContext context) {
     final fromId = intent.payload['exerciseId']?.toString() ?? '';
     final toId = intent.payload['newExerciseId']?.toString() ?? '';
-    final fromName = _resolveExerciseName(fromId) ?? fromId;
+    final fromName = coachExerciseNameForId(fromId) ?? fromId;
     // The row the swap writes, so APPLY approves what lands in the workout;
     // when the write would refuse, the card says so before APPLY (OI-538
     // 3d-ii: the coach sends names, and an unknown one is not swapped).
@@ -98,20 +99,5 @@ class SwapExerciseDiff extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  String? _resolveExerciseName(String id) {
-    if (id.isEmpty) return null;
-    final ex = HiveService.instance.exerciseBox.get(id);
-    if (ex is Map && ex['name'] is String) return ex['name'] as String;
-    final cust = HiveService.instance.customBox.get(id);
-    if (cust is Map && cust['name'] is String) return cust['name'] as String;
-    for (final k in HiveService.instance.customBox.keys) {
-      final v = HiveService.instance.customBox.get(k);
-      if (v is Map && v['id'] == id && v['name'] is String) {
-        return v['name'] as String;
-      }
-    }
-    return null;
   }
 }

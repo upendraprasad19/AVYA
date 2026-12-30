@@ -59,9 +59,11 @@ CaptainsLogText captainsLogTextOf(CaptainsLogEntry entry) {
 }
 
 String? _soFar(CaptainsLogReading? soFar) => switch (soFar) {
-      PlannedBurnReading(:final kcal, :final learned) => learned
-          ? CaptainsLogCopy.burnPlannedLearned(kcal)
-          : CaptainsLogCopy.burnPlanned(kcal),
+      PlannedBurnReading(:final kcal, :final learned, :final target) =>
+        CaptainsLogCopy.burnPlanned(kcal,
+            learned: learned,
+            target: target?.kcal,
+            direction: target?.direction ?? 0),
       UsualSleepReading(:final minutes, :final nights) =>
         CaptainsLogCopy.sleepSoFar(minutes, nights),
       UsualStepsReading(:final steps, :final days) =>
@@ -173,6 +175,7 @@ String _trainingSoFar(TrainingSoFarReading r) =>
               : CaptainsLogCopy.burnFoodDay,
         ),
       DailyBurnGap.lastWeighIn => ([CaptainsLogCopy.burnNeedsWeighIn], null),
+      DailyBurnGap.lowDays => ([CaptainsLogCopy.burnNeedsAnswers], null),
       DailyBurnGap.weekend => ([CaptainsLogCopy.burnNeedsWeekend], null),
       DailyBurnGap.spread => ([CaptainsLogCopy.burnNeedsSpread], null),
       DailyBurnGap.uneven => (
@@ -214,6 +217,9 @@ String _needsMoreLine(CaptainsLogEntry entry) => switch (entry.kind) {
                 [CaptainsLogCopy.weightFastUp],
                 CaptainsLogCopy.weightFastUpDetail,
               ),
+      CaptainsLogKind.dailyBurn
+          when (entry.reading! as DailyBurnReading).tooLow =>
+        ([CaptainsLogCopy.burnTooLow], null),
       CaptainsLogKind.dailyBurn =>
         (entry.reading! as DailyBurnReading).state == DailyBurnState.tooFast
             ? (

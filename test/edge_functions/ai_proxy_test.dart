@@ -217,7 +217,17 @@ void main() {
     expect(response.statusCode, 200,
         reason: 'chat should return 200, or 429 when the shared QA account is '
             'capped — got ${response.statusCode}: ${response.body}');
-    return json.decode(response.body) as Map<String, dynamic>;
+    final body = json.decode(response.body) as Map<String, dynamic>;
+    // The AI of a free account ends 4 weeks after its plan starts (live since
+    // 2026-12-30), and the shared QA account is free and past them: a
+    // well-formed end is as right as a well-formed cap (OI-794).
+    if (body['code'] == 'FREE_AI_ENDED') {
+      expect(body['model_used'], 'gated', reason: response.body);
+      expect(body['refunded'], isTrue, reason: 'an end takes no message');
+      expect((body['reply'] ?? '').toString(), contains('PRO'));
+      return null;
+    }
+    return body;
   }
 
   group('AI Proxy — Auth', () {

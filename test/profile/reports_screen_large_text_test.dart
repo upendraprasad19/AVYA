@@ -111,9 +111,10 @@ void main() {
           scrollable: find.byType(Scrollable).last);
       await tester.pump();
     }));
-    for (final w in ['Workout Summary', 'Days', 'Sets', 'PRs', 'RPE', '18123']) {
+    for (final w in ['Workout Summary', 'Days', 'Sets', 'PRs', '18123']) {
       inside(tester, w, past);
     }
+    expect(find.text('RPE'), findsNothing);
 
     // the header box too: it grows with the text
     final mine = reportsIn(reports, ['reports_screen.dart', 'ward_glyphs.dart']);

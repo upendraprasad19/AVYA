@@ -1,5 +1,6 @@
 // AS2b1 (OI-299): the Captain's Log, assembled from the RESULTS of the learned
-// facts. Pure: values in, values out, no clock, no Hive, no widget. It computes
+// facts. Pure: values in, values out, no Hive, no widget, and no clock but the
+// target resolver's (`plannedTargetOf`, for an incomplete stored pack). It computes
 // no fact of its own (design decision 25; docs/architecture/athlete-state.md).
 // Plans docs/plans/athlete-state-as2b-captains-log-screen.md, D1, D2, D5;
 // athlete-state-as2b2-weight-direction.md, D3 (the weight entry);
@@ -12,6 +13,8 @@
 import 'dart:math' show max, min;
 
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
+import 'package:icanbefitter/core/utils/nutrition_targets_resolver.dart'
+    show resolveBaseMacroTargets;
 import 'package:icanbefitter/core/utils/weight_change.dart' show roundChange;
 import 'package:icanbefitter/core/utils/weight_trend.dart'
     show
@@ -144,6 +147,7 @@ class DailyBurnReading extends CaptainsLogReading {
     required this.windowDays,
     required this.asOfKey,
     required this.lowDaysWiden,
+    this.tooLow = false,
   });
 
   final DailyBurnState state;
@@ -161,6 +165,9 @@ class DailyBurnReading extends CaptainsLogReading {
   /// The last day looked at.
   final String asOfKey;
   final bool lowDaysWiden;
+
+  /// The user eats so little that no number is read from it (`veryLowIntake`).
+  final bool tooLow;
 }
 
 class LoggingDaysReading extends CaptainsLogReading {
@@ -208,11 +215,49 @@ class UsualStepsReading extends CaptainsLogReading {
 /// The burn the calorie target stands on today: the formula's, or the user's own
 /// accepted correction ([learned]). Early only, never a reading of the logs.
 class PlannedBurnReading extends CaptainsLogReading {
-  const PlannedBurnReading({required this.kcal, required this.learned});
+  const PlannedBurnReading(
+      {required this.kcal, required this.learned, this.target});
 
   /// To the nearest hundred.
   final int kcal;
   final bool learned;
+
+  /// The calorie target the user is shown; null when none can be read.
+  final PlannedTarget? target;
+}
+
+/// The calorie target beside the planned burn. [direction]: -1 the target is
+/// lower to lose, 1 higher to gain, 0 no reason is claimed.
+typedef PlannedTarget = ({int kcal, int direction});
+
+/// The target Nutrition shows for [profile] (the same resolver), and which way
+/// the stored goal takes it from the burn. A reason is claimed only when the
+/// target lies that side of both the stored burn and the rounded one on screen:
+/// a calorie floor can leave a cut's target above the burn.
+PlannedTarget? plannedTargetOf(Map<String, dynamic> profile) {
+  final double? stored;
+  try {
+    stored = resolveBaseMacroTargets(profile)?['daily_calories'];
+  } catch (_) {
+    return null;
+  }
+  if (stored == null || !(stored > 0 && stored < 1e5)) return null;
+  final kcal = stored.round();
+  final tdee = profile['tdee'];
+  var direction = switch (profile['primary_goal']) {
+    'lose_fat' => -1,
+    'build_muscle' || 'strength' => 1,
+    _ => 0,
+  };
+  if (direction != 0) {
+    final shown = tdee is num && tdee.isFinite ? (tdee / 100).round() * 100 : null;
+    if (shown == null ||
+        !((kcal - (tdee as num)) * direction > 0 &&
+            (kcal - shown) * direction > 0)) {
+      direction = 0;
+    }
+  }
+  return (kcal: kcal, direction: direction);
 }
 
 /// How far an entry is from its first reading: [have] of the [need] days its own
@@ -404,11 +449,15 @@ CaptainsLogEntry weightDirectionEntry(WeightTrend trend,
 
 /// [burn] null: a user the app shows no such number. [floorKcal], the least the
 /// app ever plans for them: no number under it is handed out. [planned]: what the
-/// target stands on until the logs give a number.
+/// target stands on until the logs give a number. [tooLow]: no number and no
+/// question for somebody who eats this little (`veryLowIntake`).
 CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn,
-    {required double floorKcal, ({int kcal, bool learned})? planned}) {
+    {required double floorKcal,
+    ({int kcal, bool learned})? planned,
+    PlannedTarget? target,
+    bool tooLow = false}) {
   if (burn == null) return null;
-  final kcal = burn.kcal, error = burn.errorKcal;
+  final kcal = tooLow ? null : burn.kcal, error = burn.errorKcal;
   int hundreds(double x) => (x / 100).round() * 100;
   int? from, to;
   if (kcal != null && error != null) {
@@ -419,7 +468,7 @@ CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn,
   }
   return CaptainsLogEntry(
     kind: CaptainsLogKind.dailyBurn,
-    state: switch (burn.state) {
+    state: tooLow ? CaptainsLogState.noPattern : switch (burn.state) {
       DailyBurnState.known => CaptainsLogState.known,
       DailyBurnState.needsMore => CaptainsLogState.needsMore,
       DailyBurnState.tooFast ||
@@ -427,15 +476,17 @@ CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn,
         CaptainsLogState.noPattern,
     },
     confidence: burn.confidence,
-    progress: burn.state == DailyBurnState.needsMore
+    progress: !tooLow && burn.state == DailyBurnState.needsMore
         ? _furtherBehind((burn.foodDays, kBurnMinFoodDays),
             (burn.weighInDays, kBurnMinWeighIns))
         : null,
-    soFar: burn.state == DailyBurnState.needsMore &&
+    soFar: !tooLow &&
+            burn.state == DailyBurnState.needsMore &&
             planned != null &&
             planned.kcal >= floorKcal &&
             planned.kcal <= kBurnMaxKcal
-        ? PlannedBurnReading(kcal: planned.kcal, learned: planned.learned)
+        ? PlannedBurnReading(
+            kcal: planned.kcal, learned: planned.learned, target: target)
         : null,
     reading: DailyBurnReading(
       state: burn.state,
@@ -447,6 +498,7 @@ CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn,
       windowDays: burn.windowDays,
       asOfKey: burn.asOfKey,
       lowDaysWiden: burn.lowDaysWiden,
+      tooLow: tooLow,
     ),
   );
 }

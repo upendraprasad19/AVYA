@@ -51,7 +51,9 @@ Deno.test("a walk, a hold and a lift they told of stay what they are; repetition
     ["I weigh 80 kg and did a Pull-Up", "Pull Up", 80, 1, false], ["I weigh 80 kg, then a Lat-Pulldown", "lat pulldown", 80, 0, false], ["I weigh 80 kg and did pullups", "Pull Up", 80, 5, false], ["I weigh 80 kg, then one arm row", "Row", 80, 0, false], ["I weigh 60, फिर स्क्वाट", "स्क्वाट", 60, 0, false],
     // The exercise in other words than the model's: after "my weight" it is the load.
     ["My weight is 60 for biceps", "Dumbbell Curl", 60, 0, false], ["mera weight 20 biceps pe", "Dumbbell Curl", 20, 0, false], ["my weight today is 40, felt heavy", "Leg Press", 40, 0, false], ["My weight is 60 on chest day", "Bench Press", 60, 1, false],
-    ["My weight is 75, my knee hurts", "Weigh-in", 75, 0, true], ["My weight is 75, my knee hurts", "Current weight", 75, 0, true], ["My weight is 75, my knee hurts", "Morning Weight", 75, 0, true], ["My weight is 75, my knee hurts", "Weight today", 75, 0, true], ["My weight is 75, my knee hurts", "Body weight", 75, 5, true],
+    ["My weight is 75, my knee hurts", "Weigh-in", 75, 0, true],
+    // The name the model gave live on 2026-12-28 (ai-proxy v167).
+    [LIVE, "log_weight", 75, 0, true], ["My weight is 75 kg and my shoulder hurts", "log_weight", 75, 0, true], ["Mera weight aaj 75 kg hai, kandha dukh raha hai", "log_weight", 75, 0, true], ["My weight is 60 on the log press", "Log Press", 60, 0, false], ["My weight is 75, my knee hurts", "Current weight", 75, 0, true], ["My weight is 75, my knee hurts", "Morning Weight", 75, 0, true], ["My weight is 75, my knee hurts", "Weight today", 75, 0, true], ["My weight is 75, my knee hurts", "Body weight", 75, 5, true],
   ];
   for (const [message, exerciseId, weightKg, reps, own] of cases) assertEquals(isOwnWeightAsSet(message, { exerciseId, weightKg, reps, sets: 1 }), own, `${message} | ${exerciseId} ${reps}`);
 });

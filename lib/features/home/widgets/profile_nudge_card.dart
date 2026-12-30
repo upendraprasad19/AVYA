@@ -8,7 +8,10 @@ import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/features/profile/providers/profile_completeness_provider.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
-/// Slim dismissible card showing the highest-impact missing profile field.
+import 'session_length_question.dart';
+
+/// Slim dismissible card showing the highest-impact missing profile field. The
+/// session length is asked in the card itself (web check O14).
 /// Positioned between Quick Actions and AI Coach Insight on the home screen.
 class ProfileNudgeCard extends ConsumerWidget {
   const ProfileNudgeCard({super.key});
@@ -40,11 +43,27 @@ class ProfileNudgeCard extends ConsumerWidget {
     final field = completeness.highestImpactMissing;
     if (field == null) return const SizedBox.shrink();
 
+    void dismiss() {
+      MigratedKey.write(_dismissKey, DateTime.now().toIso8601String());
+      ref.invalidate(profileCompletenessProvider);
+    }
+
+    if (field.key == 'session_duration_minutes') {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
+        child: WardCard(
+          variant: WardCardVariant.inset,
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+          child: SessionLengthQuestion(onNotNow: dismiss),
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
       child: WardCard(
         variant: WardCardVariant.inset,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.only(left: 14),
         onTap: () => context.push('/profile/edit'),
         child: Row(
           children: [
@@ -62,15 +81,13 @@ class ProfileNudgeCard extends ConsumerWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            GestureDetector(
-              onTap: () {
-                MigratedKey.write(_dismissKey, DateTime.now().toIso8601String());
-                ref.invalidate(profileCompletenessProvider);
-              },
-              child: const Padding(
-                padding: EdgeInsets.all(4),
-                child: Icon(Icons.close, size: 14, color: AppColors.textDim),
-              ),
+            // 48 px: a tap beside a small x opened the form.
+            IconButton(
+              key: const Key('profile_nudge_dismiss'),
+              tooltip: 'Not now',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: const Icon(Icons.close, size: 18, color: AppColors.textDim),
+              onPressed: dismiss,
             ),
           ],
         ),

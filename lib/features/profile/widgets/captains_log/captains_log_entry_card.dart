@@ -3,6 +3,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
+import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import '../../services/captains_log.dart';
 import '../../services/captains_log_text.dart';
 
@@ -66,6 +67,16 @@ class CaptainsLogEntryCard extends StatelessWidget {
               const SizedBox(height: 8),
             ],
             if (progress != null && progress.have > 0) ...[
+              if (entry.kind == CaptainsLogKind.dailyBurn) ...[
+                Text(
+                  CaptainsLogCopy.burnBarHeading,
+                  style: AppTypography.bodyS.copyWith(
+                    color: AppColors.textDim,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
               WardBar(pct: progress.have / progress.need),
               const SizedBox(height: 8),
             ],

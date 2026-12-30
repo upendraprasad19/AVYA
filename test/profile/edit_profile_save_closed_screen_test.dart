@@ -131,7 +131,7 @@ void main() {
   });
 
   Future<void> boot(WidgetTester tester, Map<String, dynamic> profile,
-      {bool pro = false, bool dietStrategy = false, bool inShell = false}) async {
+      {bool pro = false, bool dietStrategy = false, bool inShell = false, bool fromHome = false}) async {
     PathProviderPlatform.instance = _FakePathProvider(tempDir.path);
     await tester.runAsync(() async {
       if (!hiveReady) {
@@ -182,7 +182,12 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     final routes = <RouteBase>[
-      GoRoute(path: '/', builder: (_, __) => const EditProfileScreen()),
+      GoRoute(
+          path: '/',
+          builder: (_, __) => fromHome
+              ? const Scaffold(body: Text('HOME'))
+              : const EditProfileScreen()),
+      if (fromHome) GoRoute(path: '/profile/edit', builder: (_, __) => const EditProfileScreen()),
       GoRoute(path: '/profile', builder: (_, __) => const Scaffold(body: Text('PROFILE'))),
     ];
     // `inShell`: the app's shape, where the screen lives in a nested navigator
@@ -200,6 +205,11 @@ void main() {
       child: MaterialApp.router(routerConfig: router),
     ));
     await tester.pump(const Duration(milliseconds: 100));
+    if (fromHome) {
+      unawaited(router.push('/profile/edit'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
     addTearDown(() async {
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(seconds: 1));
@@ -268,6 +278,46 @@ void main() {
     expect(PushTap.typing, 1);
     await closeScreen(tester);
     expect(PushTap.typing, 0);
+  });
+
+  // Web check O14: Home and the Progress Review push the form. It went to Profile and left the form
+  // lying on the tab it was pushed on.
+  testWidgets('opened from Home: BACK goes back to Home', (tester) async {
+    await boot(tester, _profile(), fromHome: true);
+    await tester.tap(find.textContaining('BACK'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('HOME'), findsOneWidget);
+    expect(find.byType(EditProfileScreen), findsNothing);
+  });
+
+  testWidgets('opened from Home: SAVE goes back to Home, and no workout length is stored that nobody chose',
+      (tester) async {
+    await boot(tester, _profile(), fromHome: true);
+    await tester.ensureVisible(find.text('SAVE'));
+    await tester.tap(find.text('SAVE'));
+    await settleUntil(tester, () => find.text('HOME').evaluate().isNotEmpty);
+    expect(find.text('HOME'), findsOneWidget);
+    expect(find.byType(EditProfileScreen), findsNothing);
+    expect(saveFailures(), isEmpty);
+    expect((await storedProfile(tester)).containsKey('session_duration_minutes'), isFalse);
+  });
+
+  testWidgets('a tapped workout length is stored; opened without anything under it, SAVE goes to Profile',
+      (tester) async {
+    await boot(tester, _profile());
+    final sixty = find.text('About 60 min');
+    FontWeight? weight() => tester.widget<Text>(sixty).style?.fontWeight;
+    expect(weight(), FontWeight.w500, reason: 'nobody chose it yet');
+    await tester.ensureVisible(sixty);
+    await tester.tap(sixty);
+    await tester.pump();
+    expect(weight(), FontWeight.w700);
+    await tester.ensureVisible(find.text('SAVE'));
+    await tester.tap(find.text('SAVE'));
+    await settleUntil(tester, () => find.text('PROFILE').evaluate().isNotEmpty);
+    expect(find.text('PROFILE'), findsOneWidget);
+    expect((await storedProfile(tester))['session_duration_minutes'], 60);
   });
 
   testWidgets('the screen closed right after SAVE: the Save still recomputes the targets and reports nothing',

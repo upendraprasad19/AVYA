@@ -367,6 +367,15 @@ void main() {
     await end(t);
   });
 
+  testWidgets('a day before joining is spoken so, not as rest', (t) async {
+    await t.runAsync(goodWeek);
+    final tue = DateTime.parse(mon).add(const Duration(days: 1)).toIso8601String().substring(0, 10);
+    await t.runAsync(() => put({...rest(tue), 'reason': 'pre_onboarding'}));
+    await recap(t);
+    expect(find.bySemanticsLabel(RegExp('joined later')), findsOneWidget);
+    await end(t);
+  });
+
   testWidgets('a phase being built: no aim is asked', (t) async {
     await t.runAsync(goodWeek);
     await recap(t, building: true);

@@ -1,5 +1,6 @@
 ---
 paths:
+  - "common_exercise_names.dart"
   - "swap_service.dart"
   - "streak_progress_service.dart"
   - "deload_evaluator.dart"

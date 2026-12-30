@@ -547,6 +547,9 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
         'physique_focus': 'balanced',
         'fitness_experience': fitnessExperience,
         'days_per_week': daysPerWeek,
+        // Before the plan below is made: the generator reads it from here.
+        if (a['session_duration_minutes'] is int)
+          'session_duration_minutes': a['session_duration_minutes'],
         'equipment_access': equipmentAccess,
         'lifestyle_activity': lifestyleActivity,
         'activity_level': activityLevel,

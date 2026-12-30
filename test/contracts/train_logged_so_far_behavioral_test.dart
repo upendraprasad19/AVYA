@@ -18,6 +18,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/unfinished_workout_store.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
@@ -246,6 +247,30 @@ void main() {
     _dir ??= await tester.runAsync(setUpHiveForTests);
     await tester.runAsync(() => _seedWeeks(todayLogs: todayLogs));
   }
+
+  testWidgets('a day before joining is named so, and its sheet says why', (tester) async {
+    await open(tester);
+    await tester.runAsync(() async {
+      final thu = _lastMonday.add(const Duration(days: 3));
+      final wb = HiveService.instance.workoutBox;
+      final key = 'schedule_${istDateStr(thu)}';
+      await wb.put(key, {
+        ...Map<String, dynamic>.from(wb.get(key) as Map),
+        'status': 'rest',
+        'reason': 'pre_onboarding',
+        'workout_name': 'Joined later',
+      });
+    });
+    final c = await _pumpTrain(tester);
+    await _week(tester, c, 1);
+    expect(find.text(DaySwapCopy.joinedLater), findsOneWidget);
+    await tester.tap(find.text(DaySwapCopy.joinedLater));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text(DaySwapCopy.joinedLaterWhy), findsOneWidget);
+    expect(find.text('RECOVERY TIPS'), findsNothing);
+    await _done(tester);
+  });
 
   group('today', () {
     testWidgets('a partial day: IN PROGRESS, LOGGED SO FAR, COMPLETE '

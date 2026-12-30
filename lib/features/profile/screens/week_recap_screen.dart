@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
 import 'package:icanbefitter/core/copy/week_recap_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
@@ -201,7 +202,7 @@ class _WeekRecapScreenState extends ConsumerState<WeekRecapScreen> {
     final open = !done && !sick && isStripTrainingDay(d.status);
     return Semantics(
       label: '${weekdayOf(dayKeyOf(d.date))}, '
-          '${done ? 'done' : sick ? 'sick day' : open ? 'not done' : 'rest'}',
+          '${done ? 'done' : sick ? 'sick day' : open ? 'not done' : DaySwapCopy.isJoinedLater(d.row) ? 'joined later' : 'rest'}',
       excludeSemantics: true,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 2),

@@ -1664,7 +1664,10 @@ class WorkoutRepository {
       throw CreateTemplateException(
         'unknown_exercise',
         '"${_refusalName(exerciseName, exerciseId)}" is not in your exercise library. '
-            'Create it first, then ask again.',
+        '${switch (SwapService.didYouMeanExercise(hive, exerciseName)) {
+              null => 'Create it first, then ask again.',
+              final maybe => '$maybe If not, create it first, then ask again.',
+            }}',
       );
     }
     final id = row['id']?.toString() ?? '';

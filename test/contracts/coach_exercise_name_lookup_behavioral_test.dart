@@ -402,8 +402,8 @@ void main() {
         throwsA(isA<CreateTemplateException>()
             .having((e) => e.code, 'code', 'unknown_exercise')
             .having((e) => e.message, 'message',
-                '"Zottman Curl" is not in your exercise library. Create it '
-                    'first, then ask again.')),
+                '"Zottman Curl" is not in your exercise library. Did you mean '
+                    'Jefferson\'s Curl? If not, create it first, then ask again.')),
       );
       expect(templateExercises(), isEmpty);
     });
@@ -436,14 +436,15 @@ void main() {
 
     // B-pass delta seat F1: the 60 bound, the run collapse and the trim are
     // each pinned; F3: a whitespace-only name quotes the typed id.
-    Future<void> expectRefusalQuotes(String id, String typed, String quoted) =>
+    Future<void> expectRefusalQuotes(String id, String typed, String quoted,
+            {String? hint}) =>
         expectLater(
           create([toolDay('Push', [toolRow(id, typed)])]),
           throwsA(isA<CreateTemplateException>().having(
               (e) => e.message,
               'message',
-              '"$quoted" is not in your exercise library. Create it first, '
-                  'then ask again.')),
+              '"$quoted" is not in your exercise library. '
+                  '${hint ?? 'Create it first, then ask again.'}')),
         );
 
     test('the refusal keeps a name of exactly 60 characters whole', () async {
@@ -459,7 +460,9 @@ void main() {
 
     test('the refusal collapses a whitespace run to one space and trims the ends',
         () async {
-      await expectRefusalQuotes('Zottman', '  Zottman   \n\t Curl  ', 'Zottman Curl');
+      await expectRefusalQuotes('Zottman', '  Zottman   \n\t Curl  ', 'Zottman Curl',
+          hint: "Did you mean Jefferson's Curl? If not, create it first, "
+              'then ask again.');
     });
 
     test('a whitespace-only name: the refusal quotes the typed id', () async {

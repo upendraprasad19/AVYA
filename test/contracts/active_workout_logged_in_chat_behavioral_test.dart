@@ -175,6 +175,31 @@ void main() {
     return c;
   }
 
+  // Code review F4 (web check O7): the coach's log is deleted in EDIT LOG while
+  // the workout runs.
+  test('a deleted chat log: the exercise is open again, with all its sets',
+      () async {
+    await coachLog('Bench Press', [set_(60, 8)]);
+    await coachLog('Row', [set_(40, 8)]);
+    final c = started([ex('Bench Press'), ex('Row')]);
+    final n = c.read(activeWorkoutProvider.notifier);
+    ActiveWorkoutData now() => c.read(activeWorkoutProvider);
+    expect((now().isExerciseDone(0), now().isExerciseDone(1)), (true, true));
+    expect(n.reopenChatLogged(0, 'Bench Press'), isTrue);
+    expect(now().exercises[0].sets, '2');
+    n.dropDeletedChatLogs();
+    expect(now().loggedInChat, hasLength(2), reason: 'nothing was deleted');
+
+    await WorkoutWriteService.instance.deleteLog(
+        logKey: WorkoutWriteService.exlogKey(day(today()), 'Bench Press'),
+        allowUndo: false,
+        source: WriteSource.editSheet);
+    n.dropDeletedChatLogs();
+    expect((now().isExerciseDone(0), now().isExerciseDone(1)), (false, true));
+    expect(now().exercises[0].sets, '3');
+    expect(now().reopenedExercises, isEmpty);
+  });
+
   // ── T1: the lookup helper ─────────────────────────────────────────────
   group('T1 loggedNameForPlannedExercise', () {
     test('current-name hit; swapped_from hit; none', () async {

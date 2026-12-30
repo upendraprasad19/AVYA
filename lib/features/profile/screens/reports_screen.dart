@@ -895,11 +895,6 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                         '${workoutSummary['prs_hit']}',
                         AppColors.proGold,
                       ),
-                      _summaryItem(
-                        'RPE',
-                        '${workoutSummary['avg_rpe']}',
-                        AppColors.orange,
-                      ),
                     ],
                   ),
                 ),
