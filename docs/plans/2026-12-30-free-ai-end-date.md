@@ -14,7 +14,7 @@ Review round 2 of the main plan showed what a trigger on `user_progress` risks: 
 fails the user's progress sync, it takes locks next to `delete-account`, and bare progress rows exist
 before any plan. The date is needed only when somebody asks for it, so it is made then.
 
-## Migration (draft `supabase/migrations/240_free_ai_window.sql`, rehearsed in local docker)
+## Migration (`supabase/migrations/240_free_ai_window.sql`, live 2026-12-30)
 
 1. `free_ai_windows(user_id uuid PK -> public.users ON DELETE CASCADE, ends_at timestamptz NOT NULL,
    created_at timestamptz NOT NULL DEFAULT now())`. RLS on, no policy, never FORCE; no privilege for anon
@@ -115,8 +115,8 @@ does not read `free_ai_config`.
 ## Records
 
 `sot_registry.yaml`, `naming_conventions.md`, `coach-one-rule.md`, `database.md`, the ledger and the live
-columns file with the apply; the `reset-test-user` skill deletes the row too.
+columns file with the apply; the `reset-test-user` skill lists every table with a `user_id`, so it finds the row.
 
 ## Order
 
-Code review of the draft, founder's go, apply, verify live, then merge.
+Done on 2026-12-30: code review of the draft, founder's go, apply, live check. Then the merge.
