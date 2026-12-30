@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/copy/measurement_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/age_years.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/tape_body_fat.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
@@ -24,7 +25,7 @@ const int kTapeValueMaxAgeDays = 30;
 /// The estimate for this save, or null when there is none to offer: the save
 /// held no site the formula uses, or a needed value (this save's, else the
 /// latest stored one of the last [kTapeValueMaxAgeDays] days), the height or the
-/// sex is missing.
+/// sex is missing, or the date of birth does not make the user 18 or older.
 double? tapeEstimateFor({
   required Map<dynamic, dynamic> profile,
   required Map<String, double> saved,
@@ -36,6 +37,9 @@ double? tapeEstimateFor({
       saved.containsKey('neck') ||
       (female && saved.containsKey('hips'));
   if (!usedASite) return null;
+  // The formula is for adults; no usable date of birth is not adult.
+  final age = ageYearsOn(profile['date_of_birth'], now);
+  if (age == null || age < 18) return null;
   final oldest =
       istDateStr(now.subtract(const Duration(days: kTapeValueMaxAgeDays)));
   double? of(String site) {
