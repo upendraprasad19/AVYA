@@ -542,6 +542,8 @@ function fakeSupabase(opts: {
     },
     // deno-lint-ignore no-explicit-any
     rpc(name: string, args: any) {
+      // The free AI of the account has no end (ai_access.ts).
+      if (name === "free_ai_ends_at") return Promise.resolve({ data: null, error: null });
       opts.onRpc?.(name, args);
       return Promise.resolve(opts.rpcResult ?? { data: 1, error: null });
     },
@@ -1369,4 +1371,32 @@ Deno.test("Unit 2b: the switch is read as exactly \"true\" (any other value keep
       Deno.env.delete("DISABLE_FOOD_TYPE_EXTRACTION_RULES");
     }
   }
+});
+
+Deno.test("extractCoachingNotes: the free weeks are over: no unit, no model, the watermark stays", async () => {
+  for (const ended of [true, false]) {
+    const rpcs: string[] = [];
+    const upserts: string[] = [];
+    const supabase = fakeSupabase({
+      convoRows: [row({})],
+      onRpc: (n) => rpcs.push(n),
+      onUpsert: (t) => upserts.push(t),
+    });
+    const gemini = fakeGemini("{}");
+    const result = await extractCoachingNotes(supabase, "u1", null, {
+      geminiChatFn: gemini.fn,
+      endedFn: (_c, uid) => Promise.resolve(uid === "u1" && ended),
+    });
+    assertEquals([result.ok, gemini.calls.length, rpcs.length], ended ? [false, 0, 0] : [true, 1, 1]);
+    if (ended) assertEquals(upserts, []);
+  }
+});
+
+Deno.test("extractCoachingNotes: without new messages nobody asks whether the AI has ended", async () => {
+  let asked = 0;
+  await extractCoachingNotes(fakeSupabase({}), "u1", null, {
+    geminiChatFn: fakeGemini("{}").fn,
+    endedFn: () => Promise.resolve(++asked > 0),
+  });
+  assertEquals(asked, 0);
 });

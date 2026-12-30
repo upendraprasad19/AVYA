@@ -137,6 +137,7 @@ extension _ChatArea on _AiCoachScreenState {
                     : null,
                 onRetry: canRetry
                     ? () {
+                        if (!aiOpenOrOffer(context, ref)) return;
                         ref.read(sendMessageProvider.notifier).send(
                               message.retryUserMessage!,
                               existingCoachKey: message.coachKey,

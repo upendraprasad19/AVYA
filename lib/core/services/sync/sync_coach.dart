@@ -39,9 +39,15 @@ bool isKnownHardFailureApologyText(String? aiResponse) {
 /// known-apology-TEXT case and missed this one.
 const String kModelUsedLoopThrewSentinel = 'failed';
 
+/// What the server puts in place of a model's name when it answered in words
+/// but asked no model: a limit, a photo that needs PRO, the end of the free AI.
+bool isRefusedAnswer(String? modelUsed) =>
+    modelUsed == 'gated' || modelUsed == 'paywall';
+
 /// True when a restored row (identified by [aiResponse] and [modelUsed])
 /// should be excluded from history replay: either it matches a known
-/// apology text, OR its `model_used` carries the loop-threw sentinel. Both
+/// apology text, OR its `model_used` carries the loop-threw sentinel, OR it
+/// is a refusal ([isRefusedAnswer]), which the coach never said. All
 /// signals are pure/text-based because the cloud table carries no
 /// `hadHardFailure` column for either failure shape.
 bool isRestoredHardFailureRow({
@@ -49,7 +55,8 @@ bool isRestoredHardFailureRow({
   required String? modelUsed,
 }) {
   return isKnownHardFailureApologyText(aiResponse) ||
-      modelUsed == kModelUsedLoopThrewSentinel;
+      modelUsed == kModelUsedLoopThrewSentinel ||
+      isRefusedAnswer(modelUsed);
 }
 
 /// True when a cloud `ai_coach_interactions.user_message` is a media/photo
@@ -58,8 +65,8 @@ bool isRestoredHardFailureRow({
 /// (paywall-exhausted, video-paywall, AND the successful PRO analysis, whose
 /// `channel` is `'app'` — indistinguishable by channel from a normal chat
 /// turn). The client's own local write is `'[Photo] ...'`
-/// (`ai_coach_provider.dart:654`, never itself pushed — the server row above
-/// is always the sync source of truth). OI-245: the cloud table carries NO
+/// (`ai_coach_provider.dart:654`), pushed only when the server wrote no row of
+/// the turn (a photo refused because the free AI has ended). OI-245: the cloud table carries NO
 /// `mode` column (same gap [isRestoredHardFailureRow] documents for the
 /// hard-failure case), so `_restoreCoachInteractions` used to hardcode every
 /// restored row's `mode` to `'quick'` — a restored photo turn then passed
@@ -215,10 +222,12 @@ bool isCompleteCloudCoachRow(Map row) {
   final model = row['model_used'] as String?;
   return reply.isNotEmpty &&
       model != 'pending' &&
-      !isRestoredHardFailureRow(
-        aiResponse: row['ai_response'] as String?,
-        modelUsed: model,
-      );
+      // A refusal is all the answer this turn gets.
+      (isRefusedAnswer(model) ||
+          !isRestoredHardFailureRow(
+            aiResponse: row['ai_response'] as String?,
+            modelUsed: model,
+          ));
 }
 
 /// A local row still waiting for (or missing) its reply.

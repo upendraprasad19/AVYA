@@ -8,15 +8,13 @@ import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
 abstract final class ProBenefits {
   static const newPlans =
       'New plans after week 4, for every phase, with no end point';
+  // No "not 7" and no "not 3 and 1": after week 4 free has none.
   static const coachMessages =
-      '${AppConstants.proAiMessagesPerDay} coach messages a day, '
-      'not ${AppConstants.freeAiMessagesPerDay}';
+      '${AppConstants.proAiMessagesPerDay} coach messages a day';
   static const coachChangesPlan = 'A coach that can change your plan in chat';
   static const coachMedia = 'Photos in the coach chat';
   static const scans = '${AppConstants.proScanMealPerDay} meal scans and '
-      '${AppConstants.proCartAuditorPerDay} cart scans a day, '
-      'not ${AppConstants.freeScanMealPerDay} and '
-      '${AppConstants.freeCartAuditorPerDay}';
+      '${AppConstants.proCartAuditorPerDay} cart scans a day';
   static const weeklyReport = 'Weekly AI nutrition report';
   static const progressReview = 'A written Progress Review every month';
   static const suggestions =

@@ -70,6 +70,7 @@ import '../providers/profile_provider.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
+import 'package:icanbefitter/features/ai_coach/services/free_ai_gate.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 /// Unit 3B (d4 / d69 / d71 / d72): Edit Profile's goal and physique-focus seed. The form opens on the HEALED values
@@ -1972,7 +1973,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   /// A free user's one photo estimate. The server holds the count.
   Future<void> _offerFreeBfAssessment() async {
-    if (!mounted) return;
+    if (!mounted || !aiOpenOrOffer(context, ref)) return;
     // Known spent: say so before asking for a photo.
     if (UserRepository.instance.freeBodyFatEstimateUsed) return _tellFreeBfUsed();
     if (!await confirmFreeBodyFatEstimate(context)) return;

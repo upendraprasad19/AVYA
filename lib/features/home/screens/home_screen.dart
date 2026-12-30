@@ -36,6 +36,7 @@ import '../../train/widgets/readiness_sheet.dart';
 import '../widgets/weekly_calendar.dart';
 import '../widgets/day_detail_sheet.dart';
 import '../widgets/quick_action_button.dart';
+import '../widgets/free_ai_ending_slot.dart';
 import '../widgets/health_reconnect_slot.dart';
 import '../widgets/profile_nudge_card.dart';
 import '../widgets/phase_repeat_nudge_banner.dart';
@@ -584,6 +585,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
           child: _buildAiInsight(ref),
         ),
+        const FreeAiEndingSlot(),
         const WeekOfferCard(
           surface: WeekSurface.home,
           margin: EdgeInsets.fromLTRB(

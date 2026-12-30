@@ -216,6 +216,7 @@ void main() {
         'videoPaywall': [CoachReplies.videoPaywall],
         'imagePaywallExhausted': [CoachReplies.imagePaywallExhausted],
         'imageQuotaUnavailable': [CoachReplies.imageQuotaUnavailable],
+        'freeAiEnded': [CoachReplies.freeAiEnded],
         'imageLedgerUnavailable': [CoachReplies.imageLedgerUnavailable],
         'videoLedgerUnavailable': [CoachReplies.videoLedgerUnavailable],
         'proImageDailyCapReached': [CoachReplies.proImageDailyCapReached(10)],

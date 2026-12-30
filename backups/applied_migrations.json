@@ -1952,5 +1952,14 @@
     "diagnose": "n/a",
     "slug": "tape_body_fat",
     "note": "Body fat step B: body_measurements.neck (numeric) and user_profile.body_fat_source (text), both nullable, no default, no row touched. Founder approval of the merge and deploys 2026-12-30 and the on-screen confirmation. MCP apply_migration, name tape_body_fat, cloud version 20261230043205. Live read after: both columns present and nullable. Rollback: drop the two columns."
+  },
+  {
+    "migration": "240",
+    "applied_at": "2026-12-30T21:18:32+05:30",
+    "hash": "sha256:1d0ba6a529fd1bf16e02cbe7249852e8a63dc2a5613a154983d31af48167a651",
+    "applier": "claude-via-mcp",
+    "diagnose": "n/a",
+    "slug": "free_ai_window",
+    "note": "The end of a free user's AI, 4 weeks after the Monday of the plan's first week (founder decision 2026-12-30). New tables public.free_ai_windows (one row per user, written once) and public.free_ai_config (the one switch, off), functions free_ai_window_end, free_ai_window_of, free_ai_ends_at (service role) and my_free_ai_ends_at (signed-in user, own date, null for PRO). Founder go in chat 2026-12-30 ('All four': database, server functions, merge, switch on). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations). Rehearsed on a local database and read three times by context-blind reviewers first. Live read after: switch off, 52 accounts dated, every date a Monday 00:00 IST, RLS on both, grants as written. Rollback: UPDATE public.free_ai_config SET is_on = false; the DROPs are commented at the end of the file."
   }
 ]

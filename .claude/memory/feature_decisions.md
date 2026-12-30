@@ -16,7 +16,7 @@
 ## AI Model Stack
 | Tier | Model | Notes |
 |------|-------|-------|
-| AI Coach (free + PRO, merged 2026-04-18) | Gemini 3.1 Flash Lite via single `ai-proxy` endpoint | Free: 7 msg/day forever (Part B 2026-10-01; was 10), PRO 20/day (was unlimited), no trial (CORRECTED 2026-08-15 — OQ-1 removed the trial window; this row recorded the pre-OQ-1 decision). Neither tier is unlimited. Server-side gate. |
+| AI Coach (free + PRO, merged 2026-04-18) | Gemini 3.1 Flash Lite via single `ai-proxy` endpoint | Free: 7 msg/day until 4 weeks after the plan starts (founder 2026-12-30; Part B 2026-10-01; was 10), PRO 20/day (was unlimited), no trial (CORRECTED 2026-08-15 — OQ-1 removed the trial window; this row recorded the pre-OQ-1 decision). Neither tier is unlimited. Server-side gate. |
 | Reasoning Tab | RETIRED 2026-04-18 | Chat/Reasoning toggle removed from UI; single coach experience. |
 | Weekly Report (PRO) | Gemini 3.1 Flash Lite (thinking on) | Once per week per user |
 | Vision / Food AI | Gemini 3.1 Flash Lite | Scan Meal + Cart Auditor + body composition + media proxy |
@@ -38,7 +38,7 @@ WhatsApp AI Coach → **DEFERRED** (in-app coach only).
 | Workout Receipt PNG | Shareable card after every completed workout. ICANBEFITTER branding + QR code |
 | Steps + Sleep Sync | Google Fit / Health Connect basic sync. Display only |
 | Basic Morning Alert | Generic push notification at 7AM. "Time to train — Push Day scheduled." |
-| AI Coach (free tier) | 7 messages/day FOREVER on Gemini 3.1 Flash Lite (PRO 20/day) — no trial window (OQ-1, corrected 2026-08-15) |
+| AI Coach (free tier) | 7 messages/day until 4 weeks after the plan starts (founder 2026-12-30) on Gemini 3.1 Flash Lite (PRO 20/day) |
 | First Weekly Nutrition Report | First report after Week 1 only. Subsequent reports → PRO |
 | AI Food Text Analysis | 3 logs/day. User types food in plain English → AI parses macros |
 | Scan Meal Camera | 3 scans/month. Point camera at plate → Gemini Vision logs macros |

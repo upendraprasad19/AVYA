@@ -1,6 +1,8 @@
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { geminiChat, labelForModel, MODEL_PRO } from "../_shared/gemini.ts";
+import { freeAiEnded } from "../_shared/ai_access.ts";
+import { weeklyReportDenied } from "../_shared/ai_ended.ts";
 import { reportGeminiExhaustion } from "../_shared/gemini_failure_alert.ts";
 import {
   captainManual, dietStrategyManualRulesOff, foodTypeManualRulesOff,
@@ -179,7 +181,9 @@ serve(async (req: Request) => {
       : (freeReportQuota?.used ?? 0) === 0;
     const hasPro = subscription && !subError;
 
-    if (!hasPro && !isFirstReport) {
+    // The one free report goes with the free weeks of AI.
+    const ended = !hasPro && isFirstReport && await freeAiEnded(supabase, targetUserId);
+    if (weeklyReportDenied(Boolean(hasPro), isFirstReport, ended)) {
       return jsonResponse(
         {
           error: "PRO subscription required for ongoing weekly reports",

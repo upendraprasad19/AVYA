@@ -63,7 +63,7 @@ node .claude/deploy_via_api.js dedsavbjuwgarrhphgnl <fn> .claude/_payload_<fn>.j
 | Auth | Supabase Auth (Email + Google OAuth). Phone OTP is NOT live: off on the project, UI behind `_kEnablePhoneEnlist = false` (AUTH-04) |
 | Database | Supabase Postgres (47 tables — backup + AI + community) |
 | Storage | Supabase Storage (exercise images, progress photos: free 1 per IST week, PRO unlimited, server-enforced) |
-| AI Coach (all tiers) | Edge Function `ai-proxy` → `gemini-3.1-flash-lite` (fallback `gemini-3.5-flash-lite`). Free 7 messages/day FOREVER (OQ-1), PRO 20/day, NOT unlimited; server-side gate, caps in `_shared/ai_limits.ts` |
+| AI Coach (all tiers) | Edge Function `ai-proxy` → `gemini-3.1-flash-lite` (fallback `gemini-3.5-flash-lite`). Free 7 messages/day, PRO 20/day, NOT unlimited; ALL AI of a free user ends 4 weeks after the plan starts (`_shared/ai_access.ts`, founder 2026-12-30); caps in `_shared/ai_limits.ts` |
 | Food AI / Weekly report | Gemini 3.1 Flash Lite; the PRO-only weekly report with thinking on. One constant per tier in `supabase/functions/_shared/gemini.ts` |
 | Plan Generator | Dart (local, queries Hive exercise_library, zero API cost) |
 | Payments | Web: Razorpay (WebView → webhook → Supabase → poll → Hive). Android (ADR-0022): `--dart-define=ANDROID_PURCHASE_MODE` decides whether any purchase UI exists (release without it = `none`: no price, no purchase button); `play_billing` = Play Billing via RevenueCat (`docs/architecture/payment.md`) |

@@ -23,6 +23,8 @@ import 'package:icanbefitter/core/utils/promo_price.dart';
 import 'package:icanbefitter/shared/widgets/paywall_play_body.dart';
 import 'package:icanbefitter/shared/widgets/paywall_unavailable_body.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart' show subscriptionInfoProvider;
 
 /// Shows the single, reusable paywall bottom sheet.
@@ -155,7 +157,14 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
 
   /// The hero letterhead title. Delegates to the pure, tested
   /// [paywallLetterheadTitle].
-  String get _featureTitle => paywallLetterheadTitle(widget.feature);
+  String get _featureTitle => _freeAiEndsSoon
+      ? PurchaseCopy.freeAiEndsTitle
+      : paywallLetterheadTitle(widget.feature);
+
+  /// Opened from Home's card in the last free days, before the end.
+  bool get _freeAiEndsSoon =>
+      widget.feature == PurchaseCopy.freeAiEndedFeature &&
+      ref.watch(freeAiStateProvider) == FreeAiState.endsSoon;
 
   /// Feature-specific compelling copy for the paywall subtitle.
   String get _featureSubtitle {
@@ -188,6 +197,10 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
         return 'A daily supplement card and a protein shake in your plan.';
       case ProposalCopy.paywallFeature:
         return ProposalCopy.paywallSubtitle;
+      case PurchaseCopy.freeAiEndedFeature:
+        return _freeAiEndsSoon
+            ? PurchaseCopy.freeAiEndsSoon
+            : PurchaseCopy.freeAiEnded;
       case 'More Templates':
         return PurchaseCopy.templateLimit(purchaseUi: _sells);
       case 'Day Swaps':

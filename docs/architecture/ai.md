@@ -134,7 +134,7 @@ Client (free + PRO) → ai-proxy (Gemini 3.1 Flash Lite)
   JWT → auth.getUser(token)
   isPro = SELECT 1 FROM subscriptions WHERE user_id AND active AND end_date > now()
   Chat cap (both tiers) via the insert-first reservation row + trigger `enforce_chat_app_daily_limit`
-  (migration 153): free 7/day FOREVER (no trial; OQ-1), PRO 20/day. Numbers: _shared/ai_limits.ts.
+  (migration 153): free 7/day until 4 weeks after the plan starts (`_shared/ai_access.ts`), PRO 20/day. Numbers: _shared/ai_limits.ts.
   A transport-failed turn calls refund_quota (3 refunds/IST day) and gets its unit back.
   ← Response + model_used + tokens_used
 ```

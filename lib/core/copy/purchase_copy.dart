@@ -76,6 +76,27 @@ class PurchaseCopy {
     return purchaseUi ? '$room, or go PRO for as many as you like.' : '$room.';
   }
 
+  // ── The free weeks of AI are over ──
+  // One wording for every build: it names what stays and sells nothing.
+
+  /// The PRO sheet's feature: "AI coaching is a PRO feature".
+  static const String freeAiEndedFeature = 'AI coaching';
+  static const String freeAiEnded = 'Your free weeks of AI are over. '
+      'Workouts, food search and your history stay free.';
+  static const String freeAiEndsSoon = 'Your free weeks of AI end on Sunday. '
+      'Workouts, food search and your history stay free.';
+  /// In place of a daily count, which counts nothing any more.
+  static const String freeAiEndedShort = 'AI IS PART OF PRO';
+  static const String freeAiEndedChat =
+      'Your free weeks of AI are over. Your old chats stay here.';
+
+  /// Home, from the Wednesday of week 4. [meals] is null when the number would
+  /// be small or too low.
+  static const String freeAiEndsTitle = 'Free AI ends on Sunday';
+  static String freeAiEndsBody(int? meals) =>
+      '${meals == null ? '' : 'You logged $meals meals with AI in these weeks. '}'
+      'Workouts, food search and your history stay free.';
+
   /// Weekly report card, locked (the purchase build says
   /// `Upgrade for weekly reports` / `Upgrade for Reports`).
   static const String weeklyReportsLocked = 'Weekly reports are a PRO feature';

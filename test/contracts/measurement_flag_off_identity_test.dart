@@ -547,14 +547,15 @@ void main() {
       // check would pass under ANY re-gating (`if(!isPro)MeasurementChipSlot(`),
       // so the pin names the chip's NEIGHBOURS: any `if(...)` inserted in front
       // of the chip breaks the adjacency, which is what the old pin protected.
+      // `!ended` (2026-12-30): the free weeks of AI are over, no composer either.
       expect(
         countOf(
           build,
-          '_buildQuickPrompts(),MeasurementChipSlot('
+          '_buildQuickPrompts(),if(!ended)MeasurementChipSlot('
           'inputFocusNode:_inputFocusNode,'
           'isSending:isSending||_composerListening,'
           'onShown:(height)=>keepBottomAfterChip(_scrollController,height)),'
-          'CoachComposer(',
+          'if(ended)constCoachEndedBar()elseCoachComposer(',
         ),
         1,
       );
@@ -601,7 +602,7 @@ void main() {
       expect(
         countOf(
           all,
-          'if(!isSending&&messages.length<=1)'
+          'if(!ended&&!isSending&&messages.length<=1)'
           '_buildQuickPrompts(),',
         ),
         1,

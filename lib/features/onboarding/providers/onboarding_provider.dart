@@ -11,6 +11,7 @@ import 'package:icanbefitter/core/services/open_day_recorder.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/first_week_store.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
@@ -675,7 +676,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       FirstWeekStore.instance.begin();
 
       // Note: the AI coach has no trial (removed 2026-06-07 / F1) — it's a
-      // flat 7/day forever (PRO 20/day), server-enforced. No trial-start key is written
+      // 7/day until the free weeks of AI end (PRO 20/day), server-enforced. No trial-start key is written
       // here. The dead 'ai_chat_started_at' local key was removed too.
 
       // Sync onboarding flag + profile to Supabase.
@@ -813,6 +814,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       await _syncOnboardingToSupabase(profile);
       await _clearPendingSync(owner);
       unawaited(_sendPlanThenReload(owner));
+      unawaited(FreeAiWindow.instance.refresh());
     } catch (syncErr) {
       // Visible in debug console for testing; not shown to the user.
       debugPrint('[Onboarding] Supabase sync failed: $syncErr — scheduling retry');
@@ -832,6 +834,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
           await _clearPendingSync(owner);
           debugPrint('[Onboarding] Retry succeeded');
           unawaited(_sendPlanThenReload(owner));
+          unawaited(FreeAiWindow.instance.refresh());
         } catch (e) {
           debugPrint('[Onboarding] Retry also failed: $e — '
               'pending_onboarding_sync flag left set; bootstrap will replay on next launch');
@@ -971,22 +974,31 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
         'fat_grams': profile['fat_grams'],
         'water_target_ml': profile['water_target_ml'],
       },
-      progressData: {
-        'current_phase': 1,
-        'current_week': 1,
-        'total_workouts_done': 0,
-        'current_streak_weeks': 0,
-        'phase_started_at': DateTime.now().toIso8601String(),
-        'plan_generated_at': DateTime.now().toIso8601String(),
-        // F21 · Seed detected_experience_level from the onboarding answer.
-        // Later AI detection may overwrite if it diverges; for now, having
-        // any value is better than having none (it was previously null
-        // until first AI detection ran, leaving user_progress incomplete).
-        'detected_experience_level': profile['fitness_experience'],
-      },
+      progressData:
+          onboardingProgressData(profile, _userRepo.getPhaseStartedAtIso()),
     );
   }
 }
+
+/// The `user_progress` row a finished onboarding sends. [startedAt] is the
+/// start the user chose, as the phone holds it (a midnight without a zone): the
+/// moment of sending would turn "next Monday" into today (diagnose 5c1e9a). Not
+/// readable = left out: the next progress sync sends it.
+Map<String, dynamic> onboardingProgressData(
+        Map<String, dynamic> profile, String? startedAt) =>
+    {
+      'current_phase': 1,
+      'current_week': 1,
+      'total_workouts_done': 0,
+      'current_streak_weeks': 0,
+      'phase_started_at': ?startedAt,
+      'plan_generated_at': DateTime.now().toIso8601String(),
+      // F21 · Seed detected_experience_level from the onboarding answer.
+      // Later AI detection may overwrite if it diverges; for now, having
+      // any value is better than having none (it was previously null
+      // until first AI detection ran, leaving user_progress incomplete).
+      'detected_experience_level': profile['fitness_experience'],
+    };
 
 // ── Provider ─────────────────────────────────────────────────────
 

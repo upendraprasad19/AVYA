@@ -18,11 +18,11 @@
  *   cart_auditor        → MODEL_FLASH_LITE (vision), JSON mode, free 4 / PRO 20 per day (combined w/ scan_meal)
  *   prediction          → MODEL_FLASH, JSON mode, 3/day per user (usage_counters
  *                         key prediction_daily; _shared/prediction_handler.ts)
- *   (default)           → MODEL_FLASH, chat — free 7/day forever, PRO 20/day (_shared/ai_limits.ts)
+ *   (default)           → MODEL_FLASH, chat — free 7/day in the free weeks, PRO 20/day (_shared/ai_limits.ts)
  *
  * Gating (server-side, never trust client):
  *   isPro = SELECT 1 FROM subscriptions WHERE user_id AND status='active' AND end_date > now()
- *   Chat cap: free 7/day forever (no trial), PRO 20/day — `trg_chat_app_rate_limit`
+ *   Chat cap: free 7/day in the free weeks (_shared/ai_access.ts), PRO 20/day — `trg_chat_app_rate_limit`
  *   (migration 153) counts only this function's `pending` reservation rows
  *
  * Auth: verify_jwt is DISABLED on this function's gateway config because
@@ -117,6 +117,8 @@ import {
 } from "../_shared/write_claim_detector.ts";
 import { istDateStr } from "../_shared/ist_date.ts";
 import { reportGeminiExhaustion } from "../_shared/gemini_failure_alert.ts";
+import { freeAiEnded } from "../_shared/ai_access.ts";
+import { endedChatBody, FREE_AI_ENDED_REFUSAL } from "../_shared/ai_ended.ts";
 import { validateAiProxyInput } from "../_shared/ai_proxy_input_limits.ts";
 import { cutText, pgSafeJson } from "../_shared/pg_text.ts";
 import {
@@ -155,7 +157,7 @@ const corsHeaders = {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-// OQ-1 decision: free users get a daily chat cap forever (no time-limited trial).
+// OQ-1 decision: free users get a daily chat cap, until their free weeks of AI end (_shared/ai_access.ts).
 // The number lives in _shared/ai_limits.ts (FREE_CHAT_DAILY_CAP = 7, PRO 20) and is
 // pinned to the trigger literals + AppConstants by test/contracts/ai_message_limit_parity_test.dart.
 // Captain Manual reflects it. Never re-introduce a trial window without an OQ change.
@@ -351,6 +353,9 @@ function err(status: number, message: string, extra: Record<string, unknown> = {
   );
 }
 
+/** The free weeks are over: the food doors and the prediction. */
+const aiEnded = () => err(403, FREE_AI_ENDED_REFUSAL.error, { code: FREE_AI_ENDED_REFUSAL.code });
+
 serve(async (req: Request) => {
   // Scale 2c: a coach turn's limit counts from here (chatDeadlineAt).
   const requestStartMs = Date.now();
@@ -491,6 +496,7 @@ serve(async (req: Request) => {
           }
         }
       }
+      if (await freeAiEnded(supabaseClient, userId)) return aiEnded();
       let foodIdOnRow = false;
       let foodReplayEnvelope: string | null = null;
       const dedupSince = new Date(Date.now() - 60_000).toISOString();
@@ -816,6 +822,7 @@ Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the ex
           if (answered) return answered;
         }
       }
+      if (await freeAiEnded(supabaseClient, userId)) return aiEnded();
 
       const insertVision = (withId: boolean) =>
         supabaseClient
@@ -1028,6 +1035,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     // Onboarding predictions, regenerate, and the PRO 30-day refresh.
     // 3/day per user; no interaction logging.
     if (type === "prediction") {
+      if (await freeAiEnded(supabaseClient, userId)) return aiEnded();
       // Owned by _shared/prediction_handler.ts: server-owned system prompt
       // (the request's context.system_prompt is ignored), a 3/day quota on the
       // usage_counters ledger, and a non-retried 500 on Gemini failure.
@@ -1209,6 +1217,14 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
+    }
+
+    // After every replay: an answer already paid for is still given. Always a 200 with words: the help lines too.
+    if (!isProUser && await freeAiEnded(supabaseClient, userId)) {
+      return new Response(JSON.stringify(endedChatBody(help)), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // ── Reserve a slot before paying for coach_memory + Gemini ──

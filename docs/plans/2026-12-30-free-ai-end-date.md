@@ -14,7 +14,7 @@ Review round 2 of the main plan showed what a trigger on `user_progress` risks: 
 fails the user's progress sync, it takes locks next to `delete-account`, and bare progress rows exist
 before any plan. The date is needed only when somebody asks for it, so it is made then.
 
-## Migration (draft `test/sql/free_ai_window_draft.sql`, rehearsed in local docker)
+## Migration (`supabase/migrations/240_free_ai_window.sql`, live 2026-12-30)
 
 1. `free_ai_windows(user_id uuid PK -> public.users ON DELETE CASCADE, ends_at timestamptz NOT NULL,
    created_at timestamptz NOT NULL DEFAULT now())`. RLS on, no policy, never FORCE; no privilege for anon
@@ -31,27 +31,32 @@ before any plan. The date is needed only when somebody asks for it, so it is mad
    `lock_timeout = '2s'`, service_role only. A stored row wins. Else:
    - `onboarded` = IST date of `user_profile.onboarding_completed_at`, normally the sign-up day. A repair
      can set it later (`auth_session_bootstrapper.dart:448`) and its owner may edit it: it is a range, not
-     a proof. `user_progress.phase_started_at` alone is worse: every phase advance overwrites it
+     a proof. It is held between the sign-up and now, and the start at 60 days from now
+     (reviews, 2026-12-30: 2099 gave an end in 2099; '-infinity' and the last date there is made every call
+     fail, which the server reads as open). `user_progress.phase_started_at` alone is worse: every phase advance overwrites it
      (`pro_phase_advance.dart:559`).
    - With `phase_started_at`: `start_day` = its IST date, held between the Monday of `onboarded`'s week
      and that Monday + 14 days (+ 7 is the normal end; one more week for a sign-up that crosses Sunday
      midnight). **Only then is a row stored.**
    - Without it (a bare progress row, a start still on its way): the formula on `onboarded`, returned and
-     NOT stored. Storing here would keep a date that is a week early for good.
+     NOT stored. Storing here would keep a date that is a week early for good. From 14 days after the sign-up
+     it IS stored, else an owner without a start could move `onboarded` along day by day.
    - The row is inserted `ON CONFLICT DO NOTHING` and read back. Only the INSERT sits in an exception
-     block (`foreign_key_violation`, `lock_not_available`, `deadlock_detected`): then the computed value
+     block (`foreign_key_violation`, `lock_not_available`, `deadlock_detected`, `read_only_sql_transaction`): then the computed value
      is returned and not stored.
-   - Not onboarded: the formula on `users.created_at`, not stored; that person cannot reach a screen
+   - Not onboarded: the formula on `auth.users.created_at` (the owner can write `public.users`), not stored; that person cannot reach a screen
      with AI yet. No date at all: NULL.
 5. `my_free_ai_ends_at() RETURNS timestamptz`, SECURITY DEFINER, authenticated only, no argument. It
    ALWAYS calls `free_ai_ends_at(auth.uid())`, so rows are stored from the first app start while the
-   switch is still off, and returns NULL while it is off.
+   switch is still off, and returns NULL while it is off, and to PRO: a phone that has not read the
+   subscription yet must not show a paying user the end.
 6. All functions: REVOKE ALL FROM PUBLIC, anon, authenticated, then the grants named here, proven with
    `has_function_privilege` in the migration.
 7. Backfill through the same function for every onboarded account. All are test accounts.
 
 The value is stored once and never changed: hold weeks, a rebuild, an advance, a deleted progress row do
-not move it. An edited start gains at most two weeks, once.
+not move it. An owner who edits their dates before the first row gains some weeks, once; a new account gives as
+much. When the switch goes on, the AI of every account older than its 4 weeks ends at once.
 
 ## The start date that is sent (existing bug, own diagnose-doc)
 
@@ -88,6 +93,13 @@ The replay (`sync_service.dart:2087`) and `_syncUserProgress` already send the H
 date does not move. Once this phone knows the end date (switch on), the request counts from it: the
 Monday and Tuesday of its last week. Without one it keeps the plan's start.
 
+## Changed while building
+
+The date is worked out and stored by `free_ai_window_of` (called by the other functions only, no role may).
+`free_ai_ends_at(p_uid)` (service_role) and `my_free_ai_ends_at()` answer it, or NULL while the switch is off;
+both store it either way. So the server makes one call, and the switch is read in one place. `aiAccessFor`
+does not read `free_ai_config`.
+
 ## Tests
 
 - SQL, local docker: start today, this Monday, next Monday, Sunday 23:59 and Monday 00:00 IST, a bare
@@ -103,8 +115,8 @@ Monday and Tuesday of its last week. Without one it keeps the plan's start.
 ## Records
 
 `sot_registry.yaml`, `naming_conventions.md`, `coach-one-rule.md`, `database.md`, the ledger and the live
-columns file with the apply; the `reset-test-user` skill deletes the row too.
+columns file with the apply; the `reset-test-user` skill lists every table with a `user_id`, so it finds the row.
 
 ## Order
 
-Code review of the draft, founder's go, apply, verify live, then merge.
+Done on 2026-12-30: code review of the draft, founder's go, apply, live check. Then the merge.

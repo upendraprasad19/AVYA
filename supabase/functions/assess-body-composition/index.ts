@@ -6,6 +6,8 @@ import { asAuthoredPrompt } from "../_shared/sanitize_for_prompt.ts";
 import { bodyStatsLine } from "../_shared/body_stats_line.ts";
 import { ageYearsOn } from "../_shared/age_years.ts";
 import { istDateStr } from "../_shared/ist_date.ts";
+import { freeAiEnded } from "../_shared/ai_access.ts";
+import { useFreeAfterEnd } from "../_shared/ai_ended.ts";
 import { refusalBeforeScan, refusalFor, runReserved } from "./scan_gate.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -62,9 +64,12 @@ serve(async (req: Request) => {
       mime_type = "image/jpeg",
       use_free,
     } = body;
+    // The free estimate goes with the free weeks of AI.
+    const ended = !isPro && use_free === true && await freeAiEnded(supabase, userId);
+    const useFree = useFreeAfterEnd(use_free, ended);
 
     let age: number | null = null;
-    if (!isPro && use_free === true) {
+    if (!isPro && useFree === true) {
       const { data: who, error: whoError } = await supabase
         .from("user_profile")
         .select("date_of_birth")
@@ -74,7 +79,7 @@ serve(async (req: Request) => {
       if (whoError) throw whoError;
       age = ageYearsOn(who?.date_of_birth, istDateStr());
     }
-    const early = refusalBeforeScan(isPro, use_free, age, image_base64);
+    const early = refusalBeforeScan(isPro, useFree, age, image_base64);
     if (early) return json(early.body, early.status);
 
     // The stamp the previous version of this function read, in

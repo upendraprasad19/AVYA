@@ -32,6 +32,7 @@ import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/profile/services/profile_target_recompute.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/guarded_box.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/water_target_service.dart';
@@ -40,6 +41,7 @@ import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -50,6 +52,7 @@ import 'package:icanbefitter/features/home/providers/device_pr_flags_provider.da
 import 'package:icanbefitter/features/home/providers/missed_question_provider.dart';
 import 'package:icanbefitter/features/home/providers/pr_series_provider.dart';
 import 'package:icanbefitter/features/home/providers/sick_days_provider.dart';
+import 'package:icanbefitter/features/home/providers/free_ai_ending_provider.dart';
 import 'package:icanbefitter/features/home/providers/welcome_back_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_plan_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/diet_serving_view_provider.dart';
@@ -474,6 +477,7 @@ const _otherUser = 'aaaaaaaa-1111-2222-3333-444444444444';
 const _kTokenWatchSites = <String, int>{
   'lib/core/services/service_providers.dart': 1,
   'lib/features/admin/providers/admin_dashboard_provider.dart': 1,
+  'lib/features/ai_coach/providers/free_ai_provider.dart': 1,
   'lib/features/ai_coach/providers/ai_coach_provider.dart': 7,
   // AS6b-1b: reads no box; it only forgets with the account.
   'lib/features/ai_coach/providers/coach_shown_suggestion_provider.dart': 1,
@@ -483,6 +487,7 @@ const _kTokenWatchSites = <String, int>{
   'lib/features/auth/providers/auth_invalidation_provider.dart': 1,
   'lib/features/home/providers/device_pr_flags_provider.dart': 1,
   'lib/features/home/providers/first_week_provider.dart': 1,
+  'lib/features/home/providers/free_ai_ending_provider.dart': 1,
   'lib/features/home/providers/home_provider.dart': 19,
   'lib/features/home/providers/missed_question_provider.dart': 1,
   'lib/features/home/providers/pr_series_provider.dart': 1,
@@ -1420,6 +1425,28 @@ List<_Case> _cases() => <_Case>[
     daySwapWeekProvider('2026-11-23'),
     isEmpty: (v) => v is List && v.isEmpty,
     isSeeded: (v) => v is List && v.length == 7,
+  ),
+  // The end date is one account's: signed out, nothing has ended.
+  _Case(
+    'freeAiStateProvider',
+    freeAiStateProvider,
+    isEmpty: (v) => v == FreeAiState.open,
+    seed: () => HiveService.instance.userBox
+        .put(FreeAiWindow.endsAtKey, '2020-01-05T18:30:00.000Z'),
+    isSeeded: (v) => v == FreeAiState.ended,
+  ),
+  // Home's card of that account's last free days.
+  _Case(
+    'freeAiEndingProvider',
+    freeAiEndingProvider,
+    listen: (c, onError) => c.listen(freeAiEndingProvider, (_, _) {},
+        onError: (e, _) => onError(e)),
+    read: (c) => c.read(freeAiEndingProvider),
+    isEmpty: (v) => v == null,
+    seed: () => HiveService.instance.userBox.put(
+        FreeAiWindow.endsAtKey,
+        DateTime.now().toUtc().add(const Duration(days: 2)).toIso8601String()),
+    isSeeded: (v) => v != null,
   ),
   _Case(
     'daySwapAllowanceProvider',

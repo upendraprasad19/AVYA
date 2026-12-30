@@ -13,6 +13,9 @@ import 'package:icanbefitter/features/auth/services/sign_out_outcome_notice.dart
 import 'package:icanbefitter/features/auth/services/unsent_before_sign_out.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
+import 'package:icanbefitter/core/copy/purchase_copy.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 
 /// `extra` payload for the `/profile/notification-settings` route.
 ///
@@ -278,12 +281,12 @@ class _Row {
   }
 }
 
-class _SubscriptionStatus extends StatelessWidget {
+class _SubscriptionStatus extends ConsumerWidget {
   const _SubscriptionStatus({required this.isPro});
   final bool isPro;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -329,7 +332,9 @@ class _SubscriptionStatus extends StatelessWidget {
                 Text(
                   isPro
                       ? 'ACTIVE \u00B7 PRO'
-                      : '${AppConstants.freeAiMessagesPerDay} COACH MESSAGES A DAY',
+                      : ref.watch(freeAiStateProvider) == FreeAiState.ended
+                          ? PurchaseCopy.freeAiEndedShort
+                          : '${AppConstants.freeAiMessagesPerDay} COACH MESSAGES A DAY',
                   style: AppTypography.monoXs.copyWith(
                     fontSize: 9,
                     color: AppColors.textMute,

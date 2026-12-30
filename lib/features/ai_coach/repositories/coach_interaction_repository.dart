@@ -20,6 +20,8 @@ import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
 import 'package:icanbefitter/core/services/first_week_store.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/sync_service.dart'
+    show isRefusedAnswer;
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import '../models/tool_intent_ref.dart';
 import '../services/coach_memory_service.dart';
@@ -334,9 +336,12 @@ class CoachInteractionRepository {
       //  - a hard-failure apology counts ONLY when the server did not refund it
       //    (`refunded` absent/false: a content block, or the 3/day budget spent);
       //  - a media turn (`mode: media`) goes through ai-media-proxy, which spends
-      //    no chat unit (free: lifetime image meter; PRO: the media caps).
+      //    no chat unit (free: lifetime image meter; PRO: the media caps);
+      //  - a refusal took none either; one restored from the cloud has lost
+      //    `mode` and `refunded`, so its model name says it.
       if (interaction['failed'] == true ||
           interaction['mode'] == 'media' ||
+          isRefusedAnswer(interaction['model_used'] as String?) ||
           (interaction['had_hard_failure'] == true &&
               interaction['refunded'] == true)) {
         continue;

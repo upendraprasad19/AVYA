@@ -4,10 +4,13 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/router/app_router.dart';
 import 'package:icanbefitter/core/router/push_tap.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 
 /// The app's five tabs with the screens the rules are about; `/sign-in` stands for everything before them.
 GoRouter _router(String start) {
@@ -73,10 +76,13 @@ void main() {
     PushTap.now = DateTime.now;
   });
 
-  Future<void> open(WidgetTester tester, String start) async {
+  Future<void> open(WidgetTester tester, String start,
+      {FreeAiState ai = FreeAiState.open}) async {
     router = _router(start);
     addTearDown(router.dispose);
-    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpWidget(ProviderScope(
+        overrides: [freeAiStateProvider.overrideWithValue(ai)],
+        child: MaterialApp.router(routerConfig: router)));
     await tester.pumpAndSettle();
   }
 
@@ -84,6 +90,15 @@ void main() {
     PushTap.instance.tapped(screen);
     await tester.pumpAndSettle();
   }
+
+  testWidgets('the free AI has ended: a push for the coach opens Home, the others as always',
+      (tester) async {
+    await open(tester, '/train', ai: FreeAiState.ended);
+    await tap(tester, '/ai_coach');
+    expect(here(), '/home');
+    await tap(tester, '/profile/reports');
+    expect(here(), '/profile/reports');
+  });
 
   testWidgets('each name the server can send opens its screen', (tester) async {
     await open(tester, '/home');

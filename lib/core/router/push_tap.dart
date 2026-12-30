@@ -1,7 +1,10 @@
 // A tap on a push opens the screen it names (first month 2b).
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 
 /// The server's name of a screen (`PushScreen` in `send_notification.ts`), its
 /// tab in the shell and where it is in the app. A name that is not here opens
@@ -53,17 +56,17 @@ class PushTap extends ChangeNotifier {
 }
 
 /// Wraps the five tabs and opens what was tapped.
-class PushTapOpener extends StatefulWidget {
+class PushTapOpener extends ConsumerStatefulWidget {
   const PushTapOpener({super.key, required this.shell, required this.child});
 
   final StatefulNavigationShell shell;
   final Widget child;
 
   @override
-  State<PushTapOpener> createState() => _PushTapOpenerState();
+  ConsumerState<PushTapOpener> createState() => _PushTapOpenerState();
 }
 
-class _PushTapOpenerState extends State<PushTapOpener> {
+class _PushTapOpenerState extends ConsumerState<PushTapOpener> {
   @override
   void initState() {
     super.initState();
@@ -85,8 +88,13 @@ class _PushTapOpenerState extends State<PushTapOpener> {
 
   void _open() {
     if (!mounted) return;
-    final to = PushTap.instance.take();
+    var to = PushTap.instance.take();
     if (to == null) return;
+    // Nobody is sent to a coach that no longer answers them.
+    if (to.path == '/ai-coach' &&
+        ref.read(freeAiStateProvider) == FreeAiState.ended) {
+      to = kPushScreens['/home']!;
+    }
     // As the tab was left, like a touch on it: opening it by its path would
     // close a running workout, or lose what was typed.
     if (to.path == '/train' || PushTap.typing > 0) {

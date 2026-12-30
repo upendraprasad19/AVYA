@@ -18,6 +18,7 @@ import 'package:icanbefitter/core/utils/date_utils.dart' show chatClockLabel;
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/copy/speech_input_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/speech_input_controller.dart';
 import 'package:icanbefitter/core/services/speech_input_lifecycle.dart';
 import 'package:icanbefitter/core/services/speech_input_service.dart';
@@ -33,15 +34,18 @@ import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../providers/ai_coach_provider.dart';
+import '../../providers/free_ai_provider.dart';
 import '../../repositories/ai_coach_repository.dart';
 import '../../repositories/coach_media_repository.dart';
 import '../../widgets/chat_bubble.dart';
+import '../../widgets/coach_ended_bar.dart';
 import '../../widgets/coach_reply_suggestion.dart';
 import '../../widgets/intent_terminal_pill.dart';
 import '../../widgets/completion_prompt_card.dart';
 import '../../widgets/prompt_chip.dart';
 import '../../widgets/log_confirm_card.dart';
 import '../../services/chat_row_layout.dart';
+import '../../services/free_ai_gate.dart';
 import '../../widgets/measurement_chip_slot.dart';
 import '../../widgets/workout_draft_slot.dart';
 import '../../widgets/coach_insight_section.dart';
@@ -251,6 +255,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
 
   void _sendMessage(String text) {
     if (text.trim().isEmpty) return;
+    if (!aiOpenOrOffer(context, ref)) return;
 
     // 2026-04-18 · Chat/Reasoning toggle removed. Single coach experience.
     // PRO users bypass limits; free users hit the paywall when the daily
@@ -338,6 +343,8 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     // icanbefitter@gmail.com post-PRO-purchase.
     final isPro = ref.watch(subscriptionInfoProvider).isPro;
 
+    final ended = ref.watch(freeAiStateProvider) == FreeAiState.ended;
+
     // Scroll when messages change or log actions appear
     ref.listen(chatHistoryProvider, (_, _) => _scrollToBottom());
     ref.listen(pendingLogActionsProvider, (_, _) => _scrollToBottom());
@@ -384,35 +391,40 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
                 ),
 
                 // ── Quick Prompts (only when chat is empty/welcome only) ──
-                if (!isSending && messages.length <= 1) _buildQuickPrompts(),
+                if (!ended && !isSending && messages.length <= 1)
+                  _buildQuickPrompts(),
 
                 // ── Body-measurements chip (L2b Landing C, E4; flag-gated, owns its checks) ──
-                MeasurementChipSlot(
-                  inputFocusNode: _inputFocusNode,
-                  isSending: isSending || _composerListening,
-                  onShown: (height) =>
-                      keepBottomAfterChip(_scrollController, height),
-                ),
+                if (!ended)
+                  MeasurementChipSlot(
+                    inputFocusNode: _inputFocusNode,
+                    isSending: isSending || _composerListening,
+                    onShown: (height) =>
+                        keepBottomAfterChip(_scrollController, height),
+                  ),
 
                 // ── Composer: field, mic / send morph, inline message counter ──
-                CoachComposer(
-                  controller: _messageController,
-                  focusNode: _inputFocusNode,
-                  isSending: isSending,
-                  messageCount: messageCount,
-                  isPro: isPro,
-                  onSend: _sendMessage,
-                  onAttach: () => _onTapAttach(isPro),
-                  onListeningChanged: (listening) {
-                    if (mounted && listening != _composerListening) {
-                      setState(() => _composerListening = listening);
-                    }
-                  },
-                  // OI-348 Landing 3e: the composer grows to six lines; a chat
-                  // at its bottom stays there (the chip's rule).
-                  onHeightGrew: (delta) =>
-                      keepBottomAfterChip(_scrollController, delta),
-                ),
+                if (ended)
+                  const CoachEndedBar()
+                else
+                  CoachComposer(
+                    controller: _messageController,
+                    focusNode: _inputFocusNode,
+                    isSending: isSending,
+                    messageCount: messageCount,
+                    isPro: isPro,
+                    onSend: _sendMessage,
+                    onAttach: () => _onTapAttach(isPro),
+                    onListeningChanged: (listening) {
+                      if (mounted && listening != _composerListening) {
+                        setState(() => _composerListening = listening);
+                      }
+                    },
+                    // OI-348 Landing 3e: the composer grows to six lines; a chat
+                    // at its bottom stays there (the chip's rule).
+                    onHeightGrew: (delta) =>
+                        keepBottomAfterChip(_scrollController, delta),
+                  ),
               ],
             ),
           ),

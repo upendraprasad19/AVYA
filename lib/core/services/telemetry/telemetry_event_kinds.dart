@@ -34,6 +34,7 @@ const Set<String> kDebugEvents = {
 /// Kept in `client_errors`, batched: product events and rare diagnostics that
 /// exist to show a silent fault.
 const Set<String> kProductEvents = {
+  'free_ai_ended_answer',
   'auth_resend_confirmation_email',
   'auth_signed_in',
   'auth_signed_out',
@@ -164,6 +165,7 @@ const Set<String> kErrorEvents = {
   'finish_four_weeks_failed',
   'finish_pr_scan_failed',
   'finish_time_save_failed',
+  'free_ai_window_unread',
   'week_offer_write_failed',
   'food_ai_call_failed',
   'food_log_unknown_name',

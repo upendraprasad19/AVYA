@@ -11,10 +11,12 @@ import 'package:flutter_riverpod/legacy.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/copy/body_fat_prompt_copy.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/widgets/body_fat_prompt_slot.dart';
 import 'package:icanbefitter/features/profile/providers/body_fat_prompt_provider.dart';
@@ -71,12 +73,14 @@ void main() {
   setUp(() => reads = 0);
 
   ProviderContainer container({
+    FreeAiState ai = FreeAiState.open,
     bool isPro = false,
     Future<({bool used, int attempts, int todayAttempts})> Function(String)? reader,
     Map<String, ({double cm, String date})> measured = const {},
   }) {
     final c = ProviderContainer(overrides: [
       authUserIdTokenProvider.overrideWithValue(kTestUserId),
+      freeAiStateProvider.overrideWithValue(ai),
       userProfileProvider.overrideWith(_Profile.new),
       subscriptionInfoProvider.overrideWith(() => _Pro(isPro)),
       measurementsEnabledProvider.overrideWithValue(true),
@@ -120,6 +124,13 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
     expect(c.read(bodyFatPromptProvider), BodyFatPrompt.freePhoto);
     expect(reads, 2);
+  });
+
+  test('the free weeks of AI are over: the tape, and the server is not asked', () async {
+    final c = container(ai: FreeAiState.ended);
+    expect(await settled(c), BodyFatPrompt.freeTape);
+    expect(reads, 0);
+    expect(UserRepository.instance.freeBodyFatEstimateUsed, isFalse);
   });
 
   test('a spent estimate is remembered on the device and asks for the tape', () async {
