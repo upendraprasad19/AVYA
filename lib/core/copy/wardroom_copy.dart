@@ -631,7 +631,13 @@ class WardroomCopy {
 
   /// Plan screen.
   static const onboardingPlanEyebrow = 'YOUR CAMPAIGN';
-  static const onboardingPlanTitleTemplate = '12-week {goal} protocol.';
+  /// The rows after the three of the first twelve weeks. Phases have no end
+  /// (founder 2026-11-22).
+  static const planLongHaulTitle = 'LONG HAUL';
+  static const planLongHaulWeeks = 'WEEK 13 ON';
+  static const planLongHaulWhat = 'New 4-week phases, with no end point.';
+  static const planWhatIsFree =
+      'Phase I is yours free. PRO takes you on from Phase II, with no end point.';
   static const onboardingCommitCta = 'I COMMIT →';
 
   /// Plan screen pledge card (onboarding-fuse-commit, 2026-11-14): replaces

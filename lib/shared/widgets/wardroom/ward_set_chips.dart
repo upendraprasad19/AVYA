@@ -14,8 +14,8 @@ import '../../../core/utils/cardio_format.dart';
 ///   - any future surface that shows a logged exercise's per-set detail
 ///
 /// Per-set logging-type rules (single source of truth):
-///   weight_reps         : "20 kg × 10 reps" ("× 10 reps" with no weight)
-///   bodyweight_reps     : "× 10 reps"
+///   weight_reps         : "20 kg × 10 reps" ("10 reps" with no weight)
+///   bodyweight_reps     : "10 reps"
 ///   weighted_bodyweight : "+10 kg × 8 reps"
 ///   timed               : "60 secs"
 ///   cardio              : "20 min · 5.0 km" ("15s" under a minute)
@@ -84,12 +84,12 @@ class WardSetChips extends StatelessWidget {
     switch (loggingType) {
       case 'weight_reps':
         // A set with no weight never reads "0 kg".
-        if (w == null || w <= 0) return '× ${countLabel(r ?? 0, 'rep')}';
+        if (w == null || w <= 0) return countLabel(r ?? 0, 'rep');
         return '${fmtKg(w)} × ${countLabel(r ?? 0, 'rep')}';
       case 'bodyweight_reps':
-        return '× ${countLabel(r ?? 0, 'rep')}';
+        return countLabel(r ?? 0, 'rep');
       case 'weighted_bodyweight':
-        if (w == null || w <= 0) return '× ${countLabel(r ?? 0, 'rep')}';
+        if (w == null || w <= 0) return countLabel(r ?? 0, 'rep');
         return '+${fmtKg(w)} × ${countLabel(r ?? 0, 'rep')}';
       case 'timed':
         return countLabel(d ?? 0, 'sec');

@@ -53,6 +53,17 @@ class _WorkoutReceiptSheetState extends State<WorkoutReceiptSheet> {
           ),
           const SizedBox(height: 16),
 
+          // The three actions on a solid panel: the sheet itself is
+          // transparent, so the screen behind would show through them.
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+            decoration: BoxDecoration(
+              color: AppColors.bgRaise,
+              borderRadius: BorderRadius.circular(AppRadius.card),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
           // Share action — sharp gold slab, black Mono caps.
           GestureDetector(
             onTap: () async {
@@ -71,6 +82,7 @@ class _WorkoutReceiptSheetState extends State<WorkoutReceiptSheet> {
               child: Center(
                 child: Text(
                   'DISPATCH TO INSTAGRAM / WHATSAPP',
+                  textAlign: TextAlign.center,
                   style: AppTypography.mono.copyWith(
                     color: Colors.black,
                     letterSpacing: 2.4,
@@ -120,19 +132,24 @@ class _WorkoutReceiptSheetState extends State<WorkoutReceiptSheet> {
 
           // Close
           GestureDetector(
+            behavior: HitTestBehavior.opaque,
             onTap: () => Navigator.of(context).pop(),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(minHeight: 48),
+              alignment: Alignment.center,
               child: Text(
                 'DISMISS',
                 style: AppTypography.monoXs.copyWith(
-                  color: AppColors.textMute,
+                  color: AppColors.textDim,
                   letterSpacing: 2.4,
                 ),
               ),
             ),
           ),
-          const SizedBox(height: 8),
+              ],
+            ),
+          ),
         ],
       ),
     );

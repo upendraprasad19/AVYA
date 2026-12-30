@@ -3,7 +3,7 @@ part of 'screen.dart';
 extension _RestDaySheet on _TrainScreenState {
   // ── Rest Day Sheet ────────────────────────────────────────────
 
-  void _showRestDaySheet(BuildContext context) {
+  void _showRestDaySheet(BuildContext context, {bool joinedLater = false}) {
     // The sheet also opens for a coming or past rest day: a rest day's number.
     final water = ref.read(waterNumbersProvider);
     final waterL = ((water.ownMl ?? water.restMl) / 1000).toStringAsFixed(1);
@@ -36,14 +36,17 @@ extension _RestDaySheet on _TrainScreenState {
             ),
             const SizedBox(height: 20),
             Text(
-              '🧘 Rest Day — Recovery',
+              joinedLater ? DaySwapCopy.joinedLater : '🧘 Rest Day — Recovery',
               style: AppTypography.h2,
             ),
             const SizedBox(height: 8),
             Text(
-              'This is when your muscles actually grow. Use the day to recover well.',
+              joinedLater
+                  ? DaySwapCopy.joinedLaterWhy
+                  : 'This is when your muscles actually grow. Use the day to recover well.',
               style: AppTypography.body.copyWith(color: AppColors.textDim),
             ),
+            if (!joinedLater) ...[
             const SizedBox(height: 20),
             Text(
               'RECOVERY TIPS',
@@ -74,6 +77,7 @@ extension _RestDaySheet on _TrainScreenState {
                     ],
                   ),
                 )),
+            ],
             const SizedBox(height: 16),
             WardButton(
               label: 'LOG WEIGHT',

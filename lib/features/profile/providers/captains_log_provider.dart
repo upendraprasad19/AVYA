@@ -104,13 +104,15 @@ final captainsLogProvider = Provider.autoDispose<CaptainsLog?>((ref) {
         final burn = ref.watch(dailyBurnProvider);
         // When to look again; the value comes from the box, as on MY TARGETS: a
         // restore writes the box alone, and rebuilds the log by its food history.
-        ref.watch(userProfileProvider.select(plannedBurnOf));
+        ref.watch(userProfileProvider
+            .select((p) => (plannedBurnOf(p), plannedTargetOf(p))));
+        final profile = UserRepository.instance.getProfile() ?? const {};
         return burn == null
             ? null
             : dailyBurnEntry(burn.reading,
                 floorKcal: burn.floorKcal,
-                planned: plannedBurnOf(
-                    UserRepository.instance.getProfile() ?? const {}));
+                planned: plannedBurnOf(profile),
+                target: plannedTargetOf(Map<String, dynamic>.from(profile)));
       case CaptainsLogKind.loggingDays:
         return loggingDaysEntry(logging);
       case CaptainsLogKind.proteinMeal:

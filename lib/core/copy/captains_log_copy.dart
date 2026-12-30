@@ -200,14 +200,24 @@ class CaptainsLogCopy {
   static String burnProgress(int food, int foodNeeded, int ins, int insNeeded) =>
       '$food of $foodNeeded food days and $ins of '
       '$insNeeded weigh-ins.';
-  /// Under a coming burn: what the calorie target stands on until then.
-  static String burnPlanned(int kcal) =>
-      'For now the app plans with about ${grouped(kcal)} kcal a day, from your '
-      'height, weight, age and activity. Your own number comes from your logs. '
-      'This is not your calorie target.';
-  static String burnPlannedLearned(int kcal) =>
-      'For now the app plans with about ${grouped(kcal)} kcal a day, learned '
-      'from your earlier logs. This is not your calorie target.';
+  /// Under a coming burn: what the app plans with until then, and the calorie
+  /// target beside it. [direction]: see `PlannedTarget`.
+  static String burnPlanned(int kcal,
+      {bool learned = false, int? target, int direction = 0}) {
+    final from = learned ? ', learned from your earlier logs' : '';
+    final beside = target == null
+        ? 'This is not your calorie target.'
+        : 'Your target is ${grouped(target)}${switch (direction) {
+            -1 => ', lower so that you lose weight',
+            1 => ', higher so that you gain',
+            _ => '',
+          }}.';
+    return 'For now the app plans with about ${grouped(kcal)} kcal a day '
+        '(an estimate)$from. $beside';
+  }
+  /// Over the bar of the coming burn: what the bar counts towards.
+  static const String burnBarHeading =
+      'Getting your own number from your logs';
   static const String burnFoodDay =
       'A food day has food at two or more different meals.';
   static const String burnFromGoal =

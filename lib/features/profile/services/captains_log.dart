@@ -12,6 +12,8 @@
 import 'dart:math' show max, min;
 
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
+import 'package:icanbefitter/core/utils/nutrition_targets_resolver.dart'
+    show resolveBaseMacroTargets;
 import 'package:icanbefitter/core/utils/weight_change.dart' show roundChange;
 import 'package:icanbefitter/core/utils/weight_trend.dart'
     show
@@ -208,11 +210,49 @@ class UsualStepsReading extends CaptainsLogReading {
 /// The burn the calorie target stands on today: the formula's, or the user's own
 /// accepted correction ([learned]). Early only, never a reading of the logs.
 class PlannedBurnReading extends CaptainsLogReading {
-  const PlannedBurnReading({required this.kcal, required this.learned});
+  const PlannedBurnReading(
+      {required this.kcal, required this.learned, this.target});
 
   /// To the nearest hundred.
   final int kcal;
   final bool learned;
+
+  /// The calorie target the user is shown; null when none can be read.
+  final PlannedTarget? target;
+}
+
+/// The calorie target beside the planned burn. [direction]: -1 the target is
+/// lower to lose, 1 higher to gain, 0 no reason is claimed.
+typedef PlannedTarget = ({int kcal, int direction});
+
+/// The target Nutrition shows for [profile] (the same resolver), and which way
+/// the stored goal takes it from the burn. A reason is claimed only when the
+/// target lies that side of both the stored burn and the rounded one on screen:
+/// a calorie floor can leave a cut's target above the burn.
+PlannedTarget? plannedTargetOf(Map<String, dynamic> profile) {
+  final double? stored;
+  try {
+    stored = resolveBaseMacroTargets(profile)?['daily_calories'];
+  } catch (_) {
+    return null;
+  }
+  if (stored == null || !(stored > 0 && stored < 1e5)) return null;
+  final kcal = stored.round();
+  final tdee = profile['tdee'];
+  var direction = switch (profile['primary_goal']) {
+    'lose_fat' => -1,
+    'build_muscle' || 'strength' => 1,
+    _ => 0,
+  };
+  if (direction != 0) {
+    final shown = tdee is num && tdee.isFinite ? (tdee / 100).round() * 100 : null;
+    if (shown == null ||
+        !((kcal - (tdee as num)) * direction > 0 &&
+            (kcal - shown) * direction > 0)) {
+      direction = 0;
+    }
+  }
+  return (kcal: kcal, direction: direction);
 }
 
 /// How far an entry is from its first reading: [have] of the [need] days its own
@@ -406,7 +446,9 @@ CaptainsLogEntry weightDirectionEntry(WeightTrend trend,
 /// app ever plans for them: no number under it is handed out. [planned]: what the
 /// target stands on until the logs give a number.
 CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn,
-    {required double floorKcal, ({int kcal, bool learned})? planned}) {
+    {required double floorKcal,
+    ({int kcal, bool learned})? planned,
+    PlannedTarget? target}) {
   if (burn == null) return null;
   final kcal = burn.kcal, error = burn.errorKcal;
   int hundreds(double x) => (x / 100).round() * 100;
@@ -435,7 +477,8 @@ CaptainsLogEntry? dailyBurnEntry(DailyBurn? burn,
             planned != null &&
             planned.kcal >= floorKcal &&
             planned.kcal <= kBurnMaxKcal
-        ? PlannedBurnReading(kcal: planned.kcal, learned: planned.learned)
+        ? PlannedBurnReading(
+            kcal: planned.kcal, learned: planned.learned, target: target)
         : null,
     reading: DailyBurnReading(
       state: burn.state,

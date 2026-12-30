@@ -36,7 +36,7 @@ void main() {
             width: 220,
             child: WardPhaseBlock(
               roman: 'I',
-              title: 'FOUNDATION',
+              title: 'FOUNDATION AND CAPACITY',
               weeksLabel: 'WEEKS 1-4',
               description: 'Technique, baselines.',
               active: true,
@@ -74,7 +74,7 @@ void main() {
         reason: 'e2b8a4 round 2: overflow must truncate weeksLabel '
             'gracefully rather than silently wrapping onto a second line');
 
-    final titleText = tester.widget<Text>(find.text('FOUNDATION'));
+    final titleText = tester.widget<Text>(find.text('FOUNDATION AND CAPACITY'));
     expect(titleText.maxLines, 1,
         reason: 'e2b8a4: the title must be capped to one line — this is '
             'the actual fix, not just a narrow-width coincidence');
@@ -85,7 +85,7 @@ void main() {
     // Confirm the fix is actually ENFORCED on the rendered tree, not just
     // declared. Two complementary checks:
     final renderParagraph = tester.renderObject<RenderParagraph>(
-      find.text('FOUNDATION'),
+      find.text('FOUNDATION AND CAPACITY'),
     );
     // (1) didExceedMaxLines TRUE proves this width genuinely reproduces the
     // squeeze (the untruncated text WOULD need >1 line) and that ellipsis
@@ -97,7 +97,7 @@ void main() {
     // the semantics backwards and could not actually distinguish the fixed
     // state from the no-maxLines-at-all mutated state.
     expect(renderParagraph.didExceedMaxLines, isTrue,
-        reason: 'FOUNDATION at width 220 must genuinely be too long for one '
+        reason: 'the long title at width 220 must genuinely be too long for one '
             'line — otherwise this test is not exercising the squeeze at '
             'all, and the height check below is unverified');
 
@@ -122,5 +122,24 @@ void main() {
         reason: 'e2b8a4: FOUNDATION must render at exactly one line\'s '
             'height, not two — a mutation removing maxLines/overflow would '
             'let it wrap onto a second line and roughly double this height');
+  });
+
+  testWidgets('the title has its own line, so a phase name is not cut',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+        home: Scaffold(
+            body: SizedBox(
+                width: 262,
+                child: WardPhaseBlock(
+                    roman: 'I',
+                    title: 'FOUNDATION',
+                    weeksLabel: 'WEEKS 1-4',
+                    description: 'Technique, baselines.',
+                    active: true,
+                    tag: 'FREE')))));
+    // The weeks label is under the title, not beside it taking half its width.
+    expect(tester.getTopLeft(find.text('WEEKS 1-4')).dy,
+        greaterThanOrEqualTo(tester.getBottomLeft(find.text('FOUNDATION')).dy));
+    expect(find.text('FREE'), findsOneWidget);
   });
 }

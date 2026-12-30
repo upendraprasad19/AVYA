@@ -59,9 +59,11 @@ CaptainsLogText captainsLogTextOf(CaptainsLogEntry entry) {
 }
 
 String? _soFar(CaptainsLogReading? soFar) => switch (soFar) {
-      PlannedBurnReading(:final kcal, :final learned) => learned
-          ? CaptainsLogCopy.burnPlannedLearned(kcal)
-          : CaptainsLogCopy.burnPlanned(kcal),
+      PlannedBurnReading(:final kcal, :final learned, :final target) =>
+        CaptainsLogCopy.burnPlanned(kcal,
+            learned: learned,
+            target: target?.kcal,
+            direction: target?.direction ?? 0),
       UsualSleepReading(:final minutes, :final nights) =>
         CaptainsLogCopy.sleepSoFar(minutes, nights),
       UsualStepsReading(:final steps, :final days) =>

@@ -4815,6 +4815,8 @@ Obligation on whoever adds that writer, BEFORE it ships: move the push to the `m
 - **Why**: proximity to failure is the missing half of training stimulus — without it neither autoregulation nor an honest stall diagnosis is possible. Until this lands the athlete state reports `effort: "not_collected"`. Beginners misjudge RIR by several reps, so the spec's proposal is a plain-language per-exercise tap (Easy / Solid / Tough / Max) that does not drive loads during a calibration period.
 - **Constraints**: capture must live in the set logger (one optional per-exercise tap; the logger has no exercise-complete event, so the trigger is defined in its spec); the post-workout completion screen takes no data collection, ever (readiness spec decision #1). Needs one column on `workout_log_exercises` (platform-tier migration), sync/restore work, and OI-280 coordination. Experience source: `user_progress.detected_experience_level` (the Hive `detected_experience` key has no writer). Founder chose to keep this OI open for later pickup rather than close it.
 
+**2026-12-30 (founder, web check):** the weekly report's RPE box always read N/A and is removed. Asking "how hard was that?" after a workout is parked as a later addition.
+
 ## OI-299 — No computed athlete-state digest: the coach has no deterministic multi-month view (weight trend, e1RM, sets per muscle, adherence, coverage, safety flags) to reason over
 
 - **Status**: OPEN

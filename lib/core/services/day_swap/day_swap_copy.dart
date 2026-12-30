@@ -84,8 +84,19 @@ class DaySwapCopy {
   static const restDay = 'Rest day';
   static const workoutFallback = 'Workout'; // NEW
 
+  /// A day of the first week that lies before the user joined: no rest day was
+  /// given and no workout was missed. A completed one keeps its own name.
+  static const joinedLater = 'Joined later';
+  static const joinedLaterWhy =
+      'You joined AVYA after this day, so nothing was planned for it.';
+  static bool isJoinedLater(Map<dynamic, dynamic>? row) =>
+      row != null &&
+      row['reason'] == 'pre_onboarding' &&
+      row['status'] != 'completed';
+
   static String titleOf(Map<String, dynamic>? row) {
     if (row == null) return '';
+    if (isJoinedLater(row)) return joinedLater;
     if (DaySwapRules.isRest(row)) return restDay;
     final name = row['workout_name'];
     return name is String && name.trim().isNotEmpty

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
 import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:uuid/uuid.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
@@ -393,6 +394,9 @@ class WorkoutDayData {
 
   /// A sick day (first month 3b): a rest day when protected, else the workout.
   final bool isSick;
+
+  /// Before the user joined: see `DaySwapCopy.isJoinedLater`.
+  final bool joinedLater;
   final List<ExerciseData> exercises;
   final List<ExerciseData> warmup;
   final List<ExerciseData> cooldown;
@@ -431,6 +435,7 @@ class WorkoutDayData {
     this.isRest = false,
     this.isDone = false,
     this.isSick = false,
+    this.joinedLater = false,
     this.exercises = const [],
     this.warmup = const [],
     this.cooldown = const [],
@@ -1097,6 +1102,7 @@ WorkoutDayData workoutDayDataFromScheduleRow(
     isRest: isRest,
     isDone: status == 'completed',
     isSick: isSickRow(dayMap),
+    joinedLater: DaySwapCopy.isJoinedLater(dayMap),
     exercises: exercises,
     warmup: warmup,
     cooldown: cooldown,

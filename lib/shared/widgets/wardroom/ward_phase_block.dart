@@ -18,6 +18,7 @@ class WardPhaseBlock extends StatelessWidget {
     required this.weeksLabel,
     required this.description,
     this.active = false,
+    this.tag,
     this.onTap,
   });
 
@@ -26,6 +27,9 @@ class WardPhaseBlock extends StatelessWidget {
   final String weeksLabel;
   final String description;
   final bool active;
+
+  /// What the row costs, e.g. FREE or PRO.
+  final String? tag;
   final VoidCallback? onTap;
 
   @override
@@ -69,43 +73,35 @@ class WardPhaseBlock extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.baseline,
-                    textBaseline: TextBaseline.alphabetic,
+                  // The title has the line to itself: beside the weeks label it
+                  // had half of it and was cut on a phone.
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTypography.h3.copyWith(
+                      fontSize: 15,
+                      color:
+                          active ? AppColors.textPrimary : AppColors.textDim,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.h3.copyWith(
-                            fontSize: 15,
-                            color: active
-                                ? AppColors.textPrimary
-                                : AppColors.textDim,
-                          ),
+                      Text(
+                        weeksLabel.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTypography.monoXs.copyWith(
+                          color: AppColors.textMute,
+                          letterSpacing: 1.5,
                         ),
                       ),
-                      const SizedBox(width: 10),
-                      // Flexible (not a bare Text) — a maxLines/overflow set
-                      // on an unconstrained Row child does nothing: ellipsis
-                      // only activates once something actually bounds the
-                      // Text's width. Without this, weeksLabel's intrinsic
-                      // width is claimed FIRST by the Row's layout algorithm,
-                      // so at narrow widths (diagnose e2b8a4's own "FOUNDATION"
-                      // squeeze test) the Row overflows regardless of what
-                      // the Expanded title does.
-                      Flexible(
-                        child: Text(
-                          weeksLabel.toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: AppTypography.monoXs.copyWith(
-                            color: AppColors.textMute,
-                            letterSpacing: 1.5,
-                          ),
-                        ),
-                      ),
+                      if (tag != null)
+                        WardChip(label: tag!, tone: WardChipTone.gold),
                     ],
                   ),
                   const SizedBox(height: 4),

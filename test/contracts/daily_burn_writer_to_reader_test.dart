@@ -276,7 +276,7 @@ void main() {
     c.invalidate(userProfileProvider);
     await c.pump();
     expect(burnOf(sub.read())!.soFar,
-        startsWith('For now the app plans with about 2,700 kcal a day, from'));
+        startsWith('For now the app plans with about 2,700 kcal a day (an estimate).'));
     await profile({
       ...yesterday,
       'tdee': 2415,
@@ -287,8 +287,9 @@ void main() {
     c.invalidate(userProfileProvider);
     await c.pump();
     expect(burnOf(sub.read())!.soFar,
-        'For now the app plans with about 2,400 kcal a day, learned from your '
-        'earlier logs. This is not your calorie target.');
+        'For now the app plans with about 2,400 kcal a day (an estimate), '
+        'learned from your earlier logs. Your target is 1,587, lower so that '
+        'you lose weight.');
 
     // A restore writes the box and leaves the profile in memory as it was.
     await profile({...yesterday, 'tdee': 2210});

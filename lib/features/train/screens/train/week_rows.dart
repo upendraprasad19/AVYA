@@ -226,7 +226,13 @@ extension _WeekRows on _TrainScreenState {
       // The mark never shrinks; the name takes what is left.
       Expanded(
         child: DaySwapNameCell(
-          name: restNotDone ? (day.isSick ? 'Sick day' : 'Rest') : day.name,
+          name: !restNotDone
+              ? day.name
+              : day.joinedLater
+                  ? DaySwapCopy.joinedLater
+                  : day.isSick
+                      ? 'Sick day'
+                      : 'Rest',
           style: (restNotDone
                   ? AppTypography.bodySm
                   : AppTypography.h3.copyWith(fontSize: 14))
@@ -300,7 +306,7 @@ extension _WeekRows on _TrainScreenState {
           if (restLogged) {
             ref.read(expandedDayProvider.notifier).toggle(dayIndex);
           } else {
-            _showRestDaySheet(context);
+            _showRestDaySheet(context, joinedLater: day.joinedLater);
           }
         } else if (isToday) {
           // Today's planned workout: expand inline preview with Start Workout button
