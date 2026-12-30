@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/local_onboarding_evidence.dart';
@@ -1137,6 +1138,7 @@ class AuthSessionBootstrapper {
 
       // F1 · Early-stage subscription refresh.
       unawaited(SubscriptionService.instance.refreshFromSupabase());
+      unawaited(FreeAiWindow.instance.refresh());
 
       // a4c7d1: One-time heal for mismatched logged exercise sets.
       // After cross-account guard passes, normalize any persisted exlog rows

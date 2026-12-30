@@ -88,6 +88,13 @@ The replay (`sync_service.dart:2087`) and `_syncUserProgress` already send the H
 date does not move. Once this phone knows the end date (switch on), the request counts from it: the
 Monday and Tuesday of its last week. Without one it keeps the plan's start.
 
+## Changed while building
+
+The date is worked out and stored by `free_ai_window_of` (called by the other functions only, no role may).
+`free_ai_ends_at(p_uid)` (service_role) and `my_free_ai_ends_at()` answer it, or NULL while the switch is off;
+both store it either way. So the server makes one call, and the switch is read in one place. `aiAccessFor`
+does not read `free_ai_config`.
+
 ## Tests
 
 - SQL, local docker: start today, this Monday, next Monday, Sunday 23:59 and Monday 00:00 IST, a bare
