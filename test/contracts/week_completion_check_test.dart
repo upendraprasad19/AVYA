@@ -84,7 +84,9 @@ void main() {
       expect(src.contains('_showTodayPill'), isTrue);
       expect(src.contains('AnimatedOpacity'), isTrue);
       expect(src.contains("'TODAY'"), isTrue);
-      expect(src.contains('onTap: _scrollToCurrent'), isTrue);
+      // The pill selects the present week too (b7d4e1); behaviour: week_selector_hold_marker_test.dart.
+      expect(src.contains('onTap: _goToPresent'), isTrue);
+      expect(src.contains('_scrollToCurrent();'), isTrue);
     });
 
     test('controller is disposed (no leak)', () {

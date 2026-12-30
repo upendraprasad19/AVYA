@@ -110,6 +110,14 @@ class _WeekSelectorState extends ConsumerState<WeekSelector> {
     );
   }
 
+  /// The TODAY pill: back to the present week, selected as well as on screen. The invalidation resets the
+  /// picked week to the calendar week and clears a past-week view; an open day row is collapsed.
+  void _goToPresent() {
+    ref.invalidate(selectedWeekProvider);
+    ref.read(expandedDayProvider.notifier).collapse();
+    _scrollToCurrent();
+  }
+
   void _onScroll() {
     if (!mounted) return;
     final keyCtx = _currentPhaseKey.currentContext;
@@ -265,7 +273,7 @@ class _WeekSelectorState extends ConsumerState<WeekSelector> {
               opacity: _showTodayPill ? 1 : 0,
               duration: const Duration(milliseconds: 200),
               child: GestureDetector(
-                onTap: _scrollToCurrent,
+                onTap: _goToPresent,
                 child: Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
