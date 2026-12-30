@@ -146,7 +146,8 @@ extension _CompactHeader on _AiCoachScreenState {
                     ],
                   ),
                   // Counter glued directly under UPGRADE, no spacing
-                  if (!isPro)
+                  if (!isPro &&
+                      ref.watch(freeAiStateProvider) != FreeAiState.ended)
                     Padding(
                       padding: const EdgeInsets.only(top: 2, right: 30),
                       child: Text(

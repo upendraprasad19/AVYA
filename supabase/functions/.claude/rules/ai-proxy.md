@@ -22,7 +22,7 @@ paths:
 
 | Function | Model | Tier | Notes |
 |---|---|---|---|
-| `ai-proxy` | Gemini 3.1 Flash Lite (`MODEL_FLASH` chat/food/prediction, `MODEL_FLASH_LITE` vision types — one slug today) | Chat: free 7/day forever (no trial), PRO 20/day (not unlimited); numbers in `_shared/ai_limits.ts` | Single chat entry, and the ONLY host of the food/scan/cart AI. Inserts placeholder row BEFORE Gemini call (rate-limit trigger SoT). 60s client dedup + placeholder dedup + 3-strike circuit breaker. Per-`type` routing table below. |
+| `ai-proxy` | Gemini 3.1 Flash Lite (`MODEL_FLASH` chat/food/prediction, `MODEL_FLASH_LITE` vision types — one slug today) | Chat: free 7/day until the free weeks of AI end (`free_ai_doors`), PRO 20/day (not unlimited); numbers in `_shared/ai_limits.ts` | Single chat entry, and the ONLY host of the food/scan/cart AI. Inserts placeholder row BEFORE Gemini call (rate-limit trigger SoT). 60s client dedup + placeholder dedup + 3-strike circuit breaker. Per-`type` routing table below. |
 
 ### `ai-proxy` request types (NOT separate Edge Functions)
 
@@ -37,7 +37,7 @@ Client call sites are all `SupabaseService.callFunction(AppConstants.aiProxyFunc
 
 `prediction` (`gemini-3.1-flash-lite`, JSON mode) — 3/day per user on `usage_counters` quota_key `prediction_daily`, consumed by `_shared/prediction_handler.ts` BEFORE Gemini (fail-closed on a ledger error, 429 at the cap, non-retried 500 on Gemini failure); server-owned system prompt — the request's `context.system_prompt` is ignored. Kill switch: secret `DISABLE_PREDICTION_QUOTA=true` skips the ledger only (read per call; name/rule in `_shared/prediction_quota_switch.ts`, also read by the founder digest). Client: `AiService.predict`; automatic refreshes get one attempt per IST day (`PredictionAttemptGate`); only a 429 with `code: RATE_LIMITED` reads as the daily limit. Request-size limits for every `type` are validated once by `_shared/ai_proxy_input_limits.ts`.
 
-Chat (`type` omitted or `"chat"`, `channel='app'` in `ai_coach_interactions`) is free 7/day forever ·
+Chat (`type` omitted or `"chat"`, `channel='app'` in `ai_coach_interactions`) is free 7/day until the free weeks of AI end ·
 PRO 20/day — enforced atomically by `trg_chat_app_rate_limit` (live definition migration 153: counts ONLY the `model_used='pending'` reservation row, so PRO media rows on channel `app` spend no chat unit; created by 111, usage_counters since 129), which raises
 `chat_app_daily_limit_reached` (SQLSTATE P0001) → 429. All three triggers (food_text, chat, vision)
 use the insert-first "reservation" pattern: the row is inserted (or updated) BEFORE calling Gemini,

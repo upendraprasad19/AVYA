@@ -22,6 +22,7 @@ export function isParityTextRulesDisabled(): boolean {
 
 /** The manual's pre-3d-iii strings, keyed like PARITY_MANUAL_NEW. */
 export const PARITY_MANUAL_OLD = {
+  freeTier: `- Free tier: ${FREE_CHAT_DAILY_CAP} messages/day to AI coach, forever. No time-limited trial.\n`,
   price:
     `- PRO: ₹349/month or ₹2,999/year — dedicated coaching and higher limits (${PRO_CHAT_DAILY_CAP} messages/day). PRO is NOT unlimited: never say "unlimited".\n`,
   voice: `Scan-meal and Cart Auditor share ONE daily budget: free ${FREE_VISION_DAILY_CAP}/day combined, PRO ${PRO_VISION_DAILY_CAP}/day combined\n- Voice notes to coach\n- Morning brief`,

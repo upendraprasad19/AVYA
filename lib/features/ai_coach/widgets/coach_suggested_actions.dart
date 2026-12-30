@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/ai_coach_provider.dart';
+import '../services/free_ai_gate.dart';
 
 /// "SUGGESTED ACTIONS" block on the AI Coach screen — matches the
 /// Wardroom handoff spec (`design_handoff_wardroom/src/screens/coach.
@@ -57,7 +58,7 @@ class CoachSuggestedActions extends ConsumerWidget {
           for (var i = 0; i < suggestions.length; i++) ...[
             _SuggestionCard(
               suggestion: suggestions[i],
-              onApply: () => _apply(ref, suggestions[i]),
+              onApply: () => _apply(context, ref, suggestions[i]),
               onSkip: () {
                 // No-op for now — static list; when a real provider
                 // lands the skip handler will mark the item dismissed
@@ -71,7 +72,9 @@ class CoachSuggestedActions extends ConsumerWidget {
     );
   }
 
-  void _apply(WidgetRef ref, _SuggestedAction suggestion) {
+  void _apply(
+      BuildContext context, WidgetRef ref, _SuggestedAction suggestion) {
+    if (!aiOpenOrOffer(context, ref)) return;
     // Sending the suggestion as a user-authored chat message is the
     // pragmatic MVP: the coach then explains / modifies the plan /
     // generates a tool-intent for confirmation, reusing the existing

@@ -51,6 +51,8 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
 // nutritionSummaryProvider / recentFoodLogsProvider) via the
 // onStateChanged hook wired in app.dart. No direct usage remains here.
 import 'package:icanbefitter/core/services/water_target_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 
 // ── Helpers ──────────────────────────────────────────────────────
 
@@ -712,6 +714,7 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
   /// Calls Edge Function for AI text analysis.
   /// Falls back to mock data if Edge Function is unreachable.
   Future<void> analyse(String text) async {
+    final owner = HiveUserSession.currentOwnerFullId;
     // Layer 4 circuit-breaker gate — block the 4th+ retry for the same
     // text within the cooldown window. Returns immediately without
     // contacting ai-proxy.
@@ -828,6 +831,14 @@ class AiBreakdownNotifier extends Notifier<AiBreakdownData?> {
         return;
       }
     } catch (e, stack) {
+      if (noteFreeAiEnded(e, owner)) {
+        state = AiBreakdownData(
+            mealName: text,
+            totalKcal: 0,
+            items: [],
+            error: PurchaseCopy.freeAiEnded);
+        return;
+      }
       // F11 — detailed instrumentation for food analysis failures
       if (kDebugMode) {
         debugPrint('[F11 food_analysis] error: $e');
@@ -1494,6 +1505,7 @@ class ScanMealNotifier extends Notifier<ScanMealState> {
 
   /// Process a meal image via Edge Function.
   Future<void> scanImage(List<int> imageBytes) async {
+    final owner = HiveUserSession.currentOwnerFullId;
     state = state.copyWith(isScanning: true, error: null);
 
     try {
@@ -1564,6 +1576,11 @@ class ScanMealNotifier extends Notifier<ScanMealState> {
             isScanning: false, error: requestReplayCopy(replayCode));
         return;
       }
+      if (noteFreeAiEnded(e, owner)) {
+        state = state.copyWith(
+            isScanning: false, error: PurchaseCopy.freeAiEnded);
+        return;
+      }
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'scan_meal_notifier_scan_image'));
       state = state.copyWith(
@@ -1616,6 +1633,7 @@ class CartAuditorNotifier extends Notifier<CartAuditorState> {
 
   /// Process a grocery cart screenshot via Edge Function.
   Future<void> analyseCart(List<int> imageBytes) async {
+    final owner = HiveUserSession.currentOwnerFullId;
     state = state.copyWith(isAnalysing: true, error: null);
 
     try {
@@ -1678,6 +1696,11 @@ class CartAuditorNotifier extends Notifier<CartAuditorState> {
       if (replayCode != null) {
         state = state.copyWith(
             isAnalysing: false, error: requestReplayCopy(replayCode));
+        return;
+      }
+      if (noteFreeAiEnded(e, owner)) {
+        state = state.copyWith(
+            isAnalysing: false, error: PurchaseCopy.freeAiEnded);
         return;
       }
       unawaited(ErrorTelemetry.recordNonFatal(e, st,

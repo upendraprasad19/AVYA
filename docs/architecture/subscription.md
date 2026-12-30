@@ -12,7 +12,7 @@ status: scaffold
 ## PRO Feature Keys
 ```
 phases_2_to_12         → auto-generate new 4-week plan after Week 4
-ai_coach_unlimited     → dedicated coaching + higher daily limit (free = 7/day forever, no trial; PRO = 20/day). Gate id is internal and NOT renamed (rule 19).
+ai_coach_unlimited     → dedicated coaching + higher daily limit (free = 7/day in the first 4 weeks of the plan, then none; PRO = 20/day). Gate id is internal and NOT renamed (rule 19).
 weekly_ai_report       → weekly nutrition report ongoing (free = first report only)
 progress_photos        → uploads beyond the free photo of the IST week (free: 1 per IST week; viewing free for all)
 scan_meal_pro          → 3 scans/day (free = 3/month)

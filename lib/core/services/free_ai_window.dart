@@ -5,11 +5,13 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
 
 import '../utils/ist_date.dart';
 import 'error_telemetry.dart';
 import 'hive_user_session.dart';
 import 'migrated_key.dart';
+import 'subscription_service.dart';
 import 'supabase_service.dart';
 
 enum FreeAiState { open, endsSoon, ended }
@@ -27,6 +29,27 @@ FreeAiState freeAiStateAt({
   return now.isBefore(endsAt.subtract(const Duration(days: 5)))
       ? FreeAiState.open
       : FreeAiState.endsSoon;
+}
+
+/// The server's code for an ended free account, in every answer of an AI door.
+const kFreeAiEndedCode = 'FREE_AI_ENDED';
+
+/// Whether [error] is a food door's 403 for an ended free account. Asked before
+/// anything else looks at the error: a 403 also means an expired session.
+bool isFreeAiEnded(Object error) {
+  if (error is! FunctionException || error.status != 403) return false;
+  final details = error.details;
+  if (details is Map) return details['code'] == kFreeAiEndedCode;
+  return details is String && details.contains('"$kFreeAiEndedCode"');
+}
+
+/// True when [error] is that answer: one line in the log (it is expected, no
+/// fault), and the phone learns it for [owner], who made the call.
+bool noteFreeAiEnded(Object error, String? owner) {
+  if (!isFreeAiEnded(error)) return false;
+  unawaited(ErrorTelemetry.logEvent('free_ai_ended_answer'));
+  unawaited(FreeAiWindow.instance.serverSaidEnded(owner));
+  return true;
 }
 
 class FreeAiWindow {
@@ -48,6 +71,16 @@ class FreeAiWindow {
 
   @visibleForTesting
   static String? Function() signedIn = _signedIn;
+
+  /// Asks the server whether this account is PRO and corrects the phone.
+  @visibleForTesting
+  static Future<void> Function() recheckPro = _recheckPro;
+
+  static Future<void> _recheckPro() async {
+    if (SubscriptionService.instance.isPro()) {
+      await SubscriptionService.instance.verifyFromServer(force: true);
+    }
+  }
 
   static String? _signedIn() => SupabaseService.instance.currentUser?.id;
 
@@ -97,9 +130,29 @@ class FreeAiWindow {
     }
   }
 
+  /// A door of the server answered that the free AI has ended for [owner], who
+  /// made the call. A phone that still believes in PRO asks the server first;
+  /// then the end is now, until the next [refresh] brings the date itself.
+  Future<void> serverSaidEnded(String? owner) async {
+    try {
+      if (owner == null || HiveUserSession.currentOwnerFullId != owner) return;
+      await recheckPro();
+      if (HiveUserSession.currentOwnerFullId != owner) return;
+      final now = nowWall();
+      final held = endsAt;
+      if (held != null && !held.isAfter(now)) return;
+      await MigratedKey.write(endsAtKey, now.toUtc().toIso8601String());
+      revision.value++;
+    } catch (e) {
+      unawaited(ErrorTelemetry.logEvent('free_ai_window_unread',
+          message: e.runtimeType.toString()));
+    }
+  }
+
   @visibleForTesting
   void reset() {
     _seq = 0;
+    recheckPro = _recheckPro;
     ask = _askServer;
     signedIn = _signedIn;
   }

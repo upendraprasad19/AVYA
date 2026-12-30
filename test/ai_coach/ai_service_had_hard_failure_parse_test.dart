@@ -43,4 +43,12 @@ void main() {
     });
     expect(response.hadHardFailure, isFalse);
   });
+
+  test('only the code FREE_AI_ENDED says that the free AI has ended', () {
+    AiChatResponse of(String? code) => AiService.buildResponseForTest(
+        {'reply': 'x', 'model_used': 'gated', 'code': ?code});
+    expect(of('FREE_AI_ENDED').freeAiEnded, isTrue);
+    expect(of('RATE_LIMITED').freeAiEnded, isFalse);
+    expect(of(null).freeAiEnded, isFalse);
+  });
 }

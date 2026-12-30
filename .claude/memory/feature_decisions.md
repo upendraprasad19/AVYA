@@ -38,7 +38,7 @@ WhatsApp AI Coach → **DEFERRED** (in-app coach only).
 | Workout Receipt PNG | Shareable card after every completed workout. ICANBEFITTER branding + QR code |
 | Steps + Sleep Sync | Google Fit / Health Connect basic sync. Display only |
 | Basic Morning Alert | Generic push notification at 7AM. "Time to train — Push Day scheduled." |
-| AI Coach (free tier) | 7 messages/day FOREVER on Gemini 3.1 Flash Lite (PRO 20/day) — no trial window (OQ-1, corrected 2026-08-15) |
+| AI Coach (free tier) | 7 messages/day until 4 weeks after the plan starts (founder 2026-12-30) on Gemini 3.1 Flash Lite (PRO 20/day) |
 | First Weekly Nutrition Report | First report after Week 1 only. Subsequent reports → PRO |
 | AI Food Text Analysis | 3 logs/day. User types food in plain English → AI parses macros |
 | Scan Meal Camera | 3 scans/month. Point camera at plate → Gemini Vision logs macros |

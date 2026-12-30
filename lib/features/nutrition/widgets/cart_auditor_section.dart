@@ -12,6 +12,10 @@ import 'package:icanbefitter/core/services/usage_counter_service.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/ai_coach/services/free_ai_gate.dart';
+import 'package:icanbefitter/core/copy/purchase_copy.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import '../providers/nutrition_provider.dart';
 
 /// Cart auditor: upload grocery screenshot -> Gemini Vision analysis.
@@ -75,7 +79,9 @@ class CartAuditorSection extends ConsumerWidget {
                 ),
               ),
               WardChip(
-                label: '${limit - remaining}/$limit USED',
+                label: ref.watch(freeAiStateProvider) == FreeAiState.ended
+                      ? PurchaseCopy.proInfo
+                      : '${limit - remaining}/$limit USED',
                 tone: remaining > 0 ? WardChipTone.ok : WardChipTone.bad,
               ),
             ],
@@ -151,6 +157,7 @@ class CartAuditorSection extends ConsumerWidget {
 
   Future<void> _handleUpload(
       BuildContext context, WidgetRef ref, int remaining) async {
+    if (!aiOpenOrOffer(context, ref)) return;
     if (remaining <= 0) {
       await SubscriptionService.instance.gateAndVerify(
         AppConstants.featureCartAuditorPro,

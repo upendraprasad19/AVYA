@@ -41,8 +41,8 @@ void main() {
   });
 
   test('the numbers read as they should', () {
-    expect(ProBenefits.coachMessages, '20 coach messages a day, not 7');
-    expect(ProBenefits.scans, '10 meal scans and 10 cart scans a day, not 3 and 1');
+    expect(ProBenefits.coachMessages, '20 coach messages a day');
+    expect(ProBenefits.scans, '10 meal scans and 10 cart scans a day');
     expect(ProBenefits.daySwaps, '3 day swaps a week, not 1');
     expect(ProBenefits.sickDays, '21 protected sick days in 90, not 7');
   });

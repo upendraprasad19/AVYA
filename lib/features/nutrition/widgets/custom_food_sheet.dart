@@ -635,7 +635,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
       _estimateNotice = null;
     });
     try {
-      final allowed = await passesFoodTextUsageGate(context,
+      final allowed = await passesFoodTextUsageGate(context, ref,
           isPro: isPro, onMessage: _setEstimateNotice);
       if (!allowed) return;
       final result = await SingleFlight.run<EstimateResult>(

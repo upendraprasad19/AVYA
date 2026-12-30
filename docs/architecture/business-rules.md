@@ -9,22 +9,26 @@ status: scaffold
 > Free vs PRO feature matrix, phase unlock formula, calorie calculation rules.
 > Fetch via Read when adding/changing gated features or BMR/TDEE logic.
 
-## FREE Forever
+## FREE
+
+Every AI line below (marked AI-4W) ends 4 weeks after the Monday of the plan's first week, a fixed date (founder 2026-12-30,
+`docs/plans/2026-12-30-ai-stops-after-week-four.md`; the switch is `public.free_ai_config.is_on`). The rest is free for good.
+
 - Phase 1 workout plan (4 weeks, auto-generated locally — workout + nutrition split)
 - Workout template builder, 7 templates kept at a time (`AppConstants.freeTemplateLimit`, checked where the builder makes one; deleting one makes room); after week 4, one more week of Phase 1 at a time (hold week)
 - Food database logging (5,000 items, standard portions)
 - Adjustable food portions
-- AI food text analysis — 10 text logs/day
-- Scan meal camera — 3 scans/day
-- Cart Auditor (grocery screenshot) — 1 scan/day
+- AI-4W: AI food text analysis — 10 text logs/day
+- AI-4W: Scan meal camera — 3 scans/day
+- AI-4W: Cart Auditor (grocery screenshot) — 1 scan/day
 - Weight + body measurements tracking
 - Streak counter + water tracking
 - Steps + sleep sync (Google Fit / Health Connect)
-- AI Coach — 7/day forever, no trial (Gemini 3.1 Flash Lite)
-- AI coach photo analysis — 5 image reads LIFETIME (metered on `usage_counters`); video is PRO-only
+- AI-4W: AI Coach — 7/day (Gemini 3.1 Flash Lite)
+- AI-4W: AI coach photo analysis — 5 image reads LIFETIME (metered on `usage_counters`); video is PRO-only
 - Voice (mic) input on the AI coach composer AND the nutrition Log sheet's AI tab, on the phone and on the web — speech recognition by the device's or the browser's own service (it may send the audio to its provider; never described as on-device); zero infra cost to us. Made free 2026-05-03 (Test #9 / F13); unified tap-to-start / tap-to-stop with Stop and Send 2026-11-14. A spoken meal goes through the existing `food_text_analysis` call and counts against its daily units (10 free / 200 PRO), nothing extra.
 - Morning alert — generic push notification
-- Weekly nutrition report — first report free (after Week 1)
+- AI-4W: Weekly nutrition report — first report free (after Week 1)
 - Diet plan — preview + swap + save to device + share as PDF (generated from food DB, no AI). Saved plans loadable on re-entry.
 - Exercise coaching cues, common mistakes, pro tips — all visible
 - Workout Receipt PNG (shareable) — after every completed workout

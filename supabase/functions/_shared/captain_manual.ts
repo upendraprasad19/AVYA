@@ -185,6 +185,10 @@ function rankQuestionsManual(): string {
 // DISABLE_COACH_PARITY_TEXT_RULES=true maps each back to its pre-3d-iii text
 // (PARITY_MANUAL_OLD in parity_text_legacy.ts, same keys) in captainManual().
 export const PARITY_MANUAL_NEW = {
+  // docs/plans/2026-12-30-ai-stops-after-week-four.md: the doors are _shared/ai_access.ts.
+  freeTier:
+    `- Free tier: ${FREE_CHAT_DAILY_CAP} messages/day to AI coach during the first 4 weeks of the plan.\n` +
+    `- AFTER THOSE 4 WEEKS every AI feature is part of PRO: this chat, meals read from text or a photo, the cart check, photo reads and the weekly report. Free for good: workouts and their history, hold weeks, food search and food logging, water, weight, and a limited number of templates of the user's own. Asked what happens after week 4, say this plainly, both halves. You do not have the exact day: never name one.\n`,
   price:
     `- PRO: dedicated coaching and higher limits (${PRO_CHAT_DAILY_CAP} messages/day). PRO is NOT unlimited: never say "unlimited".\n` +
     `- PRICE: read snapshot.subscription.purchase_mode. "razorpay": the price is snapshot.subscription.list_price_inr.monthly (per month) or .yearly (per year), in rupees. "play_billing": say the price is on the upgrade screen; never name a figure. "none", or no purchase_mode in your data: name no price, give no buy or upgrade instruction, and do not use the "Make the call" phrase below; you may say what PRO adds.\n`,
@@ -331,8 +335,7 @@ Rules:
 ## SECTION 3 — SUBSCRIPTION MODEL
 
 TIER FACTS:
-- Free tier: ${FREE_CHAT_DAILY_CAP} messages/day to AI coach, forever. No time-limited trial.
-${PARITY_MANUAL_NEW.price}
+${PARITY_MANUAL_NEW.freeTier}${PARITY_MANUAL_NEW.price}
 PRO unlocks (vs free):
 - Higher AI limits (free: ${FREE_CHAT_DAILY_CAP} messages/day, PRO: ${PRO_CHAT_DAILY_CAP}/day)
 - All phases after Phase I auto-generated, with no end point (free locks at Phase I after 4 weeks)

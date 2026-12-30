@@ -12,6 +12,8 @@ import 'log_food_modes/search_mode_body.dart';
 import '../providers/nutrition_provider.dart' show mealTypeProvider;
 import '../services/meal_slot_inference.dart' show inferMealSlot, mealSlotLabel;
 import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 
 /// The five modes hosted by [LogFoodSheet]. AI is the default tab.
 enum LogFoodMode { ai, scan, cart, barcode, search }
@@ -23,7 +25,7 @@ void showLogFoodSheet(BuildContext context, {LogFoodMode? initial, String? locke
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     builder: (_) => LogFoodSheet(
-      initial: initial ?? LogFoodMode.ai,
+      initial: initial,
       lockedSlot: lockedSlot,
     ),
   );
@@ -38,8 +40,10 @@ void showLogFoodSheet(BuildContext context, {LogFoodMode? initial, String? locke
 ///         AI is default. Each mode dismisses the sheet via [_dismiss]
 ///         on successful save.
 class LogFoodSheet extends ConsumerStatefulWidget {
-  const LogFoodSheet({super.key, required this.initial, this.lockedSlot});
-  final LogFoodMode initial;
+  const LogFoodSheet({super.key, this.initial, this.lockedSlot});
+
+  /// Null: AI, or SEARCH once the free weeks of AI are over.
+  final LogFoodMode? initial;
 
   /// When set (opened from a specific meal-slot's `+ LOG` CTA), the sheet
   /// SEEDS `mealTypeProvider` with this slot on open and titles itself
@@ -66,7 +70,10 @@ class _LogFoodSheetState extends ConsumerState<LogFoodSheet> {
   @override
   void initState() {
     super.initState();
-    _active = widget.initial;
+    _active = widget.initial ??
+        (ref.read(freeAiStateProvider) == FreeAiState.ended
+            ? LogFoodMode.search
+            : LogFoodMode.ai);
     // Always seed mealTypeProvider on open — round-2 plan review finding,
     // 2026-09-20: when lockedSlot is null (the free-floating "+ LOG FOOD"
     // entry), the provider previously kept whatever value a PRIOR locked

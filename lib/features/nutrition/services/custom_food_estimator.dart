@@ -25,9 +25,18 @@ import 'package:icanbefitter/core/services/usage_counter_service.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/gateway_retry_plan.dart';
 import 'package:icanbefitter/core/utils/request_id.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'custom_food_estimate.dart';
 
-enum EstimateFailure { rateLimited, auth, serviceError, unreadable, noEstimate }
+enum EstimateFailure {
+  rateLimited,
+  auth,
+  serviceError,
+  unreadable,
+  noEstimate,
+  freeAiEnded
+}
 
 sealed class EstimateResult {
   const EstimateResult();
@@ -78,6 +87,7 @@ String _copyFor(EstimateFailure kind) => switch (kind) {
         'Your session was refreshed. Tap ESTIMATE again.',
       EstimateFailure.serviceError =>
         'The AI is not available right now. Tap ESTIMATE again in a minute.',
+      EstimateFailure.freeAiEnded => PurchaseCopy.freeAiEnded,
       EstimateFailure.unreadable =>
         'The AI answer was not readable. Tap ESTIMATE again.',
       EstimateFailure.noEstimate =>
@@ -124,6 +134,7 @@ class CustomFoodEstimator {
   /// One estimate for a serving of [amount]. Never throws.
   Future<EstimateResult> estimate(String text, {required double amount}) async {
     final stopwatch = Stopwatch()..start();
+    final owner = HiveUserSession.currentOwnerFullId;
     try {
       try {
         // Cheap; resolves a stale free/PRO cache before the server's cap judges.
@@ -170,6 +181,10 @@ class CustomFoodEstimator {
                 'fn=custom_food_estimate ms=${stopwatch.elapsedMilliseconds} status=409 code=$replayCode'));
         return EstimateFailed(
             EstimateFailure.serviceError, requestReplayCopy(replayCode));
+      }
+      if (noteFreeAiEnded(e, owner)) {
+        return const EstimateFailed(
+            EstimateFailure.freeAiEnded, PurchaseCopy.freeAiEnded);
       }
       final kind = classifyEstimateError(e);
       final status = e is FunctionException ? e.status : null;

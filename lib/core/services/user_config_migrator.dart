@@ -119,7 +119,7 @@ class UserConfigMigrator {
     // New keys, never in configBox - no _flagKey bump.
     'rating_first_asked_on', 'rating_second_asked_on',
     // The date free AI ends and when it was last asked: one account's.
-    'free_ai_ends_at', 'free_ai_asked_at',
+    'free_ai_ends_at', 'free_ai_asked_at', 'free_ai_card_closed_for',
   ];
 
   /// Keys that intentionally stay in shared `configBox`.

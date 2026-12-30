@@ -28,6 +28,9 @@ import 'package:icanbefitter/shared/widgets/screen_loading_skeleton.dart';
 import 'package:icanbefitter/shared/widgets/error_state.dart';
 import 'package:icanbefitter/shared/widgets/empty_state.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart' show weekOnTargetProvider;
+import 'package:icanbefitter/core/services/free_ai_window.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
+import 'package:icanbefitter/features/ai_coach/services/free_ai_gate.dart';
 import '../providers/profile_provider.dart';
 import '../providers/week_recap_provider.dart';
 import '../widgets/nutrition_on_target_card.dart';
@@ -667,6 +670,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                 AppTypography.bodyM.copyWith(color: AppColors.textSecondary),
           ),
           if (!ref.watch(subscriptionInfoProvider).isPro &&
+              ref.watch(freeAiStateProvider) != FreeAiState.ended &&
               HiveService.instance.configBox
                       .get('first_report_generated', defaultValue: false) !=
                   true) ...[
@@ -712,6 +716,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                         AppConstants.featureWeeklyAiReport,
                         onPro: () => _generateReport(),
                         onFree: () {
+                          if (!aiOpenOrOffer(context, ref)) return;
                           // First report is free; subsequent ones require PRO.
                           final alreadyGenerated =
                               HiveService.instance.configBox.get(

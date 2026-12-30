@@ -427,7 +427,7 @@ void main() {
             screen,
             '_buildCompactHeader(isPro),'
             'Expanded(child:_buildChatArea(messages,isSending),),'
-            'if(!isSending&&messages.length<=1)_buildQuickPrompts(),'),
+            'if(!ended&&!isSending&&messages.length<=1)_buildQuickPrompts(),'),
         1,
         reason: 'the chat area must sit between the header and the quick '
             'prompts with no condition of its own',

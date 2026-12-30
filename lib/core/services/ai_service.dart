@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/services/coach_call_budget.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/singleton_lifecycle_registry.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/utils/pg_text.dart';
@@ -51,6 +52,9 @@ class AiChatResponse {
   /// local daily tally must tick for it.
   final bool refunded;
 
+  /// The free weeks of AI are over; [reply] says so in words.
+  final bool freeAiEnded;
+
   const AiChatResponse({
     required this.reply,
     required this.modelUsed,
@@ -60,6 +64,7 @@ class AiChatResponse {
     this.toolCallsLog = const [],
     this.hadHardFailure = false,
     this.refunded = false,
+    this.freeAiEnded = false,
   });
 }
 
@@ -356,6 +361,7 @@ class AiService {
       toolCallsLog: parsedCallsLog,
       hadHardFailure: data['had_hard_failure'] as bool? ?? false,
       refunded: data['refunded'] as bool? ?? false,
+      freeAiEnded: data['code'] == kFreeAiEndedCode,
     );
   }
 

@@ -20,6 +20,10 @@ import 'package:icanbefitter/core/services/usage_counter_service.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/features/ai_coach/services/free_ai_gate.dart';
+import 'package:icanbefitter/core/copy/purchase_copy.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import '../providers/nutrition_provider.dart';
 import 'ai_breakdown_card.dart' show LoggingToLine, MealSlotChip;
 
@@ -90,7 +94,9 @@ class _ScanMealSectionState extends ConsumerState<ScanMealSection> {
               ),
               // Usage chip
               WardChip(
-                label: '${limit - remaining}/$limit TODAY',
+                label: ref.watch(freeAiStateProvider) == FreeAiState.ended
+                      ? PurchaseCopy.proInfo
+                      : '${limit - remaining}/$limit TODAY',
                 tone: remaining > 0 ? WardChipTone.gold : WardChipTone.bad,
               ),
             ],
@@ -168,6 +174,7 @@ class _ScanMealSectionState extends ConsumerState<ScanMealSection> {
   }
 
   Future<void> _handleScan(BuildContext context, int remaining) async {
+    if (!aiOpenOrOffer(context, ref)) return;
     if (remaining <= 0) {
       await SubscriptionService.instance.gateAndVerify(
         AppConstants.featureScanMealPro,

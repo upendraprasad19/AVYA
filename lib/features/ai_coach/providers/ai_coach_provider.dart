@@ -17,6 +17,7 @@ import 'package:icanbefitter/core/services/coach_chat_clear.dart';
 import 'package:icanbefitter/features/train/services/coach_day_completion.dart';
 import 'package:icanbefitter/features/train/services/workout_completion_bookkeeping.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/ai_service.dart' show AiChatResponse;
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
@@ -317,8 +318,11 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
       final createdAt = DateTime.tryParse(entry.createdAt) ?? DateTime.now();
       // Unit 8 — analysis is "complete" once this row's AI half has resolved
       // successfully. Same row, same flags the AI-bubble branch below uses.
-      final mediaAnalysisComplete =
-          !isPending && !isFailed && aiResponse != null && aiResponse.isNotEmpty;
+      final mediaAnalysisComplete = !isPending &&
+          !isFailed &&
+          aiResponse != null &&
+          aiResponse.isNotEmpty &&
+          !isRefusedAnswer(interaction['model_used'] as String?);
 
       if (userMsg != null && userMsg.isNotEmpty) {
         messages.add(ChatMessage(
@@ -883,6 +887,7 @@ class SendMessageNotifier extends Notifier<bool> {
       // OI-505 fix 2: a photo turn is bounded too (120 s), and an abandoned
       // call stops sending (the budget).
       final mediaBudget = CoachCallBudget();
+      final owner = HiveUserSession.currentOwnerFullId;
       final aiResponse = await ref
           .read(aiServiceProvider)
           .chatWithMedia(
@@ -897,6 +902,7 @@ class SendMessageNotifier extends Notifier<bool> {
         mediaBudget.expired = true;
         throw TimeoutException('coach photo call timed out');
       });
+      _noteFreeAiEnded(aiResponse, owner);
 
       // A2a (2026-09-21) — strip a JSON/YAML-shaped Gemini reply before it
       // ever reaches the chat bubble. The Hive-persisted copy below keeps
@@ -931,7 +937,8 @@ class SendMessageNotifier extends Notifier<bool> {
       // session, without waiting for a full rebuild. See
       // updateMessageMediaState's doc for why replaceLastMessage alone
       // (which only touches the trailing AI bubble) isn't enough here.
-      if (mediaStoragePath != null) {
+      // A refused photo was not looked at: nothing to keep.
+      if (mediaStoragePath != null && !isRefusedAnswer(aiResponse.modelUsed)) {
         chatNotifier.updateMessageMediaState(
           coachKey,
           mediaAnalysisComplete: true,
@@ -1161,9 +1168,10 @@ class SendMessageNotifier extends Notifier<bool> {
     required String coachKey,
     required bool isRetry,
     required Duration timeout,
-  }) {
+  }) async {
     final budget = CoachCallBudget();
-    return ref
+    final owner = HiveUserSession.currentOwnerFullId;
+    final response = await ref
         .read(aiServiceProvider)
         .chat(message, context,
             history: history,
@@ -1174,6 +1182,15 @@ class SendMessageNotifier extends Notifier<bool> {
       budget.expired = true;
       throw TimeoutException('coach chat call timed out');
     });
+    _noteFreeAiEnded(response, owner);
+    return response;
+  }
+
+  /// [owner]: whose call it was.
+  void _noteFreeAiEnded(AiChatResponse response, String? owner) {
+    if (response.freeAiEnded) {
+      unawaited(FreeAiWindow.instance.serverSaidEnded(owner));
+    }
   }
 
   /// The rest of [_sendBody] once the turn's key is known and counted in

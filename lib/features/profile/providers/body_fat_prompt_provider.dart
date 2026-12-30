@@ -15,6 +15,8 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/body_fat_prompt_rules.dart';
 import 'package:icanbefitter/features/profile/services/measurement_prompt_rules.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 
 /// The server read behind [freeBodyFatStateProvider]; a test replaces it.
 final freeBodyFatReaderProvider = Provider<
@@ -130,6 +132,10 @@ class BodyFatPromptNotifier extends Notifier<BodyFatPrompt> {
           );
 
       if (isPro) return with_(FreeBodyFatState.unknown);
+      // The free photo goes with the free weeks of AI: the tape is what is left.
+      if (ref.watch(freeAiStateProvider) == FreeAiState.ended) {
+        return with_(FreeBodyFatState.used);
+      }
       // The server is asked only when its answer could change the card.
       if (with_(FreeBodyFatState.available) == BodyFatPrompt.none &&
           with_(FreeBodyFatState.used) == BodyFatPrompt.none) {

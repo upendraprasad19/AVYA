@@ -132,6 +132,23 @@ void main() {
     expect((box().get(_k) as Map)['mode'], 'media');
   });
 
+  test('a refusal that comes back from the cloud is shown, and is no word of the coach (a7c4e1)', () async {
+    Map<String, dynamic> row(int i, String model) => {
+          ..._serverRow(key: null, user: 'q$i', at: DateTime.utc(2025, 11, 13, 5, i)),
+          'id': 'aaaaaaaa-0000-4000-8000-00000000000$i',
+          'ai_response': 'answer$i',
+          'model_used': model,
+        };
+    await SyncService.instance.restoreCoachInteractionsForTest(kTestUserId,
+        preFetched: [row(1, 'gated'), row(2, 'paywall'), row(3, 'gemini')]);
+    expect(box().values, hasLength(3));
+    final said = CoachInteractionRepository.instance.recentHistoryExchanges().toString();
+    expect(said, contains('answer3'));
+    expect(said, isNot(anyOf(contains('answer1'), contains('answer2'))));
+    // Which of two copies of one turn wins is as before.
+    expect(isCompleteCloudCoachRow(row(1, 'gated')), isTrue);
+  });
+
   test('p4: the restore runs and then the push: no upsert of the restored row', () async {
     h.server.pagedTables['ai_coach_interactions'] = [];
     await SyncService.instance.restoreCoachInteractionsForTest(kTestUserId, preFetched: [

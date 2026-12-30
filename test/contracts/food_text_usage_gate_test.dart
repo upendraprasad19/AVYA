@@ -17,7 +17,10 @@ library;
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/food_text_usage_gate.dart';
 
 void main() {
@@ -25,18 +28,21 @@ void main() {
       (tester) async {
     final messages = <String>[];
     bool? answer;
-    await tester.pumpWidget(MaterialApp(
-      home: Builder(builder: (context) {
+    await tester.pumpWidget(ProviderScope(
+        overrides: [freeAiStateProvider.overrideWithValue(FreeAiState.open)],
+        child: MaterialApp(
+      home: Consumer(builder: (context, ref, _) {
         return TextButton(
           onPressed: () async => answer = await passesFoodTextUsageGate(
             context,
+            ref,
             isPro: false,
             onMessage: messages.add,
           ),
           child: const Text('go'),
         );
       }),
-    ));
+    )));
     await tester.tap(find.text('go'));
     await tester.pump();
     expect(answer, isTrue);
@@ -49,7 +55,9 @@ void main() {
     test('the gate tests the cap, then context.mounted, then awaits the gate',
         () {
       final s = src('lib/features/nutrition/services/food_text_usage_gate.dart');
+      final ended = s.indexOf('if (!aiOpenOrOffer(context, ref)) return false;');
       final cap = s.indexOf('usage.canUse(');
+      expect(ended, inInclusiveRange(1, cap), reason: 'under the cap too');
       final mounted = s.indexOf('if (!context.mounted) return false;');
       final gate = s.indexOf('await SubscriptionService.instance.gateAndVerify(');
       expect(cap, greaterThan(0));

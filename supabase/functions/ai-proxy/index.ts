@@ -18,11 +18,11 @@
  *   cart_auditor        → MODEL_FLASH_LITE (vision), JSON mode, free 4 / PRO 20 per day (combined w/ scan_meal)
  *   prediction          → MODEL_FLASH, JSON mode, 3/day per user (usage_counters
  *                         key prediction_daily; _shared/prediction_handler.ts)
- *   (default)           → MODEL_FLASH, chat — free 7/day forever, PRO 20/day (_shared/ai_limits.ts)
+ *   (default)           → MODEL_FLASH, chat — free 7/day in the free weeks, PRO 20/day (_shared/ai_limits.ts)
  *
  * Gating (server-side, never trust client):
  *   isPro = SELECT 1 FROM subscriptions WHERE user_id AND status='active' AND end_date > now()
- *   Chat cap: free 7/day forever (no trial), PRO 20/day — `trg_chat_app_rate_limit`
+ *   Chat cap: free 7/day in the free weeks (_shared/ai_access.ts), PRO 20/day — `trg_chat_app_rate_limit`
  *   (migration 153) counts only this function's `pending` reservation rows
  *
  * Auth: verify_jwt is DISABLED on this function's gateway config because
@@ -157,7 +157,7 @@ const corsHeaders = {
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 
-// OQ-1 decision: free users get a daily chat cap forever (no time-limited trial).
+// OQ-1 decision: free users get a daily chat cap, until their free weeks of AI end (_shared/ai_access.ts).
 // The number lives in _shared/ai_limits.ts (FREE_CHAT_DAILY_CAP = 7, PRO 20) and is
 // pinned to the trigger literals + AppConstants by test/contracts/ai_message_limit_parity_test.dart.
 // Captain Manual reflects it. Never re-introduce a trial window without an OQ change.

@@ -16,6 +16,9 @@ import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/usage_counter_service.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/core/copy/purchase_copy.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
+import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import '../providers/nutrition_provider.dart';
 import '../services/food_text_usage_gate.dart';
 
@@ -175,7 +178,8 @@ class _FoodLoggerSectionState extends ConsumerState<FoodLoggerSection> {
   /// custom food sheet's estimate, programme step 6c); this wrapper keeps the
   /// name the mic and send pins read.
   Future<bool> _passesUsageGate(bool isPro) =>
-      passesFoodTextUsageGate(context, isPro: isPro, onMessage: _showMessage);
+      passesFoodTextUsageGate(context, ref,
+          isPro: isPro, onMessage: _showMessage);
 
   Future<void> _onMicTap() async {
     if (ref.read(aiAnalysingProvider)) return;
@@ -408,7 +412,9 @@ class _FoodLoggerSectionState extends ConsumerState<FoodLoggerSection> {
                 const SizedBox(width: 8),
                 // Usage counter chip (free users only — PRO is unlimited)
                 WardChip(
-                  label: '${limit - remaining}/$limit USED',
+                  label: ref.watch(freeAiStateProvider) == FreeAiState.ended
+                      ? PurchaseCopy.proInfo
+                      : '${limit - remaining}/$limit USED',
                   tone: remaining > 0
                       ? WardChipTone.gold
                       : WardChipTone.bad,
@@ -418,7 +424,8 @@ class _FoodLoggerSectionState extends ConsumerState<FoodLoggerSection> {
           ),
 
           // Usage label (free users only)
-          if (!isPro)
+          if (!isPro &&
+              ref.watch(freeAiStateProvider) != FreeAiState.ended)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Align(

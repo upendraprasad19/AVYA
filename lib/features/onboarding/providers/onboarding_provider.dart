@@ -676,7 +676,7 @@ class OnboardingNotifier extends Notifier<OnboardingState> {
       FirstWeekStore.instance.begin();
 
       // Note: the AI coach has no trial (removed 2026-06-07 / F1) — it's a
-      // flat 7/day forever (PRO 20/day), server-enforced. No trial-start key is written
+      // 7/day until the free weeks of AI end (PRO 20/day), server-enforced. No trial-start key is written
       // here. The dead 'ai_chat_started_at' local key was removed too.
 
       // Sync onboarding flag + profile to Supabase.
