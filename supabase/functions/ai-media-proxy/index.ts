@@ -4,6 +4,8 @@ import { encode as base64Encode } from "https://deno.land/std@0.177.0/encoding/b
 import { geminiChat, labelForModel, MODEL_FLASH_LITE } from "../_shared/gemini.ts";
 import { reportGeminiExhaustion } from "../_shared/gemini_failure_alert.ts";
 import { COACH_REPLIES } from "../_shared/coach_replies.ts";
+import { freeAiEnded } from "../_shared/ai_access.ts";
+import { endedMediaBody } from "../_shared/ai_ended.ts";
 import { sanitizeClientKey } from "../_shared/client_key.ts";
 import { istDayStartIso } from "../_shared/ist_date.ts";
 import { pgSafeJson } from "../_shared/pg_text.ts";
@@ -702,6 +704,15 @@ export async function handleRequest(req: Request): Promise<Response> {
           status: 200,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         },
+      );
+    }
+
+    // The free weeks are over: before the free-photo meter, the Storage fetch and the model. No row is written here;
+    // the app pushes its own row of the turn.
+    if (!isPro && await freeAiEnded(supabaseClient, userId)) {
+      return new Response(
+        JSON.stringify(endedMediaBody(withHelp(message, COACH_REPLIES.freeAiEnded), media_url)),
+        { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
     }
 

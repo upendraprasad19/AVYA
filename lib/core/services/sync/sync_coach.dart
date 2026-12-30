@@ -58,8 +58,8 @@ bool isRestoredHardFailureRow({
 /// (paywall-exhausted, video-paywall, AND the successful PRO analysis, whose
 /// `channel` is `'app'` — indistinguishable by channel from a normal chat
 /// turn). The client's own local write is `'[Photo] ...'`
-/// (`ai_coach_provider.dart:654`, never itself pushed — the server row above
-/// is always the sync source of truth). OI-245: the cloud table carries NO
+/// (`ai_coach_provider.dart:654`), pushed only when the server wrote no row of
+/// the turn (a photo refused because the free AI has ended). OI-245: the cloud table carries NO
 /// `mode` column (same gap [isRestoredHardFailureRow] documents for the
 /// hard-failure case), so `_restoreCoachInteractions` used to hardcode every
 /// restored row's `mode` to `'quick'` — a restored photo turn then passed

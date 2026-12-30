@@ -116,6 +116,22 @@ void main() {
     expectWritesMatchLiveSchema(h.server);
   });
 
+  test('a photo refused without a server row (the free AI has ended) goes up once and comes back as a photo',
+      () async {
+    h.server.pagedTables['ai_coach_interactions'] = [];
+    await seed(_k, user: '[Photo] is this good?');
+    await box().put(_k, {...box().get(_k) as Map, 'mode': 'media', 'model_used': 'gated'});
+    await push();
+    await push();
+    expect(writes(), hasLength(1));
+    final row = Map<String, dynamic>.from(_bodyRow(writes().single.body));
+    expect([row['client_key'], row['channel'], row['model_used']],
+        [_k, 'in_app_orphan', 'gated']);
+    await box().clear();
+    await SyncService.instance.restoreCoachInteractionsForTest(kTestUserId, preFetched: [row]);
+    expect((box().get(_k) as Map)['mode'], 'media');
+  });
+
   test('p4: the restore runs and then the push: no upsert of the restored row', () async {
     h.server.pagedTables['ai_coach_interactions'] = [];
     await SyncService.instance.restoreCoachInteractionsForTest(kTestUserId, preFetched: [

@@ -57,6 +57,11 @@ export const COACH_REPLIES = {
       'send it again after 00:00 and it goes straight through.';
   },
 
+  // The free weeks of AI are over. The chat and the photo chat both answer this.
+  freeAiEnded:
+    'The AI coach is part of PRO now. ' +
+    'Your logs, workouts and history stay free.',
+
   freeImageCounter(remaining: number): string {
     if (remaining > 1) {
       return `ⓘ ${remaining} of 5 free analyses left. [Upgrade to PRO →]`;

@@ -117,6 +117,8 @@ import {
 } from "../_shared/write_claim_detector.ts";
 import { istDateStr } from "../_shared/ist_date.ts";
 import { reportGeminiExhaustion } from "../_shared/gemini_failure_alert.ts";
+import { freeAiEnded } from "../_shared/ai_access.ts";
+import { endedChatBody, FREE_AI_ENDED_REFUSAL } from "../_shared/ai_ended.ts";
 import { validateAiProxyInput } from "../_shared/ai_proxy_input_limits.ts";
 import { cutText, pgSafeJson } from "../_shared/pg_text.ts";
 import {
@@ -351,6 +353,9 @@ function err(status: number, message: string, extra: Record<string, unknown> = {
   );
 }
 
+/** The free weeks are over: the food doors and the prediction. */
+const aiEnded = () => err(403, FREE_AI_ENDED_REFUSAL.error, { code: FREE_AI_ENDED_REFUSAL.code });
+
 serve(async (req: Request) => {
   // Scale 2c: a coach turn's limit counts from here (chatDeadlineAt).
   const requestStartMs = Date.now();
@@ -491,6 +496,7 @@ serve(async (req: Request) => {
           }
         }
       }
+      if (await freeAiEnded(supabaseClient, userId)) return aiEnded();
       let foodIdOnRow = false;
       let foodReplayEnvelope: string | null = null;
       const dedupSince = new Date(Date.now() - 60_000).toISOString();
@@ -816,6 +822,7 @@ Rules: Use ACCURATE nutrition values based on standard USDA/ICMR data for the ex
           if (answered) return answered;
         }
       }
+      if (await freeAiEnded(supabaseClient, userId)) return aiEnded();
 
       const insertVision = (withId: boolean) =>
         supabaseClient
@@ -1028,6 +1035,7 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
     // Onboarding predictions, regenerate, and the PRO 30-day refresh.
     // 3/day per user; no interaction logging.
     if (type === "prediction") {
+      if (await freeAiEnded(supabaseClient, userId)) return aiEnded();
       // Owned by _shared/prediction_handler.ts: server-owned system prompt
       // (the request's context.system_prompt is ignored), a 3/day quota on the
       // usage_counters ledger, and a non-retried 500 on Gemini failure.
@@ -1209,6 +1217,14 @@ Rules: identify every distinct food item, estimate realistic portion sizes for a
         }),
         { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } },
       );
+    }
+
+    // After every replay: an answer already paid for is still given. Always a 200 with words: the help lines too.
+    if (!isProUser && await freeAiEnded(supabaseClient, userId)) {
+      return new Response(JSON.stringify(endedChatBody(help)), {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
     // ── Reserve a slot before paying for coach_memory + Gemini ──
