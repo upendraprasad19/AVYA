@@ -1,6 +1,6 @@
 // Behavioural proof of `aiAccessFor`: the four answers, and that a PRO account asks for no date.
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { aiAccessFor } from "./ai_access.ts";
+import { aiAccessFor, freeAiEnded } from "./ai_access.ts";
 
 const UID = "11111111-2222-3333-4444-555555555555";
 const END = "2027-01-24T18:30:00+00:00";
@@ -56,4 +56,12 @@ Deno.test("any read that fails: unknown", async () => {
   assertEquals(await aiAccessFor(stub({ end: { data: 1, error: null } }), UID, late), "unknown");
   assertEquals(await aiAccessFor(stub({ end: { data: undefined, error: null } }), UID, late), "unknown");
   assertEquals(await aiAccessFor(stub({ end: () => { throw new TypeError("net"); } }), UID, late), "unknown");
+});
+
+Deno.test("freeAiEnded: true for an ended account alone; a failed read is not an end", async () => {
+  const late = at("2030-01-01T00:00:00Z");
+  assertEquals(await freeAiEnded(stub({}), UID, late), true);
+  assertEquals(await freeAiEnded(stub({}), UID, at("2027-01-01T00:00:00Z")), false);
+  assertEquals(await freeAiEnded(stub({ subs: { data: [{ user_id: UID }], error: null } }), UID, late), false);
+  assertEquals(await freeAiEnded(stub({ end: { data: null, error: { code: "57014" } } }), UID, late), false);
 });

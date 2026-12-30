@@ -17,7 +17,7 @@ Deno.env.set("SUPABASE_URL", "https://example.supabase.co");
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-role-key");
 Deno.env.set("DISABLE_GEMINI_FAILURE_ALERT", "true");
 
-const { archiveUser, batchOf, archiveAll, isFailedNight, troubleOf, BATCH_MAX_CHARS, MIN_SUMMARY_CHARS } =
+const { archiveUser, archiveUnlessEnded, batchOf, archiveAll, isFailedNight, troubleOf, BATCH_MAX_CHARS, MIN_SUMMARY_CHARS } =
   await import("./index.ts");
 
 // deno-lint-ignore no-explicit-any
@@ -792,7 +792,7 @@ Deno.test("the users of a night: the longest chat first, and one user's throw is
 // serve() stands behind import.meta.main, so the handler cannot be called here.
 Deno.test("the run archives its users and hands their trouble to the cron log", async () => {
   const src = (await Deno.readTextFile(new URL("./index.ts", import.meta.url))).replace(/\/\/ .*$/gm, "").replace(/\s+/g, " ");
-  assert(src.includes("const results = await archiveAll(usersToProcess, (id) => archiveUser(supabaseClient, id, snapshotDate));"));
+  assert(src.includes("const results = await archiveAll(usersToProcess, (id) => archiveUnlessEnded( id, (uid) => freeAiEnded(supabaseClient, uid), (uid) => archiveUser(supabaseClient, uid, snapshotDate), () => endedUsers++, ));"));
   // A night with nobody to do is a good one: eight days without a success are an alert.
   assert(src.includes('if (usersToProcess.length === 0) { await logCronEnd(logId, "success", { httpStatus: 200 });'));
   assert(src.includes('await logCronEnd(logId, isFailedNight(results) ? "failed" : "success", { httpStatus: 200, errorSummary: troubleOf(results), });'));
@@ -987,4 +987,19 @@ Deno.test("the list: no log line holds a word of the user or of the model", asyn
     Object.assign(console, real);
   }
   assertEquals(said.filter((s) => s.includes("MYKNEE")), []);
+});
+
+Deno.test("archiveUnlessEnded: an ended free account is skipped, no trouble and no failed night", async () => {
+  const archived: string[] = [];
+  let ended = 0;
+  const results = await archiveAll(
+    [{ user_id: "old", msg_count: 90 }, { user_id: "pro", msg_count: 80 }],
+    (id) =>
+      archiveUnlessEnded(id, (u) => Promise.resolve(u === "old"), (u) => {
+        archived.push(u);
+        return Promise.resolve({ state: "archived", embedFailed: 0, deleteFailed: 0 });
+      }, () => ended++),
+  );
+  assertEquals([archived, ended, results.map((r) => r.state)], [["pro"], 1, ["skipped", "archived"]]);
+  assertEquals([troubleOf(results), isFailedNight(results.slice(0, 1))], [undefined, false]);
 });

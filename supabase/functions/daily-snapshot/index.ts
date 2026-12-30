@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { geminiChat, MODEL_FLASH } from "../_shared/gemini.ts";
 import { reportGeminiExhaustion } from "../_shared/gemini_failure_alert.ts";
+import { freeAiEnded } from "../_shared/ai_access.ts";
 import { upsertCoachMemory, fetchCoachMemory } from "../_shared/coach_memory.ts";
 // Audit 2026-05-12 P2-D — daily-snapshot must embed merged coaching_notes
 // so semantic retrieval at chat-time can pull the highest-signal facts
@@ -129,7 +130,9 @@ export async function extractCoachingNotes(
     geminiChatFn = geminiChat,
     mergeCoachingNotesFn = mergeCoachingNotes,
     mergeCoachMemoryFieldsFn = mergeCoachMemoryFields,
+    endedFn = freeAiEnded,
   }: {
+    endedFn?: typeof freeAiEnded;
     geminiChatFn?: typeof geminiChat;
     mergeCoachingNotesFn?: typeof mergeCoachingNotes;
     mergeCoachMemoryFieldsFn?: typeof mergeCoachMemoryFields;
@@ -186,6 +189,9 @@ export async function extractCoachingNotes(
     }
     return { ok: false };
   }
+
+  // The free weeks are over: no unit, no model, and the watermark stays.
+  if (await endedFn(supabase, userId)) return { ok: false };
 
   // Metering — consume IMMEDIATELY after the non-empty-read check, BEFORE
   // calling Gemini (the reservation pattern every other quota-gated Gemini

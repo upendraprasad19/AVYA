@@ -161,10 +161,10 @@ Deno.test("both chats send every reply through it, a refusal at the day's limit 
   for (const later of ["outerHelp = helpInstead;", 'if (dedup === "replay_failure") {', "const chatReservation = await supabaseClient"]) assert(chat.includes(later), later);
   const media = await read("ai-media-proxy");
   assertStringIncludes(media, "const withHelp = (message: string, reply: string): string => withEmergencyLine(message, withCrisisLine(message, reply));");
-  assertEquals(media.split("withHelp(message, ").length - 1, 7);
+  assertEquals(media.split("withHelp(message, ").length - 1, 8);
   // No reply of its own leaves without it. The counter stands under a finished one.
   const own = [...media.matchAll(/(?:reply(?: =|:) |withHelp\(message, )(?:isVideo\s+\? )?COACH_REPLIES\.\w+/g)].map((m) => m[0]);
-  assertEquals([own.length, own.filter((o) => !o.startsWith("withHelp(message, ")).length], [6, 0]);
+  assertEquals([own.length, own.filter((o) => !o.startsWith("withHelp(message, ")).length], [7, 0]);
   assertStringIncludes(media, "\n      emergencyAddendumFor(message, [], undefined, { tools: false }));");
   assertStringIncludes(media, "actions: answersWithoutTools(message) ? [] : extracted.actions,");
 });

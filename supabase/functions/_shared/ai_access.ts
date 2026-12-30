@@ -36,6 +36,11 @@ export async function aiAccessFor(
   }
 }
 
+/** A failed read is not "ended": the daily caps still bound the cost, and a payer is never locked out by it. */
+export async function freeAiEnded(client: SupabaseLike, userId: string, now: Date = new Date()): Promise<boolean> {
+  return await aiAccessFor(client, userId, now) === "ended";
+}
+
 /** The code only: a message can hold the address of the request, with the user id in it. */
 function failed(error: { code?: unknown } | null): AiAccess {
   console.error("[ai_access] read failed:", typeof error?.code === "string" && error.code !== "" ? error.code : "no_code");

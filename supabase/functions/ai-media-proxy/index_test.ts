@@ -412,6 +412,70 @@ Deno.test("handleRequest: OPTIONS is the CORS preflight, GET is 405, no auth is 
 });
 
 // ---------------------------------------------------------------------------
+// The free weeks of AI are over (docs/plans/2026-12-30-free-ai-doors.md): the real handler over a faked network.
+// ---------------------------------------------------------------------------
+
+/** Runs one photo turn; answers its body and every address asked for. */
+async function photoTurn(o: { pro?: boolean; endsAt: string | null | "fault"; message?: string }) {
+  const asked: string[] = [];
+  const real = globalThis.fetch;
+  globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+    const req = new Request(input, init);
+    const path = new URL(req.url).pathname;
+    asked.push(`${req.method} ${path}`);
+    const json = (v: unknown, status = 200) =>
+      Promise.resolve(new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json" } }));
+    if (path === "/auth/v1/user") return json({ id: OWN, aud: "authenticated" });
+    if (path === "/rest/v1/subscriptions") {
+      const row = { user_id: OWN, status: "active", end_date: "2099-01-01T00:00:00Z" };
+      return json(o.pro ? [row] : []);
+    }
+    if (path === "/rest/v1/rpc/free_ai_ends_at") {
+      return o.endsAt === "fault" ? json({ code: "57014", message: "x" }, 500) : json(o.endsAt);
+    }
+    // The first thing after the check: a full free meter, or for PRO the photo itself, which is not there.
+    if (path === "/rest/v1/usage_counters") return json([{ used: 5 }]);
+    if (path.startsWith("/storage/")) return json({}, 404);
+    return json([]);
+  }) as typeof fetch;
+  try {
+    const res = await handleRequest(
+      new Request("http://localhost/ai-media-proxy", {
+        method: "POST",
+        headers: { Authorization: "Bearer t" },
+        body: JSON.stringify({
+          message: o.message ?? "is this good?",
+          media_url: `${BASE}authenticated/chat-media/${OWN}/a.jpg`,
+          media_type: "image",
+        }),
+      }),
+    );
+    return { status: res.status, body: await res.json(), asked };
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
+Deno.test("handleRequest: an ended free account: no meter, no photo, no model, no row; the line and the help stay", async () => {
+  const r = await photoTurn({ endsAt: "2020-01-01T00:00:00+00:00", message: "I have chest pain" });
+  assertEquals([r.status, r.body.code, r.body.had_hard_failure, r.body.refunded], [200, "FREE_AI_ENDED", true, true]);
+  assertStringIncludes(r.body.reply, "112");
+  assertStringIncludes(r.body.reply, "part of PRO now");
+  assertEquals(r.asked.filter((a) => !/auth|subscriptions|free_ai_ends_at/.test(a)), []);
+});
+
+Deno.test("handleRequest: open, unread and PRO go on as before", async () => {
+  for (const endsAt of ["2099-01-01T00:00:00+00:00", null, "fault"]) {
+    const r = await photoTurn({ endsAt });
+    assertEquals([r.body.gate_reason, r.body.code], ["free_image_limit_reached", undefined], String(endsAt));
+  }
+  const pro = await photoTurn({ pro: true, endsAt: "2020-01-01T00:00:00+00:00" });
+  assert(pro.body.code !== "FREE_AI_ENDED" && pro.asked.some((a) => a.includes("/storage/")));
+  assert(!pro.asked.some((a) => a.includes("free_ai_ends_at")), "PRO asks for no date");
+  assertEquals(pro.asked.filter((a) => a.includes("subscriptions")).length, 1, "and is not looked up twice");
+});
+
+// ---------------------------------------------------------------------------
 // OI-238 (sibling of A5/OI-226, f7a2c9) — ai-media-proxy's own geminiChat()
 // call had no reportGeminiExhaustion wiring: `lastError` was never
 // destructured, so the !rawReply branch structurally could not alert.

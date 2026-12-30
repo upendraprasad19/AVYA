@@ -18,6 +18,10 @@ class CoachReplies {
       'Bridge here, Recruit. Standing by for orders. '
       '*Workouts, nutrition, recovery* — fire away.';
 
+  /// The free weeks of AI are over: the server's answer in both chats.
+  static const freeAiEnded = 'The AI coach is part of PRO now. '
+      'Your logs, workouts and history stay free.';
+
   /// F14 — 5 lifetime free image analyses
   static String freeImageCounter(int remaining) {
     if (remaining > 1) {

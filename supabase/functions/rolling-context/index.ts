@@ -3,6 +3,7 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import { getEmbedding } from "../_shared/embeddings.ts";
 import { geminiChat, MODEL_FLASH } from "../_shared/gemini.ts";
 import { reportGeminiExhaustion } from "../_shared/gemini_failure_alert.ts";
+import { freeAiEnded } from "../_shared/ai_access.ts";
 import { logCronStart, logCronEnd } from "../_shared/cron_telemetry.ts";
 import { fetchAllPages } from "../_shared/paged_fetch.ts";
 import { mergeSnapshotJson } from "../_shared/snapshot_merge.ts";
@@ -561,6 +562,21 @@ export async function archiveAll(
 }
 
 /**
+ * One user of the night. A free account whose AI has ended is "skipped", the state that is neither trouble nor an
+ * error, and nothing of its chat is deleted: with PRO a later night sums it up.
+ */
+export async function archiveUnlessEnded(
+  userId: string,
+  ended: (userId: string) => Promise<boolean>,
+  archive: (userId: string) => Promise<ArchiveResult>,
+  onEnded: () => void,
+): Promise<ArchiveResult> {
+  if (!await ended(userId)) return await archive(userId);
+  onEnded();
+  return { state: "skipped", embedFailed: 0, deleteFailed: 0 };
+}
+
+/**
  * The database refused something for every user of the night, or nobody's health facts could be read: the shape of the
  * answers is another one. What the model says or does not say is no fault of it.
  */
@@ -784,7 +800,15 @@ async function handler(req: Request): Promise<Response> {
     }
 
     const snapshotDate = getTodayIST();
-    const results = await archiveAll(usersToProcess, (id) => archiveUser(supabaseClient, id, snapshotDate));
+    let endedUsers = 0;
+    const results = await archiveAll(usersToProcess, (id) =>
+      archiveUnlessEnded(
+        id,
+        (uid) => freeAiEnded(supabaseClient, uid),
+        (uid) => archiveUser(supabaseClient, uid, snapshotDate),
+        () => endedUsers++,
+      ));
+    if (endedUsers > 0) console.log(`[rolling-context] ended free accounts skipped: ${endedUsers}`);
     const processed = results.filter((r) => r.state === "archived").length;
     const skipped = results.filter((r) => r.state === "skipped").length;
     // As in the other jobs with a list of users: some failed is a success with a summary, all of them is an alert.

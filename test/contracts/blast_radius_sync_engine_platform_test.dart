@@ -215,6 +215,13 @@ const _declined = <String, String>{
       'ever normalises or rewrites diet_preference through this file, it '
       'stops being declined-eligible',
   // --- lib/core/services/ ---
+  'lib/core/services/free_ai_window.dart':
+      'the phone\'s copy of the day the free AI ends: a return to the app and '
+      'the replay of an onboarding ask for it (refresh, never awaited for its '
+      'result, never throws). It writes two keys of its own, no row of the '
+      'user is read, merged or pushed by it, and the server decides every AI '
+      'call again. If a restore ever merges that date, it stops being '
+      'declined-eligible',
   'lib/core/services/write_result.dart':
       'the result and set types of the write services: '
       'unfinished_workout_store.dart (engine file, heldDay) reads one name '

@@ -1196,7 +1196,7 @@ concepts:
         method: applySavedFoods
         notes: Coach door; recomputes the four meal totals from the final items when something resolved.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 609-619
+        line_range: 615-625
         method: food_text_analysis branch (the resolver call, behind its own try)
         notes: Never reaches the outer catch (it would stamp failed_parse and burn a unit).
     reader_manifest_complete: true
@@ -2297,7 +2297,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference, is_veg, is_vegan, name]
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 490-503
+        line_range: 494-507
         method: "prompt line 'Diet preference:' via dietPreferenceLine (presence pin: the handler builds the prompt inline under serve(); DISABLE_FOOD_TYPE_MANUAL_RULES restores the raw line)"
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2436,7 +2436,7 @@ concepts:
         semantic: transformed
         fields_read: [snapshot.profile.diet_strategy]
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 230-249
+        line_range: 234-253
         method: "handler profile read (Unit 3b-3 B-pass: selects diet_strategy; dietStrategyOn = DISABLE_DIET_STRATEGY_MANUAL_RULES not exactly 'true', read once; the line goes under the protein target in the user message, empty with the switch off; source pins weekly-report/index_test.ts)"
         semantic: pass-through
         fields_read: [diet_strategy]
@@ -10261,7 +10261,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/daily-snapshot/index.ts
-        line_range: 665-674
+        line_range: 671-680
         method: handler (getUser(token), userId = user.id)
         semantic: token-keyed
         fields_read: [Authorization]
@@ -11560,11 +11560,11 @@ concepts:
         method: retryColdStart
         notes: the cap, the last-ladder-entry wait and the handler-answered gate (isHandlerAnswered below).
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 463-559
+        line_range: 468-565
         method: insertFood
         notes: food lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/ai-proxy/index.ts
-        line_range: 785-834
+        line_range: 791-841
         method: insertVision
         notes: scan and cart lookup, plain INSERT carrying the id, 23505 re-resolve, column-missing fallback.
       - file: supabase/functions/_shared/request_replay_db.ts
@@ -17092,7 +17092,7 @@ concepts:
         fields_read: [current_week, current_phase]
         notes: "push copy via recapMessage (_shared/hold_week.ts): 'Week ${currentWeek} debrief ready', or 'Hold H${n} debrief ready' for a Phase-I user in a hold week (Unit 3D-a, FOB-4; concept hold_week_server_signal). Re-derived 2026-11-16 from the progressMap anchor (the old 172-190 had drifted). The old note 'Pure interpolation, no EF redeploy needed' was the framing FOB-4 called false: a hold week needs the hold branch and a redeploy."
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 251-267
+        line_range: 255-271
         method: weekly brief userMessage (progress read + week line)
         semantic: pass-through
         fields_read: [current_week, current_phase]
@@ -21923,7 +21923,7 @@ concepts:
           real onboarding_provider.dart payload never includes this key
           today).
       - file: supabase/functions/daily-snapshot/index.ts
-        line_range: 406-574
+        line_range: 412-580
         method: mergeCoachingNotes
         notes: |
           Reads coach_extraction_locked_fields + the three current field
@@ -21938,7 +21938,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: supabase/functions/daily-snapshot/index.ts
-        line_range: 406-574
+        line_range: 412-580
         method: mergeCoachingNotes
         semantic: flag-check
         fields_read: [coach_extraction_locked_fields]
@@ -22357,7 +22357,7 @@ concepts:
         fields_read: [via loadCompletionInputs; workout_logs.date; via loadDayVetoes (status, completed_at)]
         notes: The ONE loader (moved out of getProgressSummary.ts, coach one-rule Batch 4, OI-592). The coach tool starts it before its main Promise.all and awaits it on both paths; weekly-report starts it before its other reads. Inside withDeadline; null on any failure; no read starts after the deadline.
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 380-394
+        line_range: 384-398
         method: serve handler (adherence fold)
         semantic: aggregated
         fields_read: [user_profile.onboarding_completed_at]
@@ -22564,7 +22564,7 @@ concepts:
         fields_read: [is_pr]
         notes: pr-detection (live_pr_filter.ts) and i-see-you-callout (index.ts) announce the recent rows flagged is_pr.
       - file: supabase/functions/weekly-report/index.ts
-        line_range: 348-363
+        line_range: 352-367
         method: handler (the week's PR list, w.is_pr === true)
         semantic: latest
         fields_read: [is_pr]
@@ -23826,11 +23826,15 @@ concepts:
         fields_read: [free_ai_ends_at]
         notes: No screen reads it yet (unit D of the main plan).
       - file: supabase/functions/_shared/ai_access.ts
-        line_range: 17-43
+        line_range: 17-48
         method: aiAccessFor
         semantic: decision
         fields_read: [ends_at]
-        notes: Reads the database, not the phone's copy. No function calls it yet (unit C2).
+        notes: |
+          Reads the database, not the phone's copy. The doors of the free AI ask it through freeAiEnded: ai-proxy (food
+          text, scan and cart, prediction, chat), ai-media-proxy, assess-body-composition, weekly-report, daily-snapshot's
+          extraction, rolling-context. A failed read is not an end. ai-proxy, assess-body-composition and weekly-report
+          are pinned by source order only (supabase/functions/_shared/ai_ended_test.ts): no test can call their handler.
     cloud:
       table: free_ai_windows
       columns: [user_id, ends_at, created_at]

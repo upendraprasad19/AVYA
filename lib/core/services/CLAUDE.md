@@ -48,7 +48,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 | `.claude/rules/streak-rank-phase.md` | `day_rollover_provider_invalidation`; `rank_monotonic_current_code` / `rank_floor_never_announced` (8b1f3d); `streak_decay_restore_settled_marker` (b4e7a1) / `progress_restore_freeze_merge` (c9d2f6); `streak_freeze_server_settle` (OI-674, `7e4b1d`); `pro_phase_ensure_current` (d9b3e7) / `plan_window_reanchor` (`ensureProPhaseAfterRestore`); `lapse_gap_policy` (d7a3e5); held day (`unfinished_workout`, `6f2d9a`); "Cloud→Hive restore merge lowers a monotonic field" |
 | `.claude/rules/health.md` | `health_write_service`; `daily_steps` (AS2d2, OI-724, `5d2a7e`); `weight_logs` from the phone (OI-713, `4d9b27`); `sleep_logs` from the phone (AS2d3, OI-695, `7b3e90`); `water_target`; "An upsert body carries NULL for a column the device does not hold" |
 | `.claude/rules/target-history.md` | `nutrition_target_history` (2026-11-25) |
-| `.claude/rules/payments.md` | `subscription_state` / `subscription_payment_grace_window`; `trial_stacking_client_estimate` (OI-341 B2b) |
+| `.claude/rules/payments.md` | `free_ai_window`; `subscription_state` / `subscription_payment_grace_window`; `trial_stacking_client_estimate` (OI-341 B2b) |
 | `.claude/rules/exercise-media.md` | `exercise_media_delivery` (Batch M2a) |
 | `.claude/rules/progress-photos.md` | `progress_photo_device_files` (progress-photo device files) |
 | `.claude/rules/speech.md` | `speech_input_session_owner` (2026-11-14) |
