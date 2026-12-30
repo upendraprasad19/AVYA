@@ -13,7 +13,7 @@ writers:
   - { file: lib/features/onboarding/providers/onboarding_provider.dart, method: "completeOnboarding (Hive, the chosen start)", line: 667 }
   - { file: lib/features/onboarding/providers/onboarding_provider.dart, method: "onboardingProgressData (cloud, was DateTime.now())", line: 994 }
 readers:
-  - { file: test/sql/free_ai_window_draft.sql, method_or_widget: "public.free_ai_window_of", line: 89 }
+  - { file: supabase/migrations/240_free_ai_window.sql, method_or_widget: "public.free_ai_window_of", line: 89 }
 hive_key_prefix: "userBox progress"
 hive_key_formula: "progress.phase_started_at"
 sync_methods: [_syncOnboardingToSupabase, _replayPendingOnboardingSync]

@@ -9,7 +9,7 @@ set -u -o pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
-DEFAULT_SQL="$(ls "$ROOT"/supabase/migrations/[0-9][0-9][0-9]_free_ai_window.sql "$HERE/free_ai_window_draft.sql" 2>/dev/null | head -1)"
+DEFAULT_SQL="$ROOT/supabase/migrations/240_free_ai_window.sql"
 FSQL="${FSQL:-$DEFAULT_SQL}"
 C="freeai-pgtest-$$"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"

@@ -14,7 +14,7 @@ Review round 2 of the main plan showed what a trigger on `user_progress` risks: 
 fails the user's progress sync, it takes locks next to `delete-account`, and bare progress rows exist
 before any plan. The date is needed only when somebody asks for it, so it is made then.
 
-## Migration (draft `test/sql/free_ai_window_draft.sql`, rehearsed in local docker)
+## Migration (draft `supabase/migrations/240_free_ai_window.sql`, rehearsed in local docker)
 
 1. `free_ai_windows(user_id uuid PK -> public.users ON DELETE CASCADE, ends_at timestamptz NOT NULL,
    created_at timestamptz NOT NULL DEFAULT now())`. RLS on, no policy, never FORCE; no privilege for anon
