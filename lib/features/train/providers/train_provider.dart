@@ -17,6 +17,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/services/rating_ask.dart';
 import 'package:icanbefitter/core/services/seed_service.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
@@ -3403,6 +3404,7 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
         mark.newlyCompleted &&
         HiveUserSession.currentOwnerFullId == owner;
     final firstEver = completedNow && !hadFirstRep && _isFirstWorkoutEver();
+    if (completedNow) RatingAsk.instance.workoutFinished();
     state = state.copyWith(
       isComplete: true,
       isSaved: true,
