@@ -254,6 +254,7 @@ extension SyncServiceProfile on SyncService {
       if (SyncService._hasNumber(p['tdee'])) 'tdee': (p['tdee'] as num).round(),
       if (SyncService._hasNumber(p['body_fat_percent'])) 'body_fat_percent': p['body_fat_percent'],
       if (SyncService._hasValue(p['body_fat_assessed_at'])) 'body_fat_assessed_at': p['body_fat_assessed_at'],
+      if (SyncService._hasValue(p['body_fat_source'])) 'body_fat_source': p['body_fat_source'],
       if (SyncService._hasNumber(p['session_duration_minutes']))
         'session_duration_minutes': (p['session_duration_minutes'] as num).round(),
       if (SyncService._hasValue(p['physique_focus'])) 'physique_focus': p['physique_focus'],

@@ -90,6 +90,6 @@ Deno.test("production passes the switch: ai-proxy and ai-media-proxy call sites"
   const proxy = await Deno.readTextFile(new URL("../ai-proxy/index.ts", import.meta.url));
   const media = await Deno.readTextFile(new URL("../ai-media-proxy/index.ts", import.meta.url));
   assertEquals(proxy.split("parityTextRules: parityTextOn,\n    });").length - 1, 1);
-  assertEquals(media.split("waterSizes: mediaParityTextOn }) +").length - 1, 1);
+  assertEquals(media.split("waterSizes: mediaParityTextOn, neck: true }) +").length - 1, 1);
   assertEquals(media.split("const mediaParityTextOn = !isParityTextRulesDisabled();").length - 1, 1);
 });

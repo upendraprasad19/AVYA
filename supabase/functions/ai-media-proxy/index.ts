@@ -769,7 +769,7 @@ export async function handleRequest(req: Request): Promise<Response> {
       "\n- If it's a grocery/ingredient photo: identify items, suggest meal ideas, note macro-friendly options." +
       "\n- If it's a nutrition label: parse the label and assess if it fits the user's goals." +
       "\n- For any other photo: relate your analysis to the user's fitness journey." +
-      mediaIcbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !mediaSuffixOff, waterSizes: mediaParityTextOn }) +
+      mediaIcbfLogInstructions(ruleOn, { mealItems: mealOn, workoutAsk: !mediaSuffixOff, waterSizes: mediaParityTextOn, neck: true }) +
       writeClaimSuffix(ruleOn, { tools: false, mealItems: mealOn }) +
       // OI-538 Landing 3c: the switch DISABLE_COACH_RECENT_ACTIONS_RULE is
       // read ONCE per request, inside this call.

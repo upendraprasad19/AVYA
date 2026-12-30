@@ -117,6 +117,10 @@ function header(enabled: boolean): string {
  */
 export const WATER_LINE_OLD = "Water: 2 glasses=500ml, 1 bottle=750ml, 1 cup=250ml, 1 litre=1000ml.";
 
+/** The sites line as the frozen OFF blocks hold it, and with the neck site (tape body fat). */
+export const MEASUREMENT_LINE_OLD = "Measurement types: waist, chest, hips, arms.";
+export const MEASUREMENT_LINE_NEW = "Measurement types: waist, chest, hips, arms, neck.";
+
 // OI-693 / OI-694: the tag draft saves a cardio exercise's minutes AND its distance again
 // (lib/features/ai_coach/services/conversational_log_handler.dart `draftExerciseSets`), so the type
 // sentence "cardio (time/distance)" and the example's "distance_km" are true as written. The
@@ -124,10 +128,11 @@ export const WATER_LINE_OLD = "Water: 2 glasses=500ml, 1 bottle=750ml, 1 cup=250
 
 export function icbfLogInstructions(
   enabled: boolean,
-  opts: { mealItems?: boolean; workoutAsk?: boolean; waterSizes?: boolean } = {},
+  opts: { mealItems?: boolean; workoutAsk?: boolean; waterSizes?: boolean; neck?: boolean } = {},
 ): string {
   let out = icbfBlock(enabled);
   if (opts.waterSizes === true) out = swap(out, WATER_LINE_OLD, waterSizesLine());
+  if (opts.neck === true) out = swap(out, MEASUREMENT_LINE_OLD, MEASUREMENT_LINE_NEW);
   if (opts.mealItems === true) {
     out = swap(out, AI_FOOD_TAG_LINE, "");
     out = swap(out, TAG_RULES_WITH_ATE, TAG_RULES_WITHOUT_ATE);
@@ -171,10 +176,11 @@ Parse "5x8 at 80kg" as 5 sets of 8 reps at 80kg. logging_type: weight_reps (weig
  */
 export function mediaIcbfLogInstructions(
   enabled: boolean,
-  opts: { mealItems?: boolean; workoutAsk?: boolean; waterSizes?: boolean } = {},
+  opts: { mealItems?: boolean; workoutAsk?: boolean; waterSizes?: boolean; neck?: boolean } = {},
 ): string {
   let out = mediaIcbfBlock(enabled);
   if (opts.waterSizes === true) out = swap(out, WATER_LINE_OLD, waterSizesLine());
+  if (opts.neck === true) out = swap(out, MEASUREMENT_LINE_OLD, MEASUREMENT_LINE_NEW);
   if (opts.mealItems === true) {
     out = swap(out, MEDIA_FOOD_TAG_LINE, MEDIA_FOOD_ITEMS_TAG_LINE);
     out = swap(out, ONE_TAG_LINE, ONE_TAG_LINE + MEDIA_FOOD_ITEMS_RULES);

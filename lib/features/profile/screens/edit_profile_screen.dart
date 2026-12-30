@@ -30,6 +30,12 @@ import 'package:icanbefitter/features/profile/providers/profile_surface_invalida
 import 'package:icanbefitter/features/profile/services/lost_body_fat_result.dart';
 import 'package:icanbefitter/features/profile/widgets/free_body_fat_dialog.dart';
 import 'package:icanbefitter/features/profile/services/body_composition_stats.dart';
+import 'package:icanbefitter/features/profile/services/body_fat_save.dart';
+import 'package:icanbefitter/features/profile/providers/measurement_flag_provider.dart';
+import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
+import 'package:icanbefitter/core/copy/measurement_copy.dart';
+import 'package:icanbefitter/core/utils/tape_body_fat.dart';
+import 'package:icanbefitter/core/utils/measurement_units.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_patch.dart';
 import 'package:icanbefitter/core/copy/target_impact_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -156,6 +162,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   // an untouched form never writes an older value over a result stored while it
   // was open.
   String _seededBfText = '';
+  /// The midpoint of the photo estimate put in the field, if one was.
+  double? _photoBodyFat;
   String? _seededBfAssessedAt;
   ProviderSubscription<Map<String, dynamic>>? _bodyFatSub;
   bool _isAssessingBf = false;
@@ -1802,11 +1810,25 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
   // ── Body Fat % ───────────────────────────────────────────────────
 
+  /// The line under the body fat field. Nothing while the field holds an edit it
+  /// would not describe. A figure stored before the source was recorded keeps
+  /// its "Last assessed" date.
+  String? _bodyFatSourceLabel() {
+    if (_bodyFatController.text != _seededBfText) return null;
+    final stored = UserRepository.instance.getProfile() ?? const {};
+    final source = bodyFatSourceOf(stored);
+    if (source != null) {
+      return MeasurementCopy.bodyFatSource(source.kind.name,
+          formatShortIstDate(source.date, todayIst: istTodayStr()));
+    }
+    final at = _bodyFatAssessedAt;
+    if (stored[kBodyFatSourceKey] != null || at == null) return null;
+    return 'Last assessed: ${_formatDate(at)}';
+  }
+
   Widget _buildBodyFatField() {
     final hasValue = _bodyFatController.text.isNotEmpty;
-    final assessedLabel = _bodyFatAssessedAt != null
-        ? 'Last assessed: ${_formatDate(_bodyFatAssessedAt!)}'
-        : null;
+    final sourceLabel = _bodyFatSourceLabel();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1818,6 +1840,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 controller: _bodyFatController,
                 maxIntDigits: 2,
                 maxDecimals: 1,
+                onChanged: (_) => setState(() {}),
                 style: AppTypography.body
                     .copyWith(fontSize: 15, color: AppColors.textPrimary),
                 decoration: _fieldDecoration(
@@ -1871,10 +1894,10 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
             ),
           ],
         ),
-        if (assessedLabel != null) ...[
+        if (sourceLabel != null) ...[
           const SizedBox(height: 6),
           Text(
-            assessedLabel,
+            sourceLabel,
             style: AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim),
           ),
         ],
@@ -1883,6 +1906,22 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           'Used for lean-mass protein targets. AI photo estimate: one free. PRO: up to 3 a day.',
           style: AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim),
         ),
+        if (ref.watch(measurementsEnabledProvider))
+          TextButton(
+            onPressed: () => BodyMeasurementsSheet.show(context,
+                onBodyFatApplied: () {
+              if (mounted) {
+                _showStoredBodyFat(
+                    UserRepository.instance.getProfile() ?? const {});
+              }
+            }),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(44, 44),
+              padding: EdgeInsets.zero,
+              foregroundColor: AppColors.accent,
+            ),
+            child: const Text(MeasurementCopy.tapeButton),
+          ),
       ],
     );
   }
@@ -1892,7 +1931,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (parsed == null) return iso;
     // The server sends UTC instants; the day shown is the IST one.
     final dt = istDateOf(parsed);
-    final months = [
+    const months = [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
     ];
@@ -1905,6 +1944,29 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       onPro: _runBfAssessment,
       onFree: _offerFreeBfAssessment,
     );
+  }
+
+  /// What SAVE writes of the body fat field: the figure, and where it came
+  /// from. A photo figure the screen could not store yet keeps its date; a
+  /// number the user typed is `typed` and takes no assessment date.
+  Map<String, dynamic> _bodyFatUpdates() {
+    final text = _bodyFatController.text;
+    final parsed = double.tryParse(text);
+    final changed = text.isNotEmpty && text != _seededBfText;
+    final at = _bodyFatAssessedAt;
+    final fromPhoto = at != null &&
+        at != _seededBfAssessedAt &&
+        parsed != null &&
+        parsed == _photoBodyFat;
+    return {
+      if (changed) 'body_fat_percent': parsed,
+      if (fromPhoto) 'body_fat_assessed_at': at,
+      if (parsed != null && (fromPhoto || changed))
+        kBodyFatSourceKey: bodyFatSourceLabel(
+            fromPhoto ? BodyFatSourceKind.photo : BodyFatSourceKind.typed,
+            parsed,
+            fromPhoto ? DateTime.tryParse(at) ?? DateTime.now() : DateTime.now()),
+    };
   }
 
   /// A free user's one photo estimate. The server holds the count.
@@ -2024,6 +2086,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       // Shown before the save: if the save throws, SAVE still carries it.
       if (mounted && HiveUserSession.currentOwnerFullId == ownerAtStart) {
         setState(() {
+          _photoBodyFat = bfMid;
           _bodyFatController.text = bfMid.toStringAsFixed(1);
           _bodyFatAssessedAt = assessedAt;
         });
@@ -2038,6 +2101,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         updates: {
           'body_fat_percent': bfMid,
           'body_fat_assessed_at': assessedAt,
+          kBodyFatSourceKey: bodyFatSourceLabel(BodyFatSourceKind.photo, bfMid,
+              DateTime.tryParse(assessedAt) ?? DateTime.now()),
           'body_fat_range': '${bfLow.round()}-${bfHigh.round()}%',
         },
       );
@@ -2232,12 +2297,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         'date_of_birth': ?dobIso,
         'wake_up_time': ?wakeIso,
         'preferred_workout_time': ?pwtIso,
-        if (_bodyFatController.text.isNotEmpty &&
-            _bodyFatController.text != _seededBfText)
-          'body_fat_percent': double.tryParse(_bodyFatController.text),
-        if (_bodyFatAssessedAt != null &&
-            _bodyFatAssessedAt != _seededBfAssessedAt)
-          'body_fat_assessed_at': _bodyFatAssessedAt,
+        ..._bodyFatUpdates(),
         if (_sessionDuration != null)
           'session_duration_minutes': _sessionDuration,
         'physique_focus': _physiqueFocus,
@@ -2580,38 +2640,6 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       if (mounted) setState(() => _isSaving = false);
     }
   }
-}
-
-/// Stores an AI body-fat assessment, with or without the screen that asked for it.
-/// The server has counted it by then (a free account's only one) and keeps only
-/// the last, so a result dropped because the screen closed during the AI call
-/// would be lost. Writes nothing when the signed-in account changed meanwhile, or
-/// when the stored body fat is no longer what it was when the assessment started:
-/// a value saved since then is the newer one. Both are checked under the profile
-/// write lock.
-@visibleForTesting
-Future<bool> saveBodyFatAssessment({
-  required ProviderContainer container,
-  required String? ownerAtStart,
-  required String? Function() ownerNow,
-  required Object? bodyFatAtStart,
-  required Map<String, dynamic> updates,
-}) async {
-  double? number(Object? v) =>
-      v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
-  var superseded = false;
-  final wrote =
-      await container.read(userProfileProvider.notifier).updateProfileIf((current) {
-    superseded =
-        number(current['body_fat_percent']) != number(bodyFatAtStart);
-    return superseded ? null : updates;
-  }, stillOwner: () => ownerNow() == ownerAtStart);
-  if (!wrote) {
-    unawaited(ErrorTelemetry.logEvent(superseded
-        ? 'body_fat_assessment_superseded'
-        : 'body_fat_assessment_owner_changed'));
-  }
-  return wrote;
 }
 
 /// Pure helper extracted from `_EditProfileScreenState._save` (a2b-2,

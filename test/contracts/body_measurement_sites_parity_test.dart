@@ -57,13 +57,26 @@ void main() {
     expect(cols.difference(_notSites), dart);
   });
 
-  test('Dart constant == the Edge Function prompt lists (as sets)', () {
-    final lists =
-        _promptLists('supabase/functions/_shared/write_claim_prompt.ts');
-    expect(lists, hasLength(2),
-        reason: 'the ai-proxy block and the ai-media-proxy block');
-    for (final l in lists) {
-      expect(l, dart);
+  test('Dart constant == the sites line both proxies serve', () {
+    // The blocks keep the older four-site line for their frozen OFF bytes; both
+    // proxies ask for `neck: true`, which swaps in MEASUREMENT_LINE_NEW.
+    const prompt = 'supabase/functions/_shared/write_claim_prompt.ts';
+    final src = File(prompt).readAsStringSync();
+    final served = RegExp(
+            r'MEASUREMENT_LINE_NEW = "Measurement types: ([a-z, ]+?)\.";')
+        .firstMatch(src);
+    expect(served, isNotNull);
+    expect(served!.group(1)!.split(',').map((s) => s.trim()).toSet(), dart);
+    final old = dart.difference({'neck'});
+    final lists = _promptLists(prompt);
+    expect(lists.where((l) => l.length == old.length), hasLength(3),
+        reason: 'the two blocks and the OLD constant');
+    for (final caller in const [
+      'supabase/functions/_shared/ai_proxy_prompt_parts.ts',
+      'supabase/functions/ai-media-proxy/index.ts',
+    ]) {
+      expect(File(caller).readAsStringSync(), contains('neck: true'),
+          reason: caller);
     }
   });
 

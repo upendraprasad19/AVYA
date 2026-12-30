@@ -116,12 +116,12 @@ Deno.test("cell (text ON, suffix OFF): the manual alone, no suffix", () => {
     assertEquals(chatPromptHead(true), captainManual());
     // B-pass seat A (A1): the parts ai-proxy really builds.
     const off = chatLeadParts({ chatSuffixOff: true, isChatChannel: true, writeClaimRule: true, mealItems: true });
-    assertEquals(off, [captainManual(), icbfLogInstructions(true, { mealItems: true })]);
+    assertEquals(off, [captainManual(), icbfLogInstructions(true, { mealItems: true, neck: true })]);
     const on = chatLeadParts({ chatSuffixOff: false, isChatChannel: true, writeClaimRule: true, mealItems: true });
-    assertEquals(on, [captainManual() + SUFFIX_ON, icbfLogInstructions(true, { mealItems: true, workoutAsk: true })]);
+    assertEquals(on, [captainManual() + SUFFIX_ON, icbfLogInstructions(true, { mealItems: true, workoutAsk: true, neck: true })]);
     // A non-chat type never gets the suffix, but keeps the ON ask (the switch, not the channel, decides the ask).
     const other = chatLeadParts({ chatSuffixOff: false, isChatChannel: false, writeClaimRule: false, mealItems: false });
-    assertEquals(other, [captainManual(), icbfLogInstructions(false, { mealItems: false, workoutAsk: true })]);
+    assertEquals(other, [captainManual(), icbfLogInstructions(false, { mealItems: false, workoutAsk: true, neck: true })]);
     assert(!chatPromptHead(true).includes("REPLY LENGTH (chat)"));
   });
 });

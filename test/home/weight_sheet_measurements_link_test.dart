@@ -278,6 +278,48 @@ void main() {
       );
     });
 
+    wtest('launch shape A: a save from there still offers the tape estimate, '
+        'although both sheets are gone', (tester) async {
+      await tester.runAsync(
+        () => HiveService.instance.userBox.put('profile', <String, dynamic>{
+          'gender': 'male',
+          'height_cm': 175.0,
+          'body_fat_percent': 25.0,
+        }),
+      );
+      await openA(tester, overrides(flag: true, prompt: MeasurementPrompt.due));
+      await tester.ensureVisible(link);
+      await tester.tap(link);
+      await tester.pumpAndSettle();
+      Finder field(int i) => find
+          .descendant(
+            of: find.byType(BodyMeasurementsSheet),
+            matching: find.byType(TextField),
+          )
+          .at(i);
+      await tester.enterText(field(1), '85'); // waist
+      await tester.enterText(field(4), '38'); // neck
+      await tester.pump();
+      final save = find.descendant(
+        of: find.byType(BodyMeasurementsSheet),
+        matching: find.byType(ElevatedButton),
+      );
+      await tester.ensureVisible(save);
+      await tester.runAsync(() => tester.tap(save));
+      for (var i = 0; i < 10; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 60)),
+        );
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(BodyMeasurementsSheet), findsNothing);
+      expect(find.text(MeasurementCopy.tapeTitle), findsOneWidget);
+      await tester.runAsync(
+        () => tester.tap(find.text(MeasurementCopy.tapeNotNow)),
+      );
+      await tester.pumpAndSettle();
+    });
+
     wtest('launch shape B (opened from a popped sheet\'s own context): '
         'a tap still opens the measurements sheet', (tester) async {
       await tester.pumpWidget(

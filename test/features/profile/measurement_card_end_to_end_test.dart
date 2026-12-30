@@ -374,7 +374,7 @@ void main() {
         expect(find.byType(BodyMeasurementsSheet), findsOneWidget);
         final suffix = row.inches ? 'in' : 'cm';
         final other = row.inches ? 'cm' : 'in';
-        expect(find.text(suffix), findsNWidgets(4));
+        expect(find.text(suffix), findsNWidgets(5));
         expect(find.text(other), findsNothing);
       });
     }

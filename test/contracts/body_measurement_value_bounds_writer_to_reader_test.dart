@@ -50,6 +50,7 @@ const _mid = <String, double>{
   'waist': 84.5,
   'hips': 96.0,
   'arms': 32.5,
+  'neck': 38.0,
 };
 
 void main() {
@@ -117,7 +118,7 @@ void main() {
     });
   }
 
-  test('four sites written one after another share ONE day record; the '
+  test('all sites written one after another share ONE day record; the '
       'reader and the coach return them in the registry order', () async {
     // Written in the reverse of the registry order on purpose.
     for (final site in kBodyMeasurementSites.reversed) {
@@ -132,7 +133,7 @@ void main() {
     expect(HealthReadService.instance.measurementHistory().single.sites, _mid);
     expect(
       jsonEncode(coach()),
-      '{"chest":98.0,"waist":84.5,"hips":96.0,"arms":32.5}',
+      '{"chest":98.0,"waist":84.5,"hips":96.0,"arms":32.5,"neck":38.0}',
       reason: 'the key order is the registry order, whatever the write order',
     );
   });

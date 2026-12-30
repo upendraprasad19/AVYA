@@ -266,20 +266,20 @@ void main() {
 
     // ── the shape of the sheet ─────────────────────────────────────────────
 
-    testWidgets('four rows in registry order with label and guide, the eyebrow '
+    testWidgets('five rows in registry order with label and guide, the eyebrow '
         'and the first-entry intro; Save is disabled until a row has text', (
       tester,
     ) async {
       await open(tester, host([_empty]));
       expect(find.text('BODY MEASUREMENTS'), findsOneWidget);
-      expect(find.byType(TextField), findsNWidgets(4));
-      for (final site in ['chest', 'waist', 'hips', 'arms']) {
+      expect(find.byType(TextField), findsNWidgets(5));
+      for (final site in ['chest', 'waist', 'hips', 'arms', 'neck']) {
         final spec = kBodyMeasurementSpecs[site]!;
         expect(find.text(spec.label), findsOneWidget, reason: site);
         expect(find.text(spec.guide), findsOneWidget, reason: site);
       }
       expect(
-        find.textContaining('Four numbers give your coach a baseline'),
+        find.textContaining('Five numbers give your coach a baseline'),
         findsOneWidget,
       );
       // The shipped words, as literals (the loop above compares the widget with
@@ -289,6 +289,7 @@ void main() {
         'Around your natural waist, just above the navel, after a normal exhale.',
         'Around the widest part of your hips, feet together.',
         'Around the middle of your upper arm, relaxed, halfway from shoulder to elbow.',
+        "Just below the Adam's apple, tape level, looking straight ahead.",
       ]) {
         expect(find.text(line), findsOneWidget, reason: line);
       }
@@ -310,7 +311,7 @@ void main() {
         ]),
       );
       expect(
-        find.textContaining('Four numbers give your coach a baseline'),
+        find.textContaining('Five numbers give your coach a baseline'),
         findsNothing,
       );
       expect(
@@ -466,14 +467,14 @@ void main() {
         () => _seedImperialProfile(),
       );
       await open(tester, host([_empty], w: _FakeWrite()));
-      expect(find.text('in'), findsNWidgets(4));
+      expect(find.text('in'), findsNWidgets(5));
       expect(find.text('cm'), findsNothing);
     });
 
     testWidgets('nothing remembered and a metric device: the sheet opens in '
         'centimetres', (tester) async {
       await open(tester, host([_empty], w: _FakeWrite()));
-      expect(find.text('cm'), findsNWidgets(4));
+      expect(find.text('cm'), findsNWidgets(5));
       expect(find.text('in'), findsNothing);
     });
 
@@ -482,7 +483,7 @@ void main() {
         () => _seedImperialProfile(),
       );
       await open(tester, host([_empty], w: _FakeWrite(unit: false)));
-      expect(find.text('cm'), findsNWidgets(4));
+      expect(find.text('cm'), findsNWidgets(5));
     });
 
     testWidgets(
@@ -494,7 +495,7 @@ void main() {
         );
         await open(tester, host([_empty], w: _ThrowingUnitWrite()));
         expect(find.byType(BodyMeasurementsSheet), findsOneWidget);
-        expect(find.text('cm'), findsNWidgets(4));
+        expect(find.text('cm'), findsNWidgets(5));
       },
     );
 
@@ -507,7 +508,7 @@ void main() {
       expect(find.text('Between 19.7 and 78.7 in'), findsOneWidget);
       await tapText(tester, 'Looks like centimetres · switch?');
       expect(find.textContaining('Between'), findsNothing);
-      expect(find.text('cm'), findsNWidgets(4), reason: 'suffix is now cm');
+      expect(find.text('cm'), findsNWidgets(5), reason: 'suffix is now cm');
     });
 
     testWidgets('60 in the waist field is valid in both units: no hint in '
@@ -707,7 +708,7 @@ void main() {
       await open(tester, host([_unreadable], w: _FakeWrite(unit: false)));
       expect(find.text("Couldn't load your last entries"), findsOneWidget);
       expect(
-        find.textContaining('Four numbers give your coach a baseline'),
+        find.textContaining('Five numbers give your coach a baseline'),
         findsNothing,
         reason: 'an unreadable history is not "never measured"',
       );
@@ -817,7 +818,7 @@ void main() {
       });
       expect(_storedUnitsSystem(), 'metric');
       await open(tester, host([_empty], w: _FakeWrite(unit: true)));
-      expect(find.text('in'), findsNWidgets(4));
+      expect(find.text('in'), findsNWidgets(5));
     });
 
     testWidgets('default unit: a remembered centimetres choice wins over an '
@@ -828,7 +829,7 @@ void main() {
       });
       expect(_storedUnitsSystem(), 'imperial');
       await open(tester, host([_empty], w: _FakeWrite(unit: false)));
-      expect(find.text('cm'), findsNWidgets(4));
+      expect(find.text('cm'), findsNWidgets(5));
     });
 
     testWidgets('default unit: nothing remembered follows the device setting', (
@@ -841,13 +842,13 @@ void main() {
       expect(_storedUnitsSystem(), 'imperial',
           reason: 'the setter writes the synced profile field');
       await open(tester, host([_empty], w: _FakeWrite(unit: null)));
-      expect(find.text('in'), findsNWidgets(4), reason: 'imperial device');
+      expect(find.text('in'), findsNWidgets(5), reason: 'imperial device');
     });
 
     testWidgets('default unit: nothing remembered and a metric device is '
         'centimetres', (tester) async {
       await open(tester, host([_empty], w: _FakeWrite(unit: null)));
-      expect(find.text('cm'), findsNWidgets(4));
+      expect(find.text('cm'), findsNWidgets(5));
     });
 
     // ── tap targets, keyboard actions ───────────────────────────────────────
@@ -879,15 +880,16 @@ void main() {
       expect(hint.height, greaterThanOrEqualTo(44));
     });
 
-    testWidgets('the first three fields offer Next and the last offers Done', (
+    testWidgets('the first four fields offer Next and the last offers Done', (
       tester,
     ) async {
       await open(tester, host([_empty]));
       final actions = [
-        for (var i = 0; i < 4; i++)
+        for (var i = 0; i < 5; i++)
           tester.widget<TextField>(field(i)).textInputAction,
       ];
       expect(actions, [
+        TextInputAction.next,
         TextInputAction.next,
         TextInputAction.next,
         TextInputAction.next,
@@ -995,11 +997,11 @@ void main() {
         'active', (tester) async {
       final handle = tester.ensureSemantics();
       await open(tester, host([_empty], w: _FakeWrite(unit: false)));
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 5; i++) {
         final node = tester.getSemantics(field(i));
         expect(
           node.label,
-          contains(['Chest', 'Waist', 'Hips', 'Arms'][i]),
+          contains(['Chest', 'Waist', 'Hips', 'Arms', 'Neck'][i]),
           reason: 'field $i must announce its site',
         );
       }

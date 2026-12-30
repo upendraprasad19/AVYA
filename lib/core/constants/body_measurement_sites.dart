@@ -1,5 +1,5 @@
 /// The body-measurement sites the app stores, in the order of the cloud
-/// `body_measurements` columns (`chest, waist, hips, arms`, centimetres).
+/// `body_measurements` columns (`chest, waist, hips, arms, neck`, centimetres).
 ///
 /// ONE list: the sync push and pull, the chat parse and log handler and the AI
 /// snapshot all derive from it (OI-297: the list used to be hard-coded in five
@@ -12,7 +12,7 @@
 ///
 /// Tokens only. Labels, guide lines and bounds belong to the L2b sheet. NOT the
 /// keys of `user_stat_snapshots.measurements` (`arms_l`, `arms_r`, `thighs_*`).
-const List<String> kBodyMeasurementSites = ['chest', 'waist', 'hips', 'arms'];
+const List<String> kBodyMeasurementSites = ['chest', 'waist', 'hips', 'arms', 'neck'];
 
 /// True when [type] is one of [kBodyMeasurementSites].
 bool isBodyMeasurementSite(String? type) =>

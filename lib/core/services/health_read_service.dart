@@ -22,7 +22,7 @@ import 'hive_service.dart';
 ///   - `water_ml_<istDate>`   : int (bare total ml — legacy shape preserved)
 ///   - `hydration_<istDate>`  : Map { date, water_ml, urine_color_index, hydration_score, ... }
 ///   - `urine_color_<istDate>`: Map { date, label, index, ... }
-///   - `measurement_<istDate>`: Map { date, chest, waist, hips, arms (cm, any may be
+///   - `measurement_<istDate>`: Map { date, chest, waist, hips, arms, neck (cm, any may be
 ///     null or absent), source, updated_at_ms, ... }
 class HealthReadService {
   HealthReadService._();

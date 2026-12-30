@@ -390,6 +390,10 @@ const _alwaysOk = <String>{
   // writer emits it); the prefix heuristic mis-attributes it because
   // training_history_analyzer also reads exlog_* rows (weakMuscles).
   'physique_focus',
+  // `body_fat_source` (migration 239) is a canonical userBox['profile'] field,
+  // read by the profile push in sync_service.dart, which also handles the
+  // exlog_ / wlog_ maps; no workout writer emits it.
+  'body_fat_source',
   // ⑥ slice C1 (equipment_exclusions activation) — a canonical userBox['profile']
   // field read by TrainingHistoryAnalyzer.resolveEquipmentExclusions() for the
   // item-level equipment exclusion filter. NOT an exlog_*/schedule_* field (no such

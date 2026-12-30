@@ -47,6 +47,7 @@ export function chatLeadParts(o: {
       mealItems: o.mealItems,
       workoutAsk: !o.chatSuffixOff,
       waterSizes: o.parityTextRules === true,
+      neck: true,
     }),
   ];
 }

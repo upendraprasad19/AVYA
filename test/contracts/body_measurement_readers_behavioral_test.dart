@@ -24,7 +24,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:icanbefitter/core/constants/body_measurement_sites.dart';
 import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -468,7 +467,8 @@ void main() {
 
     test("the key order is the registry's, not the entries'", () {
       final out = HealthReadService.latestBySiteOf([newest, middle, oldest]);
-      expect(out.keys.toList(), kBodyMeasurementSites);
+      // The fixtures hold no neck.
+      expect(out.keys.toList(), ['chest', 'waist', 'hips', 'arms']);
       final partial = HealthReadService.latestBySiteOf([middle]);
       expect(partial.keys.toList(), ['chest', 'waist', 'arms']);
     });
@@ -557,7 +557,8 @@ void main() {
 
     test("the key order is the registry's, not the entries'", () {
       final out = HealthReadService.firstBySiteOf([newest, middle, oldest]);
-      expect(out.keys.toList(), kBodyMeasurementSites);
+      // The fixtures hold no neck.
+      expect(out.keys.toList(), ['chest', 'waist', 'hips', 'arms']);
       final partial = HealthReadService.firstBySiteOf([middle]);
       expect(partial.keys.toList(), ['chest', 'waist', 'arms']);
     });

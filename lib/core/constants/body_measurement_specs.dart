@@ -21,7 +21,7 @@ class BodyMeasurementSpec {
   final String guide;
 }
 
-/// Sanity bounds (centimetres) for the four body-measurement sites in
+/// Sanity bounds (centimetres) for the five body-measurement sites in
 /// `body_measurement_sites.dart` (L2b Landing A, OI-297).
 ///
 /// Before this table any positive number was accepted at every entry point
@@ -71,6 +71,12 @@ const Map<String, BodyMeasurementSpec> kBodyMeasurementSpecs = {
     maxCm: 70,
     label: 'Arms',
     guide: 'Around the middle of your upper arm, relaxed, halfway from shoulder to elbow.',
+  ),
+  'neck': BodyMeasurementSpec(
+    minCm: 20,
+    maxCm: 70,
+    label: 'Neck',
+    guide: "Just below the Adam's apple, tape level, looking straight ahead.",
   ),
 };
 

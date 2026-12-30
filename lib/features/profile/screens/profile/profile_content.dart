@@ -262,7 +262,8 @@ extension _ProfileContent on _ProfileScreenState {
                 pos: _FlushPos.middle,
               ),
               _buildFlushCard(
-                _buildBodyStatsInner(weightKg, targetKg, bmi, bodyFatPct),
+                _buildBodyStatsInner(weightKg, targetKg, bmi, bodyFatPct,
+                    _bodyFatSourceLine(profile)),
                 pos: nutritionTargets == null
                     ? _FlushPos.last
                     : _FlushPos.middle,

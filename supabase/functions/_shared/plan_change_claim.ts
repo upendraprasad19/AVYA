@@ -112,7 +112,7 @@ const NAMED: Readonly<Record<string, RegExp>> = {
   log_weight: /\b(?:body ?)?weight\b/i,
   log_food: /\b(?:food|meals?|breakfast|lunch|dinner|snacks?|calories|protein)\b/i,
   log_sleep: /\bsleep\b/i,
-  log_measurement: /\b(?:measurements?|waist|hips|cm)\b/i,
+  log_measurement: /\b(?:measurements?|waist|hips|neck|cm)\b/i,
   confirm_workout_log: /\b(?:workouts?|sessions?|sets?|reps|exercises?|lifts?)\b/i,
   "": /\b(?:plan|schedule|injury|pain)\b/i,
 };

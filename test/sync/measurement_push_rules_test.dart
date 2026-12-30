@@ -349,8 +349,8 @@ void main() {
   });
 
   group('the registry', () {
-    test('four tokens, in the cloud column order', () {
-      expect(kBodyMeasurementSites, ['chest', 'waist', 'hips', 'arms']);
+    test('five tokens, in the cloud column order', () {
+      expect(kBodyMeasurementSites, ['chest', 'waist', 'hips', 'arms', 'neck']);
     });
     test('isBodyMeasurementSite accepts exactly the tokens', () {
       for (final s in kBodyMeasurementSites) {
@@ -361,5 +361,15 @@ void main() {
       expect(isBodyMeasurementSite('Waist'), isFalse);
       expect(isBodyMeasurementSite(''), isFalse);
     });
+  });
+
+  // A site added later: a day without it keeps the bytes it had, so nothing is
+  // pushed again and no stored neck is blanked.
+  test('neck joins the legacy payload only when the day holds it', () {
+    Map<String, dynamic> legacy(Map<String, dynamic> log) =>
+        measurementLegacyPayload(userId: 'u', date: 'd', log: log, createdAt: 't');
+    expect(legacy({'waist': 80.0}).containsKey('neck'), isFalse);
+    expect(legacy({'waist': 80.0, 'neck': double.nan}).containsKey('neck'), isFalse);
+    expect(legacy({'neck': 38.0})['neck'], 38.0);
   });
 }
