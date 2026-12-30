@@ -64,6 +64,17 @@ pending:
   #     biases toward LIFTING)"
   # So enable_readiness flips FIRST or those two are inert-to-wrong.
 
+  - flag: public.free_ai_config.is_on
+    branch: free-ai-end-date
+    build_commit: null
+    build_date: 2026-12-30
+    flip_reviewed: false
+    flip_commit: null
+    note: >
+      The stop of free AI four weeks after the plan starts (docs/plans/2026-12-30-ai-stops-after-week-four.md). One row
+      in the database, default off; an emergency off is one UPDATE. Turned on with the founder's go, after the doors and
+      the screens are live and every build that shows the lock can sell PRO.
+
   - flag: enable_body_measurements
     branch: coach-measurement-sheet-ui
     build_commit: dcde6ac6

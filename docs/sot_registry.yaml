@@ -1423,7 +1423,7 @@ concepts:
           Rebuilds the context via buildAiContext() between retry
           rounds so the snapshot reflects post-mutation Hive state.
       - file: lib/core/services/sync_service.dart
-        line_range: 1751-1901
+        line_range: 1753-1903
         method: pushSnapshot (coalesced) -> pushSnapshotNow (body)
         semantic: pass-through
         fields_read: [<full context map>]
@@ -1681,7 +1681,7 @@ concepts:
           (gateAndVerify) and the server caps a free caller at one photo per IST week (the free weekly cap migration);
           the repository makes no PRO decision.
       - file: lib/features/auth/screens/splash_screen.dart
-        line_range: 440-465
+        line_range: 442-467
         method: _autoGenerateNextPhaseForPro
         semantic: flag-check
         fields_read: [isPro]
@@ -1914,7 +1914,7 @@ concepts:
         semantic: display-only
         fields_read: [waterNumbersProvider (own, else a rest day's)]
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 516-523
+        line_range: 517-524
         method: completeOnboarding (seed water_target_ml on profile)
         semantic: pass-through
         fields_read: [via WaterTargetService.computeFromProfile(profile-like map)]
@@ -2229,7 +2229,7 @@ concepts:
         line_range: 2100-2597
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 1002-1003
+        line_range: 1014-1015
         method: resolveOnboardingDietPreference (non_veg when absent)
       - file: lib/features/onboarding/screens/plan_screen.dart
         line_range: 578-593
@@ -2277,12 +2277,12 @@ concepts:
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/core/services/sync_service.dart
-        line_range: 2001-2066
+        line_range: 2003-2068
         method: _replayPendingOnboardingSync (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 915-963
+        line_range: 918-966
         method: _syncOnboardingToSupabase (value passed through)
         semantic: pass-through
         fields_read: [diet_preference]
@@ -2560,7 +2560,7 @@ concepts:
         line_range: 15-21
         method: setDietServingView (the toggle's door: one updateProfile, no-op on an equal stored value)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 553-559
+        line_range: 554-560
         method: completeOnboarding profile map (diet_serving_view grams for a new user; saveProfile is a whole-map write, so a re-onboarding resets it)
     readers:
       - file: lib/features/nutrition/providers/diet_serving_view_provider.dart
@@ -2811,13 +2811,13 @@ concepts:
       test `test/contracts/day_rollover_no_session_behavioral_test.dart`.
     writers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 205-214
+        line_range: 206-215
         method: runRolloverNow
         notes: "Class is DayRolloverObserver (not DayRolloverService — stale name in registry)"
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 331-532
+        line_range: 332-534
         method: _doRolloverWithRef (self-contained)
         semantic: pass-through
         fields_read: [<provider invalidation only — no Hive read>]
@@ -3620,7 +3620,7 @@ concepts:
           cancelFor does not swallow: a failed cancel fails the create or edit before the
           put. A NEW custom_food_* writer must call it for the id it writes.
       - file: lib/core/services/sync_service.dart
-        line_range: 293-305
+        line_range: 294-306
         method: _onUserChanged (PendingCustomFoodDeletes.resetForUser + _customItemsSlot.reset)
         semantic: per-account reset, placed beside the b4e7a1 marker
         notes: |
@@ -3652,7 +3652,7 @@ concepts:
         notes: |
           configBox disable_custom_food_delete; removal OI-583.
       - file: lib/core/services/sync_service.dart
-        line_range: 1151-1187
+        line_range: 1153-1189
         method: kCustomItemRequestTimeout + customItemRequestTimeoutForTests + _customItemsSlot
         semantic: request bound and the single-flight slot
         notes: |
@@ -4182,7 +4182,7 @@ concepts:
           investigation, not folded into this fix).
     readers:
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 779-1146
+        line_range: 780-1148
         method: hydrateFromCloud
         semantic: cloud-projection + restore
         notes: |
@@ -4347,7 +4347,7 @@ concepts:
         line_range: 1-9999
         method: _syncScheduledWorkouts (confirmed :1778; constructs a SyncSkipIndex(domain: SyncSkipDomain.sched) and drives the FK-resilient upsert through its pushIfChanged closure -- the helper stores index[scheduled_date]=fp ON CONFIRMED ONLY; commit(liveKeys:) prunes to live schedule_ dates + persists after the loop)
       - file: lib/core/services/sync_service.dart
-        line_range: 768-798
+        line_range: 770-800
         method: schedPayloadFingerprint (pure static, byte-identical) + _schedHashSkipDisabled kill-switch getter
       - file: lib/features/dev/simulation_service.dart
         line_range: 103-199
@@ -4583,7 +4583,7 @@ concepts:
         line_range: 242-485
         method: _syncNutritionLogs -> _syncNutritionLogsLegacy (legacy mode only; constructs a SyncSkipIndex(domain: SyncSkipDomain.nlog) and drives the parent + item + vacuum writes through its pushIfChanged closure -- stores index[slotId]=nlogFp ON CONFIRMED FULL-BUNDLE SUCCESS ONLY; commit(liveKeys:) prunes to live slots + persists after the loop, or CLEARS the index entirely when disabled)
       - file: lib/core/services/sync_service.dart
-        line_range: 787-847
+        line_range: 789-849
         method: nlogPayloadFingerprint / nlogHashSkipDisabledFor (pure statics, byte-identical -- plan D4) + _hashSkipKillSwitchOn(SyncSkipDomain) (generic kill-switch reader shared with exlog, replaces the deleted _nlogHashSkipDisabled getter)
       - file: lib/features/dev/simulation_service.dart
         line_range: 103-199
@@ -4701,7 +4701,7 @@ concepts:
         line_range: 1099-1146
         method: _cleanupNutritionPullCopies (deleteAll of the matched keys; syncBox flag put)
       - file: lib/core/services/sync_service.dart
-        line_range: 3492-3540
+        line_range: 3495-3543
         method: pullRecentCrossChannelLogs / pullRecentCrossChannelLogsForUser / _pullRecentCrossChannelLogsFor (awaits the cleanup before the legs; the nutrition leg runs only under restore_nutrition_launch_pull)
     reader_manifest_complete: true
     readers:
@@ -4972,7 +4972,7 @@ concepts:
     reader_manifest_complete: false
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3073-3343
+        line_range: 3076-3346
         method: _attemptSingleCallRestore
         semantic: aggregated
         fields_read: [schema_version, tables]
@@ -5051,7 +5051,7 @@ concepts:
       assumption (it cannot detect a lowered production cap).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 4106-4177
+        line_range: 4109-4180
         method: _fetchAllRows
         notes: |
           The ONE paging loop: owner-scoped (.eq user_id) first, optional since filter,
@@ -5371,7 +5371,7 @@ concepts:
           step. Uses _safeRestoreOp wrapper to keep one surface's
           failure from aborting the rest.
       - file: lib/core/services/sync_service.dart
-        line_range: 2812-3054
+        line_range: 2815-3057
         method: _restoreFromCloudForUserCore
         semantic: aggregated
         fields_read: [<the body of restoreFromCloudForUser, moved verbatim by OI-284>]
@@ -5390,7 +5390,7 @@ concepts:
           routing to /home (15s timeout safety). Cancels in-flight
           restore when user_profile is null (brand-new user).
       - file: lib/core/services/sync_service.dart
-        line_range: 2422-2491
+        line_range: 2425-2494
         method: restoreFromCloud (legacy entry point)
         semantic: pass-through
         fields_read: []
@@ -5760,7 +5760,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 508-1123
+        line_range: 509-1124
         method: AuthSessionBootstrapper.hydrateFromCloud + resolveDestination
         semantic: flag-check
         fields_read: [onboarding_completed, onboarding_completed_at]
@@ -7074,7 +7074,7 @@ concepts:
         semantic: pass-through
         fields_read: [healthBox keys starting with 'water_ml_']
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 439-439
+        line_range: 440-440
         method: _doRolloverWithRef (invalidate waterIntakeProvider at IST midnight)
         semantic: pass-through
         fields_read: [waterIntakeProvider (invalidate only — no value read)]
@@ -7839,7 +7839,7 @@ concepts:
       result, its log line or the streak).
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 2659-2684
+        line_range: 2662-2687
         method: _settleRestoreMarker
         notes: |
           The ONE marker writer; the decision is the pure
@@ -7849,7 +7849,7 @@ concepts:
           (`restoreWroteIntoOpenBoxes`, the count of opened sessions; not asked
           with `disable_own_logs_back_marks`).
       - file: lib/core/services/sync_service.dart
-        line_range: 2704-2794
+        line_range: 2707-2797
         method: restoreFromCloudForUser
         notes: |
           Wrapper shape pinned by completed_title_follows_log_test.dart: runs the
@@ -7858,7 +7858,7 @@ concepts:
           success (concept restore_health). A second caller shares a running
           restore only when it writes into the same Hive session (OI-744).
       - file: lib/core/services/sync_service.dart
-        line_range: 282-355
+        line_range: 283-356
         method: _onUserChanged
         notes: clears `_restoreSettledUserId`, `_restoreEndedUserId` and the withheld reason on an account swap, as its FIRST statement (every later step can throw; B-pass F3).
       - file: lib/core/services/sync/sync_restore_failure_collector.dart
@@ -7876,11 +7876,11 @@ concepts:
           the legacy fan-out re-runs every op, so a stale failure from the
           aborted attempt cannot hold the marker closed (B-pass reviewer B F4).
       - file: lib/core/services/sync_service.dart
-        line_range: 3917-4008
+        line_range: 3920-4011
         method: _reportSyncFailure
         notes: first statement calls `RestoreFailureCollector.note(opType)`; the single failure funnel.
       - file: lib/core/services/day_rollover_service.dart
-        line_range: 234-274
+        line_range: 235-275
         method: reckonAndNotifyAfterRestore
         notes: |
           Post-restore: reckon + persist (gated by the marker), ONE best-effort LOW
@@ -8491,7 +8491,7 @@ concepts:
       APK Test #12.8 / Bug #2 root cause.
     writers:
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 401-764
+        line_range: 402-765
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
@@ -8738,7 +8738,7 @@ concepts:
       completeOnboarding() stamps both Hive and cloud.
     writers:
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 354-746
+        line_range: 355-747
         method: completeOnboarding
         notes: |
           Stamps onboarding_completed_at in the Hive profile map (durable BEFORE
@@ -8761,7 +8761,7 @@ concepts:
           screen, a false positive would block every genuine new signup.
           Kill-switch disable_onboarding_overwrite_guard.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 804-878
+        line_range: 805-881
         method: _syncOnboardingAndPostActions
         notes: |
           Background cloud catch-up (a1f9c4) — syncs the profile (incl.
@@ -8781,7 +8781,7 @@ concepts:
         line_range: 1136-1138
         method: setOnboarded
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 763-1123
+        line_range: 764-1124
         method: AuthSessionBootstrapper.hydrateFromCloud
         notes: |
           Audit 2026-05-20 / A1 — owns the post-sign-in user_profile
@@ -8789,7 +8789,7 @@ concepts:
           the inline block at auth_provider._ensureLocalUser (was
           lines 477-770).
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 436-454
+        line_range: 437-455
         method: stampOnboardingCompletedAt
         notes: |
           e5b2a9 (evidence-first routing) - the ONE writer of the Plan A
@@ -8865,7 +8865,7 @@ concepts:
           Hive routes to resume-onboarding. NOT NULL routes to /home
           (15s timeout safety).
       - file: lib/core/services/auth_session_bootstrapper.dart
-        line_range: 508-566
+        line_range: 509-567
         method: AuthSessionBootstrapper.resolveDestination
         semantic: flag-check
         fields_read: [user_id, onboarding_completed_at, date_of_birth, primary_goal, current_weight_kg, fitness_experience]
@@ -8964,7 +8964,7 @@ concepts:
           where Hive flag got cleared but cloud carries truth) is now
           inside AuthSessionBootstrapper.hydrateFromCloud.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 189-211
+        line_range: 190-212
         method: OnboardingNotifier.completeOnboarding
         semantic: flag-check
         fields_read: [onboarding_completed, onboarding_completed_at]
@@ -10240,14 +10240,14 @@ concepts:
       OI-575.
     writers:
       - file: lib/core/services/sync_service.dart
-        line_range: 1080-1127
+        line_range: 1082-1129
         method: _ownerBearerFor
         notes: |
           The one place the token is read for a pinned push. Never reads
           ensureFreshToken's return value (its owner check reads currentUser,
           null in unit tests).
       - file: lib/core/services/sync_service.dart
-        line_range: 1779-1901
+        line_range: 1781-1903
         method: pushSnapshotNow
         notes: |
           Pins after compileDailySnapshot(); headers: ownerAuth on both the
@@ -10303,7 +10303,7 @@ concepts:
           _reportSyncFailure before any await) reads who and when; the write is
           one fresh read and one put with no await between them.
       - file: lib/core/services/sync_service.dart
-        line_range: 3936-3936
+        line_range: 3939-3939
         method: _reportSyncFailure (origin capture) and _enqueueTelemetryFailure
         notes: |
           Origin is captured right after RestoreFailureCollector.note; the catch
@@ -10321,7 +10321,7 @@ concepts:
           copy of the list. prepare() and send() are seams: the production ones
           are SyncService._supabase.ensureFreshToken and _sendQueuedReport.
       - file: lib/core/services/sync_service.dart
-        line_range: 3879-3908
+        line_range: 3882-3911
         method: drainTelemetryQueue
         semantic: pass-through
         fields_read: []
@@ -10403,7 +10403,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/sync_service.dart
-        line_range: 3917-4008
+        line_range: 3920-4011
         method: _reportSyncFailure (funnel — all sync failures route through here)
         semantic: pass-through
         fields_read: []
@@ -11486,7 +11486,7 @@ concepts:
           weight_logs, body_measurements, water_logs, daily_steps).
           Restore writes back with IST-anchored keys.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 465-469
+        line_range: 466-470
         method: OnboardingNotifier weight seed
         semantic: pass-through
         fields_read: []
@@ -12167,7 +12167,7 @@ concepts:
           at sign-in, which ran before the users row existed and never ran
           when email confirmation returned no session.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 804-878
+        line_range: 805-881
         method: _syncOnboardingAndPostActions
         notes: |
           The one client redeem point for new users, AFTER the users upsert.
@@ -17039,7 +17039,7 @@ concepts:
         method: currentWeekColumnProjection
         notes: pure helper deciding frozen-passthrough (disabled) vs program week (enabled); behaviorally tested.
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 659-659
+        line_range: 660-660
         method: onboarding completion (initial + step)
         notes: |
           Writes current_week:1 at onboarding — correct-BY-CONSTRUCTION (a new
@@ -17048,7 +17048,7 @@ concepts:
           at :969 (the cloud progress row; both cites re-derived 2026-11-14 from
           the 'current_week': 1 literal, the old 473 / 786 had drifted). NOT routed through the projection (no need).
       - file: lib/core/services/sync_service.dart
-        line_range: 1994-2005
+        line_range: 1996-2007
         method: _replayPendingOnboardingSync (NO LONGER writes current_week)
         notes: |
           B-pass F1: this boot-replay used to pass the frozen Hive current_week
@@ -17307,7 +17307,7 @@ concepts:
           Never throws: an escape here would kill the user's ENTIRE daily
           snapshot via compileDailySnapshot -> pushSnapshotNow, not just prefs.
       - file: lib/core/services/sync_service.dart
-        line_range: 1688-1749
+        line_range: 1690-1751
         method: compileDailySnapshot
         semantic: pass-through
         notes: >
@@ -17667,7 +17667,7 @@ concepts:
           (→913) despite the gate not flagging it, found by grepping the
           symbol directly rather than trusting the gate's silence on it.
       - file: lib/core/services/sync_service.dart
-        line_range: 3714-3714
+        line_range: 3717-3717
         method: restoreOpTimeout
         semantic: per-op-ceiling
         notes: day-swapper + sync-load Task 20 fix1 (diagnose a9d3f6) shifted
@@ -17678,7 +17678,7 @@ concepts:
           an N-M line_range — but left stale it would misdirect a future
           reader by the same +14).
       - file: lib/core/services/sync_service.dart
-        line_range: 3742-3746
+        line_range: 3745-3749
         method: applyRestoreCeiling
         semantic: apply-ceiling
         notes: day-swapper + sync-load Task 20 shifted this range (+148 lines,
@@ -17688,7 +17688,7 @@ concepts:
           blocks on a citation you shifted). Shifted again by task-20-fix1
           (diagnose a9d3f6, +14 lines, same method) for the same reason.
       - file: lib/core/services/sync_service.dart
-        line_range: 3762-3764
+        line_range: 3765-3767
         method: restoreFailureReason
         semantic: telemetry-reason-split
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
@@ -17704,7 +17704,7 @@ concepts:
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
       - file: lib/core/services/sync_service.dart
-        line_range: 3766-3818
+        line_range: 3769-3821
         method: _safeRestoreOp
         semantic: bounded-await
         notes: all four ranges shifted +24 by OI-348 Landing 1a-i (diagnose b1d2a8, the cross-channel pull gained its cleanup call and test seam earlier in the file).
@@ -23789,7 +23789,7 @@ concepts:
       is the pure `ratingAskDue`.
     writers:
       - file: lib/core/services/rating_ask.dart
-        line_range: 87-113
+        line_range: 95-122
         method: RatingAsk.askIfDue
         notes: |
           The only writer. Only after the store said it has a box, and only for the account that finished the workout
@@ -23797,13 +23797,45 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/core/services/rating_ask.dart
-        line_range: 23-113
+        line_range: 26-122
         method: ratingAskDue via RatingAsk.askIfDue
         semantic: decision
         fields_read: [rating_first_asked_on, rating_second_asked_on]
         notes: Called by RatingAskGate on Home, two seconds after Home is in front, never while a promotion is due.
     forbidden_legacy_patterns:
       - "a question or a button before InAppReview.requestReview (Google's in-app review guide)"
+  - concept: free_ai_window
+    domain: subscription
+    behavioral_test_path: test/contracts/free_ai_window_behavioral_test.dart
+    description: |
+      The date a free account's AI ends (docs/plans/2026-12-30-free-ai-end-date.md): 00:00 IST of the Monday four weeks
+      after the first plan's first Monday. public.free_ai_windows holds it, written once by public.free_ai_window_of and
+      never moved. public.free_ai_config.is_on is the one switch. The phone's userBox `free_ai_ends_at` is a copy for the
+      screens; no copy = nothing ends.
+    writers:
+      - file: lib/core/services/free_ai_window.dart
+        line_range: 68-98
+        method: refresh
+        notes: The only writer of the copy. Deletes it when the server answers null (switched off).
+    reader_manifest_complete: true
+    readers:
+      - file: lib/features/ai_coach/providers/free_ai_provider.dart
+        line_range: 1-19
+        method: freeAiStateProvider
+        semantic: display
+        fields_read: [free_ai_ends_at]
+        notes: No screen reads it yet (unit D of the main plan).
+      - file: supabase/functions/_shared/ai_access.ts
+        line_range: 17-43
+        method: aiAccessFor
+        semantic: decision
+        fields_read: [ends_at]
+        notes: Reads the database, not the phone's copy. No function calls it yet (unit C2).
+    cloud:
+      table: free_ai_windows
+      columns: [user_id, ends_at, created_at]
+    forbidden_legacy_patterns:
+      - "a second computation of the end date in Dart or TypeScript"
   - concept: referral_code_issue
     domain: profile
     behavioral_test_path: test/contracts/referral_code_issue_writer_to_reader_test.dart
@@ -26991,7 +27023,7 @@ concepts:
       where the cron can be louder: an ABSENT cloud stamp falls back to users.created_at.
     writers:
       - file: lib/features/onboarding/providers/onboarding_provider.dart
-        line_range: 401-582
+        line_range: 402-583
         method: completeOnboarding
         notes: profile.onboarding_completed_at (UTC ISO), Hive + user_profile.
       - file: lib/features/train/services/workout_completion_bookkeeping.dart

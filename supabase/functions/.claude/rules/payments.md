@@ -1,5 +1,6 @@
 ---
 paths:
+  - "_shared/ai_access.ts"
   - "_shared/first_month_counts.ts"
   - "_shared/founder_digest_content.ts"
   - "_shared/order_abuse_guards.ts"
@@ -31,6 +32,7 @@ paths:
 
 | Concept | Writer | Reader |
 |---|---|---|
+| `free_ai_window` | `public.free_ai_ends_at` (stores once, never moves; only when `phase_started_at` is there); switch `free_ai_config.is_on` | `aiAccessFor` (`_shared/ai_access.ts`): `pro`, `open`, `ended`, `unknown`. PRO asks for no date; null (also: switched off) = open; each door says what `unknown` means. Never compute the date in TypeScript. Test `_shared/ai_access_test.ts` |
 | `create_order_rate_limit` | `consume_quota('create_order', <1-hour UTC bucket>, 30)` right after the JWT check in `create-razorpay-order/index.ts`, before any other read (payment-hardening U3, OI-366) | its own refusals: `-1` -> 429 `rate_limited` + `Retry-After`; an RPC error or an answer that is neither -1 nor a count -> 429 `rate_limit_unavailable` (fails CLOSED). Kill switch `DISABLE_ORDER_ABUSE_GUARDS` (shared with validate-promo, also turns off the strict promo rule; logged `order_abuse_guards=`); the name and the wait wording live in `_shared/order_abuse_guards.ts`, read by both doors and by the founder digest (UNMETERED while on, and out of Top users). A refused Razorpay order answers 500 with the guards on, not 502: the client retries 502/503/504 and each retry spends a unit. Pins: `create-razorpay-order/index_test.ts` (U3, H1), `create_order_rate_limit_writer_to_reader_test.dart`. |
 | `promo_validate_rate_limit` | `consume_quota('promo_validate', <1-hour UTC bucket>, 7)` right after the JWT check in `validate-promo/index.ts` (U3) | refusals are HTTP 200 `{valid:false, reason}` (the paywall shows any non-2xx as "Network error"). Same kill switch. The client sends the call ONCE (OI-414): `paywall_sheet.dart` passes `spendsQuotaPerCall: true`, so `SupabaseService.callFunction` throws a gateway 502/503/504 on the first answer instead of re-sending it (the handler may already have spent the unit). One APPLY tap spends at most one unit; the user cannot tell whether a gateway error spent it. Pins: `validate-promo/index_test.ts`, `promo_validate_rate_limit_writer_to_reader_test.dart`, `spends_quota_per_call_source_pins_test.dart`, `call_function_spends_quota_per_call_behavioral_test.dart`. |
 | `promo_usable_rule` | `_shared/promo_rules.ts` `promoUsableAt` (inactive, expired by the IST day with a non-date `valid_until` = expired, exhausted) | the STRICT doors `validate-promo` and `create-razorpay-order` (unknown/unusable -> 400 `promo_invalid`, read error -> 500 `promo_check_unavailable`, no order); the writers stay TOLERANT on purpose (payment.md rule 2). Pins: `_shared/promo_rules_test.ts`, `promo_usable_rule_writer_to_reader_test.dart`. |

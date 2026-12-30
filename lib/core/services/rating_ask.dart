@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:in_app_review/in_app_review.dart';
 
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
@@ -19,11 +20,14 @@ enum RatingAskKind { third, weekFour }
 
 /// Which ask is due after a finished workout, or null. The first: from the
 /// third workout day on, once. The second: once, on the Monday or Tuesday of
-/// phase 1's fourth week, on a later day than the first.
+/// phase 1's fourth week, on a later day than the first. That week is the last
+/// one before [aiEndsAt], which stays when a plan is made again; without an end
+/// date it is counted from [planStart].
 RatingAskKind? ratingAskDue({
   required int workoutDays,
   required int phase,
   required DateTime? planStart,
+  required DateTime? aiEndsAt,
   required DateTime today,
   required String? firstAskedOn,
   required String? secondAskedOn,
@@ -32,11 +36,15 @@ RatingAskKind? ratingAskDue({
     return workoutDays >= 3 ? RatingAskKind.third : null;
   }
   if (secondAskedOn != null || firstAskedOn == istDateStr(today)) return null;
-  if (phase != 1 || planStart == null) return null;
+  final end = aiEndsAt == null ? null : istDateOf(aiEndsAt);
+  final start = end == null
+      ? planStart
+      : DateTime.utc(end.year, end.month, end.day - 28);
+  if (phase != 1 || start == null) return null;
   // Today in India, as the stamps are; the start is a stored calendar day.
   final ist = istDateOf(today);
   final day = DateTime.utc(ist.year, ist.month, ist.day)
-      .difference(DateTime.utc(planStart.year, planStart.month, planStart.day))
+      .difference(DateTime.utc(start.year, start.month, start.day))
       .inDays;
   return day == 21 || day == 22 ? RatingAskKind.weekFour : null;
 }
@@ -96,6 +104,7 @@ class RatingAsk {
                 ?.toInt() ??
             1,
         planStart: WorkoutScheduleReadService.instance.getPlanStartDate(),
+        aiEndsAt: FreeAiWindow.instance.endsAt,
         today: today,
         firstAskedOn: MigratedKey.read<String>(firstKey),
         secondAskedOn: MigratedKey.read<String>(secondKey),

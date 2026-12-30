@@ -11,6 +11,7 @@ import 'package:icanbefitter/core/services/request_gate.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/health_sync_service.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/launch_reload.dart';
@@ -396,6 +397,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
       // tap to trigger verifyFromServer().
       // A7 / B5 D9-D10 — canonical provider path.
       unawaited(_read(subscriptionServiceProvider).refreshFromSupabase());
+      unawaited(FreeAiWindow.instance.refresh());
 
       // Audit H9 · PRO auto-generate next Phase on expiry (REG-1 hardened,
       // a4e2d9).

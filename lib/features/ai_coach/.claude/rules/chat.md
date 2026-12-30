@@ -1,5 +1,6 @@
 ---
 paths:
+  - "providers/free_ai_provider.dart"
   - "copy/coach_replies.dart"
   - "providers/ai_coach_provider.dart"
   - "repositories/ai_coach_repository.dart"

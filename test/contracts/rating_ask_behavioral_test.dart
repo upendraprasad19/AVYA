@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
@@ -31,6 +32,7 @@ RatingAskKind? _due({
   int phase = 1,
   DateTime? start,
   bool noPlan = false,
+  DateTime? aiEnds,
   required DateTime today,
   String? first = '2031-03-08',
   String? second,
@@ -39,6 +41,7 @@ RatingAskKind? _due({
       workoutDays: days,
       phase: phase,
       planStart: noPlan ? null : start ?? _monday,
+      aiEndsAt: aiEnds,
       today: today,
       firstAskedOn: first,
       secondAskedOn: second,
@@ -86,6 +89,26 @@ void main() {
           if (_due(today: _day(n)) == RatingAskKind.weekFour) n
       ];
       expect(due, [21, 22]);
+    });
+
+    test('second: with an end date its last week counts, not the plan made again',
+        () {
+      // Monday 31 March, 00:00 in India: four weeks after _monday.
+      final ends = DateTime.utc(2031, 3, 30, 18, 30);
+      for (final start in [DateTime(2031, 3, 17), null]) {
+        final due = [
+          for (var n = 0; n < 45; n++)
+            if (_due(
+                    today: _day(n),
+                    start: start,
+                    noPlan: start == null,
+                    aiEnds: ends) ==
+                RatingAskKind.weekFour)
+              n
+        ];
+        expect(due, [21, 22]);
+      }
+      expect(_due(today: _day(21), phase: 2, aiEnds: ends), isNull);
     });
 
     test('second: the day is India\'s, whatever the zone of the clock', () {
@@ -291,6 +314,17 @@ void main() {
       expect(asked, 1);
       expect(first(), '2031-03-08');
       expect(MigratedKey.read<String>(RatingAsk.secondKey), '2031-03-24');
+    });
+
+    test('week four of a plan made again: the phone\'s end date is used', () async {
+      setTestClockTo(DateTime(2031, 3, 24, 19));
+      await MigratedKey.write(RatingAsk.firstKey, '2031-03-08');
+      await MigratedKey.write('plan_start_date', '2031-03-17');
+      await MigratedKey.write(
+          FreeAiWindow.endsAtKey, '2031-03-30T18:30:00.000Z');
+      RatingAsk.instance.workoutFinished();
+      await RatingAsk.instance.askIfDue();
+      expect(asked, 1);
     });
 
     test('a finished workout asks on its own day only', () {
