@@ -59,6 +59,8 @@ import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
 import 'package:icanbefitter/features/profile/providers/goal_forecast_provider.dart';
 import 'package:icanbefitter/features/profile/services/captains_log.dart';
 import 'package:icanbefitter/features/profile/providers/goal_reached_provider.dart';
+import 'package:icanbefitter/features/profile/providers/body_fat_prompt_provider.dart';
+import 'package:icanbefitter/features/profile/services/body_fat_prompt_rules.dart';
 import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/measurement_prompt_rules.dart';
@@ -682,6 +684,57 @@ void main() {
       expect(c.read(goalReachedProvider), isNull,
           reason: 'runRolloverNow must invalidate goalReachedProvider: the '
               'seventh day is outside the window');
+    });
+
+    // ── Test I2: bodyFatPromptProvider (the Home body fat card) ──────────
+    testWidgets('a rollover into day 25 brings the free photo card',
+        (tester) async {
+      await tester.runAsync(() async {
+        await HiveUserSession.openForUser(testUser);
+        await HiveService.instance.userBox.delete('free_body_fat_used');
+        await HiveService.instance.userBox.put('profile', {
+          'onboarding_completed_at': '2026-11-18T04:00:00.000Z',
+          'date_of_birth': '1995-06-15',
+        });
+        await HiveService.instance.configBox
+            .put('last_known_date', '2026-12-12');
+      });
+      setTestClockTo(DateTime.utc(2026, 12, 12, 17)); // 12 Dec 22:30 IST
+
+      final refCompleter =
+          Completer<({WidgetRef ref, ProviderContainer container})>();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authUserIdTokenProvider.overrideWithValue(testUser),
+            freeBodyFatReaderProvider.overrideWithValue(
+                (_) async => (used: false, attempts: 0)),
+          ],
+          child: _RefCaptureWidget(onCapture: refCompleter.complete),
+        ),
+      );
+      await tester.pump();
+      final captured = await tester.runAsync(() => refCompleter.future);
+      final c = captured!.container;
+      final sub = c.listen(bodyFatPromptProvider, (_, _) {});
+      addTearDown(sub.close);
+      Future<void> answered() async {
+        await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 50)));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      await answered();
+      expect(c.read(bodyFatPromptProvider), BodyFatPrompt.none,
+          reason: 'precondition: day 24');
+
+      setTestClockTo(DateTime.utc(2026, 12, 12, 19)); // 13 Dec, day 25
+      await tester.runAsync(() async {
+        await DayRolloverObserver.instance.runRolloverNow(captured.ref);
+      });
+      await answered();
+
+      expect(c.read(bodyFatPromptProvider), BodyFatPrompt.freePhoto);
     });
 
     // ── Test J: goalForecastProvider (AS1b3, the one forecast sentence) ──

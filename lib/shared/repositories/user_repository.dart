@@ -283,6 +283,21 @@ class UserRepository {
   Future<void> rememberFreeBodyFatEstimateUsed() =>
       _hive.userBox.put('free_body_fat_used', true);
 
+  /// The account's own `body_fat_scans` row (read-only under RLS). No row
+  /// means nothing was spent. Throws when it cannot be read.
+  Future<({bool used, int attempts})> readFreeBodyFatScan(String userId) async {
+    final row = await SupabaseService.instance.client
+        .from('body_fat_scans')
+        .select('free_used_at, free_attempts')
+        .eq('user_id', userId)
+        .maybeSingle()
+        .timeout(const Duration(seconds: 15));
+    return (
+      used: row?['free_used_at'] != null,
+      attempts: (row?['free_attempts'] as num?)?.toInt() ?? 0,
+    );
+  }
+
   /// Returns the user profile map, or null if not yet created.
   Map<String, dynamic>? getProfile() {
     final raw = _hive.userBox.get('profile');

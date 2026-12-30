@@ -100,6 +100,8 @@ class UserConfigMigrator {
     'body_measurement_prompt_dismissed_at',
     'body_measurement_prompt_baseline_skipped_at',
     'body_measurement_sheet_unit',
+    // The day the Home body fat card was closed (IST). Per-user, device only.
+    'body_fat_prompt_dismissed_at',
     // Referral credit notice (unit C): the lifetime days_earned total the user
     // has already been told about. Per-user: leaked, the next account would be
     // baselined to (or silently miss) the previous account's total. New key,
