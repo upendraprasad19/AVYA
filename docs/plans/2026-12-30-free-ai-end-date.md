@@ -31,17 +31,19 @@ before any plan. The date is needed only when somebody asks for it, so it is mad
    `lock_timeout = '2s'`, service_role only. A stored row wins. Else:
    - `onboarded` = IST date of `user_profile.onboarding_completed_at`, normally the sign-up day. A repair
      can set it later (`auth_session_bootstrapper.dart:448`) and its owner may edit it: it is a range, not
-     a proof. `user_progress.phase_started_at` alone is worse: every phase advance overwrites it
+     a proof. A moment in the future counts as now (review, 2026-12-30: both dates set to 2099 gave an
+     end in 2099). `user_progress.phase_started_at` alone is worse: every phase advance overwrites it
      (`pro_phase_advance.dart:559`).
    - With `phase_started_at`: `start_day` = its IST date, held between the Monday of `onboarded`'s week
      and that Monday + 14 days (+ 7 is the normal end; one more week for a sign-up that crosses Sunday
      midnight). **Only then is a row stored.**
    - Without it (a bare progress row, a start still on its way): the formula on `onboarded`, returned and
-     NOT stored. Storing here would keep a date that is a week early for good.
+     NOT stored. Storing here would keep a date that is a week early for good. From 14 days after the sign-up
+     it IS stored, else an owner without a start could move `onboarded` along day by day.
    - The row is inserted `ON CONFLICT DO NOTHING` and read back. Only the INSERT sits in an exception
-     block (`foreign_key_violation`, `lock_not_available`, `deadlock_detected`): then the computed value
+     block (`foreign_key_violation`, `lock_not_available`, `deadlock_detected`, `read_only_sql_transaction`): then the computed value
      is returned and not stored.
-   - Not onboarded: the formula on `users.created_at`, not stored; that person cannot reach a screen
+   - Not onboarded: the formula on `auth.users.created_at` (the owner can write `public.users`), not stored; that person cannot reach a screen
      with AI yet. No date at all: NULL.
 5. `my_free_ai_ends_at() RETURNS timestamptz`, SECURITY DEFINER, authenticated only, no argument. It
    ALWAYS calls `free_ai_ends_at(auth.uid())`, so rows are stored from the first app start while the
@@ -51,7 +53,8 @@ before any plan. The date is needed only when somebody asks for it, so it is mad
 7. Backfill through the same function for every onboarded account. All are test accounts.
 
 The value is stored once and never changed: hold weeks, a rebuild, an advance, a deleted progress row do
-not move it. An edited start gains at most two weeks, once.
+not move it. An owner who edits their dates before the first row gains some weeks, once; a new account gives as
+much. When the switch goes on, the AI of every account older than its 4 weeks ends at once.
 
 ## The start date that is sent (existing bug, own diagnose-doc)
 

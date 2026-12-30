@@ -141,6 +141,7 @@ class FreeAiWindow {
       final now = nowWall();
       final held = endsAt;
       if (held != null && !held.isAfter(now)) return;
+      _seq++; // an answer asked for before this one is older
       await MigratedKey.write(endsAtKey, now.toUtc().toIso8601String());
       revision.value++;
     } catch (e) {

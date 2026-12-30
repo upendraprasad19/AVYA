@@ -92,8 +92,8 @@ bound the cost.
 
 ## Unit C2: the doors (built dark)
 
-**Switch.** `ENABLE_FREE_AI_STOP`, exactly `"true"`, default off. Off = no read and byte-identical
-answers.
+**Switch.** The database's `free_ai_config.is_on`, default off (2026-12-30-free-ai-end-date.md). Off = the same
+answers as before; the date is asked for all the same.
 
 **Doors.** On `ended`: 403 `{ code: "FREE_AI_ENDED" }`, before any reservation, unit or model call:
 `ai-proxy` chat, `food_text_analysis`, `scan_meal`, `cart_auditor` and `prediction` (no client sends

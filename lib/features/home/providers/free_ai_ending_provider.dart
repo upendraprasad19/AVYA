@@ -32,7 +32,7 @@ int? aiMealsInFreeWeeks(Iterable<Object?> rows, DateTime endsAt) {
     final date = row['date'];
     if (date is! String || date.compareTo(from) < 0) continue;
     final source = row['source'];
-    if (source == 'cloud_restore') return null;
+    if (source == 'cloud_restore' || source == 'cloud_pull') return null;
     if (ai.contains(source)) meals++;
   }
   return meals < kFreeAiMealsShownFrom ? null : meals;

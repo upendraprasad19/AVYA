@@ -60,3 +60,6 @@ See the front matter and `docs/plans/2026-12-30-free-ai-screens.md`.
 
 Each part taken out once, each time one test red: the refusal in `isRestoredHardFailureRow`, the word `paywall`, the
 condition of the live photo turn, the condition after a rebuild, and the exception in `isCompleteCloudCoachRow`.
+
+The code review found one more reader: after a restore such a row, which has lost `mode` and `refunded`, counted as a
+message of the day (`getTodayUserMessageCount`). It asks `isRefusedAnswer` too; taken out once, one test red.

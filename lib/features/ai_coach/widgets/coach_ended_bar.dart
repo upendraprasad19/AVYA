@@ -3,8 +3,9 @@ import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
-import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+
+import '../services/free_ai_gate.dart';
 
 /// In place of the composer once the free weeks of AI are over. The thread
 /// above it stays.
@@ -39,7 +40,6 @@ class FreeAiOfferButton extends StatelessWidget {
         label: showsUpgradeAffordance()
             ? PurchaseCopy.playBuyButton
             : PurchaseCopy.seeWhatProIncludes,
-        onPressed: () => showPaywallSheet(context,
-            feature: PurchaseCopy.freeAiEndedFeature),
+        onPressed: () => offerAfterFreeAi(context),
       );
 }

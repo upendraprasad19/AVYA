@@ -51,6 +51,7 @@ Deno.test("the free AI has an end, and the coach says both halves of it", () => 
   assertStringIncludes(CAPTAIN_MANUAL, "during the first 4 weeks of the plan");
   assertStringIncludes(CAPTAIN_MANUAL, "AFTER THOSE 4 WEEKS every AI feature is part of PRO");
   assertStringIncludes(CAPTAIN_MANUAL, "Free for good: workouts and their history, hold weeks, food search");
+  assertStringIncludes(CAPTAIN_MANUAL, "named below is for those 4 weeks only");
   assertStringIncludes(CAPTAIN_MANUAL, "never name one");
 });
 

@@ -63,12 +63,13 @@ hiding its free one (`first_report_generated`). Accepted.
 
 ## Coach's words
 
-Until the switch goes on the coach manual keeps "7 a day". With the switch: unit E.
+The coach manual changes with this deploy (`freeTier`, 2026-12-30-free-ai-screens.md, unit E); the switch follows in
+the same sitting.
 `coach-one-rule.md`: `ai-proxy`, `ai-media-proxy` rows for the end date (`own:`, the database computes).
 
 ## Order
 
 The C1 migration is live and checked. Code review, founder's go; `git diff --name-only HEAD...origin/main -- supabase/functions` is empty (else merge
 main first); deploy the six functions (switch off); smoke test, a free account with the switch off included (same answers as
-before); merge. The switch waits for the
+before); merge, which builds the web app; then the switch. It waits for the
 app build with unit D: an older one shows the food 403 as a general error.

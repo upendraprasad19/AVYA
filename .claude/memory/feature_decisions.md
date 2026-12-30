@@ -16,7 +16,7 @@
 ## AI Model Stack
 | Tier | Model | Notes |
 |------|-------|-------|
-| AI Coach (free + PRO, merged 2026-04-18) | Gemini 3.1 Flash Lite via single `ai-proxy` endpoint | Free: 7 msg/day forever (Part B 2026-10-01; was 10), PRO 20/day (was unlimited), no trial (CORRECTED 2026-08-15 — OQ-1 removed the trial window; this row recorded the pre-OQ-1 decision). Neither tier is unlimited. Server-side gate. |
+| AI Coach (free + PRO, merged 2026-04-18) | Gemini 3.1 Flash Lite via single `ai-proxy` endpoint | Free: 7 msg/day until 4 weeks after the plan starts (founder 2026-12-30; Part B 2026-10-01; was 10), PRO 20/day (was unlimited), no trial (CORRECTED 2026-08-15 — OQ-1 removed the trial window; this row recorded the pre-OQ-1 decision). Neither tier is unlimited. Server-side gate. |
 | Reasoning Tab | RETIRED 2026-04-18 | Chat/Reasoning toggle removed from UI; single coach experience. |
 | Weekly Report (PRO) | Gemini 3.1 Flash Lite (thinking on) | Once per week per user |
 | Vision / Food AI | Gemini 3.1 Flash Lite | Scan Meal + Cart Auditor + body composition + media proxy |

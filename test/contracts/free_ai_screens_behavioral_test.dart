@@ -151,6 +151,17 @@ void main() {
         expect(window.endsAt, isNull);
       });
 
+      test('an answer asked for before it does not take it away', () async {
+        final asked = Completer<String?>();
+        FreeAiWindow.ask = () => asked.future;
+        final older = window.refresh();
+        await pumpEventQueue();
+        await window.serverSaidEnded(kTestUserId);
+        asked.complete(null);
+        await older;
+        expect(window.endsAt, DateTime.utc(2027, 1, 10, 6));
+      });
+
       test('an earlier end stays', () async {
         final early = DateTime.utc(2027, 1, 3, 18, 30);
         await MigratedKey.write(
@@ -199,6 +210,22 @@ void main() {
         expect(repo.getTodayUserMessageCount(), 0);
         expect(repo.recentHistoryExchanges(), isEmpty);
         expect(window.endsAt, isNotNull);
+      });
+
+      test('a refusal restored without its flags took no message of the day',
+          () async {
+        Map<String, dynamic> row(String model) => {
+              'user_message': 'hello',
+              'ai_response': 'x',
+              'model_used': model,
+              'created_at': DateTime.now().toUtc().toIso8601String(),
+            };
+        final box = HiveService.instance.coachBox;
+        await box.put('coach_1', row('gated'));
+        await box.put('coach_2', row('paywall'));
+        expect(repo.getTodayUserMessageCount(), 0);
+        await box.put('coach_3', row('gemini'));
+        expect(repo.getTodayUserMessageCount(), 1);
       });
 
       test('a photo: no question to keep it, now and after a rebuild (a7c4e1)',
@@ -307,6 +334,7 @@ void main() {
       test('a row that lost its source: no number, unless it is older', () {
         final four = [for (var i = 0; i < 4; i++) meal('scan')];
         expect(aiMealsInFreeWeeks([...four, meal('cloud_restore')], _endsAt), isNull);
+        expect(aiMealsInFreeWeeks([...four, meal('cloud_pull')], _endsAt), isNull);
         expect(aiMealsInFreeWeeks([...four, meal('cloud_restore', '2026-12-27')], _endsAt), 4);
       });
 

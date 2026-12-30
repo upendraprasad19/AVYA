@@ -13,6 +13,7 @@ import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/screens/ai_coach/screen.dart';
@@ -42,7 +43,10 @@ class _BothState extends State<_Both> {
 void main() {
   final rig = RealScreenBoot('free_ai_coach_');
   rig.install();
-  tearDown(() => PurchaseMode.debugOverrideForTests = null);
+  tearDown(() {
+    PurchaseMode.debugOverrideForTests = null;
+    FreeAiWindow.instance.reset();
+  });
 
   testWidgets('the thread stays, the composer gives way to one offer; Reports '
       'promises no free report', (tester) async {
@@ -73,7 +77,18 @@ void main() {
         await rig.settle(tester);
       }
 
+      // Every offer asks the server for the date again: the way back when the
+      // stop is switched off.
+      var asked = 0;
+      FreeAiWindow.signedIn = () => HiveUserSession.currentOwnerFullId;
+      FreeAiWindow.ask = () async {
+        asked++;
+        throw StateError('offline'); // a stored answer would write to disk here
+      };
+
       Future<void> offered() async {
+        expect(asked, 1);
+        asked = 0;
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 600));
         expect(find.byType(PaywallSheet), findsOneWidget);

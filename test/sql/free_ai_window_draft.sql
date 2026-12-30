@@ -58,8 +58,10 @@ AS $fn$
   SELECT (start_day - (extract(isodow FROM start_day)::int - 1) + 28)::timestamp AT TIME ZONE 'Asia/Kolkata';
 $fn$;
 
--- The end date of one user, whatever the switch says; called by the two functions below only. A stored row wins. It is stored only once the plan's start has arrived: a progress row
--- can exist before it, and a date computed from the sign-up day alone may be a week early.
+-- The end date of one user, whatever the switch says; called by the two functions below only. A stored row wins. It is
+-- stored once the plan's start has arrived (a progress row can exist before it, and a date from the sign-up day alone
+-- may be a week early), or 14 days after the sign-up without one. The owner can write user_profile, user_progress and
+-- users.created_at over the API: a finished onboarding in the future counts as now, and the sign-up is auth.users'.
 CREATE OR REPLACE FUNCTION public.free_ai_window_of(p_uid uuid)
 RETURNS timestamptz
 LANGUAGE plpgsql
@@ -71,6 +73,7 @@ DECLARE
   v_end timestamptz;
   v_stored timestamptz;
   v_onboarded timestamptz;
+  v_signed_up timestamptz;
   v_started timestamptz;
   v_monday date;
 BEGIN
@@ -79,14 +82,15 @@ BEGIN
     RETURN v_end;
   END IF;
 
-  SELECT f.onboarding_completed_at INTO v_onboarded FROM public.user_profile f WHERE f.user_id = p_uid;
+  SELECT a.created_at INTO v_signed_up FROM auth.users a WHERE a.id = p_uid;
+  SELECT least(f.onboarding_completed_at, now()) INTO v_onboarded
+  FROM public.user_profile f WHERE f.user_id = p_uid AND f.onboarding_completed_at IS NOT NULL;
   IF v_onboarded IS NULL THEN
-    RETURN (SELECT public.free_ai_window_end((u.created_at AT TIME ZONE c_tz)::date)
-            FROM public.users u WHERE u.id = p_uid);
+    RETURN public.free_ai_window_end((v_signed_up AT TIME ZONE c_tz)::date);
   END IF;
 
   SELECT g.phase_started_at INTO v_started FROM public.user_progress g WHERE g.user_id = p_uid;
-  IF v_started IS NULL THEN
+  IF v_started IS NULL AND now() < v_signed_up + interval '14 days' THEN
     RETURN public.free_ai_window_end((v_onboarded AT TIME ZONE c_tz)::date);
   END IF;
 
@@ -94,12 +98,13 @@ BEGIN
   -- Monday of that week to 14 days on (next Monday, and one week more for a sign-up around Sunday midnight).
   v_monday := date_trunc('week', v_onboarded AT TIME ZONE c_tz)::date;
   v_end := public.free_ai_window_end(
-    least(greatest((v_started AT TIME ZONE c_tz)::date, v_monday), v_monday + 14));
+    least(greatest(coalesce((v_started AT TIME ZONE c_tz)::date, v_monday), v_monday), v_monday + 14));
 
   -- A row that cannot be stored now is stored by the next call; the answer is the same.
   BEGIN
     INSERT INTO public.free_ai_windows (user_id, ends_at) VALUES (p_uid, v_end) ON CONFLICT (user_id) DO NOTHING;
-  EXCEPTION WHEN foreign_key_violation OR lock_not_available OR deadlock_detected THEN
+  EXCEPTION WHEN foreign_key_violation OR lock_not_available OR deadlock_detected
+    OR read_only_sql_transaction THEN
     RETURN v_end;
   END;
   -- Another call may have stored it first: its row is the answer.

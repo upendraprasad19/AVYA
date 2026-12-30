@@ -96,6 +96,12 @@ Deno.test("ai-proxy: after the replay, before the row that costs a unit (source)
   );
 });
 
+Deno.test("ai-proxy: the chat answers 200 with words, the food doors 403 with the code (source)", () => {
+  const src = source("ai-proxy");
+  inOrder(src, "return new Response(JSON.stringify(endedChatBody(help)), {\n        status: 200,\n", "const chatReservation");
+  assert(src.includes("const aiEnded = () => err(403, FREE_AI_ENDED_REFUSAL.error, { code: FREE_AI_ENDED_REFUSAL.code });"));
+});
+
 Deno.test("the body photo and the weekly report: only a free ask is looked at, before the first cost (source)", () => {
   inOrder(
     source("assess-body-composition"),
