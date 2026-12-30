@@ -440,9 +440,7 @@ class ToolDispatcher {
     // Resolve exercise name from local library (Hive exerciseBox or customBox).
     // W3.3 (Batch 11-A): only a RESOLVABLE id is a real library id; a name-as-id
     // fallback must NOT be stored as exercise_id (else the reader spuriously matches).
-    // The row's own id and name: the coach sends the user's words ("running").
-    final meant = coachExerciseRow(exerciseId);
-    final name = meant?.name ?? exerciseId;
+    // The coach sends the user's words ("running"); see coachLogExercise.
 
     // Plan A A-11: route through WorkoutWriteService.logExercise — ONE call
     // with sets[length=N] yields ONE deterministic exlog row, replacing the
@@ -470,6 +468,8 @@ class ToolDispatcher {
       return const ToolExecutionResult.failure(
           "That date isn't a real day, so nothing was logged.");
     }
+    final meant = coachLogExercise(exerciseId, day: date);
+    final name = meant.name;
     // OI-693: a time or rep type must carry its own field. Reps on a Plank
     // were stored as an EMPTY set (the writer clears them) that still counted
     // the exercise as logged; a duration alone on Bench Press likewise. The
@@ -520,7 +520,7 @@ class ToolDispatcher {
     final result = await WorkoutWriteService.instance.logExercise(
       date: date,
       exerciseName: name,
-      exerciseId: meant?.id, // W3.3: only a real id
+      exerciseId: meant.id, // W3.3: only a real id
       sets: exerciseSets,
       loggingTypeHint: loggingTypeHint,
       source: WriteSource.aiCoach,

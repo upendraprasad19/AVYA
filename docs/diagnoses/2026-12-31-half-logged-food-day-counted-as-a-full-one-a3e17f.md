@@ -49,3 +49,5 @@ related_bugs: []
 
 A floor alone would harm who fasts: with one fast day a week left out, the shown range was right for 42 % of simulated
 users, against 84 % with the days in. So the app asks, and stays silent while too much is unanswered.
+
+Code review: an answer about the first days of a window that ended on Monday was dropped by the clean-up in the same write, so it was asked again. The clean-up now goes by `oldestBurnDay` (tested for each weekday).

@@ -397,6 +397,29 @@ void main() {
       expect(s().isChatLogged(0), isFalse);
     });
 
+    test('a coach log deleted while the app was closed does not show as done',
+        () async {
+      at(fri, '18:00');
+      await WorkoutWriteService.instance.logExercise(
+        date: midnight(fri),
+        exerciseName: 'Test Curl',
+        sets: const [ExerciseSet(weightKg: 12, reps: 10)],
+        source: WriteSource.aiCoach,
+      );
+      n().startWorkout(push(fri));
+      expect(s().isChatLoggedDone(2), isTrue);
+      log(0);
+      await kill();
+      await WorkoutWriteService.instance.deleteLog(
+        logKey: WorkoutWriteService.exlogKey(midnight(fri), 'Test Curl'),
+        allowUndo: false,
+        source: WriteSource.editSheet,
+      );
+      open();
+      expect(s().hasInProgressSession, isTrue);
+      expect(s().isExerciseDone(2), isFalse);
+    });
+
     test('killed inside COMPLETE: the second COMPLETE doubles nothing',
         () async {
       await plan(fri);

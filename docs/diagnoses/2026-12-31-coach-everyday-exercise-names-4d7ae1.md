@@ -29,11 +29,11 @@ cross_account_guard: "unchanged"
 forbidden_patterns_checked:
   - { pattern: "a second copy of the rule", absent: true }
 proposed_fix: |
-  One list of everyday names (common_exercise_names.dart), asked last by the one lookup. The four places that looked a name up by id alone use that lookup too, and a log stores the id and name of the row it found. An unknown name in a swap or a template is answered with up to three close ones; nothing is picked by similarity.
+  One list of everyday names (common_exercise_names.dart), asked last by the one lookup. The four places that looked a name up by id alone use that lookup too, and a log stores the id and name of the row it found. An unknown name in a swap or a template is answered with up to three close ones; nothing is picked by similarity. The draft card (tag path) uses the same name and id (coachLogExercise), so one exercise is one row whichever door logged it (code review P1). The exercise of the day's own plan comes first, under the plan's name for it, or a day whose plan has an older spelling would not count it (review F1). A plural finds the exercise of that name (singularExerciseKey).
 regression_test_planned: |
   test/contracts/coach_everyday_names_behavioral_test.dart
 mutation_proof: |
-  Everyday step out: 6 tests red. Typed text stored as the id: 3. Swap "from" by word only: 1. No suggestion: 1. Rows that are no exercise offered: 1.
+  Everyday step out: 6 tests red. Typed text stored as the id: 3. Swap "from" by word only: 1. No suggestion: 1. Rows that are no exercise offered: 1. The draft's own words kept: 1. The draft compared by its words: 1. No singular step: 1. The draft without the id: 1 (coach_draft_bounds_behavioral_test.dart).
 impact_analysis: |
   Real names, aliases and own exercises still win (they are asked first). Logs already stored under typed words stay as they are.
 touched_layers_checked:

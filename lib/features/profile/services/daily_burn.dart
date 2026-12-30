@@ -115,6 +115,12 @@ typedef DailyBurn = ({
 /// [whole]: the user said this low day was all they ate.
 typedef _Food = ({int day, double kcal, bool weekend, bool whole});
 
+/// No day before this one is in any window of this week: the longest one can end
+/// on Monday, up to six days before [todayKey].
+String oldestBurnDay(String todayKey) =>
+    dayKeyOf(parseDayKey(mondayOfDayKey(todayKey))!
+        .subtract(Duration(days: kBurnWindows.first)));
+
 /// The reading of this week: as of its Monday while that is `known`, else as of
 /// [todayKey]. So a first reading comes the day it can, and from the next Monday
 /// on it changes once a week. Throws when [todayKey] is no day.

@@ -314,12 +314,12 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
   }
 
   /// OI-693: the name the dispatcher logs [exerciseId] under
-  /// (`coachExerciseNameForId(id) ?? id`) and that exercise's type. Any
+  /// (`coachLogExercise`) and that exercise's type. Any
   /// failure to read the boxes (not open, no session) is "no type": the row
   /// then goes by the plan's.
   static (String, String?) _logNameAndType(String exerciseId) {
     try {
-      final logName = coachExerciseNameForId(exerciseId) ?? exerciseId;
+      final logName = coachLogExercise(exerciseId).name;
       return (logName, WorkoutWriteService.loggingTypeOf(logName));
     } catch (_) {
       return (exerciseId, null);

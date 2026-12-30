@@ -9,9 +9,8 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
-import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
 
-import '../services/daily_burn.dart' show kBurnWindows;
+import '../services/daily_burn.dart' show oldestBurnDay;
 import '../services/low_food_days.dart';
 
 const String kLowFoodDayAnswersKey = 'low_food_day_answers';
@@ -40,13 +39,11 @@ class LowFoodDaysNotifier extends Notifier<Map<String, LowDayAnswer>> {
     }
     try {
       final box = HiveService.instance.userBox;
-      final oldest = dayKeyOf(parseDayKey(istTodayStr())!
-          .subtract(Duration(days: kBurnWindows.first)));
       final next = lowDayAnswersWith(
           lowDayAnswersOf(box.get(kLowFoodDayAnswersKey)),
           day.date,
           (kcal: day.kcal, all: all),
-          keepFromKey: oldest);
+          keepFromKey: oldestBurnDay(istTodayStr()));
       await box.put(kLowFoodDayAnswersKey, next);
       if (ref.mounted && owner == HiveUserSession.currentOwnerFullId) {
         state = lowDayAnswersOf(next);

@@ -6,18 +6,22 @@
 @Timeout(Duration(minutes: 3))
 library;
 
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/common_exercise_names.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/swap_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
+import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
+import 'package:icanbefitter/features/ai_coach/services/coach_exercise_name.dart';
 import 'package:icanbefitter/features/ai_coach/services/executed_message.dart';
 import 'package:icanbefitter/features/ai_coach/services/tool_dispatcher.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/diff_preview/swap_exercise_diff.dart';
@@ -133,6 +137,55 @@ void main() {
       expect(logs().single['exercise_id'], isNull);
     });
 
+    // Code review, P1: the draft card logged under the typed words, the tool
+    // under the library's name: one run, two rows.
+    test('a draft and a tool of one reply: one exercise, asked about once',
+        () async {
+      final c = ProviderContainer();
+      addTearDown(c.dispose);
+      Map<String, dynamic> draft(String name) => {
+            'action': 'confirm_workout_log',
+            'data': {
+              'exercises': [
+                {'name': name, 'logging_type': 'cardio', 'duration_mins': 20},
+              ],
+            },
+          };
+      final actions = c.read(pendingLogActionsProvider.notifier);
+      actions.addActions([draft('Jogging')], c.read(_refProvider),
+          coverage: typedLogCoverage([logOf('running', seconds: 1200)]));
+      expect(c.read(workoutDraftProvider), isNull);
+      actions.addActions([draft('Jogging')], c.read(_refProvider));
+      expect(c.read(workoutDraftProvider)!.exercises.single.name,
+          'Running (Treadmill)');
+      expect(coachLogExercise('Jogging'),
+          (id: 'L_run', name: 'Running (Treadmill)', known: true));
+      expect(coachLogExercise('Zorbing'), (id: null, name: 'Zorbing', known: false));
+    });
+
+    test('every everyday name finds its exercise in the real library, and a '
+        'plural the exercise of that name', () async {
+      final json = jsonDecode(
+          File('assets/data/exercise_library.json').readAsStringSync());
+      final rows = ((json is List ? json : (json as Map)['exercises']) as List)
+          .cast<Map<String, dynamic>>();
+      await hive.exerciseBox.clear();
+      await hive.exerciseBox
+          .putAll({for (final r in rows) r['id'] as String: r});
+      String? found(String said) =>
+          SwapService.resolveCoachExercise(hive, said)?['name'] as String?;
+      for (final MapEntry(key: target, value: said)
+          in kCommonExerciseNames.entries) {
+        for (final s in said) {
+          expect(found(s), target, reason: s);
+        }
+      }
+      expect(found('tricep dips'), 'Tricep Dip');
+      expect(found('dumbbell lunges'), 'Dumbbell Lunge');
+      expect(found('bench press'), isNotNull);
+      expect(found('leg pres'), isNull);
+    });
+
     test('the user\'s own exercise of that name wins', () async {
       await hive.customBox.put('custom_exercise_1', {
         'id': 'C1',
@@ -143,6 +196,57 @@ void main() {
       await run(logOf('running', seconds: 1200));
       expect(logs().single['exercise_name'], 'Running');
       expect(logs().single['exercise_id'], 'C1');
+    });
+
+    // Code review F1: the day counts an exercise by the plan's name for it.
+    test('the plan has another spelling than the library: each way to say it '
+        'logs that exercise, and the day is done', () async {
+      await hive.exerciseBox.put('L_bench', {
+        'id': 'L_bench',
+        'name': 'Barbell Bench Press',
+        'name_aliases': ['Bench Press (old)'],
+        'logging_type': 'weight_reps',
+      });
+      for (final said in [
+        'L_bench', 'Bench Press (old)', 'barbell bench press', //
+      ]) {
+        await hive.workoutBox.clear();
+        await hive.workoutBox.put('schedule_$today', {
+          'type': 'workout',
+          'date': today,
+          'status': 'scheduled',
+          'exercises': [
+            {
+              'exercise_id': 'L_bench',
+              'exercise_name': 'Bench Press (old)',
+              'sets': 3,
+              'reps': '10',
+            },
+          ],
+        });
+        final r = await run(logOf(said, reps: 8, kg: 60));
+        expect(r.success, isTrue, reason: '${r.errorMessage}');
+        expect(logs().single['exercise_name'], 'Bench Press (old)',
+            reason: said);
+        expect(logs().single['exercise_id'], 'L_bench', reason: said);
+        expect((hive.workoutBox.get('schedule_$today') as Map)['status'],
+            'completed', reason: said);
+      }
+    });
+
+    test('a row of the day is found by its id alone and by its name alone', () {
+      int slot(Map row, String said) =>
+          SwapService.slotOfCoachExercise(hive, [row], said);
+      expect(slot({'exercise_id': 'L_run', 'exercise_name': 'Old'}, 'running'), 0);
+      expect(slot({'exercise_name': 'Running (Treadmill)'}, 'running'), 0);
+      expect(slot({'exercise_id': 'x', 'exercise_name': 'Old'}, 'running'), -1);
+    });
+
+    test('the line of a card outlives a later change of its status', () {
+      final ran = logOf('Plank').copyWith(
+          status: ToolIntentStatus.executed, executedLine: 'Logged. X.');
+      expect(ran.copyWith(status: ToolIntentStatus.executed).executedLine,
+          'Logged. X.');
     });
 
     test('a swap: both sides by an everyday name', () async {
@@ -260,7 +364,7 @@ void main() {
     expect(find.textContaining('This day is already complete.'), findsOneWidget);
     expect(
         find.textContaining(
-            'Plank already has 1 set on this day. These are added to it.'),
+            'Plank already has 1 set on this day. A new set is added to it.'),
         findsOneWidget);
     await tester.runAsync(() => planToday(['L_bench']));
     await show(tester, ToolConfirmCard(intent: logOf('running', seconds: 600)));

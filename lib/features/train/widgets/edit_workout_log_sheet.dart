@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:icanbefitter/core/copy/set_log_copy.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
@@ -221,6 +222,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
   Future<void> _delete(EditLogExerciseRow row) async {
     if (_saving || _deleting != null) return;
     final container = ProviderScope.containerOf(context, listen: false);
+    final owner = HiveUserSession.currentOwnerFullId;
     setState(() => _deleting = row.logId);
     var gone = false;
     try {
@@ -230,13 +232,20 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
             name: row.exerciseName, last: _rows.length == 1),
       );
       if (yes != true) return;
+      // The key is the same for every account.
+      if (owner != HiveUserSession.currentOwnerFullId) return;
       final result = await WorkoutWriteService.instance.deleteLog(
         logKey: row.logId,
         allowUndo: false,
         source: WriteSource.editSheet,
       );
       gone = result.success;
-      if (gone) _refreshReaders(container);
+      if (gone) {
+        _refreshReaders(container);
+        if (container.exists(activeWorkoutProvider)) {
+          container.read(activeWorkoutProvider.notifier).dropDeletedChatLogs();
+        }
+      }
       if (!gone && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(

@@ -2123,9 +2123,46 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
           chatLoggedKey(s.exercises[i].name):
               ?chat[chatLoggedKey(s.exercises[i].name)],
     };
-    return added.isEmpty
+    return _withoutDeletedChatLogs(added.isEmpty
         ? s
-        : s.copyWith(loggedInChat: {...s.loggedInChat, ...added});
+        : s.copyWith(loggedInChat: {...s.loggedInChat, ...added}));
+  }
+
+  /// [s] without the chat logs whose row was deleted since (EDIT LOG): such an
+  /// exercise is open again, with all its planned sets.
+  ActiveWorkoutData _withoutDeletedChatLogs(ActiveWorkoutData s) {
+    final day = s.workoutDay;
+    if (day == null || s.loggedInChat.isEmpty) return s;
+    final date = _sessionDate(day.date, s.sessionStartedAt);
+    final box = HiveService.instance.workoutBox;
+    final gone = {
+      for (final e in s.loggedInChat.entries)
+        if (box.get(WorkoutWriteService.exlogKey(date, e.value.loggedName)) ==
+            null)
+          e.key: e.value,
+    };
+    if (gone.isEmpty) return s;
+    bool isGone(String name) => gone.containsKey(chatLoggedKey(name));
+    return s.copyWith(
+      loggedInChat: {...s.loggedInChat}
+        ..removeWhere((key, _) => gone.containsKey(key)),
+      reopenedExercises: {...s.reopenedExercises}..removeWhere(isGone),
+      exercises: [
+        for (final ex in s.exercises)
+          isGone(ex.name) && s.reopenedExercises.contains(ex.name)
+              ? ex.copyWith(
+                  sets: '${gone[chatLoggedKey(ex.name)]!.plannedSets}')
+              : ex,
+      ],
+    );
+  }
+
+  /// After a log was deleted: a running workout must not go on showing it as
+  /// done, FINISH would save nothing for it.
+  void dropDeletedChatLogs() {
+    if (_completing || state.isSaved) return;
+    final next = _withoutDeletedChatLogs(state);
+    if (!identical(next, state)) state = next;
   }
 
   /// Brings the stored workout back when no session is open; one without a set

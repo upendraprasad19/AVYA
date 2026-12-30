@@ -33,7 +33,7 @@ String? logSetDayNote(String name, Map<String, dynamic> payload) {
       if (isDayDone(date)) 'This day is already complete.',
       if (had > 0)
         '$name already has ${countLabel(had, 'set')} on this day. '
-            'These are added to it.',
+            'A new set is added to it.',
     ];
     return lines.isEmpty ? null : lines.join(' ');
   } catch (_) {

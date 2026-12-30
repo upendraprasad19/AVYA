@@ -24,6 +24,7 @@ import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
     show logSetBoundsError, logSetTypeFieldError;
 import 'package:icanbefitter/features/train/services/workout_completion_bookkeeping.dart';
 import '../providers/ai_coach_provider.dart';
+import 'coach_exercise_name.dart';
 import 'coach_meal_log.dart';
 
 /// Routes AI-detected log actions to existing Riverpod providers.
@@ -562,6 +563,7 @@ Future<DraftSubmitOutcome> submitWorkoutDraft(WorkoutDraft draft, WidgetRef ref)
       final result = await WorkoutWriteService.instance.logExercise(
         date: now,
         exerciseName: exercise.name,
+        exerciseId: coachLogExercise(exercise.name).id,
         sets: sets,
         loggingTypeHint: draftLoggingTypeHint(exercise),
         source: WriteSource.aiCoach,

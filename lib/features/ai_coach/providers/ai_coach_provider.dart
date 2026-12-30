@@ -1738,7 +1738,10 @@ class PendingLogActionsNotifier extends Notifier<List<PendingLogAction>> {
           final exs = (data['exercises'] as List?) ?? const [];
           final draftNames = exs
               .whereType<Map>()
-              .map((e) => (e['name'] ?? '').toString().toLowerCase().trim())
+              .map((e) => coachLogExercise((e['name'] ?? '').toString())
+                  .name
+                  .toLowerCase()
+                  .trim())
               .where((s) => s.isNotEmpty)
               .toSet();
           // Suppress ONLY when EVERY draft exercise is covered by a log_set
@@ -1934,7 +1937,8 @@ TypedLogCoverage typedLogCoverage(List<ToolIntent> intents) {
   for (final i in intents) {
     if (i.type == 'log_set') {
       final id = (i.payload['exerciseId'] ?? '').toString();
-      final n = _resolveExerciseNameForDedup(id);
+      final n = _resolveExerciseNameForDedup(
+          id, (i.payload['date'] ?? '').toString());
       if (n != null && n.trim().isNotEmpty) names.add(n.toLowerCase().trim());
     } else if (i.type == 'log_meal_by_text') {
       food = true;
@@ -1947,14 +1951,10 @@ TypedLogCoverage typedLogCoverage(List<ToolIntent> intents) {
 /// ToolDispatcher._resolveExerciseName). Returns null when unresolved — the
 /// caller then treats the exercise as NOT covered and KEEPS the draft (never
 /// suppress on uncertainty).
-String? _resolveExerciseNameForDedup(String exerciseId) {
+String? _resolveExerciseNameForDedup(String exerciseId, String day) {
   if (exerciseId.isEmpty) return null;
-  try {
-    return coachExerciseNameForId(exerciseId);
-  } catch (_) {
-    // Hive unavailable (tests) — unresolved → keep the draft.
-  }
-  return null;
+  final row = coachLogExercise(exerciseId, day: utcDateOfIstDateStr(day));
+  return row.known ? row.name : null;
 }
 
 final pendingLogActionsProvider =
@@ -2374,9 +2374,10 @@ class WorkoutDraftNotifier extends Notifier<WorkoutDraft?> {
   DraftExercise? _parseExercise(dynamic raw) {
     if (raw is! Map) return null;
     final map = Map<String, dynamic>.from(raw);
-    final name = map['name'] as String?;
+    final typed = map['name'] as String?;
     final loggingType = map['logging_type'] as String? ?? 'weight_reps';
-    if (name == null || name.isEmpty) return null;
+    if (typed == null || typed.isEmpty) return null;
+    final name = coachLogExercise(typed).name;
 
     if (loggingType == 'cardio') {
       return DraftExercise(

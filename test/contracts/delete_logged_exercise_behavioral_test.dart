@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/pending_exlog_deletes.dart';
 import 'package:icanbefitter/core/services/sync/exlog_restore_rules.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
@@ -20,10 +21,23 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 import 'package:icanbefitter/features/train/widgets/edit_workout_log_sheet.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 
+import 'package:icanbefitter/features/train/providers/train_provider.dart'
+    show ActiveWorkoutData, ActiveWorkoutNotifier, activeWorkoutProvider;
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../features/train/log_exercise/card_harness.dart';
 import '../helpers/hive_test_setup.dart';
 
 int _prBuilds = 0;
+
+int _told = 0;
+
+/// A running workout: is it told that a log went?
+class _Running extends ActiveWorkoutNotifier {
+  @override
+  ActiveWorkoutData build() => const ActiveWorkoutData();
+  @override
+  void dropDeletedChatLogs() => _told++;
+}
 
 class _CountingPRs extends AllExercisePRsNotifier {
   @override
@@ -85,9 +99,12 @@ void main() {
     final c = ProviderContainer(overrides: [
       authUserIdTokenProvider.overrideWithValue(kTestUserId),
       allExercisePRsProvider.overrideWith(_CountingPRs.new),
+      activeWorkoutProvider.overrideWith(_Running.new),
     ]);
     addTearDown(c.dispose);
     c.listen(allExercisePRsProvider, (_, _) {});
+    c.read(activeWorkoutProvider);
+    _told = 0;
     await tester.pumpWidget(UncontrolledProviderScope(
       container: c,
       child: MaterialApp(
@@ -139,6 +156,7 @@ void main() {
     expect(find.text('Barbell Bent Over Row'), findsOneWidget);
     expect(find.text('12'), findsOneWidget);
     expect(_prBuilds, greaterThan(builds));
+    expect(_told, 1);
     expect(tester.takeException(), isNull);
   });
 
@@ -194,6 +212,35 @@ void main() {
       await Future<void>.delayed(const Duration(milliseconds: 200));
     });
     await tester.pump();
+  });
+
+  // Code review F3: the key of a log is the same for every account.
+  testWidgets('another account by the time of the answer: its log stays',
+      (tester) async {
+    await open(tester, ['Bench Press']);
+    await tester.runAsync(() async => tester.tap(_bin('Bench Press')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(() async {
+      await HiveUserSession.openForUser('7a1b2c3d-1111-2222-3333-444444444444');
+      await log('Bench Press');
+      await tester.tap(find.byKey(const Key('delete_log_confirm')));
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump(const Duration(seconds: 1));
+    expect(HiveService.instance.workoutBox.get(_log('Bench Press')), isNotNull);
+    await tester.runAsync(() => HiveUserSession.openForUser(kTestUserId));
+  });
+
+  testWidgets('no SAVE while a delete runs', (tester) async {
+    await open(tester, ['Bench Press']);
+    await tester.tap(_bin('Bench Press'));
+    await tester.pumpAndSettle();
+    final save = find.ancestor(
+        of: find.text('SAVE CHANGES'), matching: find.byType(WardButton));
+    expect(tester.widget<WardButton>(save).onPressed, isNull);
+    await tester.tap(find.text('Keep it'));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a log that is gone already: said, and the row stays',

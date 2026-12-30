@@ -12,6 +12,7 @@ import '../../../core/services/swap_service.dart'
 import '../../../core/theme/colors.dart';
 import '../../../core/utils/cardio_format.dart'
     show formatExactDistance, formatExactDuration;
+import '../../../core/utils/ist_date.dart' show utcDateOfIstDateStr;
 import '../../../core/utils/weight_text.dart' show formatWeightDisplayValue;
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
@@ -322,7 +323,11 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
     }
     if (intent.type == 'log_set') {
       final exerciseId = intent.payload['exerciseId']?.toString() ?? '';
-      final name = _resolveExerciseName(exerciseId) ?? exerciseId;
+      final day = intent.payload['date']?.toString() ?? '';
+      final name = _names.putIfAbsent(
+          '$day $exerciseId',
+          () => coachLogExercise(exerciseId, day: utcDateOfIstDateStr(day))
+              .name)!;
       final note = logSetDayNote(name, intent.payload);
       return [logSetCardSummary(name, intent.payload), ?note].join('\n');
     }

@@ -6,7 +6,8 @@
 // to the cloud, so one more would need a new library version and a migration.
 // Asked LAST, after every real name and alias (`SwapService.coachExerciseByName`),
 // so an entry never hides one: common_exercise_names_test.dart holds that, and
-// that every target exists. A plural is an entry, not a rule.
+// that every target exists. A plural of a library name needs no
+// entry (`singularExerciseKey`).
 
 import '../utils/exercise_name_identity.dart';
 
@@ -409,8 +410,6 @@ const Map<String, List<String>> kCommonExerciseNames = {
   ],
   'Bench Dips': [
     'bench dip',
-    'tricep dips',
-    'triceps dips',
   ],
   'Battle Ropes': [
     'battle rope',
@@ -438,6 +437,16 @@ String commonNameKey(String name) {
       .split(' ')
       .map((w) => short[w] ?? w)
       .join(' ');
+}
+
+/// [key] with its last word in the singular ("dumbbell lunges"), or null when
+/// that is no other word ("bench press").
+String? singularExerciseKey(String key) {
+  if (key.endsWith('presses')) return key.substring(0, key.length - 2);
+  final last = key.split(' ').last;
+  return last.length > 3 && last.endsWith('s') && !last.endsWith('ss')
+      ? key.substring(0, key.length - 1)
+      : null;
 }
 
 /// The library's name for what the user calls it, or null.

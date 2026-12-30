@@ -172,6 +172,28 @@ void main() {
           [(date: _key(30), kcal: 340)]);
     });
 
+    test('on every day of the week an answer about any day asked about is kept',
+        () {
+      final monday = parseDayKey(_asOf)!;
+      for (var w = 0; w < 7; w++) {
+        final today = dayKeyOf(monday.add(Duration(days: w)));
+        final r = dailyBurnThisWeek(
+          [for (var a = 1 - w; a <= 70; a++) _day(a, a == 55 ? 340 : 2000)],
+          [for (var a = 0; a <= 70; a++) (_key(a), 80.0)],
+          todayKey: today,
+          restingKcal: 1600,
+        );
+        expect((r.state, r.asOfKey), (DailyBurnState.known, _asOf));
+        final from = dayKeyOf(monday.subtract(Duration(days: r.windowDays - 1)));
+        expect(from, _key(55));
+        expect(
+            lowDayAnswersWith(const {}, from, (kcal: 340, all: true),
+                keepFromKey: oldestBurnDay(today)),
+            hasLength(1),
+            reason: today);
+      }
+    });
+
     test('stored answers: junk is left out and old days go', () {
       expect(
           lowDayAnswersOf({

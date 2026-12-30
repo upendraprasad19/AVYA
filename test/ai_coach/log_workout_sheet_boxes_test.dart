@@ -303,7 +303,7 @@ void main() {
 
   testWidgets('an own exercise whose row of today holds a time: the sheet says so before the dispatcher refuses', (tester) async {
     await open(tester, [planned('own1', 'Wall Lean', 'weight_reps')]);
-    await tester.runAsync(() => HiveService.instance.workoutBox.put(WorkoutWriteService.exlogKey(nowWall(), 'own1'), {'exercise_name': 'own1', 'logging_type': 'timed', 'sets': const []}));
+    await tester.runAsync(() => HiveService.instance.workoutBox.put(WorkoutWriteService.exlogKey(nowWall(), 'Wall Lean'), {'exercise_name': 'Wall Lean', 'logging_type': 'timed', 'sets': const []}));
     await type(tester, 'KG', '20');
     expect([canLog(tester), said(tester)], [false, contains('logged by time')]);
     await close(tester);

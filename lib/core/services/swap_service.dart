@@ -19,7 +19,11 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 
 import 'auto_appended_custom.dart' show isLibraryRow;
 import 'common_exercise_names.dart'
-    show closestExerciseNames, didYouMean, libraryNameForCommon;
+    show
+        closestExerciseNames,
+        didYouMean,
+        libraryNameForCommon,
+        singularExerciseKey;
 import 'day_swap/day_swap_allowance.dart';
 import 'day_swap/day_swap_copy.dart';
 import 'day_swap/day_swap_result.dart';
@@ -246,7 +250,8 @@ class SwapService {
   /// own, built-in, community), every name compared through
   /// [exerciseDuplicateKey]: 4. the user's own exercise by name (the rows
   /// `getCustomExercises` returns); 5. a built-in by name, then by alias;
-  /// 6. a community row by name, then by alias; 7. the built-in an everyday name
+  /// 6. a community row by name, then by alias; 7. the same three for the
+  /// singular ("dumbbell lunges"); 8. the built-in an everyday name
   /// stands for (`common_exercise_names.dart`). A row with no `id` gets its
   /// box key as the id, so the write never stores the typed name as an id.
   /// [keyOf] caches the keys for a caller with many names; it must return
@@ -277,7 +282,15 @@ class SwapService {
         ExerciseRepository.firstExactNameWhere(
             hive.exerciseBox, typed, (row) => !isLibraryRow(row),
             keyOf: key) ??
+        _singularRow(hive, typed, key) ??
         _commonNameRow(hive, name, key);
+  }
+
+  /// "Tricep dips": the user's own, a built-in or a community "Tricep Dip".
+  static Map<String, dynamic>? _singularRow(
+      HiveService hive, String typed, String Function(String) key) {
+    final one = singularExerciseKey(typed);
+    return one == null ? null : coachExerciseByName(hive, one, keyOf: key);
   }
 
   static Map<String, dynamic>? _commonNameRow(

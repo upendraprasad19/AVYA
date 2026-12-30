@@ -6295,7 +6295,7 @@ concepts:
       so partial-failure recovery is row-level instead of template-level.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3598-3611
+        line_range: 3635-3648
         method: TemplatesNotifier.saveTemplate (one template; a coach split's
           days land via WorkoutRepository.createTemplate, entry below)
       - file: lib/features/train/screens/template_builder_screen.dart
@@ -6352,7 +6352,7 @@ concepts:
         semantic: pass-through
         fields_read: [exercise_name, prescribed_sets, prescribed_reps, logging_type, held rows]
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3573-3596
+        line_range: 3610-3633
         method: TemplatesNotifier.build
         semantic: pass-through
         fields_read: [type, name, exercises, assigned_days, exercise_count, last_used_at, created_at, updated_at]
@@ -6651,7 +6651,7 @@ concepts:
         line_range: 101-208
         method: _save (invalidates the PR list through a container captured before the first await)
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3107-3159
+        line_range: 3144-3196
         method: _persistCompletion (the PR-list invalidation in a finally, after the writes and the other invalidations)
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
         line_range: 248-255
@@ -18580,19 +18580,19 @@ concepts:
         method: validateSetInputs / cardioMinutesToSeconds / exerciseSetFromInput
         notes: OI-389 / OI-382 — cardio MIN takes decimal minutes (founder D2, 2026-10-22), converted to seconds once at capture (exercise_card._valuesOf); bounds 360 MIN / 21600 SEC / 300 KM block LOG; exerciseSetFromInput applies fieldsClearedFor and is what completeWorkout, liveVolumeKg and the receipt save through. Behavioral test/contracts/cardio_duration_distance_writer_to_reader_test.dart (T18, T29, T32), test/features/train/log_exercise/log_exercise_card_test.dart (T32b), test/contracts/cardio_complete_workout_behavioral_test.dart (T5, T28).
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2461-2473
+        line_range: 2498-2510
         method: toggleSet
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2480-2502
+        line_range: 2517-2539
         method: logSets
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2514-2536
+        line_range: 2551-2573
         method: unlogSets
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2602-2607
+        line_range: 2639-2644
         method: recordSetValues
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2614-2619
+        line_range: 2651-2656
         method: recordCardEdit
       - file: lib/features/train/services/log_exercise_logic.dart
         line_range: 754-852
@@ -18685,7 +18685,7 @@ concepts:
         line_range: 1-9999
         method: decodeWorkoutSession
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2108-2174
+        line_range: 2108-2211
         method: _storedSession + restoreDraft + dropIfOver
       - file: lib/features/train/repositories/workout_repository.dart
         line_range: 516-536
@@ -18719,10 +18719,10 @@ concepts:
       Spec docs/superpowers/specs/2026-12-27-workout-finish-panel-design.md.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2263-2278
+        line_range: 2300-2315
         method: ActiveWorkoutNotifier.state (setter)
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2485-2510
+        line_range: 2522-2547
         method: logSets
     readers:
       - file: lib/features/train/services/log_exercise_logic.dart
@@ -18775,16 +18775,16 @@ concepts:
       on the wrong exercise.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2906-2920
+        line_range: 2943-2957
         method: applyExerciseMove
       - file: lib/features/train/services/exercise_move_logic.dart
         line_range: 51-98
         method: moveExerciseInSession
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3039-3070
+        line_range: 3076-3107
         method: _persistSupersetGroups
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2674-2783
+        line_range: 2711-2820
         method: swapExercise
     readers:
       - file: lib/features/train/services/exercise_move_logic.dart
@@ -25827,7 +25827,7 @@ concepts:
         semantic: per-row
         fields_read: [key prefix exlog_]
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3167-3414
+        line_range: 3204-3451
         method: ActiveWorkoutNotifier FINISH banner (row snapshots before the saves and after the owner check, prFlagDetailsOfYielding, finishPrLines)
         semantic: max
         fields_read: [via prFlagDetailsOf - exercise_name, logging_type, sets, weight_kg, reps_completed, distance_km, date]
@@ -25876,15 +25876,15 @@ concepts:
       docs/plans/coach-workout-parity-1c.md (Part 1c).
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2378-2437
+        line_range: 2415-2474
         method: _chatLoggedSnapshot (startWorkout)
         semantic: per-row
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2550-2605
+        line_range: 2587-2642
         method: reopenChatLogged / keepChatLogged
         semantic: per-row
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 2679-2841
+        line_range: 2716-2878
         method: swapExercise / addExercise / _introducedChatEntry
         semantic: per-row
       - file: lib/features/train/services/chat_logged_exercises.dart
