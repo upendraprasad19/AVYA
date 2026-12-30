@@ -20,6 +20,7 @@ import 'package:icanbefitter/shared/repositories/plan_engine/finisher_safety.dar
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../helpers/hive_test_setup.dart';
 import '../helpers/large_text.dart';
@@ -188,15 +189,18 @@ void main() {
 
   testWidgets('no phase name is cut on a narrow phone at large text',
       (tester) async {
+    // All three of the app's families: the test font is wider than any of them.
     await tester.runAsync(() async {
-      for (final entry in {
-        'Fraunces': 'assets/fonts/',
-      }.keys) {
-        final loader = FontLoader(entry);
+      for (final (family, file) in [
+        (AppTypography.fraunces, 'Fraunces'),
+        (AppTypography.dmSans, 'DMSans'),
+        (AppTypography.jetBrainsMono, 'JetBrainsMono'),
+      ]) {
+        final loader = FontLoader(family);
         for (final face in Directory('assets/fonts')
             .listSync()
             .whereType<File>()
-            .where((f) => f.path.contains('Fraunces') && f.path.endsWith('.ttf'))) {
+            .where((f) => f.path.contains('$file-') && f.path.endsWith('.ttf'))) {
           loader.addFont(face.readAsBytes().then(ByteData.sublistView));
         }
         await loader.load();
