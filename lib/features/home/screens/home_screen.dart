@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/features/home/widgets/pending_promotion_gate.dart';
+import 'package:icanbefitter/features/home/widgets/rating_ask_gate.dart';
 import 'package:icanbefitter/features/train/providers/week_offer_provider.dart';
 import 'package:icanbefitter/features/train/widgets/week_offer_card.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
@@ -277,6 +278,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     // Opens an earned promotion while this tab is in front.
     return PendingPromotionGate(
       onClosed: _checkStreakFreezeUsed,
+      child: RatingAskGate(
       child: Scaffold(
       backgroundColor: AppColors.bg,
       body: WardFrame(
@@ -299,6 +301,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         ),
       ),
     ),
+      ),
     );
   }
 

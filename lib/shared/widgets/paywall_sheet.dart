@@ -16,6 +16,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/play_billing_service.dart';
+import 'package:icanbefitter/core/services/rating_ask.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/utils/promo_price.dart';
@@ -33,6 +34,7 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart' s
 /// showPaywallSheet(context, feature: 'AI Food Analysis');
 /// ```
 void showPaywallSheet(BuildContext context, {required String feature}) {
+  RatingAsk.instance.paywallShown();
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
