@@ -36,9 +36,10 @@ List<(String, double)> _ins([int days = 60]) =>
     [for (var a = 0; a <= days; a++) (_key(a), 80)];
 
 DailyBurn _burn(Iterable<NutritionDay> food,
-        {List<(String, double)>? ins, List<int> windows = kBurnWindows}) =>
+        {List<(String, double)>? ins, List<int> windows = kBurnWindows,
+        double? restingKcal}) =>
     dailyBurnOf(food.toList(), ins ?? _ins(),
-        asOfKey: _today, windows: windows);
+        asOfKey: _today, windows: windows, restingKcal: restingKcal);
 
 void main() {
   group('the last two weeks hold what the ask asks for', () {
@@ -113,6 +114,12 @@ void main() {
         DailyBurnGap.weighIns: (_burn(everyDay, ins: _ins(5)), false),
         DailyBurnGap.lastWeighIn: (
           _burn(everyDay, ins: _ins().skip(10).toList()),
+          false
+        ),
+        // Low days wait for an answer: more logging is not what is missing.
+        DailyBurnGap.lowDays: (
+          _burn([for (var a = 1; a <= 56; a++) _day(a, kcal: a % 4 == 0 ? 400 : 2200)],
+              restingKcal: 1700),
           false
         ),
         DailyBurnGap.uneven: (
