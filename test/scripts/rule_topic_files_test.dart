@@ -157,6 +157,7 @@ const _mentionOnly = <String, Map<String, String>>{
     'photo-timeline.md/providers/profile_provider.dart': 'read for the goal only',
     'photo-timeline.md/providers/goal_forecast_provider.dart': 'read for one sentence; its rule is in goal-targets',
     'captains-log.md/providers/goal_forecast_provider.dart': 'read for one entry; its rule is in goal-targets',
+    'captains-log.md/services/progress_review_findings.dart': 'asked for one safety rule; it is in progress-review',
   },
   'lib/features/train': {
     'logs-and-completion.md/providers/preview_plan_provider.dart': 'another `hashCode`',

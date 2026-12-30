@@ -75,8 +75,18 @@ const _ruleFileImporters = <String, Set<String>>{
     _reviewSafetyHome,
     _reviewFindingsHome,
   },
-  'daily_burn.dart': {_burnProviderHome, _logHome, _logTextHome, _burnCardHome},
-  'daily_burn_provider.dart': {_logProviderHome, _proposalsHome},
+  'daily_burn.dart': {
+    _burnProviderHome,
+    _logHome,
+    _logTextHome,
+    _burnCardHome,
+    'lib/features/profile/providers/low_food_days_provider.dart', // how long an answer is kept
+  },
+  'daily_burn_provider.dart': {
+    _logProviderHome,
+    _proposalsHome,
+    'lib/features/profile/widgets/captains_log/low_food_day_card.dart', // the days to ask about
+  },
   'goal_forecast.dart': {_viewHome, _reviewSafetyHome},
   // AS1b4 (OI-712): the two nutrition-history files state learned facts too.
   // AS1c pattern (OI-719): the usual training weekdays state a fact too.
@@ -1272,9 +1282,9 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
   });
   // ── AS1b4 (OI-712): good logging days, favourite foods, protein-short meal ─
 
-  test('the logging facts have seven readers in lib/: the Captain\'s Log (AS2b1), '
+  test('the logging facts have eight readers in lib/: the Captain\'s Log (AS2b1), '
       'the usual foods of a diet plan (AS4b-2), its protein meal (AS4b-3), the '
-      'daily burn (AS4a-1), the ask for food in the log (AS4a-5), the findings '
+      'daily burn (AS4a-1), its low days (web check O3), the ask for food in the log (AS4a-5), the findings '
       'of the Progress Review (AS6e-1a) and their facts (AS6e-1c)',
       () {
     final lib = _dartSources('lib');
@@ -1288,6 +1298,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
     }
     expect(loggingFactMentionsOutsideHomes(lib), [
       '$_burnHome: isGoodLoggingDay',
+      'lib/features/profile/services/low_food_days.dart: isGoodLoggingDay',
       '$_burnCardHome: LoggingWeek',
       '$_burnCardHome: kGoodLoggingDaysAskPerWeek',
       '$_burnCardHome: meetsLoggingAsk',
