@@ -47,7 +47,7 @@ verdict: accepted
 
 accepted by the author under the founder's delegation of 2026-12-16.
 
-1. Fixed: START moved under the title into the tag line; the plan screen is pumped at 320 px with the app's Fraunces at 1.3 and 2.0, which also found and fixed two header rows that overflowed there.
+1. Fixed: START moved under the title into the tag line; the plan screen is pumped at 320 px with the app's Fraunces at 1.3 and 2.0, with all three of the app's families loaded. (Two header rows reported as overflowing were a false alarm of the test font, the other families not being loaded; both are as on main.)
 2. Fixed: AMEND LOG is Flexible; the large-text test now collects overflow reports, and removing the Flexible turns it red.
 3. Fixed: a test for each of the five; breaking all five turned four tests red (one test covers the row and the sheet).
 4. Fixed: diagnose-docs e1b74d (plan screen) and c38a0f (RPE box), with their tests.

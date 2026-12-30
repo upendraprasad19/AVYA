@@ -96,35 +96,28 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
     );
   }
 
-  /// A progress-row label at its own width, so the rule between the two takes
-  /// the rest; at large text it shrinks instead of pushing past the edge.
-  Widget _capped(Widget label) => ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 110),
-        child: FittedBox(fit: BoxFit.scaleDown, child: label),
-      );
-
   Widget _progress() {
     return Row(
       children: [
-        _capped(Text(
+        Text(
           '05 \u00B7 05',
           style: AppTypography.mono.copyWith(
             color: AppColors.accent,
             letterSpacing: 2,
             fontWeight: FontWeight.w700,
           ),
-        )),
+        ),
         const SizedBox(width: 10),
         Expanded(child: Container(height: 1, color: AppColors.accent)),
         const SizedBox(width: 10),
-        _capped(Text(
+        Text(
           'READY',
           style: AppTypography.mono.copyWith(
             color: AppColors.accent,
             letterSpacing: 1.5,
             fontWeight: FontWeight.w700,
           ),
-        )),
+        ),
       ],
     );
   }
@@ -138,14 +131,14 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
           children: [
             const AnchorGlyph(size: 13),
             const SizedBox(width: 8),
-            Flexible(child: Text(
+            Text(
               'YOUR CAMPAIGN',
               style: AppTypography.monoXs.copyWith(
                 color: AppColors.accent,
                 letterSpacing: 3,
                 fontWeight: FontWeight.w700,
               ),
-            )),
+            ),
           ],
         ),
         const SizedBox(height: 6),
