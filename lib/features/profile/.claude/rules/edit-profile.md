@@ -1,6 +1,7 @@
 ---
 paths:
   - "providers/body_measurements_provider.dart"
+  - "providers/measurement_flag_provider.dart"
   - "providers/profile_provider.dart"
   - "services/body_fat_save.dart"
   - "screens/edit_profile_screen.dart"
