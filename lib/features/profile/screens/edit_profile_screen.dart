@@ -25,6 +25,8 @@ import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/features/onboarding/widgets/target_weight_dialog.dart';
 import 'package:icanbefitter/features/profile/providers/profile_surface_invalidation.dart';
+import 'package:icanbefitter/features/profile/services/lost_body_fat_result.dart';
+import 'package:icanbefitter/features/profile/widgets/free_body_fat_dialog.dart';
 import 'package:icanbefitter/features/profile/services/body_composition_stats.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_patch.dart';
 import 'package:icanbefitter/core/copy/target_impact_copy.dart';
@@ -1876,7 +1878,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         ],
         const SizedBox(height: 6),
         Text(
-          'Used for lean-mass protein targets. AI photo assessment is PRO, once per month.',
+          'Used for lean-mass protein targets. AI photo estimate: one free, then PRO every 30 days.',
           style: AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim),
         ),
       ],
@@ -1899,11 +1901,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     SubscriptionService.instance.gateAndVerify(
       'ai_body_composition',
       onPro: _runBfAssessment,
-      onFree: () => showPaywallSheet(
-        context,
-        feature: 'AI Body Composition Assessment',
-      ),
+      onFree: _offerFreeBfAssessment,
     );
+  }
+
+  /// A free user's one photo estimate. The server holds the count.
+  Future<void> _offerFreeBfAssessment() async {
+    if (!mounted || !await confirmFreeBodyFatEstimate(context)) return;
+    if (mounted) await _runBfAssessment(useFree: true);
   }
 
   /// A body-fat result can be stored while this form is open (an assessment
@@ -1929,7 +1934,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     });
   }
 
-  Future<void> _runBfAssessment() async {
+  Future<void> _runBfAssessment({bool useFree = false}) async {
     final picker = ImagePicker();
     final XFile? file = await picker.pickImage(
       source: ImageSource.gallery,
@@ -1968,21 +1973,32 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           imageBase64: base64Image,
           mimeType: 'image/jpeg',
           stats: stats,
+          useFree: useFree,
         );
       } on BodyCompositionAssessmentException catch (ex) {
-        if (!mounted) return;
-        if (ex.code == 'pro_required') {
-          showPaywallSheet(context, feature: 'AI Body Composition Assessment');
-        } else if (ex.code == 'rate_limited') {
-          _showError(ex.nextAllowedAt != null
-              ? 'Next assessment available: ${_formatDate(ex.nextAllowedAt!)}'
-              : 'Already assessed this month. Try again in 30 days.');
-        } else if (ex.code == 'unsuitable_image') {
-          _showError(ex.message);
+        final lost = lostBodyFatResult(ex.result,
+            storedAssessedAt: UserRepository.instance
+                .getProfile()?['body_fat_assessed_at'],
+            now: DateTime.now());
+        if (lost != null) {
+          data = lost;
         } else {
-          _showError(ex.message);
+          if (!mounted) return;
+          if (ex.code == 'free_used') {
+            _showError('You\'ve used your free photo estimate. Type your body fat, '
+                'or go PRO for one every 30 days.');
+            showPaywallSheet(context, feature: 'AI Body Composition Assessment');
+          } else if (ex.code == 'pro_required') {
+            showPaywallSheet(context, feature: 'AI Body Composition Assessment');
+          } else if (ex.code == 'rate_limited') {
+            _showError(ex.nextAllowedAt != null
+                ? 'Next assessment available: ${_formatDate(ex.nextAllowedAt!)}'
+                : 'Already assessed this month. Try again in 30 days.');
+          } else {
+            _showError(ex.message);
+          }
+          return;
         }
-        return;
       }
 
       final bfLow = (data['bf_low'] as num).toDouble();

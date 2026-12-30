@@ -334,7 +334,7 @@ PRO unlocks (vs free):
 - Higher AI limits (free: ${FREE_CHAT_DAILY_CAP} messages/day, PRO: ${PRO_CHAT_DAILY_CAP}/day)
 - All phases after Phase I auto-generated, with no end point (free locks at Phase I after 4 weeks)
   ⚠ NOT TRUE OF A HOLDER — see HOLD WEEKS below before you say this to anyone.
-- Photo timeline + body composition tracking
+- Photo timeline, and an AI body fat estimate from a photo every 30 days (free: one, ever, adults only; Edit Profile, AI Assess)
 - ${PARITY_MANUAL_NEW.voice} AI-personalized to yesterday's data (free: generic)
 - Weekly nutrition report ongoing (free: first one only)
 

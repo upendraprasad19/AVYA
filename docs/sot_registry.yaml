@@ -28348,3 +28348,22 @@ concepts:
     readers:
       - file: lib/core/router/tab_reset.dart
         method: TabTapHandler.onSelected
+
+  - concept: body_fat_scan_allowance
+    domain: auth_profile
+    behavioral_test_path: test/profile/lost_body_fat_result_test.dart
+    description: |
+      The server's record of AI body-fat photo estimates: one for life for a
+      free user, one per 30 days for PRO, 5 tries a day, 15 for a free account.
+      Written only by assess-body-composition through body_fat_scan_reserve and
+      body_fat_scan_finish. The app never reads the table; it gets the outcome
+      in the answer and takes a lost result only while it is fresh and newer.
+    writers:
+      - file: supabase/functions/assess-body-composition/scan_gate.ts
+        method: runReserved
+    reader_manifest_complete: true
+    readers:
+      - file: supabase/functions/assess-body-composition/index.ts
+        method: "serve handler (refusals)"
+      - file: lib/features/profile/services/lost_body_fat_result.dart
+        method: lostBodyFatResult

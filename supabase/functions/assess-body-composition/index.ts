@@ -4,6 +4,9 @@ import { geminiChat, MODEL_FLASH_LITE } from "../_shared/gemini.ts";
 import { reportGeminiExhaustion } from "../_shared/gemini_failure_alert.ts";
 import { asAuthoredPrompt } from "../_shared/sanitize_for_prompt.ts";
 import { bodyStatsLine } from "../_shared/body_stats_line.ts";
+import { ageYearsOn } from "../_shared/age_years.ts";
+import { istDateStr } from "../_shared/ist_date.ts";
+import { runReserved } from "./scan_gate.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -52,13 +55,40 @@ serve(async (req: Request) => {
       .maybeSingle();
 
     const isPro = sub != null && new Date(sub.end_date) > new Date();
-    if (!isPro) {
+    // ── Parse request ────────────────────────────────────────────
+    const body = await req.json();
+    const {
+      image_base64,
+      mime_type = "image/jpeg",
+      use_free,
+    } = body;
+
+    // A free user gets ONE estimate and must ask for it: an old app, or one that
+    // still believes it is PRO, is answered as before.
+    if (!isPro && use_free !== true) {
       return json({ error: "PRO required", code: "pro_required" }, 403);
     }
+    if (!isPro) {
+      const { data: who } = await supabase
+        .from("user_profile")
+        .select("date_of_birth")
+        .eq("user_id", userId)
+        .maybeSingle();
+      const age = ageYearsOn(who?.date_of_birth, istDateStr());
+      if (age === null || age < 18) {
+        return json({ error: "The photo estimate is for adults.", code: "not_available" }, 403);
+      }
+    }
 
-    // ── 30-day rate limit ────────────────────────────────────────
-    // We piggyback on user_preferences.coaching_notes (already a JSON blob)
-    // to avoid adding a migration just for this timestamp.
+    if (!image_base64 || typeof image_base64 !== "string") {
+      return json({ error: "Missing image_base64" }, 400);
+    }
+    if (image_base64.length > 3_000_000) {
+      return json({ error: "Photo too large", code: "unsuitable_image" }, 413);
+    }
+
+    // The stamp of estimates made before body_fat_scans, in
+    // user_preferences.coaching_notes; still written below (rollback path).
     const { data: prefRow } = await supabase
       .from("user_preferences")
       .select("coaching_notes")
@@ -73,35 +103,13 @@ serve(async (req: Request) => {
     }
 
     const lastAssessed = coachingNotes["last_bf_assessed_at"] as string | undefined;
-    if (lastAssessed) {
-      const daysSince =
-        (Date.now() - new Date(lastAssessed).getTime()) / 86_400_000;
-      if (daysSince < 30) {
-        const nextAllowed = new Date(
-          new Date(lastAssessed).getTime() + 30 * 86_400_000,
-        ).toISOString();
-        return json(
-          {
-            error: "Body composition can only be assessed once every 30 days.",
-            code: "rate_limited",
-            next_allowed_at: nextAllowed,
-          },
-          429,
-        );
-      }
-    }
+    // Something else in that blob may not be a date; the database would refuse it.
+    const legacyStamp = lastAssessed && !Number.isNaN(Date.parse(lastAssessed))
+      ? new Date(lastAssessed).toISOString()
+      : null;
 
-    // ── Parse request ────────────────────────────────────────────
-    const body = await req.json();
-    const {
-      image_base64,
-      mime_type = "image/jpeg",
-    } = body;
-
-    if (!image_base64 || typeof image_base64 !== "string") {
-      return json({ error: "Missing image_base64" }, 400);
-    }
-
+    // ── The allowance (one for life free, one per 30 days PRO) ───
+    const outcome = await runReserved<Response>(supabase, userId, isPro, legacyStamp, async () => {
     // ── Gemini Vision call ───────────────────────────────────────
     const prompt =
       `You are a clinical body composition assessment tool. Estimate the body fat percentage from this photo.
@@ -149,7 +157,7 @@ Return ONLY valid JSON — no markdown, no code fences:
         undefined,
         attemptStatuses,
       );
-      return json({ error: "AI assessment failed" }, 502);
+      return { failed: json({ error: "AI assessment failed" }, 502) };
     }
 
     let result: Record<string, unknown>;
@@ -161,29 +169,68 @@ Return ONLY valid JSON — no markdown, no code fences:
       result = JSON.parse(cleaned);
     } catch {
       console.error("Failed to parse AI response:", rawText);
-      return json({ error: "Could not parse AI response" }, 502);
+      return { failed: json({ error: "Could not parse AI response" }, 502) };
     }
 
     // ── Validation ───────────────────────────────────────────────
     if (result["suitable"] === false) {
-      return json(
+      return { failed: json(
         {
           error:
             "Photo not suitable for assessment. Please use a clear full-body or torso photo in fitted clothing.",
           code: "unsuitable_image",
         },
         422,
-      );
+      ) };
     }
 
     const bfLow = Number(result["bf_low"]);
     const bfHigh = Number(result["bf_high"]);
-    if (isNaN(bfLow) || isNaN(bfHigh) || bfLow < 3 || bfHigh > 60) {
+    // A missing half reads as 0 and an inverted range as data: neither may use
+    // up a user's estimate.
+    if (!(bfLow >= 3 && bfHigh <= 60 && bfLow <= bfHigh)) {
       console.error("Unrealistic BF% values from Gemini:", result);
-      return json({ error: "AI returned unrealistic values. Please try again." }, 502);
+      return { failed: json({ error: "AI returned unrealistic values. Please try again." }, 502) };
     }
 
-    const assessedAt = new Date().toISOString();
+    return {
+      result: {
+        bf_low: bfLow,
+        bf_high: bfHigh,
+        confidence: result["confidence"] ?? "medium",
+        note: result["note"] ?? null,
+        assessed_at: new Date().toISOString(),
+      },
+    };
+    });
+
+    if (outcome === null || "lost" in outcome) return json({ error: "AI assessment failed" }, 502);
+    if ("failed" in outcome) return outcome.failed;
+    if ("refused" in outcome) {
+      const { outcome: why, result: stored, counted_at } = outcome.refused;
+      if (why === "free_used") {
+        return json({ error: "Your free estimate is used.", code: "free_used", result: stored }, 403);
+      }
+      if (why === "rate_limited") {
+        const nextAllowed = new Date(
+          new Date(counted_at!).getTime() + 30 * 86_400_000,
+        ).toISOString();
+        return json(
+          {
+            error: "Body composition can only be assessed once every 30 days.",
+            code: "rate_limited",
+            next_allowed_at: nextAllowed,
+            result: stored,
+          },
+          429,
+        );
+      }
+      return why === "in_progress"
+        ? json({ error: "An estimate is already running.", code: "in_progress" }, 429)
+        : json({ error: "Too many tries. Try again tomorrow, or type your body fat.", code: "too_many" }, 429);
+    }
+
+    const assessedAt = outcome.result["assessed_at"] as string;
 
     // ── Persist rate-limit timestamp ─────────────────────────────
     coachingNotes["last_bf_assessed_at"] = assessedAt;
@@ -192,13 +239,7 @@ Return ONLY valid JSON — no markdown, no code fences:
       { onConflict: "user_id" },
     );
 
-    return json({
-      bf_low: bfLow,
-      bf_high: bfHigh,
-      confidence: result["confidence"] ?? "medium",
-      note: result["note"] ?? null,
-      assessed_at: assessedAt,
-    });
+    return json(outcome.result);
   } catch (err) {
     // Sanitised 5xx: never leak raw exception / upstream provider text.
     const requestId = crypto.randomUUID().split("-")[0];

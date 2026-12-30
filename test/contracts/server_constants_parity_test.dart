@@ -231,6 +231,7 @@ Map<String, String> loadRepo() {
 
   walk('supabase/functions', (p) => p.endsWith('.ts'));
   walk('supabase/migrations', (p) => p.endsWith('.sql'));
+  walk('supabase/local/drafts', (p) => p.endsWith('body_fat_scans.sql'));
   walk('lib', (p) => p.endsWith('.dart'));
   return out;
 }
@@ -710,12 +711,16 @@ List<String> checkBodyComposition(Map<String, String> repo) {
   try {
     final src = _src(repo, kBodyComp);
     final code = tsCodeOnly(src);
-    final since = RegExp(r'daysSince\s*<\s*(\d+)').allMatches(code).toList();
+    // The 30 days are checked in the database now; the function only adds them
+    // for `next_allowed_at`. The file is the migration, or its draft before the apply.
+    final sql = repo.entries
+        .where((e) => e.key.endsWith('body_fat_scans.sql'))
+        .map((e) => e.value.split('\n').where((l) => !l.trimLeft().startsWith('--')).join('\n'))
+        .first;
+    final since = RegExp(r"interval '(\d+) days'").allMatches(sql).toList();
     final ms = RegExp(r'(\d+)\s*\*\s*86_?400_?000').allMatches(code).toList();
-    // daysSince is the age divided by one day.
-    final perDay = count(code, r'/\s*86_?400_?000\b');
-    if (since.length != 1 || ms.length != 1 || perDay != 1) {
-      throw StateError('body composition: ${since.length} / ${ms.length} / $perDay interval sites (want 1 / 1 / 1)');
+    if (since.length != 1 || ms.length != 1) {
+      throw StateError('body composition: ${since.length} / ${ms.length} interval sites (want 1 / 1)');
     }
     final message = oneNumber(tsStrings(src), RegExp(r'once every (\d+) days'), 'body composition message');
     final app = oneNumber(dartStrings(_src(repo, kEditProfile)), RegExp(r'Try again in (\d+) days'), 'edit_profile fallback');
@@ -1104,11 +1109,11 @@ void main() {
 
   group('body composition mutants', () {
     test('the server interval, its message, the app fallback', () {
-      _redWith(_with(kBodyComp, (s) => s.replaceFirst('daysSince < 30', 'daysSince < 28')), 'states 28 days', 'daysSince');
+      final sql = _repo.keys.singleWhere((k) => k.endsWith('body_fat_scans.sql'));
+      _redWith(_with(sql, (s) => s.replaceFirst("interval '30 days'", "interval '28 days'")), 'states 28 days', 'the SQL interval');
       _redWith(_with(kBodyComp, (s) => s.replaceFirst('once every 30 days', 'once every 31 days')), 'states 31 days', 'message');
       _redWith(_with(kEditProfile, (s) => s.replaceFirst('Try again in 30 days.', 'Try again in 31 days.')),
           'the app fallback 31', 'fallback');
-      _redWith(_with(kBodyComp, (s) => s.replaceFirst('/ 86_400_000', '/ 3_600_000')), 'interval sites', 'per-day divisor');
     });
   });
 
@@ -1140,8 +1145,6 @@ void main() {
       line(kStacking, 'end.getDate() + days', 'end.getDate() + days + 1', 'plainEndDate');
       line(kSwapIndex, 'mapQuotaResult(rpcResult, limit)', 'mapQuotaResult(rpcResult, limit + 1)', 'swap limit echo');
       line(kSwapLogic, 'used: limit, limit }', 'used: limit + 1, limit }', 'swap result echo');
-      line(kBodyComp, 'daysSince < 30)', 'daysSince < 30 || true)', 'body composition guard');
-      line(kBodyComp, '/ 86_400_000;', '/ 86_400_000 / 2;', 'body composition divisor');
       line(kBodyComp, '30 * 86_400_000,', '30 * 86_400_000 * 2,', 'next allowed date doubled');
       line(kTelegram, '(YEARLY_PRICE_INR / 12)', '(YEARLY_PRICE_INR / 6)', 'telegram MRR');
     });
@@ -1149,7 +1152,7 @@ void main() {
     test('round 8: writers, renamed locals, order, the other SQL functions (K-F1 to K-F4)', () {
       const sql128 = 'supabase/migrations/128_usage_counters.sql';
       line(kBodyComp, 'coachingNotes["last_bf_assessed_at"] = assessedAt;', 'coachingNotes["last_bf_assessed"] = assessedAt;', 'the 30-day stamp key renamed (writer)');
-      line(kBodyComp, 'const assessedAt = new Date().toISOString();', 'const assessedAt = new Date(0).toISOString();', 'the stamp value');
+      line(kBodyComp, 'assessed_at: new Date().toISOString(),', 'assessed_at: new Date(0).toISOString(),', 'the stamp value');
       line(kWebhook, 'const actualPaise = paymentEntity.amount as number;', 'const actualPaise = (paymentEntity.amount as number) * 2;', 'webhook actual amount doubled');
       line(kWebhook, 'const pct = promo.discount_pct as number;', 'const pct = (promo.discount_pct as number) + 5;', 'webhook promo percent');
       line(kWebhook, 'let endDate = new Date(now);', 'let endDate = new Date(now.getTime() + 86400000);', 'webhook end date start');
@@ -1452,18 +1455,16 @@ const Map<String, List<String>> kUseLines = {
     r'''if (prefRow?.coaching_notes) {''',
     r'''coachingNotes = JSON.parse(prefRow.coaching_notes as string);''',
     r'''const lastAssessed = coachingNotes["last_bf_assessed_at"] as string | undefined;''',
-    r'''if (lastAssessed) {''',
-    r'''const daysSince =''',
-    r'''(Date.now() - new Date(lastAssessed).getTime()) / 86_400_000;''',
-    r'''if (daysSince < 30) {''',
+    r'''const legacyStamp = lastAssessed && !Number.isNaN(Date.parse(lastAssessed))''',
+    r'''? new Date(lastAssessed).toISOString()''',
+    r'''assessed_at: new Date().toISOString(),''',
     r'''const nextAllowed = new Date(''',
-    r'''new Date(lastAssessed).getTime() + 30 * 86_400_000,''',
+    r'''new Date(counted_at!).getTime() + 30 * 86_400_000,''',
     r''').toISOString();''',
     r'''next_allowed_at: nextAllowed,''',
-    r'''const assessedAt = new Date().toISOString();''',
+    r'''const assessedAt = outcome.result["assessed_at"] as string;''',
     r'''coachingNotes["last_bf_assessed_at"] = assessedAt;''',
     r'''{ user_id: userId, coaching_notes: JSON.stringify(coachingNotes) },''',
-    r'''assessed_at: assessedAt,''',
   ],
   'sql:record_paid_subscription': [
     r'''v_days integer;''',
