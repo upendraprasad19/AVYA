@@ -328,9 +328,15 @@ class SwapService {
     final row = resolveCoachExercise(hive, idOrName);
     if (row == null) return -1;
     final meant = exerciseDuplicateKey(row['name']?.toString() ?? '');
-    return where((id, name) =>
+    final same = where((id, name) =>
         (id.isNotEmpty && id == row['id']?.toString()) ||
         (meant.isNotEmpty && exerciseDuplicateKey(name) == meant));
+    if (same != -1) return same;
+    // A plan row without an id that has an older spelling of the name.
+    return where((id, name) =>
+        id.isEmpty &&
+        coachExerciseByName(hive, name)?['id']?.toString() ==
+            row['id']?.toString());
   }
 
   void _registerLifecycle() {

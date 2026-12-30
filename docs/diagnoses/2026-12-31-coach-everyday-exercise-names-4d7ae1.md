@@ -29,7 +29,7 @@ cross_account_guard: "unchanged"
 forbidden_patterns_checked:
   - { pattern: "a second copy of the rule", absent: true }
 proposed_fix: |
-  One list of everyday names (common_exercise_names.dart), asked last by the one lookup. The four places that looked a name up by id alone use that lookup too, and a log stores the id and name of the row it found. An unknown name in a swap or a template is answered with up to three close ones; nothing is picked by similarity. The draft card (tag path) uses the same name and id (coachLogExercise), so one exercise is one row whichever door logged it (code review P1). The exercise of the day's own plan comes first, under the plan's name for it, or a day whose plan has an older spelling would not count it (review F1). A plural finds the exercise of that name (singularExerciseKey).
+  One list of everyday names (common_exercise_names.dart), asked last by the one lookup. The four places that looked a name up by id alone use that lookup too, and a log stores the id and name of the row it found. An unknown name in a swap or a template is answered with up to three close ones; nothing is picked by similarity. The draft card (tag path) uses the same name and id (coachLogExercise), so one exercise is one row whichever door logged it (code review P1). The exercise of the day's own plan comes first, under the plan's name for it, or a day whose plan has an older spelling would not count it (review F1); an exercise swapped out of the day counts by its old name there, and a run stays a run under a name the library no longer has (second look D1, D2). A plural finds the exercise of that name (singularExerciseKey).
 regression_test_planned: |
   test/contracts/coach_everyday_names_behavioral_test.dart
 mutation_proof: |

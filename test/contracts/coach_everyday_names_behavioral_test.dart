@@ -159,8 +159,8 @@ void main() {
       expect(c.read(workoutDraftProvider)!.exercises.single.name,
           'Running (Treadmill)');
       expect(coachLogExercise('Jogging'),
-          (id: 'L_run', name: 'Running (Treadmill)', known: true));
-      expect(coachLogExercise('Zorbing'), (id: null, name: 'Zorbing', known: false));
+          (id: 'L_run', name: 'Running (Treadmill)', known: true, type: 'cardio'));
+      expect(coachLogExercise('Zorbing'), (id: null, name: 'Zorbing', known: false, type: null));
     });
 
     test('every everyday name finds its exercise in the real library, and a '
@@ -183,6 +183,11 @@ void main() {
       expect(found('tricep dips'), 'Tricep Dip');
       expect(found('dumbbell lunges'), 'Dumbbell Lunge');
       expect(found('bench press'), isNotNull);
+      expect(found('incline push ups'), found('incline push up'));
+      expect(found('incline push up'), isNotNull);
+      expect(found('overhead presses'), found('overhead press'));
+      expect(found('hip flexor stretches'), found('hip flexor stretch'));
+      expect(found('hip flexor stretch'), isNotNull);
       expect(found('leg pres'), isNull);
     });
 
@@ -232,6 +237,92 @@ void main() {
         expect((hive.workoutBox.get('schedule_$today') as Map)['status'],
             'completed', reason: said);
       }
+    });
+
+    // Code review, second look (D1, D2).
+    Future<void> oldNames() async {
+      for (final (id, name, old, type) in [
+        ('L_run', 'Running (Treadmill)', 'Treadmill Run (old)', 'cardio'),
+        ('L_bench', 'Barbell Bench Press', 'Bench Press (old)', 'weight_reps'),
+      ]) {
+        await hive.exerciseBox.put(id, {
+          'id': id,
+          'name': name,
+          'name_aliases': [old],
+          'logging_type': type,
+        });
+      }
+    }
+
+    Future<void> planRow(String day, Map<String, dynamic> ex) =>
+        hive.workoutBox.put('schedule_$day', {
+          'type': 'workout',
+          'date': day,
+          'status': 'scheduled',
+          'exercises': [
+            {'sets': 3, 'reps': '10', ...ex},
+          ],
+        });
+
+    test('a run under an older name of the plan is still a run', () async {
+      await oldNames();
+      await planRow(today, {
+        'exercise_id': 'L_run',
+        'exercise_name': 'Treadmill Run (old)',
+      });
+      await run(logOf('running', seconds: 1200));
+      expect(logs().single['exercise_name'], 'Treadmill Run (old)');
+      expect(logs().single['logging_type'], 'cardio');
+      expect(((logs().single['sets'] as List).single as Map)['duration_sec'],
+          1200);
+    });
+
+    test('an exercise swapped out of the day, and a plan row without an id: '
+        'the day counts it under the name it has there', () async {
+      await oldNames();
+      for (final ex in [
+        {
+          'exercise_id': 'L_plank',
+          'exercise_name': 'Plank',
+          'swapped_from': 'Bench Press (old)',
+        },
+        {'exercise_name': 'Bench Press (old)'},
+      ]) {
+        for (final said in ['Bench Press (old)', 'Barbell Bench Press']) {
+          await hive.workoutBox.clear();
+          await planRow(today, ex);
+          await run(logOf(said, reps: 8, kg: 60));
+          expect(logs().single['exercise_name'], 'Bench Press (old)',
+              reason: '$ex $said');
+          expect(logs().single['exercise_id'], 'L_bench');
+          expect((hive.workoutBox.get('schedule_$today') as Map)['status'],
+              'completed');
+        }
+      }
+    });
+
+    test('a log of another day goes by the plan of that day; so do its card '
+        'and the double-log check', () async {
+      await oldNames();
+      final yesterday = istDateStr(
+          DateTime.parse('${today}T00:00:00Z').subtract(const Duration(days: 1)));
+      await planRow(yesterday, {
+        'exercise_id': 'L_bench',
+        'exercise_name': 'Bench Press (old)',
+      });
+      final intent = intentOf('log_set', {
+        'exerciseId': 'Barbell Bench Press',
+        'weightKg': 60,
+        'reps': 8,
+        'sets': 1,
+        'date': yesterday,
+      });
+      expect(typedLogCoverage([intent]).workoutExerciseNames,
+          {'bench press (old)'});
+      await run(intent);
+      expect(logs().single['exercise_name'], 'Bench Press (old)');
+      expect(typedLogCoverage([logOf('Barbell Bench Press')]).workoutExerciseNames,
+          {'barbell bench press'});
     });
 
     test('a row of the day is found by its id alone and by its name alone', () {

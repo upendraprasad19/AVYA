@@ -442,9 +442,11 @@ String commonNameKey(String name) {
 /// [key] with its last word in the singular ("dumbbell lunges"), or null when
 /// that is no other word ("bench press").
 String? singularExerciseKey(String key) {
-  if (key.endsWith('presses')) return key.substring(0, key.length - 2);
+  if (key.endsWith('presses') || key.endsWith('ches')) {
+    return key.substring(0, key.length - 2);
+  }
   final last = key.split(' ').last;
-  return last.length > 3 && last.endsWith('s') && !last.endsWith('ss')
+  return (last.length > 3 || last == 'ups') && last.endsWith('s') && !last.endsWith('ss')
       ? key.substring(0, key.length - 1)
       : null;
 }

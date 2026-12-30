@@ -478,7 +478,8 @@ class ToolDispatcher {
     // over the stored AND the new sets and re-shapes all of them by it, so a
     // duration sent onto a stored rep row was appended as an empty set, and
     // reps sent onto a stored timed row retyped it).
-    final knownType = WorkoutWriteService.knownLoggingTypeOf(name, date);
+    final namedType = WorkoutWriteService.knownLoggingTypeOf(name, date);
+    final knownType = namedType ?? meant.type;
     final typeFieldError = logSetTypeFieldError(
         name: name, type: knownType, reps: reps, durationSec: durationSec);
     if (typeFieldError != null) {
@@ -490,7 +491,7 @@ class ToolDispatcher {
     // is made ONE thing: with reps it is a rep log, as that call always was,
     // and the duration is not stored; with a duration and no reps it is a
     // timed log and the weight is 0 (`timed` keeps no weight anyway).
-    final shapeDecides = knownType == null && distanceKm == null;
+    final shapeDecides = namedType == null && distanceKm == null;
     final storedDurationSec = (shapeDecides && reps > 0) ? null : durationSec;
     final storedWeightKg =
         (shapeDecides && durationSec != null && reps <= 0) ? 0.0 : weightKg;
@@ -500,7 +501,9 @@ class ToolDispatcher {
     // the app's Log workout sheet with the word itself; no tool of the model
     // has that key.
     final String? loggingTypeHint = distanceKm == null
-        ? (durationSec != null && intent.payload['loggingTypeHint'] == 'cardio'
+        ? (durationSec != null &&
+                (intent.payload['loggingTypeHint'] == 'cardio' ||
+                    meant.type == 'cardio')
             ? 'cardio'
             : null)
         : (durationSec != null ? 'cardio' : 'distance');

@@ -27,27 +27,63 @@ String? coachExerciseNameForId(String exerciseId) =>
 /// name and the day counts by it, also when the library calls it otherwise by
 /// now. Then the row the coach means, else the words as typed ([known] false).
 /// [day] is UTC midnight of the IST day, null for today.
-({String? id, String name, bool known}) coachLogExercise(String typed,
+/// [type] is the library's logging type of the exercise: the plan's name can be
+/// one the library no longer knows, and the writer looks a type up by name.
+({String? id, String name, bool known, String? type}) coachLogExercise(
+    String typed,
     {DateTime? day}) {
   try {
-    final date = day ?? utcDateOfIstDateStr(istTodayStr());
-    final plan = date == null
-        ? null
-        : WorkoutScheduleReadService.instance.rawScheduleRow(date);
-    if (plan?['exercises'] case final List planned) {
-      final slot =
-          SwapService.slotOfCoachExercise(HiveService.instance, planned, typed);
-      final row = slot == -1 ? null : planned[slot] as Map;
-      final name = row?['exercise_name'];
+    final row =
+        SwapService.resolveCoachExercise(HiveService.instance, typed);
+    final type = row?['logging_type'] as String?;
+    final planned = _planned(day);
+    final slot =
+        SwapService.slotOfCoachExercise(HiveService.instance, planned, typed);
+    if (slot != -1) {
+      final plan = planned[slot] as Map;
+      final name = plan['exercise_name'];
       if (name is String && name.trim().isNotEmpty) {
-        final id = '${row!['exercise_id'] ?? ''}';
-        return (id: id.isEmpty ? null : id, name: name, known: true);
+        final id = '${plan['exercise_id'] ?? ''}';
+        return (
+          id: id.isNotEmpty ? id : row?['id']?.toString(),
+          name: name,
+          known: true,
+          type: type,
+        );
       }
     }
-    final row = coachExerciseRow(typed);
-    if (row != null) return (id: row.id, name: row.name, known: true);
+    final meant = coachExerciseRow(typed);
+    if (meant != null) {
+      return (
+        id: meant.id,
+        name: _swappedOut(planned, typed, meant.id) ?? meant.name,
+        known: true,
+        type: type,
+      );
+    }
   } catch (_) {
     // no boxes: as it always was
   }
-  return (id: null, name: typed, known: false);
+  return (id: null, name: typed, known: false, type: null);
+}
+
+List<dynamic> _planned(DateTime? day) {
+  final date = day ?? utcDateOfIstDateStr(istTodayStr());
+  final plan = date == null
+      ? null
+      : WorkoutScheduleReadService.instance.rawScheduleRow(date);
+  return plan?['exercises'] is List ? plan!['exercises'] as List : const [];
+}
+
+/// The name of an exercise that was swapped out of the day: the day counts its
+/// place as done by that name too (`plannedExerciseLoggedName`).
+String? _swappedOut(List<dynamic> planned, String typed, String? id) {
+  for (final e in planned) {
+    final from = e is Map ? e['swapped_from'] : null;
+    if (from is! String || from.trim().isEmpty) continue;
+    if (from == typed || (id != null && coachExerciseRow(from)?.id == id)) {
+      return from;
+    }
+  }
+  return null;
 }
