@@ -5,6 +5,8 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/0dc64487b-review.md
 ---
 
 # Plan review: the Home body fat card (step C)

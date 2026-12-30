@@ -125,3 +125,15 @@ Sign-out clears the key.
     15` with no `free_used_at` means "no photo left": it hides `freePhoto` and
     allows `freeTape`, and writes nothing, so Edit Profile never says the free
     estimate was used. Only a non-null `free_used_at` is remembered.
+
+## v5: from the code review (these override everything above)
+
+13. The server answer carries whose it is; a value kept while the next
+    account's read runs is ignored.
+14. The tape card needs a sex of male or female and a height, names hips for a
+    woman, and is quiet while every size the formula needs was measured in the
+    last 30 days, or while the measurement history cannot be read.
+15. Five tries on one IST day (`attempt_day`, `attempts`): nothing that day.
+16. **A minor, or a missing date of birth, gets no body fat card**, and so
+    never reaches the tape card from the free side (the photo is refused to
+    them). This replaces the sentence in v2 item 2 that said otherwise.

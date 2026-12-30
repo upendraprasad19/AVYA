@@ -1949,7 +1949,7 @@ concepts:
       restoreCompletedTickProvider (9e27c4).
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1195-1206
+        line_range: 1200-1211
         method: saveDietPlan + getSavedDietPlan
         notes: |
           Wrappers over MigratedKey.write/read for the
@@ -5745,7 +5745,7 @@ concepts:
         semantic: pass-through
         fields_read: [is_pro, expires_at, plan, paymentInFlightOrder]
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1126-1128
+        line_range: 1131-1133
         method: isOnboarded
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -8127,11 +8127,11 @@ concepts:
       `streak_progress_service_concurrency_test.dart` greps raw source).
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 653-848
+        line_range: 658-853
         method: mergeCloudProgress
         notes: skips the freeze family and the control-plane keys in the cloud-copy loop when the freeze merge is on.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 864-993
+        line_range: 869-998
         method: _mergeFreezeFamily
         notes: the post-pass; delegates to StreakProgressService.mergeFreezeProgress.
       - file: lib/core/services/sync/sync_profile.dart
@@ -8200,7 +8200,7 @@ concepts:
       date NULL (explicit branch: LEAST(NULL, x) is x).
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 653-848
+        line_range: 658-853
         method: mergeCloudProgress
         notes: the date branch inside the cloud-copy loop; laterIsoDate at 125.
       - file: lib/core/services/sync/sync_profile.dart
@@ -8776,7 +8776,7 @@ concepts:
           stayed NULL -> forced re-onboard on a new device. Now carries the
           column (guarded SyncService._hasValue, never clobbers with null).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1131-1133
+        line_range: 1136-1138
         method: setOnboarded
       - file: lib/core/services/auth_session_bootstrapper.dart
         line_range: 763-1123
@@ -10698,7 +10698,7 @@ concepts:
           _stepMayRun before clearAllData, the wipe, auth.signOut and
           unbindSessionIdentity.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1210-1271
+        line_range: 1215-1276
         method: clearAllData
         semantic: pass-through
         fields_read: []
@@ -21885,7 +21885,7 @@ concepts:
           without this, the very next extraction pass would silently
           overwrite every pre-existing user's genuine profile values.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1424-1444
+        line_range: 1429-1449
         method: lockCoachExtractionFields
         notes: |
           Client call site: `.rpc('lock_coach_extraction_fields', params: {'p_fields': fields})`.
@@ -21909,7 +21909,7 @@ concepts:
           actually added; a lock that throws or times out is non-fatal
           (accepted residue: an extraction may run before it lands).
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1319-1421
+        line_range: 1324-1426
         method: "syncOnboardingToSupabase (onboarding injuries trigger) + shouldLockOnboardingInjuries (pure decision, line 941)"
         notes: |
           Locks 'injuries' when onboarding collected a REAL selection (not
@@ -23300,7 +23300,7 @@ concepts:
         method: adoptServerRow
         notes: server mode only; raises and lowers the used notice, raises streak_freeze_just_back_count.
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1092-1109
+        line_range: 1097-1114
         method: clearStreakFreezeNotice
         notes: |
           The ONE clearer: the flag, the two counts and the snapshot in ONE updateProgress delta
@@ -23870,7 +23870,7 @@ concepts:
       Conflict rule: the last pushed change wins at every device's next restore.
     writers:
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1174-1191
+        line_range: 1179-1196
         method: setUnitsMetric (profile units_system through ProfileWriteService.patchProfileWith(stillOwner:); no owner or no profile -> no write)
       - file: lib/features/profile/providers/body_measurements_provider.dart
         line_range: 100-154
@@ -23886,7 +23886,7 @@ concepts:
         line_range: 1-56
         method: metricFromProfileValue + inchesFromProfileValue + unitPrefsPushEntries (the one rule)
       - file: lib/shared/repositories/user_repository.dart
-        line_range: 1149-1172
+        line_range: 1154-1177
         method: getUnitsMetric (profile first, legacy device key until adopted; TOTAL, a throw answers metric and logs units_pref_read_failed)
       - file: lib/features/profile/providers/body_measurements_provider.dart
         line_range: 162-193

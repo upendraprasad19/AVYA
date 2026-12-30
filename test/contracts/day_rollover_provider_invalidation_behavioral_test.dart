@@ -708,7 +708,7 @@ void main() {
           overrides: [
             authUserIdTokenProvider.overrideWithValue(testUser),
             freeBodyFatReaderProvider.overrideWithValue(
-                (_) async => (used: false, attempts: 0)),
+                (_) async => (used: false, attempts: 0, todayAttempts: 0)),
           ],
           child: _RefCaptureWidget(onCapture: refCompleter.complete),
         ),

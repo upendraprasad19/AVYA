@@ -285,16 +285,21 @@ class UserRepository {
 
   /// The account's own `body_fat_scans` row (read-only under RLS). No row
   /// means nothing was spent. Throws when it cannot be read.
-  Future<({bool used, int attempts})> readFreeBodyFatScan(String userId) async {
+  Future<({bool used, int attempts, int todayAttempts})> readFreeBodyFatScan(
+      String userId) async {
     final row = await SupabaseService.instance.client
         .from('body_fat_scans')
-        .select('free_used_at, free_attempts')
+        .select('free_used_at, free_attempts, attempt_day, attempts')
         .eq('user_id', userId)
         .maybeSingle()
         .timeout(const Duration(seconds: 15));
     return (
       used: row?['free_used_at'] != null,
       attempts: (row?['free_attempts'] as num?)?.toInt() ?? 0,
+      // `attempt_day` is the server's IST day.
+      todayAttempts: row?['attempt_day'] == istTodayStr()
+          ? (row?['attempts'] as num?)?.toInt() ?? 0
+          : 0,
     );
   }
 

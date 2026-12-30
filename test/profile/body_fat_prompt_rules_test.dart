@@ -80,6 +80,28 @@ void main() {
     expect(p(skipped: 30), BodyFatPrompt.freeTape);
   });
 
+  test('the tape is asked only of someone the formula can answer, once', () {
+    BodyFatPrompt p({bool possible = true, int? done}) => bodyFatPromptFor(
+          isPro: false,
+          free: FreeBodyFatState.used,
+          adult: true,
+          todayIst: _today,
+          measurementsOn: true,
+          measurementPromptShowing: false,
+          onboardedIst: _ago(60),
+          tapePossible: possible,
+          tapeDoneIst: done == null ? null : _ago(done),
+        );
+    expect(p(), BodyFatPrompt.freeTape);
+    expect(p(possible: false), BodyFatPrompt.none);
+    expect(p(done: 29), BodyFatPrompt.none);
+    expect(p(done: 30), BodyFatPrompt.freeTape);
+  });
+
+  test('the day\'s tries used up: nothing', () {
+    expect(_prompt(free: FreeBodyFatState.blockedToday), BodyFatPrompt.none);
+  });
+
   test('while the server has not answered, a free account is not asked', () {
     expect(_prompt(free: FreeBodyFatState.unknown), BodyFatPrompt.none);
   });

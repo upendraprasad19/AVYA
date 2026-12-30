@@ -9,8 +9,9 @@ import 'measurement_prompt_rules.dart' show parseIstKeyStrict;
 enum BodyFatPrompt { none, freePhoto, freeTape, proPhoto }
 
 /// What the server holds about the one free estimate. `noneLeft`: the attempts
-/// are used up without a result, so no photo can be offered.
-enum FreeBodyFatState { unknown, available, used, noneLeft }
+/// are used up without a result, so no photo can be offered. `blockedToday`: the
+/// day's tries are used up.
+enum FreeBodyFatState { unknown, available, used, noneLeft, blockedToday }
 
 /// A figure newer than this is not asked about again.
 const int kBodyFatFigureFreshDays = 30;
@@ -26,7 +27,8 @@ const int kProPhotoFromDays = 7;
 
 /// The card for these facts. Dates are IST day keys; one in the future counts as
 /// absent. [figureFromAssessment]: the stored figure came from a photo or tape,
-/// not typed.
+/// not typed. [tapePossible]: the formula has a sex and a height to work with.
+/// [tapeDoneIst]: the day since which every size it needs has been measured.
 BodyFatPrompt bodyFatPromptFor({
   required bool isPro,
   required FreeBodyFatState free,
@@ -34,6 +36,8 @@ BodyFatPrompt bodyFatPromptFor({
   required String todayIst,
   required bool measurementsOn,
   required bool measurementPromptShowing,
+  bool tapePossible = true,
+  String? tapeDoneIst,
   String? onboardedIst,
   String? figureIst,
   bool figureFromAssessment = false,
@@ -66,6 +70,7 @@ BodyFatPrompt bodyFatPromptFor({
   }
   switch (free) {
     case FreeBodyFatState.unknown:
+    case FreeBodyFatState.blockedToday:
       return BodyFatPrompt.none;
     case FreeBodyFatState.available:
       // A typed figure does not put the free estimate off.
@@ -78,8 +83,14 @@ BodyFatPrompt bodyFatPromptFor({
     case FreeBodyFatState.noneLeft:
       final quiet = measurementPromptShowing ||
           within(measurementDismissedIst, kBodyFatPromptSnoozeDays) ||
-          within(measurementSkippedIst, kBodyFatPromptSnoozeDays);
-      return measurementsOn && !quiet && tenure >= kFreeTapeFromDays && !fresh
+          within(measurementSkippedIst, kBodyFatPromptSnoozeDays) ||
+          // Already measured: the estimate was offered then.
+          within(tapeDoneIst, kBodyFatFigureFreshDays);
+      return measurementsOn &&
+              tapePossible &&
+              !quiet &&
+              tenure >= kFreeTapeFromDays &&
+              !fresh
           ? BodyFatPrompt.freeTape
           : BodyFatPrompt.none;
   }

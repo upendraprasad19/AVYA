@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/copy/body_fat_prompt_copy.dart';
 import 'package:icanbefitter/features/home/widgets/measurement_due_banner.dart';
 import 'package:icanbefitter/features/profile/providers/body_fat_prompt_provider.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/body_fat_prompt_rules.dart';
 import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
 
@@ -17,10 +18,14 @@ class BodyFatPromptSlot extends ConsumerWidget {
     final prompt = ref.watch(bodyFatPromptProvider);
     if (prompt == BodyFatPrompt.none) return const SizedBox.shrink();
     final tape = prompt == BodyFatPrompt.freeTape;
+    final woman =
+        ref.watch(userProfileProvider.select((p) => p['gender'] == 'female'));
     return MeasurementDueBanner(
       message: switch (prompt) {
         BodyFatPrompt.freePhoto => BodyFatPromptCopy.freePhoto,
-        BodyFatPrompt.freeTape => BodyFatPromptCopy.freeTape,
+        BodyFatPrompt.freeTape => woman
+            ? BodyFatPromptCopy.freeTapeWoman
+            : BodyFatPromptCopy.freeTape,
         _ => BodyFatPromptCopy.proPhoto,
       },
       icon: tape ? Icons.straighten : Icons.photo_camera_outlined,
