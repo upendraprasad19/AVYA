@@ -72,11 +72,11 @@ const _sections = <({String path, int rows, String header, String hint})>[
     rows: 1,
     header:
         "OwnItemsHeader( title: 'MY TEMPLATES', actionLabel: '+ CREATE', "
-        "onAction: () => context.go('/train/template-builder'), )",
+        "onAction: () => openNewTemplate(context, ref), )",
     hint:
         "OwnItemsEmptyHint( lead: 'No templates yet — tap ', "
         "action: '+ CREATE', tail: ' to build one.', "
-        "onAction: () => context.go('/train/template-builder'), )",
+        "onAction: () => openNewTemplate(context, ref), )",
   ),
 ];
 
