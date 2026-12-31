@@ -23875,6 +23875,26 @@ concepts:
         notes: Called by RatingAskGate on Home, two seconds after Home is in front, never while a promotion is due.
     forbidden_legacy_patterns:
       - "a question or a button before InAppReview.requestReview (Google's in-app review guide)"
+  - concept: version_floor
+    domain: auth
+    behavioral_test_path: test/widgets/must_update_gate_test.dart
+    description: |
+      The oldest Android build our servers still work with (docs/plans/android-update-prompt.md). public.app_version_policy
+      holds it, written only by SQL as docs/operations/VERSION_FLOOR.md says; the phone keeps no copy.
+    writers:
+      - file: lib/core/services/version_floor.dart
+        line_range: 104-124
+        method: check
+        notes: Compares the server's number with the own build, in memory only. No answer changes nothing.
+    reader_manifest_complete: true
+    readers:
+      - file: lib/shared/widgets/must_update_gate.dart
+        line_range: 88-109
+        method: build
+        semantic: gating
+        fields_read: [min_supported_build]
+        notes: Lies over the whole app; waits for a running workout.
+
   - concept: free_ai_window
     domain: subscription
     behavioral_test_path: test/contracts/free_ai_window_behavioral_test.dart

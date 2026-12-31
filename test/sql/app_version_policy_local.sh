@@ -7,7 +7,7 @@
 set -u -o pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-FSQL="${FSQL:-$ROOT/supabase/local/drafts/app_version_policy.sql}"
+FSQL="${FSQL:-$ROOT/supabase/migrations/241_app_version_policy.sql}"
 C="verfloor-pgtest-$$"
 IMG="public.ecr.aws/supabase/postgres:17.6.1.084"
 FAILS=0
