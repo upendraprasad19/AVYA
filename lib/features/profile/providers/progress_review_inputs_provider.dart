@@ -28,6 +28,7 @@ import 'package:icanbefitter/features/train/services/volume_step_accepts.dart'
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress_reader.dart';
 
+import '../repositories/progress_photo_repository.dart';
 import '../services/captains_log.dart';
 import '../services/progress_review_findings.dart';
 import '../services/progress_review_sections.dart';
@@ -82,6 +83,19 @@ class ReviewInputsRead extends ReviewInputs {
   /// The lines of the six sections (OI-793).
   final List<ReviewSectionLine> sections;
 }
+
+/// Brings the list of the user's photos to this phone. Never throws, and no
+/// longer than [_photosWait]: without a network a review is written without them.
+final reviewPhotosProvider = Provider<Future<void> Function()>((ref) => () async {
+      try {
+        await ProgressPhotoRepository.instance
+            .refreshIndexIfStale()
+            .timeout(_photosWait);
+      } catch (_) {
+        // The index says on its own what went wrong.
+      }
+    });
+const _photosWait = Duration(seconds: 6);
 
 const _looksAt = {
   CaptainsLogKind.trainingDays,

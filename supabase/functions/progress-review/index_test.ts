@@ -745,12 +745,23 @@ Deno.test("sections switched off: accepted, not written, and not sent from a sto
   await withoutSections(async () => {
     assertEquals("sections" in (await call(w, body({ ask: "status", findings: [] }))).json.review, false);
     assertEquals("sections" in (await call(w, body({ ask: "list", findings: [] }))).json.reviews[0], false);
-    const off = world();
+    const off = world({ pro: true });
     const r = await call(off, body({ sections: SECTIONS }));
     assertEquals([r.status, r.json.stored], [200, true]);
     assert(!JSON.stringify(off.rows).includes("sections"));
   });
   assert((await call(w, body({ ask: "status", findings: [] }))).json.review.sections);
+});
+
+Deno.test("sections switched off: the one free review is shown and not spent; an app that knows no sections gets its own", async () => {
+  const w = world();
+  await withoutSections(async () => {
+    const r = await call(w, body({ sections: SECTIONS }));
+    assertEquals([r.status, r.json.stored, "sections" in r.json.review, w.rows.length], [200, false, false, 0]);
+    assertEquals((await call(w, body({ ask: "review", sections: SECTIONS }))).json, { status: "confirm_free" });
+    assertEquals((await call(world(), body())).json.stored, true);
+  });
+  assertEquals((await call(w, body({ sections: SECTIONS }))).json.stored, true);
 });
 
 Deno.test("sections: the log holds counts, no value and no name", async () => {

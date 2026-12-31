@@ -98,7 +98,7 @@ export const SECTION_CATALOGUE: Record<string, SectionSpec> = {
   muscle_behind: {
     section: "muscles",
     values: { group: { type: "one_of", of: MUSCLE_GROUPS }, done: count(100), planned: count(100, 1) },
-    text: "{{group}} is furthest behind your plan: {{done}} of {{planned}} sets a week.",
+    text: "Furthest behind your plan: {{group}}, {{done}} of {{planned}} sets a week.",
     next: "Do the {{group}} sets of your plan first, while you are fresh.",
   },
   muscle_unknown: {

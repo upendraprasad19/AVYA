@@ -67,7 +67,7 @@ Tier L (Edge Function). Execution mode: inline, one worktree, branch `progress-r
 
 **D11. Safety, both sides.** Reduced: only `training`, `strength`, `muscles` and `next` are left, by an ALLOW list on the server (`SECTIONS_WHEN_REDUCED`), so a section somebody adds later is hidden until it is allowed. The app sends only those codes when the phone has a flag, and draws only those when `reduced`. The steps of `next` are made after the cut, so none can speak of food. No "what is missing" line is made for a section that was cut: it would name it. A reduced review is not stored, as today.
 
-**D12. Off switch.** `DISABLE_REVIEW_SECTIONS` = `true`: the server ignores the key and takes `sections` out of every answer (as `since` has it). With the switch on, the key is still accepted. It is for an emergency: a review written meanwhile has no sections for good. Default on: the review is written only on a tap, and the function is deployed on the founder's yes.
+**D12. Off switch.** `DISABLE_REVIEW_SECTIONS` = `true`: the server ignores the key and takes `sections` out of every answer (as `since` has it). With the switch on, the key is still accepted. It is for an emergency: a PRO user's review written meanwhile has no sections for good; the one review of a free user is shown and not stored, so it is not spent (an older app, which sends no sections, gets its review as today). Default on: the review is written only on a tap, and the function is deployed on the founder's yes.
 
 **D13. When a review opens** does not change (`reviewReady`): it is about the summary, and the sections say themselves what they lack. The subtitle of the row, "Your last four weeks, written up", becomes "Your last eight weeks, written up".
 
@@ -129,4 +129,5 @@ Server and app in one branch; two plan reviews; build; CI; browser check; code r
 | 6 the retry; `status` with sections | D17 |
 | 7 hold and sick weeks | D8, tests |
 | 8 to 12 | D6 (days named, lifts of the summary, all conditions of the pick, pose), D14 (rehearsal in Postgres; `progress_photos.id` is a uuid) |
+| Delta check of the same seat at 797b13be9: converged; one P2, the switch and the free review | D12, a test |
 | reduced "missing" lines, golden from the old code | D11, section 6 |

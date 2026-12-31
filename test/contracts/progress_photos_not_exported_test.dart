@@ -87,6 +87,11 @@ const _readers = <String, String>{
       'the local photo list (never pushed or restored)',
   'lib/features/profile/widgets/photo_timeline_graph_view.dart':
       'the viewer graph',
+  // OI-793: the first and the latest photo in the review, on the screen only.
+  'lib/features/profile/providers/progress_review_inputs_provider.dart':
+      'the photo dates of the review (in-app)',
+  'lib/features/profile/widgets/progress_review/review_sections_view.dart':
+      'the review shows two photos (in-app)',
   'lib/shared/widgets/paywall_sheet.dart':
       'copy lines only',
 };

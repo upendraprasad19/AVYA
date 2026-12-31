@@ -134,7 +134,7 @@ void main() {
           'Sets a week, done and planned: Chest 11 of 12, Calves 0 of 6.',
         ],
         'muscle_behind': [
-          'Calves is furthest behind your plan: 2 of 6 sets a week.',
+          'Furthest behind your plan: Calves, 2 of 6 sets a week.',
           'Do the Calves sets of your plan first, while you are fresh.',
         ],
         'muscle_unknown': [
@@ -285,7 +285,7 @@ void main() {
           'Curl': lift(10, 12, days: 9),
           'Raise': lift(5, 6, days: 9),
           'Fly': lift(8, 9, days: 9),
-          'Press down': lift(20, 22),
+          'A press down': lift(20, 22),
           for (var i = 0; i < 7; i++) 'Big $i': lift(60, 65),
         }))
           l.values['lift'],

@@ -147,8 +147,12 @@ String? reviewPartNeeds(ReviewPart part, CaptainsLog? log) {
     ReviewPart.foodLog => CaptainsLogKind.loggingDays,
     ReviewPart.protein => CaptainsLogKind.proteinMeal,
   };
-  final entry = log?.entries.where((e) => e.kind == kind).firstOrNull;
-  if (entry == null) return null;
+  if (log == null) return null;
+  final entry = log.entries.where((e) => e.kind == kind).firstOrNull;
+  if (entry == null) {
+    // The log has no lift entry at all before the first weighted lift.
+    return part == ReviewPart.lifts ? CaptainsLogCopy.liftsNeedsMore : null;
+  }
   if (part == ReviewPart.goal && entry.state != CaptainsLogState.needsMore) {
     return ProgressReviewCopy.goalNeeds;
   }

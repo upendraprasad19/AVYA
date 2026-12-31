@@ -208,6 +208,7 @@ void _screen() {
   Future<void> pump(WidgetTester tester, ReviewInputs inputs, _Server server,
       {double scale = 1,
       Size size = const Size(390, 4000),
+      Future<void> Function()? photos,
       bool suggests = false}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -217,6 +218,7 @@ void _screen() {
       authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
       progressReviewInputsProvider.overrideWith((ref) => ref.watch(facts)),
       progressReviewRepositoryProvider.overrideWithValue(server),
+      reviewPhotosProvider.overrideWithValue(photos ?? () async {}),
       captainsLogProvider.overrideWith((ref) {
         logBuilds++;
         return _log;
@@ -393,7 +395,7 @@ void _screen() {
       final step = all.indexOf(
           'Do the Calves sets of your plan first, while you are fresh.');
       expect(all[step + 1],
-          'Calves is furthest behind your plan: 2 of 6 sets a week.');
+          'Furthest behind your plan: Calves, 2 of 6 sets a week.');
       // The muscles are rows, not one long sentence.
       expect(all, containsAllInOrder(['Chest', '11 of 12', 'Calves', '0 of 6']));
       expect(all.where((t) => t.contains('done and planned')), isEmpty);
@@ -462,6 +464,26 @@ void _screen() {
       await show(tester, stored(), scale: 2, size: const Size(320, 9000));
       expect(tester.takeException(), isNull);
       expect(find.text('MUSCLE BALANCE'), findsOneWidget);
+    });
+
+    testWidgets('the list of photos is asked for when the screen opens, and '
+        'nothing is written before it is there', (tester) async {
+      final list = Completer<void>();
+      var asked = 0;
+      final server = _Server([const ReviewStanding()]);
+      await pump(tester, _facts(), server, photos: () {
+        asked++;
+        return list.future;
+      });
+      expect(asked, 1);
+      await tester.tap(button('ask'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(ProgressReviewCopy.freeTitle), findsNothing);
+      list.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(ProgressReviewCopy.freeTitle), findsOneWidget);
+      expect(asked, 1);
+      expect(server.asked, ['status']);
     });
 
     testWidgets('the sheet says how many sections have data', (tester) async {

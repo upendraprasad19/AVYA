@@ -36,11 +36,12 @@ void main() {
     ts = _code(_read('supabase/functions/progress-review/index.ts'), ['//', '*', '/*']);
   });
 
-  test('one off switch for all and one for the comparison, and the server looks at its own data before a review is full (AS6d-1)', () {
+  test('one off switch for all, one for the comparison and one for the sections, and the server looks at its own data before a review is full (AS6d-1)', () {
     expect(ts, contains('if (Deno.env.get("DISABLE_PROGRESS_REVIEW") === "true") return answer(200, { status: "disabled" }, "disabled");'));
     expect(ts, contains('const besideEarlierOn = () => Deno.env.get("DISABLE_REVIEW_COMPARISON") !== "true";'));
+    expect(ts, contains('const sectionsOn = () => Deno.env.get("DISABLE_REVIEW_SECTIONS") !== "true";'));
     // They and the two of the client: no other setting decides anything.
-    expect('Deno.env.get('.allMatches(ts).length, 4);
+    expect('Deno.env.get('.allMatches(ts).length, 5);
     expect(ts, isNot(contains('PROGRESS_REVIEW_BUILT')));
     expect(ts, contains('await (deps.safety ?? serverSafety)(userId, deps.client, today)'));
     expect(ts, contains('safe = facts.server_safety === "clear";'));

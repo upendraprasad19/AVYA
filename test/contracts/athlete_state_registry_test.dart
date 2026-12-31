@@ -31,6 +31,9 @@ const _reviewFindingsHome =
 // AS6e-1c: hands the findings their facts.
 const _reviewInputsHome =
     'lib/features/profile/providers/progress_review_inputs_provider.dart';
+// OI-793: the six sections under a review (pure).
+const _reviewSectionsHome =
+    'lib/features/profile/services/progress_review_sections.dart';
 const _ruleHomes = <String, String>{
   'weightTrend': _trendHome,
   'forecastWeightKg': _forecastHome,
@@ -74,6 +77,7 @@ const _ruleFileImporters = <String, Set<String>>{
     _paceHome, // AS8b: the forecast's trend, handed in
     _reviewSafetyHome,
     _reviewFindingsHome,
+    _reviewSectionsHome, // OI-793
   },
   'daily_burn.dart': {
     _burnProviderHome,
@@ -109,9 +113,14 @@ const _ruleFileImporters = <String, Set<String>>{
     _logHome,
     _logTextHome,
     _reviewFindingsHome,
+    _reviewSectionsHome, // OI-793: each lift in the review
     _paceHome, // AS8b: how many lifts fell
   },
-  'lift_progress_reader.dart': {_logProviderHome, _proposalsHome},
+  'lift_progress_reader.dart': {
+    _logProviderHome,
+    _proposalsHome,
+    _reviewInputsHome, // OI-793
+  },
   // ... read by the Captain's Log (AS2b1, OI-299) and the training-days
   // suggestion (AS5b-2).
   'training_pattern.dart': {
@@ -1081,7 +1090,7 @@ TargetInputs? _screenFallbackInputs(Map<String, dynamic> profile) {
     const formula = 'lib/core/utils/bmr_calculator.dart';
     expect(callers('kcalPerKgBodyWeight'), [formula, _burnCardHome, _burnHome]);
     expect(callers('calorieFloorOf'),
-        [formula, _burnProviderHome, _reviewFindingsHome]);
+        [formula, _burnProviderHome, _reviewFindingsHome, _reviewSectionsHome]);
     expect([
       for (final e in lib.entries)
         if (RegExp(r'\b7700\b').hasMatch(e.value)) e.key,
@@ -2164,7 +2173,7 @@ class B {
         ]..sort();
     expect(callers('liftProgressOf'), [_liftHome, _liftReaderHome]);
     expect(callers('liftsProgress'),
-        [_logProviderHome, _proposalsHome, _liftReaderHome]);
+        [_reviewInputsHome, _logProviderHome, _proposalsHome, _liftReaderHome]..sort());
     // One history loop and one Epley for sets: the reader has neither.
     expect(callers('buildBestSetByDate'), [
       'lib/shared/repositories/plan_engine/e1rm_history.dart',

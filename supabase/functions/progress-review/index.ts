@@ -201,6 +201,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!review) return answer(200, { status: "insufficient_data" }, "insufficient_data");
     // The one review for life is spent only with a yes, whatever the phone believed the user's plan to be.
     if (state === "free" && parsed.ask !== "free_review") return answer(200, { status: "confirm_free" }, "confirm_free");
+    // The one review for life is not spent on one that lost its sections to the switch: shown, and not stored.
+    if (state === "free" && !sectionsOn() && Object.hasOwn(body as Record<string, unknown>, "sections")) {
+      return unstored(parsed.findings, null, false, answer);
+    }
 
     let several = false;
     if (besideEarlierOn()) {
