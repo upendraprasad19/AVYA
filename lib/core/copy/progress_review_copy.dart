@@ -42,6 +42,9 @@ class ProgressReviewCopy {
   static const String write = 'WRITE MY REVIEW';
   static const String writing = 'WRITING';
 
+  /// The photo list is on its way; nothing is written yet.
+  static const String preparing = 'ONE MOMENT';
+
   // ── The one review of a free user ──
   static const String freeTitle = 'Your one free review';
   static String freeLine(int ready, int all) =>
@@ -51,7 +54,7 @@ class ProgressReviewCopy {
       ? 'Below the summary come sections about training, strength, muscles, '
           'body and food. None of them has enough data yet.'
       : 'Below the summary, $have of $all sections about training, strength, '
-          'muscles, body and food have data today.';
+          'muscles, body and food can be filled today.';
   static String freeOpens(int days) =>
       'For $days days it also opens the diet plan suggestions of PRO, when your '
       'food log supports one.';
@@ -104,7 +107,7 @@ class ProgressReviewCopy {
   static String musclesOf(int done, int planned) => '$done of $planned';
   static String musclesSpoken(String group, int done, int planned) =>
       '$group: $done of $planned planned sets a week';
-  static const String photoGone = 'This photo is not on this phone any more.';
+  static const String photoGone = 'This photo is not on this phone.';
   static const String photoFailed = 'This photo could not be loaded.';
   static String photoOf(String day) => 'Your photo of $day';
   static String weeks(int n) => n == 1 ? 'week' : '$n weeks';

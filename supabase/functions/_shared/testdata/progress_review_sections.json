@@ -35,7 +35,7 @@
           "max": 8
         }
       },
-      "text": "In the last {{weeks}} you did {{done}} of {{planned}} planned workouts."
+      "text": "Planned workouts you did in the last {{weeks}}: {{done}} of {{planned}}."
     },
     "train_best_week": {
       "section": "training",
@@ -54,7 +54,7 @@
           "max": 7
         }
       },
-      "text": "Your best week began on {{monday}}: {{done}} of {{planned}} workouts done."
+      "text": "Your best week began on {{monday}}: {{done}} of {{planned}} done."
     },
     "train_missed_day": {
       "section": "training",
@@ -152,7 +152,7 @@
           "max": 2000
         }
       },
-      "text": "Logged sets of exercises the app knows no muscles for are not counted here: {{sets}}."
+      "text": "Sets not counted here, because the app does not know the muscles of those exercises: {{sets}}."
     },
     "body_weight": {
       "section": "body",
@@ -243,7 +243,7 @@
           "type": "past_day"
         }
       },
-      "text": "Your first photo is from {{then_day}}, your latest from {{now_day}}."
+      "text": "Your photos, then and now: {{then_day}} and {{now_day}}."
     },
     "food_kcal": {
       "section": "food",
@@ -264,8 +264,8 @@
           "max": 20000
         }
       },
-      "text": "On the {{full_days}} full days you logged, the average was {{kcal}} a day. Your target on those days was {{target_kcal}}.",
-      "text_without": "On the {{full_days}} full days you logged, the average was {{kcal}} a day."
+      "text": "On the {{full_days}} days with a full food log, the average was {{kcal}} a day. Your target on those days was {{target_kcal}}.",
+      "text_without": "On the {{full_days}} days with a full food log, the average was {{kcal}} a day."
     },
     "food_protein": {
       "section": "food",
@@ -307,7 +307,7 @@
     "muscles": "Nothing to compare yet. This part needs some weeks with a plan and logged workouts on this phone.",
     "body": "Nothing to compare yet. This part shows your weight, tape measurements and photos, as far as they are on this phone.",
     "food": "Not enough full days yet. This part needs days with most of your meals logged, over a few weeks.",
-    "next": "No single step stands out right now. Keep going as you are."
+    "next": "No single step stands out right now."
   },
   "examples": {
     "train_done": {

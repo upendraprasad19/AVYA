@@ -115,10 +115,10 @@ void main() {
     test('every sentence in kilograms', () {
       expect(all(metric: true), {
         'train_done': [
-          'In the last 8 weeks you did 19 of 24 planned workouts.',
+          'Planned workouts you did in the last 8 weeks: 19 of 24.',
         ],
         'train_best_week': [
-          'Your best week began on 30 Nov 2026: 4 of 4 workouts done.',
+          'Your best week began on 30 Nov 2026: 4 of 4 done.',
         ],
         'train_missed_day': [
           'Friday is the day that slips most often: 5 of 8 workouts were not '
@@ -138,8 +138,8 @@ void main() {
           'Do the Calves sets of your plan first, while you are fresh.',
         ],
         'muscle_unknown': [
-          'Logged sets of exercises the app knows no muscles for are not '
-              'counted here: 9.',
+          'Sets not counted here, because the app does not know the muscles '
+              'of those exercises: 9.',
         ],
         'body_weight': [
           'Weight: 80.4 kg on 1 Nov 2026, 78.9 kg on 23 Dec 2026.',
@@ -149,12 +149,12 @@ void main() {
           'Waist: 92.5 cm on 1 Aug 2026, 88.0 cm on 20 Dec 2026.',
         ],
         'body_photos': [
-          'Your first photo is from 1 Jul 2026, your latest from 20 Dec 2026.',
+          'Your photos, then and now: 1 Jul 2026 and 20 Dec 2026.',
         ],
         'food_kcal': [
-          'On the 21 full days you logged, the average was 2,010 kcal a day. '
+          'On the 21 days with a full food log, the average was 2,010 kcal a day. '
               'Your target on those days was 2,100 kcal.',
-          'On the 21 full days you logged, the average was 2,010 kcal a day.',
+          'On the 21 days with a full food log, the average was 2,010 kcal a day.',
         ],
         'food_protein': [
           'Protein on those days: 104 g on average, with a target of 120 g.',
@@ -182,7 +182,7 @@ void main() {
             text: ((shared['codes'] as Map)['train_done'] as Map)['text'] as String,
             values: {'done': 1, 'planned': 3, 'weeks': 1},
           ), metric: true),
-          'In the last week you did 1 of 3 planned workouts.');
+          'Planned workouts you did in the last week: 1 of 3.');
     });
 
     test('a value nobody can read makes no sentence', () {

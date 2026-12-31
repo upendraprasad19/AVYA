@@ -707,12 +707,23 @@ Deno.test("sections: stored with the review and read back; an app that sends non
   assertEquals(same, old.json.review);
 });
 
-Deno.test("sections: one that cannot be right costs itself, never the review", async () => {
-  for (const sections of [[{ code: "food_kcal", values: { kcal: -1 } }, SECTIONS[1]], [{ code: "later", values: {} }], null, "x", {}, Array(41).fill(SECTIONS[1])]) {
-    const w = world();
-    const r = await call(w, body({ sections }));
-    assertEquals([r.status, r.json.stored, w.rows.length], [200, true, 1], JSON.stringify(sections)?.slice(0, 40));
+Deno.test("sections: one that cannot be right costs itself; with none left the free review is shown and not spent", async () => {
+  const w = world();
+  const r = await call(w, body({ sections: [{ code: "food_kcal", values: { kcal: -1 } }, SECTIONS[1]] }));
+  assertEquals([r.status, r.json.stored, w.rows.length, idsOf(r.json.review)?.length], [200, true, 1, 6]);
+  for (const sections of [[{ code: "later", values: {} }], null, "x", {}, Array(41).fill(SECTIONS[1])]) {
+    const free = world();
+    const shown = await call(free, body({ sections }));
+    const what = JSON.stringify(sections)?.slice(0, 40);
+    assertEquals([shown.status, shown.json.stored, "sections" in shown.json.review, free.rows.length], [200, false, false, 0], what);
+    // PRO has one every month: it is stored, without sections and without an untrue "nothing to count yet".
+    const pro = world({ pro: true });
+    const kept = await call(pro, body({ ask: "review", sections }));
+    assertEquals([kept.status, kept.json.stored, "sections" in kept.json.review, pro.rows.length], [200, true, false, 1], what);
   }
+  // Nothing sent at all: each section says what is missing, and the review counts.
+  const none = await call(world(), body({ sections: [] }));
+  assertEquals([none.json.stored, idsOf(none.json.review)?.length], [true, 6]);
 });
 
 Deno.test("sections: a flag of the phone or of the server alone, and a stored review with sections, show no body or food", async () => {

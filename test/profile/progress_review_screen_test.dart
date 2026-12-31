@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/features/profile/services/progress_review_sections.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/copy/progress_review_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -479,11 +480,22 @@ void _screen() {
       await tester.tap(button('ask'));
       await tester.pump(const Duration(seconds: 1));
       expect(find.text(ProgressReviewCopy.freeTitle), findsNothing);
+      // The button says that it heard the tap; a second one is no second ask.
+      expect(find.text(ProgressReviewCopy.preparing), findsOneWidget);
+      await tester.tap(button('ask'));
+      await tester.pump();
       list.complete();
       await tester.pumpAndSettle();
       expect(find.text(ProgressReviewCopy.freeTitle), findsOneWidget);
+      expect(find.text(ProgressReviewCopy.preparing), findsNothing);
       expect(asked, 1);
       expect(server.asked, ['status']);
+      // The list of all reviews draws the same photos and asks on its own.
+      await tap(tester, find.byKey(const Key('free_review_no')));
+      expect(find.text(ProgressReviewCopy.freeTitle), findsNothing);
+      router.go('/profile/captains-log/progress-review/all');
+      await tester.pumpAndSettle();
+      expect(asked, 2);
     });
 
     testWidgets('the sheet says how many sections have data', (tester) async {
@@ -502,7 +514,7 @@ void _screen() {
       await tap(tester, button('ask'));
       expect(
           find.text('Below the summary, 2 of 5 sections about training, '
-              'strength, muscles, body and food have data today.'),
+              'strength, muscles, body and food can be filled today.'),
           findsOneWidget);
     });
   });
@@ -515,6 +527,7 @@ void _screen() {
       'WHAT A REVIEW READS',
       'Goal',
       'Lifts',
+      CaptainsLogCopy.liftsNeedsMore,
       'Training days',
       '4 of 6 training days, covering 16 of 21 days.',
       'Food logging',

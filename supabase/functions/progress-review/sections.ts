@@ -64,12 +64,12 @@ export const SECTION_CATALOGUE: Record<string, SectionSpec> = {
   train_done: {
     section: "training",
     values: { done: count(56), planned: count(56, 1), weeks: count(8, 1) },
-    text: "In the last {{weeks}} you did {{done}} of {{planned}} planned workouts.",
+    text: "Planned workouts you did in the last {{weeks}}: {{done}} of {{planned}}.",
   },
   train_best_week: {
     section: "training",
     values: { monday: { type: "past_day" }, done: count(7, 1), planned: count(7, 1) },
-    text: "Your best week began on {{monday}}: {{done}} of {{planned}} workouts done.",
+    text: "Your best week began on {{monday}}: {{done}} of {{planned}} done.",
   },
   train_missed_day: {
     section: "training",
@@ -104,7 +104,7 @@ export const SECTION_CATALOGUE: Record<string, SectionSpec> = {
   muscle_unknown: {
     section: "muscles",
     values: { sets: count(2000, 1) },
-    text: "Logged sets of exercises the app knows no muscles for are not counted here: {{sets}}.",
+    text: "Sets not counted here, because the app does not know the muscles of those exercises: {{sets}}.",
   },
   body_weight: {
     section: "body",
@@ -140,14 +140,14 @@ export const SECTION_CATALOGUE: Record<string, SectionSpec> = {
       now_id: { type: "uuid" },
       now_day: { type: "past_day" },
     },
-    text: "Your first photo is from {{then_day}}, your latest from {{now_day}}.",
+    text: "Your photos, then and now: {{then_day}} and {{now_day}}.",
   },
   food_kcal: {
     section: "food",
     values: { kcal: count(20_000, 1), full_days: count(28, 1), target_kcal: { type: "int_optional", min: 1, max: 20_000 } },
     text:
-      "On the {{full_days}} full days you logged, the average was {{kcal}} a day. Your target on those days was {{target_kcal}}.",
-    text_without: "On the {{full_days}} full days you logged, the average was {{kcal}} a day.",
+      "On the {{full_days}} days with a full food log, the average was {{kcal}} a day. Your target on those days was {{target_kcal}}.",
+    text_without: "On the {{full_days}} days with a full food log, the average was {{kcal}} a day.",
   },
   food_protein: {
     section: "food",
@@ -169,7 +169,7 @@ export const MISSING: Record<SectionId, string> = {
   muscles: "Nothing to compare yet. This part needs some weeks with a plan and logged workouts on this phone.",
   body: "Nothing to compare yet. This part shows your weight, tape measurements and photos, as far as they are on this phone.",
   food: "Not enough full days yet. This part needs days with most of your meals logged, over a few weeks.",
-  next: "No single step stands out right now. Keep going as you are.",
+  next: "No single step stands out right now.",
 };
 
 export interface SectionLine {
@@ -257,13 +257,16 @@ function cleanLine(raw: unknown, today: string): SectionLine | null {
   // More done than planned is no share. Sets are: somebody can do more than the plan has.
   const { done, missed, planned } = values as Record<string, number>;
   if (spec.section === "training" && Math.max(done ?? 0, missed ?? 0) > planned) return null;
+  // "Furthest behind: 12 of 8" would say the opposite.
+  if (raw.code === "muscle_behind" && done >= planned) return null;
   if (values.from_day && values.to_day && values.from_day >= values.to_day) return null;
   if (values.then_id && (values.then_id === values.now_id || values.then_day! > values.now_day!)) return null;
   return { code: raw.code, values };
 }
 
 /**
- * The lines the app sent, as they are stored; null = none were sent (an older app), and the review has no sections.
+ * The lines the app sent, as they are stored; null = none were sent (an older app) or not one could be
+ * read ("nothing to count yet" would be untrue then), and the review has no sections.
  * [dropped] counts what was left out.
  */
 export function parseSections(raw: unknown, today: string): { lines: SectionLine[] | null; dropped: number } {
@@ -284,7 +287,7 @@ export function parseSections(raw: unknown, today: string): { lines: SectionLine
     kept[line.code] = (kept[line.code] ?? 0) + 1;
     lines.push(line);
   }
-  return { lines, dropped };
+  return { lines: lines.length === 0 && dropped > 0 ? null : lines, dropped };
 }
 
 /** The sections of [review], in their order. A section that is cut for safety is not named at all. */

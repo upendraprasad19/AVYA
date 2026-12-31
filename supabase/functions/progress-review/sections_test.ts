@@ -47,7 +47,7 @@ const line = (code: string, over: Record<string, unknown> = {}) => ({ code, valu
 const all = () => Object.keys(VALID).map((code) => line(code));
 const kept = (raw: unknown) => parseSections(raw, TODAY);
 /** The stored values of one line, or null when it was left out. */
-const one = (code: string, values: unknown) => kept([{ code, values }]).lines![0]?.values ?? null;
+const one = (code: string, values: unknown) => kept([{ code, values }]).lines?.[0]?.values ?? null;
 
 const f = (code: string, values: Record<string, unknown> = {}): Finding => ({ code, values });
 const review = (findings: Finding[], reduced = false): Review => composeReview(findings, { reduced })!;
@@ -78,15 +78,17 @@ Deno.test("a missing, extra or mistyped value leaves the line out, and only that
   }
   assertEquals(kept([line("train_done", { done: "19" }), line("body_fat")]), { lines: [line("body_fat")], dropped: 1 });
   for (const junk of [null, 7, "x", [], {}, { code: "nope", values: {} }, { code: "toString", values: {} }, { code: "food_kcal" }]) {
-    assertEquals(kept([junk]), { lines: [], dropped: 1 });
+    assertEquals(kept([junk]), { lines: null, dropped: 1 });
   }
 });
 
 Deno.test("limits that belong together", () => {
+  assertEquals(kept([]), { lines: [], dropped: 0 }); // sent, and nothing to say
   assertEquals(one("train_done", { done: 25, planned: 24, weeks: 8 }), null);
   assertEquals(one("train_missed_day", { weekday: 5, missed: 6, planned: 5 }), null);
   // Sets are no share: somebody can do more than the plan has.
-  assert(one("muscle_behind", { group: "Chest", done: 14, planned: 12 }));
+  assert(one("muscle_behind", { group: "Chest", done: 7, planned: 12 }));
+  assert(!one("muscle_behind", { group: "Chest", done: 12, planned: 12 }));
   assertEquals(one("body_weight", { ...VALID.body_weight, from_day: "2026-12-23" }), null);
   assertEquals(one("body_tape", { ...VALID.body_tape, to_day: "2026-07-01" }), null);
   assertEquals(one("body_photos", { ...VALID.body_photos, now_id: VALID.body_photos.then_id }), null);
@@ -205,6 +207,7 @@ export function largest(): Review {
     }))
   ) as SectionLine[];
   for (const l of lines) for (const n of ["from_day", "then_day"]) if (l.values[n]) l.values[n] = "2026-12-23";
+  lines.find((l) => l.code === "muscle_behind")!.values.done = 99; // under the planned 100
   const { lines: taken, dropped } = kept(lines);
   assertEquals(dropped, 0, "the largest values are all accepted");
   const groups = new Map(Object.entries(CATALOGUE).toSorted(([, a], [, b]) => a.text.length - b.text.length).map(([code, s]) => [s.group, code]));

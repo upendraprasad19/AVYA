@@ -19,6 +19,7 @@ class ProgressReviewBody extends StatelessWidget {
   const ProgressReviewBody({
     super.key,
     required this.view,
+    required this.preparing,
     required this.period,
     required this.profileGap,
     required this.log,
@@ -33,6 +34,9 @@ class ProgressReviewBody extends StatelessWidget {
   });
 
   final ReviewView view;
+
+  /// A tap on the button waits for the photo list.
+  final bool preparing;
 
   /// The period the server named; null before it did.
   final String? period;
@@ -120,12 +124,14 @@ class ProgressReviewBody extends StatelessWidget {
             // A screen reader says it when the button turns to "writing".
             Semantics(
               container: true,
-              liveRegion: view.busy,
+              liveRegion: view.busy || preparing,
               child: _button(
                   'ask',
-                  view.busy
-                      ? ProgressReviewCopy.writing
-                      : ProgressReviewCopy.write,
+                  preparing
+                      ? ProgressReviewCopy.preparing
+                      : view.busy
+                          ? ProgressReviewCopy.writing
+                          : ProgressReviewCopy.write,
                   onAsk,
                   variant: WardButtonVariant.primary),
             ),
@@ -206,7 +212,9 @@ class ProgressReviewBody extends StatelessWidget {
             key: Key('review_$key'),
             label: label,
             variant: variant,
-            onPressed: view.busy && key != 'open_log' ? null : onPressed,
+            onPressed: (view.busy || preparing) && key != 'open_log'
+                ? null
+                : onPressed,
           ),
         ),
       );
