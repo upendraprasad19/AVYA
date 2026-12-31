@@ -427,6 +427,14 @@ class EquipmentVocab {
   static List<String> tierExcludableItems(String tier) =>
       tierAskableItems(tier);
 
+  /// The words of the four equipment tiers (Edit Profile, the coach's card).
+  static const Map<String, String> tierLabels = <String, String>{
+    'bodyweight': 'Bodyweight Only',
+    'home_dumbbells': 'Home Dumbbells',
+    'basic_gym': 'Basic Gym',
+    'full_gym': 'Full Gym',
+  };
+
   static const Map<String, String> _chipLabels = <String, String>{
     'dumbbells': 'Dumbbells',
     'barbell': 'Barbell',

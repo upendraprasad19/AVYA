@@ -191,8 +191,89 @@ void main() {
     expect(saved['default_reps'], 'AMRAP');
   });
 
+  Map<String, dynamic> coachRow(Map<String, dynamic> of) => {
+        'id': 'c1111111-1111-4111-8111-111111111111',
+        'name': 'Coach Row',
+        'default_sets': 3,
+        'primary_muscles': <String>[],
+        'equipment_needed': <String>['bodyweight'],
+        'approved_for_library': false,
+        'submitted_to_library': false,
+        'created_at': '2026-12-01T08:00:00+05:30',
+        ...of,
+      };
+
+  for (final (type, category, words, kept) in [
+    ('weighted_bodyweight', 'calisthenics',
+        ['Calisthenics', 'Reps + added weight'], {'default_reps': '8'}),
+    ('cardio', 'pull', ['Pull', 'Time + distance'],
+        {'default_duration_seconds': 1200}),
+    ('distance', 'legs', ['Legs', 'Distance + weight'], {'default_reps': '40'}),
+  ]) {
+    testWidgets('O19: a $type exercise of the coach opens with its words and an '
+        'untouched SAVE keeps its row', (tester) async {
+      await ensureHive(tester);
+      await _clear(tester);
+      final row =
+          coachRow({'logging_type': type, 'category': category, ...kept});
+      await tester.runAsync(
+          () => HiveService.instance.customBox.put('custom_exercise_1', row));
+      await _pumpSheet(tester, existing: {...row, '_key': 'custom_exercise_1'});
+      expect(tester.takeException(), isNull);
+      for (final w in words) {
+        expect(find.text(w), findsOneWidget);
+      }
+      await _save(tester);
+      expect(_error, findsNothing);
+      final saved = _rows().single;
+      expect(saved['logging_type'], type);
+      expect(saved['category'], category);
+      for (final MapEntry(:key, :value) in kept.entries) {
+        expect(saved[key], value, reason: key);
+      }
+    });
+  }
+
+  testWidgets('O19: a restored run keeps its time under the app key',
+      (tester) async {
+    await ensureHive(tester);
+    await _clear(tester);
+    final row = coachRow({
+      'logging_type': 'cardio',
+      'category': 'cardio',
+      'default_duration_secs': 900,
+    });
+    await tester.runAsync(
+        () => HiveService.instance.customBox.put('custom_exercise_1', row));
+    await _pumpSheet(tester, existing: {...row, '_key': 'custom_exercise_1'});
+    await _save(tester);
+    expect(_rows().single['default_duration_seconds'], 900);
+    expect(_rows().single.containsKey('default_duration_secs'), isFalse);
+  });
+
+  testWidgets('O19 mirror: another type drops what belonged to the old one',
+      (tester) async {
+    await ensureHive(tester);
+    await _clear(tester);
+    final row = coachRow({
+      'logging_type': 'weighted_bodyweight',
+      'category': 'push',
+      'default_reps': '8',
+    });
+    await tester.runAsync(
+        () => HiveService.instance.customBox.put('custom_exercise_1', row));
+    await _pumpSheet(tester, existing: {...row, '_key': 'custom_exercise_1'});
+    await tester.tap(find.text('Reps + added weight'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Time + distance').last);
+    await tester.pumpAndSettle();
+    await _save(tester);
+    expect(_rows().single['logging_type'], 'cardio');
+    expect(_rows().single.containsKey('default_reps'), isFalse);
+  });
+
   Future<void> pickType(WidgetTester tester, String label) async {
-    await tester.tap(find.text('Weight + Reps'));
+    await tester.tap(find.text('Weight + reps'));
     await tester.pumpAndSettle();
     await tester.tap(find.text(label).last);
     await tester.pumpAndSettle();

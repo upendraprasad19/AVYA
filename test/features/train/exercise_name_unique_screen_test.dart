@@ -354,6 +354,7 @@ void main() {
         gear('A0', 'Barbell Row Test', ['barbell']),
         gear('L1', 'Floor Press Test', ['bodyweight']),
         gear('Z1', 'Twin Test', ['barbell'], category: 'Core'),
+        gear('Z2', 'Carry Test', ['barbell'], category: 'full_body'),
       ]);
       await tester.runAsync(() async {
         await HiveService.instance.userBox
@@ -397,6 +398,11 @@ void main() {
       expect(_inSheet(find.text('Floor Press Test')), findsOneWidget);
       expect(_inSheet(find.text('Twin Test')), findsNothing,
           reason: 'mirror: the search still narrows');
+      expect(_inSheet(find.text('FULL BODY')), findsNothing);
+      await tester.enterText(_inSheet(find.byType(TextField)).first, 'carry');
+      await _settle(tester);
+      expect(_inSheet(find.text('FULL BODY')), findsOneWidget,
+          reason: 'the badge, not FULL_BODY (O19)');
       await tester.enterText(_inSheet(find.byType(TextField)).first, 'zzz');
       await _settle(tester);
       expect(others, findsNothing);

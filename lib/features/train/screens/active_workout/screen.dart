@@ -23,6 +23,7 @@ import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/core/utils/weight_text.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/exercise_words.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_cues.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_media_resolver.dart';

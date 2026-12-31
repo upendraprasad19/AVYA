@@ -242,12 +242,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     for (final t in FitnessGoals.selectableTokens) t: FitnessGoals.label(t),
   };
 
-  static const _equipmentOptions = {
-    'bodyweight': 'Bodyweight Only',
-    'home_dumbbells': 'Home Dumbbells',
-    'basic_gym': 'Basic Gym',
-    'full_gym': 'Full Gym',
-  };
+  static const _equipmentOptions = EquipmentVocab.tierLabels;
 
   @override
   void initState() {

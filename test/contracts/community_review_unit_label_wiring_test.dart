@@ -37,12 +37,12 @@ void main() {
   });
 
   test('the food branch of the subtitle calls the rule over the item and the '
-      'exercise branch still prints its own category line (presence only)', () {
+      'exercise branch its own line (presence only)', () {
     final food = RegExp(
             r"item\['kind'\] == 'food'\s*\?\s*customFoodReviewSubtitle\(item\)")
         .hasMatch(screen);
     expect(food, isTrue);
-    expect(screen.contains("item['category']"), isTrue);
+    expect(screen.contains('customExerciseReviewSubtitle(item)'), isTrue);
   });
 
   test('the computed subtitle is the string the row renders, and the food item '

@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
+import 'package:icanbefitter/core/utils/exercise_words.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
@@ -201,11 +202,26 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
   bool get _isEdit => widget.existing != null;
 
   static const _loggingTypes = [
-    ('weight_reps', 'Weight + Reps'),
-    ('bodyweight_reps', 'Bodyweight Reps'),
-    ('timed', 'Timed'),
-    ('cardio', 'Cardio'),
+    'weight_reps', 'bodyweight_reps', 'timed', 'cardio',
   ];
+
+  /// [items] with the row's own value in it, as it is stored: the coach writes
+  /// `pull` and types this sheet does not offer, and a value outside its list
+  /// leaves the box empty (O19).
+  static List<String> _withStored(List<String> items, Object? stored) {
+    if (stored is! String || items.contains(stored)) return items;
+    final i = items.indexWhere((c) => c.toLowerCase() == stored.toLowerCase());
+    return i < 0 ? [...items, stored] : ([...items]..[i] = stored);
+  }
+
+  /// What the row holds for a type that shows neither box (the coach's `cardio`,
+  /// `distance`, `weighted_bodyweight`): an edit that keeps the type keeps it.
+  T? _kept<T>(T? value) =>
+      !_showRepsField &&
+              !_showDurationField &&
+              _loggingType == widget.existing?['logging_type']
+          ? value
+          : null;
 
   bool get _showRepsField =>
       _loggingType == 'weight_reps' || _loggingType == 'bodyweight_reps';
@@ -410,8 +426,12 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
         category: _category,
         loggingType: _loggingType,
         defaultSets: _sets,
-        defaultReps: _showRepsField ? _repsToSave : null,
-        defaultDurationSeconds: _showDurationField ? _durationSeconds : null,
+        defaultReps: _showRepsField
+            ? _repsToSave
+            : _kept(widget.existing!['default_reps']?.toString()),
+        defaultDurationSeconds: _showDurationField
+            ? _durationSeconds
+            : _kept(int.tryParse('${widget.existing!['default_duration_secs'] ?? widget.existing!['default_duration_seconds']}')),
         primaryMuscles: _resolvedMuscles,
         submittedToLibrary: _shareWithCommunity,
       );
@@ -582,8 +602,9 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
                       const SizedBox(height: 6),
                       _sharpDropdown<String>(
                         value: _category,
-                        items: _categories,
-                        itemLabel: (c) => c,
+                        items:
+                            _withStored(_categories, widget.existing?['category']),
+                        itemLabel: plainWord,
                         onChanged: (v) =>
                             setState(() => _category = v ?? _category),
                       ),
@@ -599,10 +620,9 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
                       const SizedBox(height: 6),
                       _sharpDropdown<String>(
                         value: _loggingType,
-                        items: _loggingTypes.map((lt) => lt.$1).toList(),
-                        itemLabel: (v) => _loggingTypes
-                            .firstWhere((lt) => lt.$1 == v)
-                            .$2,
+                        items: _withStored(
+                            _loggingTypes, widget.existing?['logging_type']),
+                        itemLabel: loggingTypeWord,
                         onChanged: (v) =>
                             setState(() => _loggingType = v ?? _loggingType),
                       ),

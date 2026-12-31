@@ -19,6 +19,7 @@ import 'package:icanbefitter/core/services/template_names.dart';
 import 'package:icanbefitter/core/services/template_service.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
+import 'package:icanbefitter/core/utils/exercise_words.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../home/providers/home_provider.dart';
@@ -773,7 +774,10 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
                         subtitle: Text(
                           taken
                               ? WardroomCopy.templateAlreadyAddedTag
-                              : '${ex['category'] ?? ''} · ${_formatType(ex['logging_type'] as String? ?? '')}',
+                              : joinWords([
+                                  plainWord(ex['category']),
+                                  loggingTypeWord(ex['logging_type']),
+                                ]),
                           style: AppTypography.monoXs.copyWith(
                             color: AppColors.textDim,
                             letterSpacing: 1.2,
@@ -792,7 +796,4 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
       ),
     );
   }
-
-  String _formatType(String type) =>
-      type.replaceAll('_', ' ').toUpperCase();
 }

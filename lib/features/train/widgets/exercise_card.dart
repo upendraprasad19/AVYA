@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/count_label.dart';
+import 'package:icanbefitter/core/utils/exercise_words.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../services/log_exercise_logic.dart' show plannedRepsText;
 
@@ -52,8 +53,8 @@ class ExerciseCard extends StatelessWidget {
                   runSpacing: 4,
                   children: [
                     if (category != null)
-                      WardChip(label: category!),
-                    WardChip(label: _formatLoggingType(loggingType)),
+                      WardChip(label: plainWord(category)),
+                    WardChip(label: loggingTypeWord(loggingType)),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -77,9 +78,5 @@ class ExerciseCard extends StatelessWidget {
         ],
       ),
     );
-  }
-
-  String _formatLoggingType(String type) {
-    return type.replaceAll('_', ' ');
   }
 }

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/core/utils/exercise_words.dart';
 
 import '../../../core/services/custom_food_rules.dart'
     show customFoodReviewSubtitle;
@@ -475,7 +476,7 @@ class _CommunityReviewBodyState extends State<_CommunityReviewBody> {
         final kind = item['kind'] == 'food' ? 'FOOD' : 'EXERCISE';
         final subtitle = item['kind'] == 'food'
             ? customFoodReviewSubtitle(item)
-            : '${item['category'] ?? 'Exercise'} \u00B7 ${item['logging_type'] ?? '?'}';
+            : customExerciseReviewSubtitle(item);
 
         return Container(
           padding: const EdgeInsets.all(14),
