@@ -339,6 +339,7 @@ class _WeekSelectorState extends ConsumerState<WeekSelector> {
       context: context,
       backgroundColor: AppColors.card,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

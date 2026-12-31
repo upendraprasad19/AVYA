@@ -10,6 +10,7 @@ import 'package:icanbefitter/features/home/providers/pr_series_provider.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_series.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import 'pr_trend_sheet.dart';
 
@@ -148,6 +149,7 @@ class PrSnapshot extends ConsumerWidget {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => ViewOnlyRoute(child: DraggableScrollableSheet(
         initialChildSize: 0.65,
         maxChildSize: 0.92,
@@ -159,20 +161,15 @@ class PrSnapshot extends ConsumerWidget {
               top: Radius.circular(AppRadius.card),
             ),
           ),
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 8),
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.line2,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+          child: CustomScrollView(
+            controller: scrollController,
+            slivers: [
+              const SliverPersistentHeader(
+                pinned: true,
+                delegate: SheetBarHeader(background: AppColors.card),
               ),
-              Padding(
+              SliverToBoxAdapter(
+                child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.gutter,
                   4,
@@ -200,11 +197,13 @@ class PrSnapshot extends ConsumerWidget {
                   ],
                 ),
               ),
-              Container(height: 1, color: AppColors.line2),
-              Expanded(
-                child: ListView.separated(
-                  controller: scrollController,
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+              ),
+              SliverToBoxAdapter(
+                child: Container(height: 1, color: AppColors.line2),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                sliver: SliverList.separated(
                   itemCount: prs.length,
                   separatorBuilder: (_, _) =>
                       Container(height: 1, color: AppColors.line2),

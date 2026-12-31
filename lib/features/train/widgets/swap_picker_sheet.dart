@@ -22,6 +22,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import '../providers/day_swap_provider.dart';
 
@@ -41,6 +42,7 @@ class SwapPickerSheet extends ConsumerStatefulWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      useSafeArea: true,
       builder: (_) =>
           SwapPickerSheet(sourceDate: sourceDate, origin: origin),
     );
@@ -78,11 +80,11 @@ class _SwapPickerSheetState extends ConsumerState<SwapPickerSheet> {
     final sourceLock = source.lock;
 
     return _Sheet(
+      busy: _swapping,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _DragHandle(),
           const SizedBox(height: 14),
           Text(DaySwapCopy.pickerTitle(widget.sourceDate),
               style: AppTypography.h3.copyWith(color: AppColors.textPrimary)),
@@ -288,7 +290,6 @@ class DaySwapSpentSheet extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const _DragHandle(),
           const SizedBox(height: 16),
           Text(DaySwapCopy.spentTitleFree,
               style: AppTypography.h3.copyWith(color: AppColors.textPrimary)),
@@ -317,8 +318,9 @@ class DaySwapSpentSheet extends StatelessWidget {
 
 /// Shared bottom-sheet chrome for the picker and its spent state.
 class _Sheet extends StatelessWidget {
-  const _Sheet({required this.child});
+  const _Sheet({required this.child, this.busy = false});
   final Widget child;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -331,25 +333,12 @@ class _Sheet extends StatelessWidget {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-              AppSpacing.gutter, 12, AppSpacing.gutter, AppSpacing.gutter),
-          child: child,
+              AppSpacing.gutter, 0, AppSpacing.gutter, AppSpacing.gutter),
+          child: SheetFrame(busy: busy, child: child),
         ),
       ),
     );
   }
-}
-
-class _DragHandle extends StatelessWidget {
-  const _DragHandle();
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 36,
-        height: 4,
-        decoration: BoxDecoration(
-          color: AppColors.line2,
-          borderRadius: BorderRadius.circular(2),
-        ),
-      );
 }
 
 /// The post-swap toast, shared with [SwapConfirmSheet] (they carry identical

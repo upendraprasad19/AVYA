@@ -514,6 +514,39 @@ void main() {
       expect(prJourneyLine(ExercisePrSeries.empty, _plank), 'Log it again to see your trend');
     });
   });
+
+  testWidgets('every-PR list: the close button stays put while it scrolls',
+      (tester) async {
+    await _pump(tester, prs: [
+      for (var i = 0; i < 24; i++) _pr('Bench Press $i', 'weight_reps', 60),
+    ], series: {});
+    await tester.ensureVisible(find.textContaining('SEE ALL'));
+    await tester.tap(find.textContaining('SEE ALL'));
+    await tester.pumpAndSettle();
+    final list = find.byType(CustomScrollView);
+    await tester.drag(list, const Offset(0, -700));
+    await tester.pumpAndSettle();
+    final close = tester.getRect(find.byTooltip('Close'));
+    await tester.drag(list, const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.byTooltip('Close')), close);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('ALL EXERCISE PRS'), findsNothing);
+  });
+
+  testWidgets('trend sheet fits a short phone at large text', (tester) async {
+    await _pump(tester,
+        prs: [_bench], series: {'barbell bench press': _benchSeries});
+    await tester.tap(find.text('BARBELL BENCH PRESS'));
+    await tester.pumpAndSettle();
+    tester.view.physicalSize = const Size(360, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 2.0;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Close'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 /// Records the paths a painter draws.

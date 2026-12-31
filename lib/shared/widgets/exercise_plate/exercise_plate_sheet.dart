@@ -25,6 +25,7 @@ import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_media_resolv
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_monogram.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/plate_flags.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/plate_resolver.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 class ExercisePlateSheet extends StatelessWidget {
   final String exerciseName;
@@ -42,6 +43,7 @@ class ExercisePlateSheet extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
+      useSafeArea: true,
       builder: (_) => ViewOnlyRoute(child: ExercisePlateSheet(exerciseName: exerciseName)),
     );
   }
@@ -130,94 +132,85 @@ class ExercisePlateSheet extends StatelessWidget {
     final breathing = parsed.breathing;
 
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(exerciseName.toUpperCase(),
-                style: AppTypography.mono.copyWith(
-                    color: AppColors.textPrimary, letterSpacing: 2.2)),
-            const SizedBox(height: 14),
-            if (media != null)
-              _animationBox(media)
-            else if (plate.hasArtwork)
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: plate.isPair
-                    ? [
-                        Expanded(
-                            child: _plateBox(
-                                plate.assetPaths[0], 'START', exerciseName)),
-                        const SizedBox(width: 8),
-                        Expanded(
-                            child: _plateBox(
-                                plate.assetPaths[1], 'END', exerciseName)),
-                      ]
-                    // A single hold gets half the width (1:2:1), not the third
-                    // it would get by reusing the pair's sizing.
-                    : [
-                        const Spacer(),
-                        Expanded(
-                          flex: 2,
-                          child: _plateBox(plate.assetPaths.single,
-                              'HOLD THIS POSITION', exerciseName),
-                        ),
-                        const Spacer(),
-                      ],
-              )
-            else
-              Center(
-                child: Column(
-                  children: [
-                    ExerciseMonogram(name: exerciseName, size: 96),
-                    const SizedBox(height: 8),
-                    _label('NO DRAWING YET'),
-                  ],
-                ),
-              ),
-            if (cues.isNotEmpty) ...[
-              const SizedBox(height: 18),
-              _label('FORM'),
-              const SizedBox(height: 6),
-              ...cues.map((c) => Padding(
-                    padding: const EdgeInsets.only(bottom: 3),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('–  ',
-                            style: AppTypography.bodySm
-                                .copyWith(color: AppColors.accent)),
-                        Expanded(
-                          child: Text(c,
-                              style: AppTypography.bodySm
-                                  .copyWith(color: AppColors.textPrimary)),
-                        ),
-                      ],
-                    ),
-                  )),
-            ],
-            if (breathing != null) ...[
+      child: SheetFrame(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(exerciseName.toUpperCase(),
+                  style: AppTypography.mono.copyWith(
+                      color: AppColors.textPrimary, letterSpacing: 2.2)),
               const SizedBox(height: 14),
-              _label('BREATHING'),
-              const SizedBox(height: 4),
-              Text(breathing,
-                  style: AppTypography.bodySm
-                      .copyWith(color: AppColors.textPrimary)),
+              if (media != null)
+                _animationBox(media)
+              else if (plate.hasArtwork)
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: plate.isPair
+                      ? [
+                          Expanded(
+                              child: _plateBox(
+                                  plate.assetPaths[0], 'START', exerciseName)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                              child: _plateBox(
+                                  plate.assetPaths[1], 'END', exerciseName)),
+                        ]
+                      // A single hold gets half the width (1:2:1), not the third
+                      // it would get by reusing the pair's sizing.
+                      : [
+                          const Spacer(),
+                          Expanded(
+                            flex: 2,
+                            child: _plateBox(plate.assetPaths.single,
+                                'HOLD THIS POSITION', exerciseName),
+                          ),
+                          const Spacer(),
+                        ],
+                )
+              else
+                Center(
+                  child: Column(
+                    children: [
+                      ExerciseMonogram(name: exerciseName, size: 96),
+                      const SizedBox(height: 8),
+                      _label('NO DRAWING YET'),
+                    ],
+                  ),
+                ),
+              if (cues.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                _label('FORM'),
+                const SizedBox(height: 6),
+                ...cues.map((c) => Padding(
+                      padding: const EdgeInsets.only(bottom: 3),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('–  ',
+                              style: AppTypography.bodySm
+                                  .copyWith(color: AppColors.accent)),
+                          Expanded(
+                            child: Text(c,
+                                style: AppTypography.bodySm
+                                    .copyWith(color: AppColors.textPrimary)),
+                          ),
+                        ],
+                      ),
+                    )),
+              ],
+              if (breathing != null) ...[
+                const SizedBox(height: 14),
+                _label('BREATHING'),
+                const SizedBox(height: 4),
+                Text(breathing,
+                    style: AppTypography.bodySm
+                        .copyWith(color: AppColors.textPrimary)),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );

@@ -61,7 +61,9 @@ class ProfileIdentity extends StatelessWidget {
           onTap: () => Navigator.of(context).pop(),
           child: Scaffold(
             backgroundColor: Colors.black87,
-            body: Center(
+            body: Stack(
+              children: [
+                Center(
               child: Hero(
                 tag: heroTag,
                 child: InteractiveViewer(
@@ -72,6 +74,18 @@ class ProfileIdentity extends StatelessWidget {
                   ),
                 ),
               ),
+            ),
+                SafeArea(
+                  child: Align(
+                    alignment: Alignment.topRight,
+                    child: IconButton(
+                      tooltip: 'Close',
+                      icon: const Icon(Icons.close, color: Colors.white),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         )),

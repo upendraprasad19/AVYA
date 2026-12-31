@@ -8,6 +8,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_series.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -110,6 +111,7 @@ Future<void> showPrTrendSheet(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (_) => ViewOnlyRoute(child: PrTrendSheet(pr: pr, series: series)),
   );
 }
@@ -180,114 +182,105 @@ class _PrTrendSheetState extends State<PrTrendSheet> {
               BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
         ),
         padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter, 12, AppSpacing.gutter, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.line2,
-                  borderRadius: BorderRadius.circular(2),
+            AppSpacing.gutter, 0, AppSpacing.gutter, 20),
+        child: SheetFrame(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                pr.exerciseName.toUpperCase(),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: AppTypography.mono.copyWith(
+                  color: AppColors.textPrimary,
+                  letterSpacing: 2,
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              pr.exerciseName.toUpperCase(),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.mono.copyWith(
-                color: AppColors.textPrimary,
-                letterSpacing: 2,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(
-                  pr.formattedValue,
-                  key: const Key('pr_trend_value'),
-                  style: AppTypography.h2.copyWith(color: AppColors.accent),
-                ),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: Text(
-                    'PERSONAL RECORD · ${pr.formattedDate.toUpperCase()}',
-                    overflow: TextOverflow.ellipsis,
-                    style: AppTypography.monoXs.copyWith(
-                      color: AppColors.textMute,
-                      letterSpacing: 1.5,
+              const SizedBox(height: 6),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    pr.formattedValue,
+                    key: const Key('pr_trend_value'),
+                    style: AppTypography.h2.copyWith(color: AppColors.accent),
+                  ),
+                  const SizedBox(width: 10),
+                  Flexible(
+                    child: Text(
+                      'PERSONAL RECORD · ${pr.formattedDate.toUpperCase()}',
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTypography.monoXs.copyWith(
+                        color: AppColors.textMute,
+                        letterSpacing: 1.5,
+                      ),
                     ),
                   ),
-                ),
-              ],
-            ),
-            if (hasTrend) ...[
-              const SizedBox(height: 14),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final r in _ranges)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: GestureDetector(
-                          key: Key('pr_trend_range_$r'),
-                          onTap: () => setState(() => _range = r),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: r == _range
-                                  ? AppColors.accent
-                                  : AppColors.input,
-                              borderRadius: BorderRadius.circular(100),
-                              border: Border.all(
-                                  color: r == _range
-                                      ? AppColors.accent
-                                      : AppColors.line2),
-                            ),
-                            child: Text(
-                              r,
-                              style: AppTypography.monoXs.copyWith(
-                                fontWeight: FontWeight.w700,
+                ],
+              ),
+              if (hasTrend) ...[
+                const SizedBox(height: 14),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final r in _ranges)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 6),
+                          child: GestureDetector(
+                            key: Key('pr_trend_range_$r'),
+                            onTap: () => setState(() => _range = r),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 5),
+                              decoration: BoxDecoration(
                                 color: r == _range
-                                    ? AppColors.bgDeep
-                                    : AppColors.textMute,
+                                    ? AppColors.accent
+                                    : AppColors.input,
+                                borderRadius: BorderRadius.circular(100),
+                                border: Border.all(
+                                    color: r == _range
+                                        ? AppColors.accent
+                                        : AppColors.line2),
+                              ),
+                              child: Text(
+                                r,
+                                style: AppTypography.monoXs.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: r == _range
+                                      ? AppColors.bgDeep
+                                      : AppColors.textMute,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(height: 190, child: _chart()),
+                const SizedBox(height: 8),
+                Wrap(
+                  key: const Key('pr_trend_legend'),
+                  spacing: 16,
+                  runSpacing: 4,
+                  children: [
+                    _legend(AppColors.accent, 'Personal record'),
+                    _legend(AppColors.textDim, 'Best set that day'),
                   ],
                 ),
-              ),
+              ],
               const SizedBox(height: 14),
-              SizedBox(height: 190, child: _chart()),
-              const SizedBox(height: 8),
-              Wrap(
-                key: const Key('pr_trend_legend'),
-                spacing: 16,
-                runSpacing: 4,
-                children: [
-                  _legend(AppColors.accent, 'Personal record'),
-                  _legend(AppColors.textDim, 'Best set that day'),
-                ],
+              Text(
+                prJourneyLine(widget.series, pr),
+                key: const Key('pr_trend_journey'),
+                style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
               ),
             ],
-            const SizedBox(height: 14),
-            Text(
-              prJourneyLine(widget.series, pr),
-              key: const Key('pr_trend_journey'),
-              style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -298,8 +291,11 @@ class _PrTrendSheetState extends State<PrTrendSheet> {
         children: [
           Container(width: 14, height: 2.5, color: color),
           const SizedBox(width: 6),
-          Text(label,
-              style: AppTypography.monoXs.copyWith(color: AppColors.textMute)),
+          Flexible(
+            child: Text(label,
+                style:
+                    AppTypography.monoXs.copyWith(color: AppColors.textMute)),
+          ),
         ],
       );
 

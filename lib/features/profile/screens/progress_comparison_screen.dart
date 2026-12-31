@@ -7,6 +7,7 @@ import '../../../core/theme/colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/weight_change.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 import '../widgets/measurements_card_frame.dart';
 
 /// Reports row destination — Progress Comparison.
@@ -99,7 +100,6 @@ class _ProgressComparisonScreenState
       showModalBottomSheet<void>(
         context: context,
         backgroundColor: AppColors.card,
-        showDragHandle: true,
         builder: (_) => ViewOnlyRoute(child: _BaselineSheet(snapshot: base)),
       );
       return;
@@ -108,8 +108,8 @@ class _ProgressComparisonScreenState
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: AppColors.card,
-      showDragHandle: true,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => ViewOnlyRoute(child: _DiffSheet(diff: diff)),
     );
   }
@@ -346,30 +346,32 @@ class _BaselineSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenPadding, 0, AppSpacing.screenPadding, AppSpacing.screenPadding),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'BASELINE',
-            style: AppTypography.monoXs.copyWith(
-              color: AppColors.accent,
-              letterSpacing: 1.6,
+    return SheetFrame(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screenPadding, 0, AppSpacing.screenPadding, AppSpacing.screenPadding),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'BASELINE',
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.accent,
+                letterSpacing: 1.6,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text('Starting stats', style: AppTypography.h3),
-          const SizedBox(height: 16),
-          _StatLine(label: 'Weight', value: _fmtKg(snapshot.weightKg)),
-          _StatLine(label: 'Body fat', value: _fmtPct(snapshot.bodyFatPct)),
-          _StatLine(
-              label: 'Height', value: _fmtCm(snapshot.heightCm)),
-          _StatLine(
-              label: 'Goal', value: snapshot.primaryGoal ?? '—'),
-        ],
+            const SizedBox(height: 6),
+            Text('Starting stats', style: AppTypography.h3),
+            const SizedBox(height: 16),
+            _StatLine(label: 'Weight', value: _fmtKg(snapshot.weightKg)),
+            _StatLine(label: 'Body fat', value: _fmtPct(snapshot.bodyFatPct)),
+            _StatLine(
+                label: 'Height', value: _fmtCm(snapshot.heightCm)),
+            _StatLine(
+                label: 'Goal', value: snapshot.primaryGoal ?? '—'),
+          ],
+        ),
       ),
     );
   }
@@ -381,62 +383,64 @@ class _DiffSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.screenPadding, 0, AppSpacing.screenPadding, AppSpacing.screenPadding),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'COMPARISON',
-            style: AppTypography.monoXs.copyWith(
-              color: AppColors.accent,
-              letterSpacing: 1.6,
+    return SheetFrame(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppSpacing.screenPadding, 0, AppSpacing.screenPadding, AppSpacing.screenPadding),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'COMPARISON',
+              style: AppTypography.monoXs.copyWith(
+                color: AppColors.accent,
+                letterSpacing: 1.6,
+              ),
             ),
-          ),
-          const SizedBox(height: 6),
-          Text(diff.shortDescription(), style: AppTypography.h3),
-          const SizedBox(height: 16),
-          _DiffLine(
-            label: 'Weight',
-            from: _fmtKg(diff.from.weightKg),
-            to: _fmtKg(diff.to.weightKg),
-            delta: weightDeltaView(diff.weightDeltaKg).text,
-            isPositiveDeltaGood: false,
-            deltaSign: weightDeltaView(diff.weightDeltaKg).sign,
-          ),
-          _DiffLine(
-            label: 'Body fat',
-            from: _fmtPct(diff.from.bodyFatPct),
-            to: _fmtPct(diff.to.bodyFatPct),
-            delta: diff.bodyFatDelta == null
-                ? null
-                : '${diff.bodyFatDelta! >= 0 ? '+' : ''}${diff.bodyFatDelta!.toStringAsFixed(1)}%',
-            isPositiveDeltaGood: false,
-            deltaSign: diff.bodyFatDelta,
-          ),
-          _DiffLine(
-            label: 'Avg calories',
-            from: diff.from.avgCalories7d?.toString() ?? '—',
-            to: diff.to.avgCalories7d?.toString() ?? '—',
-            delta: diff.caloriesDelta == null
-                ? null
-                : '${diff.caloriesDelta! >= 0 ? '+' : ''}${diff.caloriesDelta}',
-            isPositiveDeltaGood: true,
-            deltaSign: diff.caloriesDelta?.toDouble(),
-          ),
-          _DiffLine(
-            label: 'Avg protein',
-            from: diff.from.avgProtein7d?.toString() ?? '—',
-            to: diff.to.avgProtein7d?.toString() ?? '—',
-            delta: diff.proteinDelta == null
-                ? null
-                : '${diff.proteinDelta! >= 0 ? '+' : ''}${diff.proteinDelta}',
-            isPositiveDeltaGood: true,
-            deltaSign: diff.proteinDelta?.toDouble(),
-          ),
-        ],
+            const SizedBox(height: 6),
+            Text(diff.shortDescription(), style: AppTypography.h3),
+            const SizedBox(height: 16),
+            _DiffLine(
+              label: 'Weight',
+              from: _fmtKg(diff.from.weightKg),
+              to: _fmtKg(diff.to.weightKg),
+              delta: weightDeltaView(diff.weightDeltaKg).text,
+              isPositiveDeltaGood: false,
+              deltaSign: weightDeltaView(diff.weightDeltaKg).sign,
+            ),
+            _DiffLine(
+              label: 'Body fat',
+              from: _fmtPct(diff.from.bodyFatPct),
+              to: _fmtPct(diff.to.bodyFatPct),
+              delta: diff.bodyFatDelta == null
+                  ? null
+                  : '${diff.bodyFatDelta! >= 0 ? '+' : ''}${diff.bodyFatDelta!.toStringAsFixed(1)}%',
+              isPositiveDeltaGood: false,
+              deltaSign: diff.bodyFatDelta,
+            ),
+            _DiffLine(
+              label: 'Avg calories',
+              from: diff.from.avgCalories7d?.toString() ?? '—',
+              to: diff.to.avgCalories7d?.toString() ?? '—',
+              delta: diff.caloriesDelta == null
+                  ? null
+                  : '${diff.caloriesDelta! >= 0 ? '+' : ''}${diff.caloriesDelta}',
+              isPositiveDeltaGood: true,
+              deltaSign: diff.caloriesDelta?.toDouble(),
+            ),
+            _DiffLine(
+              label: 'Avg protein',
+              from: diff.from.avgProtein7d?.toString() ?? '—',
+              to: diff.to.avgProtein7d?.toString() ?? '—',
+              delta: diff.proteinDelta == null
+                  ? null
+                  : '${diff.proteinDelta! >= 0 ? '+' : ''}${diff.proteinDelta}',
+              isPositiveDeltaGood: true,
+              deltaSign: diff.proteinDelta?.toDouble(),
+            ),
+          ],
+        ),
       ),
     );
   }

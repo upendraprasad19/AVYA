@@ -8,6 +8,7 @@ import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/features/profile/widgets/badges_grid.dart';
 import 'package:icanbefitter/shared/models/achievement_badge.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// Single-row achievements card for the profile screen.
 /// Shows Fraunces count left, label, recent badge emojis, earned/total pill,
@@ -172,10 +173,11 @@ class SlimAchievementsCard extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
+      useSafeArea: true,
       builder: (_) => ViewOnlyRoute(child: const SafeArea(
         child: Padding(
-          padding: EdgeInsets.only(top: 12, bottom: 12),
-          child: SingleChildScrollView(child: BadgesGrid()),
+          padding: EdgeInsets.only(bottom: 12),
+          child: SheetFrame(child: BadgesGrid()),
         ),
       )),
     );

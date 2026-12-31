@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// The "PHASE _n_ · HOLDING" chip group — the free-tier hold weeks rendered to
 /// the RIGHT of the current phase's W1-W4 group in the Train week strip.
@@ -252,52 +253,54 @@ class HoldWeekSheet extends ConsumerWidget {
     ];
 
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            WardTwoEnds(
-              start: Wrap(
-                spacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    'HOLD ${hold.ordinal}',
-                    style: AppTypography.monoXs.copyWith(
-                      fontSize: 11,
-                      letterSpacing: 1.4,
-                      color: AppColors.accent,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  if (hold.isDeload)
+      child: SheetFrame(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              WardTwoEnds(
+                start: Wrap(
+                  spacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
                     Text(
-                      '· DELOAD',
+                      'HOLD ${hold.ordinal}',
                       style: AppTypography.monoXs.copyWith(
                         fontSize: 11,
                         letterSpacing: 1.4,
-                        color: AppColors.accent.withValues(alpha: 0.8),
+                        color: AppColors.accent,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
-                ],
-              ),
-              end: Text(
-                formatHoldWeekRange(hold.weekStart).toUpperCase(),
-                style: AppTypography.monoXs.copyWith(
-                  fontSize: 10,
-                  letterSpacing: 1,
-                  color: AppColors.textMute,
+                    if (hold.isDeload)
+                      Text(
+                        '· DELOAD',
+                        style: AppTypography.monoXs.copyWith(
+                          fontSize: 11,
+                          letterSpacing: 1.4,
+                          color: AppColors.accent.withValues(alpha: 0.8),
+                        ),
+                      ),
+                  ],
+                ),
+                end: Text(
+                  formatHoldWeekRange(hold.weekStart).toUpperCase(),
+                  style: AppTypography.monoXs.copyWith(
+                    fontSize: 10,
+                    letterSpacing: 1,
+                    color: AppColors.textMute,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            for (final day in days) _HoldDayRow(
-              date: day,
-              row: readService.getScheduleForDate(day),
-            ),
-          ],
+              const SizedBox(height: 14),
+              for (final day in days) _HoldDayRow(
+                date: day,
+                row: readService.getScheduleForDate(day),
+              ),
+            ],
+          ),
         ),
       ),
     );

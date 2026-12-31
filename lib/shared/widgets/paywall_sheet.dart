@@ -26,6 +26,7 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart' show subscriptionInfoProvider;
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// Shows the single, reusable paywall bottom sheet.
 ///
@@ -45,6 +46,7 @@ void showPaywallSheet(BuildContext context, {required String feature}) {
       vsync: Navigator.of(context),
       duration: const Duration(milliseconds: 350),
     ),
+    useSafeArea: true,
     builder: (_) => PaywallSheet(feature: feature),
   );
 }
@@ -518,197 +520,188 @@ class _PaywallSheetState extends ConsumerState<PaywallSheet> {
         ),
       ),
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter,
-            AppSpacing.stackM,
-            AppSpacing.gutter,
-            AppSpacing.stackL,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Drag handle
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: AppSpacing.stackL),
-                  decoration: BoxDecoration(
-                    color: AppColors.line2,
-                    borderRadius: BorderRadius.circular(2),
+        child: SheetFrame(
+          scrolls: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.gutter,
+              0,
+              AppSpacing.gutter,
+              AppSpacing.stackL,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+
+                // Hero letterhead
+                WardLetterhead(
+                  eyebrow: 'GO PRO',
+                  title: _featureTitle,
+                  divider: false,
+                  padding: EdgeInsets.zero,
+                ),
+                const SizedBox(height: AppSpacing.stackS),
+                const WardRule(gold: true, margin: EdgeInsets.zero),
+                const SizedBox(height: AppSpacing.stackM),
+
+                // Subtitle
+                Text(
+                  _featureSubtitle,
+                  style: AppTypography.body.copyWith(
+                    color: AppColors.textDim,
+                    height: 1.4,
                   ),
+                  textAlign: TextAlign.center,
                 ),
-              ),
 
-              // Hero letterhead
-              WardLetterhead(
-                eyebrow: 'GO PRO',
-                title: _featureTitle,
-                divider: false,
-                padding: EdgeInsets.zero,
-              ),
-              const SizedBox(height: AppSpacing.stackS),
-              const WardRule(gold: true, margin: EdgeInsets.zero),
-              const SizedBox(height: AppSpacing.stackM),
+                const SizedBox(height: AppSpacing.stackL),
 
-              // Subtitle
-              Text(
-                _featureSubtitle,
-                style: AppTypography.body.copyWith(
-                  color: AppColors.textDim,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-
-              const SizedBox(height: AppSpacing.stackL),
-
-              // Benefits list
-              WardCard(
-                variant: WardCardVariant.inset,
-                padding: const EdgeInsets.all(AppSpacing.cardPadding),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'WHAT YOU UNLOCK',
-                      style: AppTypography.mono.copyWith(
-                        color: AppColors.textMute,
-                        letterSpacing: 2,
+                // Benefits list
+                WardCard(
+                  variant: WardCardVariant.inset,
+                  padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'WHAT YOU UNLOCK',
+                        style: AppTypography.mono.copyWith(
+                          color: AppColors.textMute,
+                          letterSpacing: 2,
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: AppSpacing.stackS),
-                    ..._proBenefits.map(
-                      (benefit) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.check,
-                              color: AppColors.accent,
-                              size: 15,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                benefit,
-                                style: AppTypography.body.copyWith(
-                                  color: AppColors.textPrimary,
+                      const SizedBox(height: AppSpacing.stackS),
+                      ..._proBenefits.map(
+                        (benefit) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.check,
+                                color: AppColors.accent,
+                                size: 15,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  benefit,
+                                  style: AppTypography.body.copyWith(
+                                    color: AppColors.textPrimary,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: AppSpacing.stackL),
+
+                // Pricing cards — annual pre-selected
+                Row(
+                  children: [
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _selectedPlan = 'monthly'),
+                        child: _PricingCard(
+                          label: 'MONTHLY',
+                          price: monthlyPrice,
+                          period: 'PER MONTH',
+                          isSelected: _selectedPlan == 'monthly',
+                          originalPrice:
+                              _promoApplied ? _formatPrice(monthlyBase) : null,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _selectedPlan = 'yearly'),
+                        child: _PricingCard(
+                          label: 'YEARLY',
+                          price: yearlyPrice,
+                          period: 'PER YEAR',
+                          isSelected: _selectedPlan == 'yearly',
+                          savings: 'SAVE $savingsPercent%',
+                          subtitle: '\u20B9$monthlyCostOfYearly/mo',
+                          originalPrice:
+                              _promoApplied ? _formatPrice(yearlyBase) : null,
                         ),
                       ),
                     ),
                   ],
                 ),
-              ),
 
-              const SizedBox(height: AppSpacing.stackL),
-
-              // Pricing cards — annual pre-selected
-              Row(
-                children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _selectedPlan = 'monthly'),
-                      child: _PricingCard(
-                        label: 'MONTHLY',
-                        price: monthlyPrice,
-                        period: 'PER MONTH',
-                        isSelected: _selectedPlan == 'monthly',
-                        originalPrice:
-                            _promoApplied ? _formatPrice(monthlyBase) : null,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => setState(() => _selectedPlan = 'yearly'),
-                      child: _PricingCard(
-                        label: 'YEARLY',
-                        price: yearlyPrice,
-                        period: 'PER YEAR',
-                        isSelected: _selectedPlan == 'yearly',
-                        savings: 'SAVE $savingsPercent%',
-                        subtitle: '\u20B9$monthlyCostOfYearly/mo',
-                        originalPrice:
-                            _promoApplied ? _formatPrice(yearlyBase) : null,
-                      ),
-                    ),
+                // OI-341 Piece B2b — a referral-trial user's paid days start
+                // when the free days end (copy only; gates nothing).
+                if (isReferralTrial) ...[
+                  const SizedBox(height: AppSpacing.stackS),
+                  Text(
+                    PaymentCopy.trialStackingNotice,
+                    key: const ValueKey('paywall-trial-stacking-notice'),
+                    textAlign: TextAlign.center,
+                    style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
                   ),
                 ],
-              ),
 
-              // OI-341 Piece B2b — a referral-trial user's paid days start
-              // when the free days end (copy only; gates nothing).
-              if (isReferralTrial) ...[
+                const SizedBox(height: AppSpacing.stackM),
+
+                // Promo code input
+                _buildPromoCodeSection(),
+
+                const SizedBox(height: AppSpacing.stackM),
+
+                // CTA button
+                WardButton(
+                  label: _isProcessing ? '...' : 'UPGRADE TO PRO',
+                  onPressed: _isProcessing ? null : _handleUpgrade,
+                  variant: WardButtonVariant.primary,
+                  fullWidth: true,
+                ),
+
                 const SizedBox(height: AppSpacing.stackS),
-                Text(
-                  PaymentCopy.trialStackingNotice,
-                  key: const ValueKey('paywall-trial-stacking-notice'),
-                  textAlign: TextAlign.center,
-                  style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
+
+                // Dismiss + Restore row
+                // A Wrap: with large system text on a narrow phone RESTORE goes
+                // to a second line instead of past the edge (OI-715).
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: Text(
+                        'MAYBE LATER',
+                        style: AppTypography.monoXs.copyWith(
+                          color: AppColors.textMute,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '·',
+                      style: AppTypography.bodySm.copyWith(
+                        color: AppColors.textGhost,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: _isProcessing ? null : _handleRestore,
+                      child: Text(
+                        'RESTORE',
+                        style: AppTypography.monoXs.copyWith(
+                          color: AppColors.accent,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ],
-
-              const SizedBox(height: AppSpacing.stackM),
-
-              // Promo code input
-              _buildPromoCodeSection(),
-
-              const SizedBox(height: AppSpacing.stackM),
-
-              // CTA button
-              WardButton(
-                label: _isProcessing ? '...' : 'UPGRADE TO PRO',
-                onPressed: _isProcessing ? null : _handleUpgrade,
-                variant: WardButtonVariant.primary,
-                fullWidth: true,
-              ),
-
-              const SizedBox(height: AppSpacing.stackS),
-
-              // Dismiss + Restore row
-              // A Wrap: with large system text on a narrow phone RESTORE goes
-              // to a second line instead of past the edge (OI-715).
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(
-                      'MAYBE LATER',
-                      style: AppTypography.monoXs.copyWith(
-                        color: AppColors.textMute,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    '·',
-                    style: AppTypography.bodySm.copyWith(
-                      color: AppColors.textGhost,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _isProcessing ? null : _handleRestore,
-                    child: Text(
-                      'RESTORE',
-                      style: AppTypography.monoXs.copyWith(
-                        color: AppColors.accent,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),

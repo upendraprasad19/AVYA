@@ -20,68 +20,70 @@ extension _PaceDetailSheet on _ProfileScreenState {
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
       builder: (ctx) => ViewOnlyRoute(child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'GOAL PROJECTION',
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Current: ${currentKg.toStringAsFixed(1)} kg → Target: ${targetKg.toStringAsFixed(1)} kg',
-                style: AppTypography.h3
-                    .copyWith(fontSize: 14, color: AppColors.textPrimary),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Pace: ${pacePreference.toUpperCase()}',
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.accent,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (goalLine != null)
+        child: SheetFrame(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
                 Text(
-                  goalLine,
-                  style: AppTypography.body.copyWith(color: AppColors.textDim),
+                  'GOAL PROJECTION',
+                  style: AppTypography.mono.copyWith(
+                    color: AppColors.textMute,
+                    letterSpacing: 2,
+                  ),
                 ),
-              if (showBasis) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Current: ${currentKg.toStringAsFixed(1)} kg → Target: ${targetKg.toStringAsFixed(1)} kg',
+                  style: AppTypography.h3
+                      .copyWith(fontSize: 14, color: AppColors.textPrimary),
+                ),
                 const SizedBox(height: 4),
                 Text(
-                  'Based on ${_paceRateLabel(pacePreference)} body-weight change per week and 7700 kcal ≈ 1 kg.',
-                  style: AppTypography.bodySm.copyWith(color: AppColors.textGhost),
+                  'Pace: ${pacePreference.toUpperCase()}',
+                  style: AppTypography.monoXs.copyWith(
+                    color: AppColors.accent,
+                    letterSpacing: 2,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ],
-              const SizedBox(height: 16),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: () {
-                    // Read before the sheet goes.
-                    final router = GoRouter.of(context);
-                    Navigator.of(ctx).pop();
-                    openEditProfile(router, Spot.pace);
-                  },
-                  child: Text(
-                    'CHANGE PACE →',
-                    style: AppTypography.monoXs.copyWith(
-                      color: AppColors.accent,
-                      letterSpacing: 2.5,
-                      fontWeight: FontWeight.w700,
+                const SizedBox(height: 12),
+                if (goalLine != null)
+                  Text(
+                    goalLine,
+                    style: AppTypography.body.copyWith(color: AppColors.textDim),
+                  ),
+                if (showBasis) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    'Based on ${_paceRateLabel(pacePreference)} body-weight change per week and 7700 kcal ≈ 1 kg.',
+                    style: AppTypography.bodySm.copyWith(color: AppColors.textGhost),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () {
+                      // Read before the sheet goes.
+                      final router = GoRouter.of(context);
+                      Navigator.of(ctx).pop();
+                      openEditProfile(router, Spot.pace);
+                    },
+                    child: Text(
+                      'CHANGE PACE →',
+                      style: AppTypography.monoXs.copyWith(
+                        color: AppColors.accent,
+                        letterSpacing: 2.5,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       )),

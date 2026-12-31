@@ -105,26 +105,11 @@ class _WaterQuickSheetState extends ConsumerState<WaterQuickSheet> {
         borderRadius:
             BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.gutter,
-        12,
-        AppSpacing.gutter,
-        24,
-      ),
-      child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 0, AppSpacing.gutter, 24),
+      child: SheetFrame(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Drag handle
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.line2,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 16),
 
             // Title row — mono caps eyebrow + EDIT TARGET link
             Row(

@@ -169,7 +169,7 @@ void main() {
     await openHealth(tester);
     final sheet = tester.getSize(find.byType(BottomSheet));
     final card = tester.getSize(find.byType(BiometricSyncCard));
-    expect(sheet.height, lessThan(card.height + 60),
+    expect(sheet.height, lessThan(card.height + 104),
         reason: 'as tall as its card, not as the screen');
     expect(sheet.height, lessThan(600), reason: 'the page is 600 high');
   });

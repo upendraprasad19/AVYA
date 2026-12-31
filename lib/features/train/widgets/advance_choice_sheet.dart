@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// The user's choice at a low-adherence phase advance. The phase ALWAYS advances
 /// (F3 reframe); this only decides what the next phase CONTAINS.
@@ -36,6 +37,7 @@ Future<AdvanceChoice?> showAdvanceChoiceSheet(BuildContext context) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
+    useSafeArea: true,
     builder: (_) => const _AdvanceChoiceSheet(),
   );
 }
@@ -46,41 +48,43 @@ class _AdvanceChoiceSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'HOW DO YOU WANT TO RUN THIS ONE?',
-              style: AppTypography.mono
-                  .copyWith(color: AppColors.accent, letterSpacing: 2),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              // W3.1 (Batch 10): a non-shaming lead-in explaining WHY the choice
-              // appears (an unfinished block) — no completion %, per the codified
-              // non-shaming brand soul (never "you failed / missed / low adherence").
-              "You've still got open sets in this block. Run the same drills "
-              'again to lock them in, or take on fresh orders — either way, the '
-              'next phase is yours.',
-              style: AppTypography.monoXs
-                  .copyWith(color: AppColors.textDim, height: 1.4),
-            ),
-            const SizedBox(height: 22),
-            WardButton(
-              label: 'RUN THE SAME DRILLS AGAIN',
-              variant: WardButtonVariant.primary,
-              onPressed: () => Navigator.of(context).pop(AdvanceChoice.repeat),
-            ),
-            const SizedBox(height: 8),
-            WardButton(
-              label: 'GIVE ME FRESH ORDERS',
-              variant: WardButtonVariant.ghost,
-              onPressed: () => Navigator.of(context).pop(AdvanceChoice.advance),
-            ),
-          ],
+      child: SheetFrame(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'HOW DO YOU WANT TO RUN THIS ONE?',
+                style: AppTypography.mono
+                    .copyWith(color: AppColors.accent, letterSpacing: 2),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                // W3.1 (Batch 10): a non-shaming lead-in explaining WHY the choice
+                // appears (an unfinished block) — no completion %, per the codified
+                // non-shaming brand soul (never "you failed / missed / low adherence").
+                "You've still got open sets in this block. Run the same drills "
+                'again to lock them in, or take on fresh orders — either way, the '
+                'next phase is yours.',
+                style: AppTypography.monoXs
+                    .copyWith(color: AppColors.textDim, height: 1.4),
+              ),
+              const SizedBox(height: 22),
+              WardButton(
+                label: 'RUN THE SAME DRILLS AGAIN',
+                variant: WardButtonVariant.primary,
+                onPressed: () => Navigator.of(context).pop(AdvanceChoice.repeat),
+              ),
+              const SizedBox(height: 8),
+              WardButton(
+                label: 'GIVE ME FRESH ORDERS',
+                variant: WardButtonVariant.ghost,
+                onPressed: () => Navigator.of(context).pop(AdvanceChoice.advance),
+              ),
+            ],
+          ),
         ),
       ),
     );

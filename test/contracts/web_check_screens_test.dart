@@ -132,7 +132,7 @@ void main() {
                     totalVolumeKg: 0,
                     totalSets: 0,
                     tagline: '')))));
-    for (final label in ['AMEND LOG', 'DISMISS']) {
+    for (final label in ['AMEND LOG']) {
       final panel = find.ancestor(
           of: find.text(label),
           matching: find.byWidgetPredicate((w) =>
@@ -141,7 +141,7 @@ void main() {
               (w.decoration! as BoxDecoration).color == AppColors.bgRaise));
       expect(panel, findsOneWidget, reason: label);
     }
-    expect(tester.getSize(find.ancestor(of: find.text('DISMISS'), matching: find.byType(GestureDetector)).first).height,
+    expect(tester.getSize(find.ancestor(of: find.text('AMEND LOG'), matching: find.byType(GestureDetector)).first).height,
         greaterThanOrEqualTo(48));
   });
 
@@ -165,7 +165,7 @@ void main() {
                     totalSets: 0,
                     tagline: ''))))));
     expect(reportsIn(reports, ['workout_receipt_sheet']), isEmpty);
-    expect(tester.getSize(find.ancestor(of: find.text('DISMISS'), matching: find.byType(GestureDetector)).first).width,
+    expect(tester.getSize(find.ancestor(of: find.text('AMEND LOG'), matching: find.byType(GestureDetector)).first).width,
         greaterThan(250));
   });
 

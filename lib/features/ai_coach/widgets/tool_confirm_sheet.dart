@@ -35,6 +35,7 @@ class ToolConfirmSheet extends ConsumerStatefulWidget {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => ToolConfirmSheet(intent: intent, diffPreview: diffPreview),
     );
   }

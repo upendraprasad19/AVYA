@@ -82,6 +82,7 @@ void _showSwapSheet(BuildContext context, WidgetRef ref, int exerciseIndex,
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (ctx) => ExerciseSwapSheet(
       currentExerciseName: currentExercise.name,
       category: currentExercise.category,

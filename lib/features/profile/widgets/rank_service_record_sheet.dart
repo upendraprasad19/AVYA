@@ -28,6 +28,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_rank_insignia.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import '../providers/promotion_history_provider.dart';
 
@@ -44,6 +45,7 @@ class RankServiceRecordSheet extends ConsumerWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
+      useSafeArea: true,
       builder: (_) => ViewOnlyRoute(child: const RankServiceRecordSheet()),
     );
   }
@@ -69,25 +71,19 @@ class RankServiceRecordSheet extends ConsumerWidget {
       minChildSize: 0.4,
       expand: false,
       builder: (ctx, scrollCtrl) {
-        return SingleChildScrollView(
+        return CustomScrollView(
           controller: scrollCtrl,
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.gutter, 14, AppSpacing.gutter, 24),
-          child: Column(
+          slivers: [
+            const SliverPersistentHeader(
+              pinned: true,
+              delegate: SheetBarHeader(background: AppColors.bg),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(AppSpacing.gutter, 0, AppSpacing.gutter, 24),
+              sliver: SliverToBoxAdapter(
+                child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Drag handle
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 18),
               _eyebrow('SERVICE RECORD'),
               const SizedBox(height: 12),
               _currentRankBigCard(current),
@@ -137,6 +133,9 @@ class RankServiceRecordSheet extends ConsumerWidget {
               ),
             ],
           ),
+              ),
+            ),
+          ],
         );
       },
     );

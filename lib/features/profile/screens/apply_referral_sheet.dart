@@ -17,6 +17,7 @@ class ApplyReferralSheet extends ConsumerStatefulWidget {
       context: context,
       backgroundColor: AppColors.bg,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),

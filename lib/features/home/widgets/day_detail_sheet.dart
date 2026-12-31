@@ -18,6 +18,7 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_sheet.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_plate_thumb.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// Bottom sheet showing workout details for a tapped calendar day.
 ///
@@ -58,6 +59,7 @@ class DayDetailSheet extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      useSafeArea: true,
       builder: (_) => ViewOnlyRoute(child: DayDetailSheet(
           date: date, schedule: schedule, onStart: onStart, prFlags: prFlags)),
     );
@@ -85,33 +87,30 @@ class DayDetailSheet extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            // Drag handle
-            Container(
-              margin: const EdgeInsets.only(top: 10),
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.line2,
-                borderRadius: BorderRadius.circular(2),
+            const SheetTopBar(),
+            // Everything above the footer scrolls as one, so the footer's
+            // button stays on screen at any text size.
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.gutter,
+                        0,
+                        AppSpacing.gutter,
+                        0,
+                      ),
+                      child: _buildHeader(),
+                    ),
+                    const SizedBox(height: 12),
+                    const WardRule(margin: EdgeInsets.zero),
+                    if (isRestDay) _buildRestBody() else _buildWorkoutBody(),
+                  ],
+                ),
               ),
             ),
-            // Header
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.gutter,
-                14,
-                AppSpacing.gutter,
-                0,
-              ),
-              child: _buildHeader(),
-            ),
-            const SizedBox(height: 12),
-            const WardRule(margin: EdgeInsets.zero),
-            // Body
-            if (isRestDay)
-              _buildRestBody()
-            else
-              Flexible(child: _buildWorkoutBody()),
             // Footer button
             _buildFooter(context, isWorkout: isWorkout, isCompleted: isCompleted),
           ],
@@ -237,6 +236,8 @@ class DayDetailSheet extends StatelessWidget {
         vertical: 12,
       ),
       shrinkWrap: true,
+      // Drawn in full: the sheet's one scroll view moves it.
+      physics: const NeverScrollableScrollPhysics(),
       itemCount: exercises.length,
       separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (ctx, index) {

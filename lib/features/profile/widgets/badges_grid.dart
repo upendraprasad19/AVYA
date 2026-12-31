@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/models/achievement_badge.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// Redesigned achievements section for the Profile screen.
 /// - Unlocked badges in a prominent 3-column grid with gold border + share icon
@@ -193,40 +194,34 @@ class _BadgesGridState extends State<BadgesGrid> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
-      builder: (_) => ViewOnlyRoute(child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 40, height: 4,
-              margin: const EdgeInsets.only(bottom: 20),
-              decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: BorderRadius.circular(2),
+      builder: (_) => ViewOnlyRoute(child: SheetFrame(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Opacity(
+                opacity: 0.4,
+                child: Text(badge.emoji, style: const TextStyle(fontSize: 56)),
               ),
-            ),
-            Opacity(
-              opacity: 0.4,
-              child: Text(badge.emoji, style: const TextStyle(fontSize: 56)),
-            ),
-            const SizedBox(height: 12),
-            Text(
-              badge.name,
-              style: AppTypography.body.copyWith(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              badge.description,
-              style: AppTypography.body.copyWith(fontSize: 13, color: AppColors.textDim),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              'Keep going to unlock this!',
-              style: AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim),
-            ),
-          ],
+              const SizedBox(height: 12),
+              Text(
+                badge.name,
+                style: AppTypography.body.copyWith(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                badge.description,
+                style: AppTypography.body.copyWith(fontSize: 13, color: AppColors.textDim),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Keep going to unlock this!',
+                style: AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim),
+              ),
+            ],
+          ),
         ),
       )),
     );
@@ -296,6 +291,7 @@ class _UnlockedBadgeCard extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
+      useSafeArea: true,
       builder: (_) => _BadgeShareSheet(badge: badge),
     );
   }
@@ -319,100 +315,93 @@ class _BadgeShareSheetState extends State<_BadgeShareSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // Handle
-          Container(
-            width: 36, height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 20),
+    return SheetFrame(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
 
-          // Shareable card
-          RepaintBoundary(
-            key: _repaintKey,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    AppColors.gradientSlate,
-                    AppColors.slateRaise,
+            // Shareable card
+            RepaintBoundary(
+              key: _repaintKey,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 24),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      AppColors.gradientSlate,
+                      AppColors.slateRaise,
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(
+                    color: AppColors.proGold.withValues(alpha: 0.4),
+                    width: 1.5,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Text(widget.badge.emoji, style: const TextStyle(fontSize: 64)),
+                    const SizedBox(height: 14),
+                    Text(
+                      widget.badge.name.toUpperCase(),
+                      style: AppTypography.body.copyWith(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.proGold, letterSpacing: 1.5),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      widget.badge.description,
+                      style: AppTypography.body.copyWith(fontSize: 13, color: AppColors.textDim),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Unlocked ${_fmtDate(widget.badge.unlockedAt!)}',
+                      style: AppTypography.bodySm.copyWith(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.proGold.withValues(alpha: 0.7)),
+                    ),
+                    const SizedBox(height: 20),
+                    // Branding
+                    Text(
+                      'ICANBEFITTER',
+                      style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w900, color: AppColors.accent, letterSpacing: 2),
+                    ),
                   ],
                 ),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: AppColors.proGold.withValues(alpha: 0.4),
-                  width: 1.5,
+              ),
+            ),
+            const SizedBox(height: 20),
+
+            // Share button
+            GestureDetector(
+              onTap: _sharing ? null : _shareCard,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                decoration: BoxDecoration(
+                  color: AppColors.accent,
+                  borderRadius: BorderRadius.circular(100),
+                ),
+                child: Center(
+                  child: _sharing
+                      ? SizedBox(
+                          width: 20, height: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            valueColor: AlwaysStoppedAnimation(Colors.black),
+                          ),
+                        )
+                      : Text(
+                          'SHARE ACHIEVEMENT',
+                          style: AppTypography.body.copyWith(fontSize: 13, fontWeight: FontWeight.w900, color: Colors.black),
+                        ),
                 ),
               ),
-              child: Column(
-                children: [
-                  Text(widget.badge.emoji, style: const TextStyle(fontSize: 64)),
-                  const SizedBox(height: 14),
-                  Text(
-                    widget.badge.name.toUpperCase(),
-                    style: AppTypography.body.copyWith(fontSize: 22, fontWeight: FontWeight.w900, color: AppColors.proGold, letterSpacing: 1.5),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    widget.badge.description,
-                    style: AppTypography.body.copyWith(fontSize: 13, color: AppColors.textDim),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Unlocked ${_fmtDate(widget.badge.unlockedAt!)}',
-                    style: AppTypography.bodySm.copyWith(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.proGold.withValues(alpha: 0.7)),
-                  ),
-                  const SizedBox(height: 20),
-                  // Branding
-                  Text(
-                    'ICANBEFITTER',
-                    style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w900, color: AppColors.accent, letterSpacing: 2),
-                  ),
-                ],
-              ),
             ),
-          ),
-          const SizedBox(height: 20),
-
-          // Share button
-          GestureDetector(
-            onTap: _sharing ? null : _shareCard,
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                color: AppColors.accent,
-                borderRadius: BorderRadius.circular(100),
-              ),
-              child: Center(
-                child: _sharing
-                    ? SizedBox(
-                        width: 20, height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          valueColor: AlwaysStoppedAnimation(Colors.black),
-                        ),
-                      )
-                    : Text(
-                        'SHARE ACHIEVEMENT',
-                        style: AppTypography.body.copyWith(fontSize: 13, fontWeight: FontWeight.w900, color: Colors.black),
-                      ),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

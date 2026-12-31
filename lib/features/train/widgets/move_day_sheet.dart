@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
     show subscriptionInfoProvider;
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import '../providers/day_swap_provider.dart';
 import '../providers/next_card_provider.dart';
@@ -35,6 +36,7 @@ class MoveDaySheet extends ConsumerStatefulWidget {
     context: context,
     isScrollControlled: true,
     backgroundColor: AppColors.card,
+    useSafeArea: true,
     builder: (_) => MoveDaySheet(source: source, name: name),
   );
 
@@ -69,43 +71,46 @@ class _MoveDaySheetState extends ConsumerState<MoveDaySheet> {
     return PopScope(
       canPop: !_moving,
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.gutter),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (open) ...[
-                Text('Move ${widget.name}', style: AppTypography.h3),
-                const SizedBox(height: 4),
-                Text('Which day suits you?', style: AppTypography.body),
-                const SizedBox(height: 4),
-                Text(
-                  moveDayCostLine(_allowance, currentWeekStart: currentWeek),
-                  style: AppTypography.bodySm.copyWith(
-                    color: AppColors.textDim,
+        child: SheetFrame(
+          busy: _moving,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.gutter),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (open) ...[
+                  Text('Move ${widget.name}', style: AppTypography.h3),
+                  const SizedBox(height: 4),
+                  Text('Which day suits you?', style: AppTypography.body),
+                  const SizedBox(height: 4),
+                  Text(
+                    moveDayCostLine(_allowance, currentWeekStart: currentWeek),
+                    style: AppTypography.bodySm.copyWith(
+                      color: AppColors.textDim,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                for (final target in _targets) _day(target),
-              ],
-              if (_error != null) ...[
-                Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: AppTypography.bodySm.copyWith(
-                    color: AppColors.bad,
-                    fontWeight: FontWeight.w600,
+                  const SizedBox(height: 12),
+                  for (final target in _targets) _day(target),
+                ],
+                if (_error != null) ...[
+                  Text(
+                    _error!,
+                    textAlign: TextAlign.center,
+                    style: AppTypography.bodySm.copyWith(
+                      color: AppColors.bad,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
+                  const SizedBox(height: 8),
+                ],
+                WardButton(
+                  label: 'Keep ${DaySwapCopy.weekdayLong(widget.source)}',
+                  variant: WardButtonVariant.ghost,
+                  onPressed: _moving ? null : () => Navigator.of(context).pop(),
                 ),
-                const SizedBox(height: 8),
               ],
-              WardButton(
-                label: 'Keep ${DaySwapCopy.weekdayLong(widget.source)}',
-                variant: WardButtonVariant.ghost,
-                onPressed: _moving ? null : () => Navigator.of(context).pop(),
-              ),
-            ],
+            ),
           ),
         ),
       ),

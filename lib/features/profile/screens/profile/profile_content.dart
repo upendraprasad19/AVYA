@@ -196,24 +196,18 @@ extension _ProfileContent on _ProfileScreenState {
                         borderRadius:
                             BorderRadius.vertical(top: Radius.circular(22)),
                       ),
+                      useSafeArea: true,
                       builder: (_) => SafeArea(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(0, 12, 0, 24),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 36,
-                                height: 4,
-                                decoration: BoxDecoration(
-                                  color: AppColors.border,
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                              ),
-                              const SizedBox(height: 16),
-                              _buildSubscriptionSection(
-                                  subInfo, isPro, usageService),
-                            ],
+                        child: SheetFrame(
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(0, 0, 0, 24),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                _buildSubscriptionSection(
+                                    subInfo, isPro, usageService),
+                              ],
+                            ),
                           ),
                         ),
                       ),

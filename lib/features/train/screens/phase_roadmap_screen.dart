@@ -21,6 +21,7 @@ import 'package:icanbefitter/features/train/widgets/roadmap_year_band.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet_phase_variant.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_rank_insignia.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 // ── Pure position helpers (OI-447) ────────────────────────────────
 
@@ -731,48 +732,50 @@ class _PromotionMarker extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
-      builder: (ctx) => ViewOnlyRoute(child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 16, 22, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                // audit-2026-05-16 E.11 — migrated from legacy RankInsignia.
-                WardRankInsignia(rankCode: entry.code, size: 56),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        entry.displayName,
-                        style: AppTypography.titleL.copyWith(fontSize: 18),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${countLabel(entry.minWeeks, 'week')} since signup minimum',
-                        style: AppTypography.bodyS.copyWith(
-                          color: AppColors.textDim,
+      builder: (ctx) => ViewOnlyRoute(child: SheetFrame(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 0, 22, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  // audit-2026-05-16 E.11 — migrated from legacy RankInsignia.
+                  WardRankInsignia(rankCode: entry.code, size: 56),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.displayName,
+                          style: AppTypography.titleL.copyWith(fontSize: 18),
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 2),
+                        Text(
+                          '${countLabel(entry.minWeeks, 'week')} since signup minimum',
+                          style: AppTypography.bodyS.copyWith(
+                            color: AppColors.textDim,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-            Text(
-              progressText,
-              style: AppTypography.mono.copyWith(
-                color: AppColors.accent,
-                fontSize: 11,
-                letterSpacing: 1.3,
-                fontWeight: FontWeight.w700,
+                ],
               ),
-            ),
-          ],
+              const SizedBox(height: 14),
+              Text(
+                progressText,
+                style: AppTypography.mono.copyWith(
+                  color: AppColors.accent,
+                  fontSize: 11,
+                  letterSpacing: 1.3,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
         ),
       )),
     );

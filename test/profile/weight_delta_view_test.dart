@@ -37,7 +37,7 @@ void main() {
   test('the Weight line calls weightDeltaView and formats nothing itself', () {
     final src = File('lib/features/profile/screens/progress_comparison_screen.dart')
         .readAsStringSync();
-    final start = src.indexOf("_DiffLine(\n            label: 'Weight',");
+    final start = src.indexOf(RegExp(r"_DiffLine\(\n +label: 'Weight',"));
     expect(start, greaterThanOrEqualTo(0), reason: 'the Weight line exists');
     final end = src.indexOf('_DiffLine(', start + 1);
     expect(end, greaterThan(start));

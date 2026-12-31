@@ -16,6 +16,7 @@ import 'package:icanbefitter/features/profile/providers/referral_summary_provide
 import 'package:icanbefitter/features/profile/repositories/referral_repository.dart';
 import 'package:icanbefitter/features/profile/widgets/referrer_counters_block.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// Bottom sheet that shows the user's referral code with an EXPIRES IN N DAYS
 /// countdown. After expiry, the badge changes to EXPIRED and the button
@@ -53,6 +54,7 @@ class InviteFriendsSheet extends ConsumerStatefulWidget {
       context: context,
       backgroundColor: AppColors.card,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(AppRadius.card),
@@ -231,11 +233,18 @@ class _InviteFriendsSheetState extends ConsumerState<InviteFriendsSheet> {
             28,
           ),
           child: _loading
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(vertical: 32),
-                    child: CircularProgressIndicator(),
-                  ),
+              ? const Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SheetTopBar(),
+                    Center(
+                      child: Padding(
+                        padding: EdgeInsets.symmetric(vertical: 32),
+                        child: CircularProgressIndicator(),
+                      ),
+                    ),
+                  ],
                 )
               : Column(
                   mainAxisSize: MainAxisSize.min,

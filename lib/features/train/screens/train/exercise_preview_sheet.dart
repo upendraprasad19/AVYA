@@ -62,29 +62,25 @@ extension _ExercisePreviewSheet on _TrainScreenState {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
         return DraggableScrollableSheet(
           expand: false,
           initialChildSize: 0.55,
           maxChildSize: 0.9,
-          builder: (_, scrollCtrl) => Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Drag handle
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.line2,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
+          builder: (_, scrollCtrl) => CustomScrollView(
+            controller: scrollCtrl,
+            slivers: [
+              const SliverPersistentHeader(
+                pinned: true,
+                delegate: SheetBarHeader(background: AppColors.card),
               ),
-              const SizedBox(height: 14),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                sliver: SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
 
               // Title row: workout name + completed badge
               Row(
@@ -129,12 +125,13 @@ extension _ExercisePreviewSheet on _TrainScreenState {
                 ),
               ),
               const SizedBox(height: 10),
-
-              // Exercise list: actual logs if available, else planned
-              Flexible(
-                child: ListView(
-                  controller: scrollCtrl,
-                  shrinkWrap: true,
+                    ],
+                  ),
+                ),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+                sliver: SliverList.list(
                   children: hasActualLogs
                       ? actualLogs.map((log) {
                           final name = log['exercise_name'] as String? ?? 'Exercise';
@@ -357,7 +354,6 @@ extension _ExercisePreviewSheet on _TrainScreenState {
                 ),
               ),
             ],
-          ),
           ),
         );
       },

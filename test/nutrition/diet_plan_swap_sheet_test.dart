@@ -70,4 +70,34 @@ void main() {
     expect(find.byKey(const ValueKey('pick_dialog')), findsOneWidget);
     expect(find.byKey(const ValueKey('diet_swap_search_row')), findsNothing);
   });
+
+  testWidgets('a long list scrolls inside the sheet; the search row stays on '
+      'screen', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            key: const ValueKey('open'),
+            onPressed: () => showDietPlanSwapSheet(
+              context,
+              itemName: 'Poha',
+              alternatives: [for (var i = 0; i < 30; i++) _item('A$i', 'Dish $i')],
+              onPick: (_) {},
+              onSearch: (_) async => null,
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.byKey(const ValueKey('open')));
+    await tester.pumpAndSettle();
+    final search = find.byKey(const ValueKey('diet_swap_search_row'));
+    expect(tester.getRect(search).bottom, lessThanOrEqualTo(600));
+    await tester.drag(find.text('Dish 1'), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(search).bottom, lessThanOrEqualTo(600));
+    expect(find.byTooltip('Close'), findsOneWidget);
+  });
+
 }

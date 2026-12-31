@@ -16,6 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// What tapping a command does. Exported because the AI coach screen's
 /// input bar routes on it (structured capture lives there — it needs the
@@ -92,6 +93,7 @@ class CompassToolsSheet extends StatelessWidget {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
+      useSafeArea: true,
       builder: (_) => CompassToolsSheet(onSelect: onSelect),
     );
   }
@@ -104,28 +106,19 @@ class CompassToolsSheet extends StatelessWidget {
       minChildSize: 0.4,
       expand: false,
       builder: (ctx, scrollCtrl) {
-        return SingleChildScrollView(
+        return CustomScrollView(
           controller: scrollCtrl,
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter,
-            14,
-            AppSpacing.gutter,
-            18,
-          ),
-          child: Column(
+          slivers: [
+            const SliverPersistentHeader(
+              pinned: true,
+              delegate: SheetBarHeader(background: AppColors.bg),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(AppSpacing.gutter, 0, AppSpacing.gutter, 18),
+              sliver: SliverToBoxAdapter(
+                child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.border,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
               Text(
                 '⊕ COMPASS · TOOLS',
                 style: AppTypography.mono.copyWith(
@@ -155,6 +148,9 @@ class CompassToolsSheet extends StatelessWidget {
               ),
             ],
           ),
+              ),
+            ),
+          ],
         );
       },
     );

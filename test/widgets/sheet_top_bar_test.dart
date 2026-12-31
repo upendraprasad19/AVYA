@@ -38,4 +38,31 @@ void main() {
     expect(find.byType(SheetTopBar), findsOneWidget);
     expect(results, isEmpty);
   });
+
+  testWidgets('a tall body under the 9/16 cap scrolls below a bar that stays',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showModalBottomSheet<void>(
+            context: context,
+            builder: (_) => const SheetFrame(
+              child: SizedBox(height: 2000, child: Text('top')),
+            ),
+          ),
+          child: const Text('open'),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    final close = tester.getRect(find.byTooltip('Close'));
+    final top = tester.getTopLeft(find.text('top')).dy;
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -200));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('top')).dy, lessThan(top));
+    expect(tester.getRect(find.byTooltip('Close')), close);
+  });
+
 }
