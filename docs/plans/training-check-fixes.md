@@ -1,0 +1,50 @@
+# Three small things from the training checks (O16, O17, O18)
+
+Founder, 2026-12-31, checks 16 to 24 on the web app: "Ok with discipline". Tier M. No server, no database, one web build. Execution: inline, this worktree. Another session (VPS) waits for this merge before it touches `edit_profile_screen.dart`.
+
+## 1. O16: a search in the swap sheet hides matches of other categories
+
+**Today.** `narrowPickerRows` (founder 2026-12-10): query AND chip narrow; `PickerChipHint` counts the rest in one small grey line. In the swap sheet the APP preselects the chip (category of the outgoing exercise, `exercise_swap_sheet.dart` initState). The founder swapped a Push Up, searched "Farmers Carry", saw nothing and did not notice the line.
+
+**New rule (replaces the 2026-12-10 one while a search is typed; without a search nothing changes).** The chip decides the ORDER of a search, not what is found: its matches first, then all others under the heading `IN OTHER CATEGORIES`.
+
+- `narrowPickerRows` returns `({shown, others})`: `others` = rows that match the query but not the chip, in list order; empty without a search and under All.
+- Swap sheet: chip matches, own exercises (they ignore the chip, as today), MORE FROM THE LIBRARY (chip matches outside the equipment), then the heading and `matching.others` followed by `other.others`. When nothing at all matches the chip and no own exercise matches, the heading `RESULTS · PUSH` is not drawn over an empty place. "No matching exercises found" only when nothing matches anywhere.
+- Add sheet: the same heading and rows at the end of its one list. A tap on such a row does what any row does (taken rows stay dead).
+- `PickerChipHint` is replaced by `PickerOthersHeading` (one widget, both sheets) in the same file, renamed `picker_others_heading.dart`; no tap, the chip does not move.
+
+## 2. O17: "Injuries: 1 → 1 listed"
+
+**Today.** `edit_profile_screen.dart` `_save` counts lists that hold the word `none`. Two sisters count as well: "Equipment customized: 0 → 2 excluded", "Equipment owned: 0 → 1 item(s)".
+
+**New.** One pure function `listChangeLine(title, before, after, label)`: names, not counts: `Injuries: none → Knee`, `Injuries: Knee, Hip → Knee`, `Equipment left out: none → Bench`, `Equipment you own: none → Kettlebell`. `none` stands for an empty list and for `['none']`. Labels: `InjuryVocab.chipLabel`, `EquipmentVocab.chipLabel`. The names stand in one order on both sides (sorted by label), so the same choice reads the same.
+
+**With it:** `computePlanChanged` compares these three lists in order, so an injury taken off and put back (`[knee, hip]` to `[hip, knee]`) asks to rebuild the plan for nothing. It compares them as sets now, as the unsaved-changes check does (`_anyOrder`). `edit_profile_plan_changed_test.dart` pins the opposite ("order matters", "should still trigger") and gives no reason beyond the code of that day; the plan reads these lists as sets (`InjuryVocab.normalize`, exclusion and capability sets), so an order alone changes no plan. That test is turned round. `computeCoachExtractionFieldsToLock` the same for injuries.
+
+## 3. O18: no LAST line on a body-weight exercise
+
+**Today.** `ExerciseLastTryLines` draws LAST only when `topWeight > 0`. Hanging Leg Raise, Push Up, Plank: nothing, though the logs are there.
+
+**New.** Without a load, LAST names the best set of the last session: `LAST: 15 REPS`, for a hold `LAST: 45 SEC` (under two minutes in seconds, from there `formatExactDuration` in capitals: `10 MIN`).
+
+- `LastPerformanceData` gets `bestReps` and `bestSeconds`, worked out in `_getLastPerformance` from the SAME row as today: the most reps, else the longest time, over its sets (reps: `reps` or `reps_completed`; time: `duration_seconds` or `duration_sec`), only for the logging types `bodyweight_reps`, `reps_only`, `weighted_bodyweight`, `weight_reps` (reps) and `timed` (seconds). `cardio` and `distance` keep no line: one number does not say what was done.
+- The words come from one function `lastLineText(LastPerformanceData)`: a load above 0 as today, word for word; else reps; else seconds; else null.
+- `hasData` is true for a hold too, or the widget returns before the line.
+- An assisted lift without a readable load: no line, as today (its reps without the help mislead).
+- No TRY, no prefill and no PR changes: `lastReps`, `lastWeight`, `topReps`, `learnedTry` are untouched. `hasData` readers are listed and checked.
+- `ExpandableDayCard` has its own LAST words but is built nowhere (`sot_registry.yaml`): untouched.
+
+## 4. Tests
+
+- `picker_narrowing_test.dart` (rule), `picker_chip_narrows_search_test.dart` renamed in its words (swap sheet, real widget: order, heading, no hint, nothing under an empty heading), `exercise_name_unique_screen_test.dart` (add sheet, real screen: found and picked under another chip).
+- `edit_profile_plan_changed_test.dart`: the line and the set comparison.
+- New `last_line_text_test.dart` (pure words, widget) and a behavioural test over the real box for `_getLastPerformance` (`last_performance_refresh_behavioral_test.dart`).
+- Each guard broken once.
+
+## 5. Docs
+
+Rule rows in `swaps-and-pickers.md` and `prs-and-suggestions.md`, `edit-profile.md`, sot registry row of the LAST line, naming (`others`, `bestReps`), three diagnose-docs.
+
+## 6. Reviews
+
+(filled in by the rounds)
