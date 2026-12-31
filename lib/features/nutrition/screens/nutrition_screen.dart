@@ -23,6 +23,7 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/shared/widgets/screen_loading_skeleton.dart';
 import 'package:icanbefitter/shared/widgets/error_state.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 import '../providers/nutrition_provider.dart';
 import '../providers/diet_plan_provider.dart';
 import '../services/move_meal_flags.dart';
@@ -779,63 +780,74 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
+      useSafeArea: true,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(ctx).viewInsets.bottom,
           left: 20,
           right: 20,
-          top: 20,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('SAVE AS TEMPLATE',
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
-                )),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              style: AppTypography.body,
-              decoration: InputDecoration(
-                labelText: 'Name',
-                labelStyle: AppTypography.body
-                    .copyWith(color: AppColors.textDim),
-                enabledBorder: const UnderlineInputBorder(
-                  borderSide: BorderSide(color: AppColors.line2),
-                ),
-                focusedBorder: const UnderlineInputBorder(
-                  borderSide: BorderSide(color: AppColors.accent),
-                ),
+            const SheetTopBar(),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('SAVE AS TEMPLATE',
+                      style: AppTypography.mono.copyWith(
+                        color: AppColors.textMute,
+                        letterSpacing: 2,
+                      )),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: controller,
+                    autofocus: true,
+                    style: AppTypography.body,
+                    decoration: InputDecoration(
+                      labelText: 'Name',
+                      labelStyle: AppTypography.body
+                          .copyWith(color: AppColors.textDim),
+                      enabledBorder: const UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.line2),
+                      ),
+                      focusedBorder: const UnderlineInputBorder(
+                        borderSide: BorderSide(color: AppColors.accent),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accent,
+                        foregroundColor: AppColors.bgDeep,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.sharp),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: () =>
+                          Navigator.pop(ctx, controller.text.trim()),
+                      child: Text(
+                        'SAVE',
+                        style: AppTypography.mono.copyWith(
+                          color: AppColors.bgDeep,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ),
               ),
             ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: AppColors.bgDeep,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.sharp),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-                onPressed: () =>
-                    Navigator.pop(ctx, controller.text.trim()),
-                child: Text(
-                  'SAVE',
-                  style: AppTypography.mono.copyWith(
-                    color: AppColors.bgDeep,
-                    letterSpacing: 2,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
           ],
         ),
       ),

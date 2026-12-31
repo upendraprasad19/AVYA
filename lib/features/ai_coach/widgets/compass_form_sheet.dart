@@ -11,6 +11,7 @@
 //   switchForm  — FitnessGoals.selectableTokens picker (enum parity with switchGoal)
 //   historyForm — exercise-name field
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import '../../../core/constants/fitness_goals.dart';
 import '../../../core/theme/colors.dart';
@@ -34,6 +35,7 @@ Future<void> showCompassFormSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
+    useSafeArea: true,
     builder: (_) => CompassFormSheet(action: action, onCompose: onCompose),
   );
 }
@@ -134,15 +136,25 @@ class _CompassFormSheetState extends State<CompassFormSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(AppSpacing.gutter, 14, AppSpacing.gutter,
+        padding: EdgeInsets.fromLTRB(AppSpacing.gutter, 0, AppSpacing.gutter,
             18 + MediaQuery.of(context).viewInsets.bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildHeader(),
-            const SizedBox(height: 12),
-            Flexible(child: SingleChildScrollView(child: _buildFields())),
+            const SheetTopBar(),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(),
+                    const SizedBox(height: 12),
+                    _buildFields(),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 14),
             WardButton(
               label: 'USE THIS',
@@ -177,17 +189,6 @@ class _CompassFormSheetState extends State<CompassFormSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Center(
-          child: Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
         Text(title,
             style: AppTypography.mono.copyWith(
               fontSize: 11,

@@ -90,6 +90,7 @@ extension _RestDaySheet on _TrainScreenState {
                   context: context,
                   backgroundColor: Colors.transparent,
                   isScrollControlled: true,
+                  useSafeArea: true,
                   builder: (_) => const WeightLogSheet(),
                 );
               },

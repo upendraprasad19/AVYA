@@ -165,6 +165,29 @@ void main() {
     expect(path(), '/home');
   });
 
+  testWidgets('the tint comes after the screen has stopped, and goes',
+      (tester) async {
+    final router = await boot(tester);
+    double strength() => (tester
+            .widget<CustomPaint>(find.descendant(
+                of: find.byType(LandingAnchor),
+                matching: find.byWidgetPredicate(
+                    (w) => w is CustomPaint && w.foregroundPainter is LandingTintPainter)))
+            .foregroundPainter! as LandingTintPainter)
+        .strength;
+    unawaited(openEditProfile(router, Spot.bodyFat));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(strength(), 0, reason: 'still scrolling');
+    // 100 ms frames: the scroll ends after 300 ms, the tint is full 0.3 s later.
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    expect(strength(), 1);
+    await tester.pumpAndSettle();
+    expect(strength(), 0);
+  });
+
   testWidgets('a tap while on the form scrolls again', (tester) async {
     final router = await boot(tester);
     unawaited(openEditProfile(router, Spot.bodyFat));

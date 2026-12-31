@@ -380,8 +380,10 @@ class _GenerateNextPhaseButtonState
             threshold: AppConstants.phaseUnlockCompletionRate,
           );
       if (offerChoice) {
-        choice = await showAdvanceChoiceSheet(context) ?? AdvanceChoice.advance;
-        if (!mounted) return;
+        final picked = await showAdvanceChoiceSheet(context);
+        // Closed without choosing: nothing happens (founder, 2026-12-31).
+        if (picked == null || !mounted) return;
+        choice = picked;
       }
 
       if (!mounted) return;

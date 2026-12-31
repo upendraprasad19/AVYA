@@ -82,6 +82,7 @@ extension _YourExercisesSection on _TrainScreenState {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => CreateCustomExerciseSheet(
         onCreated: (exercise) {
           if (!context.mounted) return;
@@ -112,11 +113,8 @@ extension _YourExercisesSection on _TrainScreenState {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => Padding(
-        padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: CreateCustomExerciseSheet(existing: exercise),
-      ),
+      useSafeArea: true,
+      builder: (_) => CreateCustomExerciseSheet(existing: exercise),
     );
   }
 }

@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 import '../services/diet_plan_free_item.dart';
 import '../providers/diet_serving_view_provider.dart';
 import '../services/diet_plan_generator.dart';
@@ -30,6 +31,7 @@ Future<DietPlanFoodItem?> showDietPlanPortionSheet(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.cardL)),
     ),
+    useSafeArea: true,
     builder: (ctx) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
       child: DietPlanPortionSheet(
@@ -154,118 +156,128 @@ class _DietPlanPortionSheetState extends State<DietPlanPortionSheet> {
     // Add will add.
     final shownOpacity = inRange ? 1.0 : 0.45;
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(AppSpacing.screenPadding),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Opacity(
-              key: const ValueKey('diet_portion_name_opacity'),
-              opacity: shownOpacity,
-              child: Text(item.name,
-                  style: AppTypography.body.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary)),
-            ),
-            if (widget.processed || widget.yours) ...[
-              const SizedBox(height: 4),
-              Text(widget.yours ? 'Yours' : 'Processed',
-                  key: const ValueKey('diet_portion_tag'),
-                  style: dim.copyWith(color: AppColors.accent)),
-            ],
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                IconButton(
-                  key: const ValueKey('diet_portion_minus'),
-                  onPressed: () => _stepBy(-1),
-                  icon: const Icon(Icons.remove_circle_outline,
-                      color: AppColors.accent),
-                ),
-                Expanded(
-                  child: Text(
-                      servingLabelFor(
-                          item.foodId, item.servingDesc, item.servingG, widget.view),
-                      key: const ValueKey('diet_portion_desc'),
-                      textAlign: TextAlign.center,
-                      style: AppTypography.body.copyWith(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary)),
-                ),
-                IconButton(
-                  key: const ValueKey('diet_portion_plus'),
-                  onPressed: () => _stepBy(1),
-                  icon: const Icon(Icons.add_circle_outline,
-                      color: AppColors.accent),
-                ),
-              ],
-            ),
-            Row(
-              children: [
-                Text('Weight', style: dim),
-                const SizedBox(width: 12),
-                SizedBox(
-                  width: 96,
-                  child: WardNumberInput(
-                    fieldKey: const ValueKey('diet_portion_grams'),
-                    controller: _grams,
-                    maxIntDigits: 4,
-                    maxDecimals: 0,
-                    last: true,
-                    onChanged: _onGrams,
-                    style: AppTypography.body
-                        .copyWith(color: AppColors.textPrimary),
-                    decoration: InputDecoration(
-                        isDense: true,
-                        suffixText: widget.view == DietServingView.grams &&
-                                isLiquidFood(item.foodId)
-                            ? 'ml'
-                            : 'g',
-                        suffixStyle: AppTypography.body.copyWith(
-                            color: inRange
-                                ? AppColors.textDim
-                                : AppColors.warn)),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SheetTopBar(),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding, 0,
+                  AppSpacing.screenPadding, AppSpacing.screenPadding),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Opacity(
+                    key: const ValueKey('diet_portion_name_opacity'),
+                    opacity: shownOpacity,
+                    child: Text(item.name,
+                        style: AppTypography.body.copyWith(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.textPrimary)),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Opacity(
-              key: const ValueKey('diet_portion_macros_opacity'),
-              opacity: shownOpacity,
-              child: Text(
-                '${item.calories} kcal · P ${item.protein}g · '
-                'C ${item.carbs}g · F ${item.fat}g',
-                key: const ValueKey('diet_portion_macros'),
-                style: AppTypography.body.copyWith(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.accent),
+                  if (widget.processed || widget.yours) ...[
+                    const SizedBox(height: 4),
+                    Text(widget.yours ? 'Yours' : 'Processed',
+                        key: const ValueKey('diet_portion_tag'),
+                        style: dim.copyWith(color: AppColors.accent)),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      IconButton(
+                        key: const ValueKey('diet_portion_minus'),
+                        onPressed: () => _stepBy(-1),
+                        icon: const Icon(Icons.remove_circle_outline,
+                            color: AppColors.accent),
+                      ),
+                      Expanded(
+                        child: Text(
+                            servingLabelFor(
+                                item.foodId, item.servingDesc, item.servingG, widget.view),
+                            key: const ValueKey('diet_portion_desc'),
+                            textAlign: TextAlign.center,
+                            style: AppTypography.body.copyWith(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary)),
+                      ),
+                      IconButton(
+                        key: const ValueKey('diet_portion_plus'),
+                        onPressed: () => _stepBy(1),
+                        icon: const Icon(Icons.add_circle_outline,
+                            color: AppColors.accent),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      Text('Weight', style: dim),
+                      const SizedBox(width: 12),
+                      SizedBox(
+                        width: 96,
+                        child: WardNumberInput(
+                          fieldKey: const ValueKey('diet_portion_grams'),
+                          controller: _grams,
+                          maxIntDigits: 4,
+                          maxDecimals: 0,
+                          last: true,
+                          onChanged: _onGrams,
+                          style: AppTypography.body
+                              .copyWith(color: AppColors.textPrimary),
+                          decoration: InputDecoration(
+                              isDense: true,
+                              suffixText: widget.view == DietServingView.grams &&
+                                      isLiquidFood(item.foodId)
+                                  ? 'ml'
+                                  : 'g',
+                              suffixStyle: AppTypography.body.copyWith(
+                                  color: inRange
+                                      ? AppColors.textDim
+                                      : AppColors.warn)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Opacity(
+                    key: const ValueKey('diet_portion_macros_opacity'),
+                    opacity: shownOpacity,
+                    child: Text(
+                      '${item.calories} kcal · P ${item.protein}g · '
+                      'C ${item.carbs}g · F ${item.fat}g',
+                      key: const ValueKey('diet_portion_macros'),
+                      style: AppTypography.body.copyWith(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.accent),
+                    ),
+                  ),
+                  if (!hasCalories) ...[
+                    const SizedBox(height: 8),
+                    Text('No calories are saved for this food. Add them in '
+                        'My foods first.',
+                        key: const ValueKey('diet_portion_no_calories'),
+                        style: dim.copyWith(color: AppColors.warn)),
+                  ],
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      key: const ValueKey('diet_portion_add'),
+                      onPressed: hasCalories && inRange
+                          ? () => Navigator.of(context).pop(item)
+                          : null,
+                      child: const Text('Add to plan'),
+                    ),
+                  ),
+                ],
               ),
             ),
-            if (!hasCalories) ...[
-              const SizedBox(height: 8),
-              Text('No calories are saved for this food. Add them in '
-                  'My foods first.',
-                  key: const ValueKey('diet_portion_no_calories'),
-                  style: dim.copyWith(color: AppColors.warn)),
-            ],
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                key: const ValueKey('diet_portion_add'),
-                onPressed: hasCalories && inRange
-                    ? () => Navigator.of(context).pop(item)
-                    : null,
-                child: const Text('Add to plan'),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -326,7 +326,8 @@ void main() {
       // Step 2: pick a substitute — the seeded library must offer at least
       // one capability-safe option; pick the first row.
       expect(find.text('REPLACE WITH…'), findsOneWidget);
-      final options = find.byType(InkWell);
+      final options = find.descendant(
+          of: find.byType(ListView), matching: find.byType(InkWell));
       expect(options, findsWidgets,
           reason: 'substitute list must not be empty in the test library');
       await tester.tap(options.first, warnIfMissed: false);
@@ -669,7 +670,8 @@ void main() {
 
       await tester.tap(find.text('Bench Press'));
       await tester.pumpAndSettle();
-      final options = find.byType(InkWell);
+      final options = find.descendant(
+          of: find.byType(ListView), matching: find.byType(InkWell));
       await tester.tap(options.first, warnIfMissed: false);
       await tester.pumpAndSettle();
 

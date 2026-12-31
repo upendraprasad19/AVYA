@@ -14,6 +14,7 @@ import 'package:icanbefitter/features/nutrition/widgets/water_day_line.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
     show userProfileProvider;
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// The one door of [WaterQuickSheet]: as tall as it needs to be, where a plain
 /// modal sheet stops at 9/16 of a small screen.
@@ -65,6 +66,7 @@ class _WaterQuickSheetState extends ConsumerState<WaterQuickSheet> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
+      useSafeArea: true,
       builder: (_) => _EditWaterTargetSheet(
         // Without what today's steps add: an own target counts on every day.
         currentMl: ref.read(waterTargetProvider) -
@@ -418,146 +420,145 @@ class _EditWaterTargetSheetState extends State<_EditWaterTargetSheet> {
               BorderRadius.vertical(top: Radius.circular(22)),
         ),
         padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter, 12, AppSpacing.gutter, 28),
+            AppSpacing.gutter, 0, AppSpacing.gutter, 28),
         // Scrolls on a low phone with the keyboard up.
-        child: SingleChildScrollView(child: Column(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Drag handle
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.line2,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 18),
+            const SheetTopBar(),
+            Flexible(
+              child: SingleChildScrollView(child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
 
-            // Eyebrow
-            Text(
-              'SET WATER TARGET',
-              style: AppTypography.mono.copyWith(
-                color: AppColors.textMute,
-                letterSpacing: 2,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              '${(widget.minMl / 1000).toStringAsFixed(1)} – '
-              '${(WaterTargetService.ceilingMl / 1000).toStringAsFixed(1)} L range',
-              key: const Key('water_target_range_line'),
-              style: AppTypography.monoXs.copyWith(
-                color: outOfRange ? AppColors.warn : AppColors.textGhost,
-                letterSpacing: 1.2,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Your own target counts every day, training or rest.'
-              '${widget.stepsMl > 0 ? " The ${widget.stepsMl} ml for today's steps are not in it." : ""}',
-              textAlign: TextAlign.center,
-              style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
-            ),
-            const SizedBox(height: 20),
-
-            // Stepper row
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Decrement
-                _StepButton(
-                  icon: Icons.remove,
-                  onTap: atFloor ? null : _decrement,
-                ),
-                const SizedBox(width: 16),
-
-                // Editable numeric input
-                SizedBox(
-                  width: 110,
-                  child: WardNumberInput(
-                    controller: _controller,
-                    onChanged: _onTextChanged,
-                    maxIntDigits: 4,
-                    maxDecimals: 0,
-                    last: true,
+                  // Eyebrow
+                  Text(
+                    'SET WATER TARGET',
+                    style: AppTypography.mono.copyWith(
+                      color: AppColors.textMute,
+                      letterSpacing: 2,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    '${(widget.minMl / 1000).toStringAsFixed(1)} – '
+                    '${(WaterTargetService.ceilingMl / 1000).toStringAsFixed(1)} L range',
+                    key: const Key('water_target_range_line'),
+                    style: AppTypography.monoXs.copyWith(
+                      color: outOfRange ? AppColors.warn : AppColors.textGhost,
+                      letterSpacing: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Your own target counts every day, training or rest.'
+                    '${widget.stepsMl > 0 ? " The ${widget.stepsMl} ml for today's steps are not in it." : ""}',
                     textAlign: TextAlign.center,
-                    style: AppTypography.h2.copyWith(
-                      color: AppColors.accent,
-                    ),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(
-                          vertical: 8, horizontal: 4),
-                      filled: true,
-                      fillColor: AppColors.input,
-                      border: OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(AppRadius.sharp),
-                        borderSide: BorderSide(
-                            color: AppColors.border),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(AppRadius.sharp),
-                        borderSide: BorderSide(
-                            color: AppColors.border),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius:
-                            BorderRadius.circular(AppRadius.sharp),
-                        borderSide: BorderSide(
-                            color: AppColors.accent),
-                      ),
-                      suffixText: 'ML',
-                      suffixStyle: AppTypography.monoXs.copyWith(
-                        color: AppColors.textMute,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
+                    style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
                   ),
-                ),
+                  const SizedBox(height: 20),
 
-                const SizedBox(width: 16),
-                // Increment
-                _StepButton(
-                  icon: Icons.add,
-                  onTap: atCeiling ? null : _increment,
-                ),
-              ],
-            ),
-            const SizedBox(height: 24),
+                  // Stepper row
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Decrement
+                      _StepButton(
+                        icon: Icons.remove,
+                        onTap: atFloor ? null : _decrement,
+                      ),
+                      const SizedBox(width: 16),
 
-            // SAVE button. The number the sheet opened with, left alone, is no
-            // new target: stored as one it would stop following the weight
-            // (c8e4f1).
-            WardButton(
-              label: 'SAVE TARGET',
-              variant: WardButtonVariant.primary,
-              onPressed: canSave
-                  ? () => Navigator.of(context).pop(
-                      _touched ? (reset: false, newMl: _typedMl()!) : null)
-                  : null,
-            ),
+                      // Editable numeric input
+                      SizedBox(
+                        width: 110,
+                        child: WardNumberInput(
+                          controller: _controller,
+                          onChanged: _onTextChanged,
+                          maxIntDigits: 4,
+                          maxDecimals: 0,
+                          last: true,
+                          textAlign: TextAlign.center,
+                          style: AppTypography.h2.copyWith(
+                            color: AppColors.accent,
+                          ),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            contentPadding: const EdgeInsets.symmetric(
+                                vertical: 8, horizontal: 4),
+                            filled: true,
+                            fillColor: AppColors.input,
+                            border: OutlineInputBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.sharp),
+                              borderSide: BorderSide(
+                                  color: AppColors.border),
+                            ),
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.sharp),
+                              borderSide: BorderSide(
+                                  color: AppColors.border),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius:
+                                  BorderRadius.circular(AppRadius.sharp),
+                              borderSide: BorderSide(
+                                  color: AppColors.accent),
+                            ),
+                            suffixText: 'ML',
+                            suffixStyle: AppTypography.monoXs.copyWith(
+                              color: AppColors.textMute,
+                              letterSpacing: 1.2,
+                            ),
+                          ),
+                        ),
+                      ),
 
-            // Reset link — only shown when user has an active override
-            if (widget.hasOverride) ...[
-              const SizedBox(height: 12),
-              GestureDetector(
-                onTap: () =>
-                    Navigator.of(context).pop((reset: true, newMl: null)),
-                child: Text(
-                  'Reset to recommended',
-                  style: AppTypography.bodySm.copyWith(
-                    color: AppColors.textDim,
-                    decoration: TextDecoration.underline,
-                    decorationColor: AppColors.textGhost,
+                      const SizedBox(width: 16),
+                      // Increment
+                      _StepButton(
+                        icon: Icons.add,
+                        onTap: atCeiling ? null : _increment,
+                      ),
+                    ],
                   ),
-                ),
-              ),
-            ],
+                  const SizedBox(height: 24),
+
+                  // SAVE button. The number the sheet opened with, left alone, is no
+                  // new target: stored as one it would stop following the weight
+                  // (c8e4f1).
+                  WardButton(
+                    label: 'SAVE TARGET',
+                    variant: WardButtonVariant.primary,
+                    onPressed: canSave
+                        ? () => Navigator.of(context).pop(
+                            _touched ? (reset: false, newMl: _typedMl()!) : null)
+                        : null,
+                  ),
+
+                  // Reset link — only shown when user has an active override
+                  if (widget.hasOverride) ...[
+                    const SizedBox(height: 12),
+                    GestureDetector(
+                      onTap: () =>
+                          Navigator.of(context).pop((reset: true, newMl: null)),
+                      child: Text(
+                        'Reset to recommended',
+                        style: AppTypography.bodySm.copyWith(
+                          color: AppColors.textDim,
+                          decoration: TextDecoration.underline,
+                          decorationColor: AppColors.textGhost,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              )),
+            ),
           ],
-        )),
+        ),
       ),
     );
   }

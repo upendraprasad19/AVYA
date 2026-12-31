@@ -23,6 +23,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 import '../providers/nutrition_provider.dart';
 import '../services/meal_slot_inference.dart';
 import 'move_meal_sheet.dart' show moveMealOwnerChanged;
@@ -141,10 +142,8 @@ void showEditMacrosSheet(BuildContext context, Map<String, dynamic> meal) {
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
-    builder: (_) => Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-      child: EditMacrosSheet(meal: meal, logId: logId),
-    ),
+    useSafeArea: true,
+    builder: (_) => EditMacrosSheet(meal: meal, logId: logId),
   );
 }
 
@@ -301,108 +300,110 @@ class _EditMacrosSheetState extends ConsumerState<EditMacrosSheet> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return Padding(
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
       decoration: BoxDecoration(
         color: AppColors.card,
         borderRadius:
             BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
-      padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.line2,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'EDIT MACROS',
-              style: AppTypography.mono.copyWith(
-                color: AppColors.textMute,
-                letterSpacing: 2,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(deriveMealTitle(widget.meal), style: AppTypography.h2),
-            const SizedBox(height: 16),
-            // Two rows (3 + 2), not five columns: in five columns a field is about
-            // 40 px of text width at 360 px and the hint "unknown" (DM Sans, 12 px:
-            // 50.4 px, measured from the font's advances) was cut to "unkn..." on
-            // every common phone, and it is the ONLY sign in a blank unknown field.
-            Row(
-              children: [
-                _macroField('Calories', 'calories', AppColors.accent),
-                const SizedBox(width: 6),
-                _macroField('Protein (g)', 'protein', AppColors.accent),
-                const SizedBox(width: 6),
-                _macroField('Carbs (g)', 'carbs', AppColors.warn),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                _macroField('Fat (g)', 'fat', AppColors.bad),
-                const SizedBox(width: 6),
-                _macroField('Fiber (g)', 'fiber', AppColors.ok),
-                const SizedBox(width: 6),
-                const Expanded(child: SizedBox.shrink()),
-              ],
-            ),
-            if (_unknown.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                editMacrosUnknownCaption(_unknown),
-                key: const Key('edit_macros_unknown_caption'),
-                style: AppTypography.bodySm
-                    .copyWith(fontSize: 12, color: AppColors.textDim),
-              ),
-            ],
-            const SizedBox(height: 14),
-            Text(
-              'MEAL SLOT',
-              style: AppTypography.mono.copyWith(
-                color: AppColors.textMute,
-                letterSpacing: 2,
-                fontSize: 10,
-              ),
-            ),
-            const SizedBox(height: 6),
-            MealSlotSelector(selectedMealType: _slot),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                key: const Key('edit_macros_save'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accent,
-                  foregroundColor: AppColors.bgDeep,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.sharp),
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SheetTopBar(),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'EDIT MACROS',
+                    style: AppTypography.mono.copyWith(
+                      color: AppColors.textMute,
+                      letterSpacing: 2,
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                ),
-                onPressed: _save,
-                child: Text(
-                  'SAVE',
-                  style: AppTypography.mono.copyWith(
-                    color: AppColors.bgDeep,
-                    letterSpacing: 2,
+                  const SizedBox(height: 4),
+                  Text(deriveMealTitle(widget.meal), style: AppTypography.h2),
+                  const SizedBox(height: 16),
+                  // Two rows (3 + 2), not five columns: in five columns a field is about
+                  // 40 px of text width at 360 px and the hint "unknown" (DM Sans, 12 px:
+                  // 50.4 px, measured from the font's advances) was cut to "unkn..." on
+                  // every common phone, and it is the ONLY sign in a blank unknown field.
+                  Row(
+                    children: [
+                      _macroField('Calories', 'calories', AppColors.accent),
+                      const SizedBox(width: 6),
+                      _macroField('Protein (g)', 'protein', AppColors.accent),
+                      const SizedBox(width: 6),
+                      _macroField('Carbs (g)', 'carbs', AppColors.warn),
+                    ],
                   ),
-                ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      _macroField('Fat (g)', 'fat', AppColors.bad),
+                      const SizedBox(width: 6),
+                      _macroField('Fiber (g)', 'fiber', AppColors.ok),
+                      const SizedBox(width: 6),
+                      const Expanded(child: SizedBox.shrink()),
+                    ],
+                  ),
+                  if (_unknown.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      editMacrosUnknownCaption(_unknown),
+                      key: const Key('edit_macros_unknown_caption'),
+                      style: AppTypography.bodySm
+                          .copyWith(fontSize: 12, color: AppColors.textDim),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Text(
+                    'MEAL SLOT',
+                    style: AppTypography.mono.copyWith(
+                      color: AppColors.textMute,
+                      letterSpacing: 2,
+                      fontSize: 10,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  MealSlotSelector(selectedMealType: _slot),
+                  const SizedBox(height: 18),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      key: const Key('edit_macros_save'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.accent,
+                        foregroundColor: AppColors.bgDeep,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.sharp),
+                        ),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: _save,
+                      child: Text(
+                        'SAVE',
+                        style: AppTypography.mono.copyWith(
+                          color: AppColors.bgDeep,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
+    ),
     );
   }
 }

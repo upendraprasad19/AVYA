@@ -2671,3 +2671,10 @@ same page and go back, not only see that it closed. Test: `test/contracts/tab_ba
 `await showSheet(...)` followed by an action runs the action when anything closes the sheet: the readiness check-in
 starts a workout, the advance choice defaults to advance. Close only routes marked `ViewOnlyRoute`.
 Test: `test/contracts/tab_bar_home_behavioral_test.dart`.
+
+### 2.221 A sheet padded for the keyboard with the page's context pads nothing
+
+Bug ID: a41f7b. A page inside a `Scaffold` reads `viewInsets.bottom` as 0, so an opener that wraps a sheet in
+`Padding(... MediaQuery.of(context) ...)` with the OUTER context adds nothing, and a full-height `isScrollControlled`
+sheet without `useSafeArea` starts under the status bar. The sheet reads its own context; a new bar row can push a
+short phone into overflow (`ScrollWhenShort`). Test: `test/contracts/sheet_close_bar_test.dart`.

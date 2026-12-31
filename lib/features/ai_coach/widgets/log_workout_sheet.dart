@@ -11,6 +11,7 @@
 // deterministic, works offline.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import '../../../core/copy/set_log_copy.dart'
     show kSetKmMaxMessage, kSetMinutesMaxMessage, kSetSecondsMaxMessage;
@@ -232,6 +233,7 @@ Future<void> showLogWorkoutSheet(BuildContext context, WidgetRef ref) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
+    useSafeArea: true,
     builder: (_) => const LogWorkoutSheet(),
   );
 }
@@ -377,17 +379,26 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           AppSpacing.gutter,
-          14,
+          0,
           AppSpacing.gutter,
           18 + MediaQuery.of(context).viewInsets.bottom,
         ),
-        child: !_loaded
-            ? const SizedBox(
-                height: 120,
-                child: Center(child: CircularProgressIndicator()))
-            : _captures.isEmpty
-                ? _buildEmpty()
-                : _buildForm(context),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SheetTopBar(),
+            Flexible(
+              child: !_loaded
+                  ? const SizedBox(
+                      height: 120,
+                      child: Center(child: CircularProgressIndicator()))
+                  : _captures.isEmpty
+                      ? _buildEmpty()
+                      : _buildForm(context),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -397,7 +408,7 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 24),
+        const SizedBox(height: 8),
         Text(
           _alreadyCompleted
               ? 'WORKOUT ALREADY LOGGED'
@@ -419,12 +430,7 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
           style: AppTypography.bodyS.copyWith(color: AppColors.textMute),
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: 18),
-        WardButton(
-          label: 'CLOSE',
-          variant: WardButtonVariant.outline,
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        const SizedBox(height: 24),
       ],
     );
   }
@@ -435,17 +441,6 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
-          child: Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
         Text(
           'LOG TODAY\'S WORKOUT',
           style: AppTypography.mono.copyWith(

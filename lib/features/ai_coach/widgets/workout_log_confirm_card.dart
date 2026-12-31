@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 import '../copy/workout_draft_copy.dart';
 import '../providers/ai_coach_provider.dart';
 import '../services/conversational_log_handler.dart';
@@ -672,6 +673,8 @@ class _ExerciseRow extends ConsumerWidget {
         borderRadius:
             BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
         return _ExerciseEditSheet(
           exercise: exercise,
@@ -829,134 +832,144 @@ class _ExerciseEditSheetState extends State<_ExerciseEditSheet> {
       padding: EdgeInsets.only(
         left: 20,
         right: 20,
-        top: 20,
         bottom: MediaQuery.of(context).viewInsets.bottom + 20,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Edit ${widget.exercise.name}',
-            style: AppTypography.h2,
-          ),
-          const SizedBox(height: 12),
-          const WardRule(gold: true, margin: EdgeInsets.zero),
-          const SizedBox(height: 16),
+          const SheetTopBar(),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Edit ${widget.exercise.name}',
+                  style: AppTypography.h2,
+                ),
+                const SizedBox(height: 12),
+                const WardRule(gold: true, margin: EdgeInsets.zero),
+                const SizedBox(height: 16),
 
-          // Set rows
-          ...widget.exercise.sets.asMap().entries.map((entry) {
-            final i = entry.key;
+                // Set rows
+                ...widget.exercise.sets.asMap().entries.map((entry) {
+                  final i = entry.key;
 
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                children: [
-                  SizedBox(
-                    width: 52,
-                    child: Text(
-                      'SET ${i + 1}',
-                      style: AppTypography.monoXs.copyWith(
-                        color: AppColors.textMute,
-                        letterSpacing: 1.4,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  if (isWeighted) ...[
-                    Expanded(
-                      child: WardNumberInput(
-                        fieldKey: ValueKey('draft_weight_$i'),
-                        controller: _weightControllers[i],
-                        maxIntDigits: 4,
-                        maxDecimals: 2,
-                        onChanged: _clearError,
-                        style: AppTypography.body.copyWith(
-                          color: AppColors.textPrimary,
-                        ),
-                        decoration: InputDecoration(
-                          hintText: 'kg',
-                          hintStyle: AppTypography.body.copyWith(
-                            color: AppColors.textDisabled,
+                  return Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Row(
+                      children: [
+                        SizedBox(
+                          width: 52,
+                          child: Text(
+                            'SET ${i + 1}',
+                            style: AppTypography.monoXs.copyWith(
+                              color: AppColors.textMute,
+                              letterSpacing: 1.4,
+                            ),
                           ),
-                          filled: true,
-                          fillColor: AppColors.bgRaise,
-                          border: OutlineInputBorder(
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.sharp),
-                            borderSide: BorderSide.none,
+                        ),
+                        const SizedBox(width: 12),
+                        if (isWeighted) ...[
+                          Expanded(
+                            child: WardNumberInput(
+                              fieldKey: ValueKey('draft_weight_$i'),
+                              controller: _weightControllers[i],
+                              maxIntDigits: 4,
+                              maxDecimals: 2,
+                              onChanged: _clearError,
+                              style: AppTypography.body.copyWith(
+                                color: AppColors.textPrimary,
+                              ),
+                              decoration: InputDecoration(
+                                hintText: 'kg',
+                                hintStyle: AppTypography.body.copyWith(
+                                  color: AppColors.textDisabled,
+                                ),
+                                filled: true,
+                                fillColor: AppColors.bgRaise,
+                                border: OutlineInputBorder(
+                                  borderRadius:
+                                      BorderRadius.circular(AppRadius.sharp),
+                                  borderSide: BorderSide.none,
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 12, vertical: 10),
+                              ),
+                            ),
                           ),
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 10),
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(
+                          child: WardNumberInput(
+                            fieldKey: ValueKey('draft_reps_$i'),
+                            controller: _repsControllers[i],
+                            maxIntDigits: 3,
+                            maxDecimals: 0,
+                            last: i == widget.exercise.sets.length - 1,
+                            onChanged: _clearError,
+                            style: AppTypography.body.copyWith(
+                              color: AppColors.textPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'reps',
+                              hintStyle: AppTypography.body.copyWith(
+                                color: AppColors.textDisabled,
+                              ),
+                              filled: true,
+                              fillColor: AppColors.bgRaise,
+                              border: OutlineInputBorder(
+                                borderRadius:
+                                    BorderRadius.circular(AppRadius.sharp),
+                                borderSide: BorderSide.none,
+                              ),
+                              contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12, vertical: 10),
+                            ),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
-                    const SizedBox(width: 8),
-                  ],
-                  Expanded(
-                    child: WardNumberInput(
-                      fieldKey: ValueKey('draft_reps_$i'),
-                      controller: _repsControllers[i],
-                      maxIntDigits: 3,
-                      maxDecimals: 0,
-                      last: i == widget.exercise.sets.length - 1,
-                      onChanged: _clearError,
-                      style: AppTypography.body.copyWith(
-                        color: AppColors.textPrimary,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'reps',
-                        hintStyle: AppTypography.body.copyWith(
-                          color: AppColors.textDisabled,
-                        ),
-                        filled: true,
-                        fillColor: AppColors.bgRaise,
-                        border: OutlineInputBorder(
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.sharp),
-                          borderSide: BorderSide.none,
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 10),
-                      ),
-                    ),
+                  );
+                }),
+
+                if (_error != null) ...[
+                  Text(
+                    _error!,
+                    key: const ValueKey('draft_edit_error'),
+                    style: AppTypography.body.copyWith(color: AppColors.warn),
                   ),
+                  const SizedBox(height: 8),
                 ],
-              ),
-            );
-          }),
+                const SizedBox(height: 12),
 
-          if (_error != null) ...[
-            Text(
-              _error!,
-              key: const ValueKey('draft_edit_error'),
-              style: AppTypography.body.copyWith(color: AppColors.warn),
-            ),
-            const SizedBox(height: 8),
-          ],
-          const SizedBox(height: 12),
-
-          // Save button — sharp 2-px accent slab
-          SizedBox(
-            width: double.infinity,
-            child: GestureDetector(
-              onTap: _save,
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(AppRadius.sharp),
-                ),
-                child: Center(
-                  child: Text(
-                    'SAVE CHANGES',
-                    style: AppTypography.mono.copyWith(
-                      color: AppColors.bgDeep,
-                      letterSpacing: 1.8,
+                // Save button — sharp 2-px accent slab
+                SizedBox(
+                  width: double.infinity,
+                  child: GestureDetector(
+                    onTap: _save,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      decoration: BoxDecoration(
+                        color: AppColors.accent,
+                        borderRadius: BorderRadius.circular(AppRadius.sharp),
+                      ),
+                      child: Center(
+                        child: Text(
+                          'SAVE CHANGES',
+                          style: AppTypography.mono.copyWith(
+                            color: AppColors.bgDeep,
+                            letterSpacing: 1.8,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
+            ),
             ),
           ),
         ],

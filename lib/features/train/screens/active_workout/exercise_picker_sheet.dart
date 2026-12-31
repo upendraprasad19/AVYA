@@ -69,7 +69,11 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   @override
   Widget build(BuildContext context) {
     final isTakenName = PickerRows.takenMatcher(widget.takenNames);
-    return Container(
+    return Padding(
+      // Clears the keyboard itself: a page inside the tabs reads its height as 0.
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.75,
       ),
@@ -84,21 +88,12 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
           right: BorderSide(color: AppColors.line2),
         ),
       ),
-      child: Column(
+      child: ScrollWhenShort(
+        minHeight: 420,
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Handle bar
-          Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 6),
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.line2,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
+          const SheetTopBar(),
 
           // Title + Create Custom button
           Padding(
@@ -118,15 +113,12 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
                     context: context,
                     backgroundColor: Colors.transparent,
                     isScrollControlled: true,
-                    builder: (_) => Padding(
-                      padding: EdgeInsets.only(
-                          bottom: MediaQuery.of(context).viewInsets.bottom),
-                      child: CreateCustomExerciseSheet(
+                    useSafeArea: true,
+                    builder: (_) => CreateCustomExerciseSheet(
                         onCreated: (ex) {
                           widget.onSelect(ex);
                         },
                       ),
-                    ),
                   );
                   // Refresh list in case user created and then dismissed
                   if (mounted) {
@@ -232,6 +224,8 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
           ),
         ],
       ),
+      ),
+    ),
     );
   }
 

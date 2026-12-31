@@ -91,7 +91,7 @@ void main() {
       expect(r, AdvanceChoice.advance);
     });
 
-    testWidgets('barrier dismiss returns null (caller advances fresh)',
+    testWidgets('barrier dismiss returns null (the caller then does nothing)',
         (tester) async {
       final r =
           await openThen(tester, () => tester.tapAt(const Offset(10, 10)));
@@ -129,6 +129,15 @@ void main() {
     // both silently unmatched.
     final advanceSrc = _strip(
         File('lib/shared/services/pro_phase_advance.dart').readAsStringSync());
+
+    // Presence only: the screen itself needs a signed-in PRO at a phase end.
+    test('a sheet closed without a choice builds nothing', () {
+      expect(
+          RegExp(r'if \(picked == null \|\| !mounted\) return;\s*choice = picked;')
+              .hasMatch(src),
+          isTrue);
+      expect(src, isNot(contains('?? AdvanceChoice.advance')));
+    });
 
     test('the screen passes the repeat CHOICE to the shared advance', () {
       expect(

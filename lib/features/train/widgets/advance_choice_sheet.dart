@@ -26,8 +26,8 @@ bool shouldOfferAdvanceChoice({
     completionRate < threshold;
 
 /// Shows the two-option sheet. Returns the chosen [AdvanceChoice], or `null` on
-/// barrier-tap / back / swipe — the caller treats `null` as [AdvanceChoice.advance]
-/// so dismiss NEVER blocks the advance.
+/// barrier-tap / back / swipe — the caller then does nothing: no plan is built
+/// until a button is tapped.
 Future<AdvanceChoice?> showAdvanceChoiceSheet(BuildContext context) {
   return showModalBottomSheet<AdvanceChoice>(
     context: context,

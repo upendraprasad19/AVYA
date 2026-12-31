@@ -318,6 +318,7 @@ Per CLAUDE.md rules 21 + 22:
 | 2.141 | A widget that replaces a placeholder inside a cross-fade paints nothing until its own first frame has decoded, so the tile passes through blank | bytes arrive, the still fades out over 250 ms, the Image paints nothing until its first frame decodes: a blank tile on a slow phone | test/contracts/exercise_animation_view_test.dart ([bp19]) |
 | 2.219 | Popping a go_router page of a tab that is not shown leaves it in that tab's saved list | the closed page's button does nothing afterwards, or a later back throws `Future already completed` | test/contracts/tab_bar_home_behavioral_test.dart |
 | 2.220 | Closing a route from outside runs its "dismissed" code, which for some sheets does something | a tap elsewhere starts a workout or advances a phase | test/contracts/tab_bar_home_behavioral_test.dart |
+| 2.221 | A sheet padded for the keyboard with the page's context pads nothing | the keyboard covers a form's SAVE although the opener "handles" it | test/contracts/sheet_close_bar_test.dart |
 
 ---
 

@@ -15,6 +15,7 @@ import 'package:icanbefitter/core/utils/measurement_units.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/services/tape_estimate_offer.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// The body-measurements entry sheet (L2b Landing B, B4): four optional fields
 /// (chest, waist, hips, arms, neck), a cm / inch control, a per-site "Last:" hint and
@@ -145,8 +146,9 @@ class _BodyMeasurementsSheetState extends ConsumerState<BodyMeasurementsSheet> {
     final sites = {for (final s in edited) s: _cmOf(s)!};
     final notifier = ref.read(measurementWriteProvider.notifier);
     WriteResult result;
-    _saving =
-        true; // checked above, before the first await: a second tap is a no-op
+    // Checked above, before the first await: a second tap is a no-op. The
+    // close button is off until the write has finished.
+    setState(() => _saving = true);
     try {
       result = await notifier.save(
         sites: sites,
@@ -155,6 +157,7 @@ class _BodyMeasurementsSheetState extends ConsumerState<BodyMeasurementsSheet> {
       );
     } finally {
       _saving = false;
+      if (mounted) setState(() {});
     }
     // The user can swipe the sheet away while the write is in flight.
     if (!mounted) return;
@@ -237,28 +240,32 @@ class _BodyMeasurementsSheetState extends ConsumerState<BodyMeasurementsSheet> {
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(context).viewInsets.bottom,
           ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              AppSpacing.gutter,
-              12,
-              AppSpacing.gutter,
-              24,
-            ),
+          child: LayoutBuilder(
+            builder: (context, box) {
+              // On a very short sheet (small phone, large text, keyboard up)
+              // a fixed bar leaves less than one field to scroll in, so there
+              // it scrolls with the form. Both slots always exist, so the
+              // focused field is not rebuilt when the keyboard opens.
+              final pinned = box.maxHeight >= kPinnedSheetBarMinHeight;
+              final bar = SheetTopBar(busy: _saving);
+              return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              pinned ? bar : const SizedBox.shrink(),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    AppSpacing.gutter,
+                    0,
+                    AppSpacing.gutter,
+                    24,
+                  ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: AppColors.line2,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
+                pinned ? const SizedBox.shrink() : bar,
                 Row(
                   children: [
                     Expanded(
@@ -344,6 +351,11 @@ class _BodyMeasurementsSheetState extends ConsumerState<BodyMeasurementsSheet> {
                 ),
               ],
             ),
+                ),
+              ),
+            ],
+          );
+            },
           ),
         ),
       ),
