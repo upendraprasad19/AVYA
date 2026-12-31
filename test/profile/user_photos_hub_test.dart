@@ -87,7 +87,7 @@ Widget _hubOnly({required bool isPro, void Function(_Sub sub)? capture}) =>
 /// The production nesting: a StatefulShellRoute branch whose `/profile` route
 /// has `photos`, `progress-photos` and `saved-coach-photos` as sub-routes
 /// (`lib/core/router/app_router.dart`). The shell builder wraps the branch in a
-/// Scaffold with a keyed bottom bar, as `_MainShell` wraps it in its
+/// Scaffold with a keyed bottom bar, as `MainShell` wraps it in its
 /// NavigationBar, so "the bottom navigation stays" is asserted rather than
 /// assumed. The destination stand-ins carry an AppBar, as the real screens do,
 /// so the automatic back arrow exists exactly when the navigator can pop.
