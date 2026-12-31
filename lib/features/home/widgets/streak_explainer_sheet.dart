@@ -48,8 +48,7 @@ class StreakExplainerSheet extends StatelessWidget {
     return SafeArea(
       child: SheetFrame(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppSpacing.gutter, 14, AppSpacing.gutter, 28),
+          padding: const EdgeInsets.fromLTRB(AppSpacing.gutter, 0, AppSpacing.gutter, 28),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

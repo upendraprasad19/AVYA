@@ -182,7 +182,7 @@ class _PrTrendSheetState extends State<PrTrendSheet> {
               BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
         ),
         padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter, 12, AppSpacing.gutter, 20),
+            AppSpacing.gutter, 0, AppSpacing.gutter, 20),
         child: SheetFrame(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -291,8 +291,11 @@ class _PrTrendSheetState extends State<PrTrendSheet> {
         children: [
           Container(width: 14, height: 2.5, color: color),
           const SizedBox(width: 6),
-          Text(label,
-              style: AppTypography.monoXs.copyWith(color: AppColors.textMute)),
+          Flexible(
+            child: Text(label,
+                style:
+                    AppTypography.monoXs.copyWith(color: AppColors.textMute)),
+          ),
         ],
       );
 

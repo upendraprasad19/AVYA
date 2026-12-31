@@ -54,7 +54,7 @@ class _PaywallSheetPhaseBody extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           20,
-          20,
+          0,
           20,
           MediaQuery.of(context).viewInsets.bottom + 28,
         ),

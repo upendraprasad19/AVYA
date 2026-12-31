@@ -232,6 +232,48 @@ void main() {
     }
   });
 
+  test('only the listed sheets stay under the 9/16 cap', () {
+    // Every other opener is scroll-controlled: dropping that would squeeze
+    // the sheet back under the cap without any other test failing.
+    const capped = {
+      'ai_coach/screens/ai_coach/media_picker.dart#0',
+      'home/widgets/streak_explainer_sheet.dart#0',
+      'nutrition/screens/nutrition_screen.dart#0',
+      'nutrition/screens/nutrition_screen.dart#1',
+      'nutrition/widgets/saved_meals_section.dart#0',
+      'nutrition/widgets/scan_meal_section.dart#0',
+      'profile/screens/profile/pace_detail_sheet.dart#0',
+      'profile/screens/progress_comparison_screen.dart#0',
+      'profile/screens/progress_photos_screen.dart#0',
+      'profile/screens/progress_photos_screen.dart#1',
+      'profile/services/photo_check_in_flow.dart#0',
+      'profile/widgets/badges_grid.dart#0',
+      'profile/widgets/profile_identity.dart#0',
+      'profile/widgets/proposal_card.dart#0',
+      'train/screens/phase_roadmap_screen.dart#0',
+      '../shared/widgets/workout_time_sheet.dart#0',
+    };
+    expect({
+      for (final e in _calls().entries)
+        for (var i = 0; i < e.value.length; i++)
+          if (!e.value[i].contains('isScrollControlled: true')) '${e.key}#$i',
+    }, capped);
+  });
+
+  // Ways out that no sheet opener shows: presence only.
+  test('invite friends while loading, and the photo viewer, keep one', () {
+    final invite = File(
+            'lib/features/profile/screens/invite_friends_sheet.dart')
+        .readAsStringSync();
+    final loading = invite.substring(invite.indexOf('child: _loading'));
+    expect(loading.substring(0, loading.indexOf('CircularProgressIndicator')),
+        contains('SheetTopBar()'));
+    final viewer = _body('lib/features/profile/widgets/profile_identity.dart',
+        'void _openFullScreen');
+    expect(viewer, contains("tooltip: 'Close'"));
+    expect(viewer, contains('maybePop()'));
+  });
+
   test('a sheet that can fill the screen starts below the status bar', () {
     for (final e in _calls().entries) {
       for (final call in e.value) {

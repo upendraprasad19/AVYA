@@ -161,12 +161,15 @@ class PrSnapshot extends ConsumerWidget {
               top: Radius.circular(AppRadius.card),
             ),
           ),
-          child: ScrollWhenShort(
-            minHeight: 260 * MediaQuery.textScalerOf(context).scale(14) / 14,
-            child: Column(
-            children: [
-              const SheetTopBar(),
-              Padding(
+          child: CustomScrollView(
+            controller: scrollController,
+            slivers: [
+              const SliverPersistentHeader(
+                pinned: true,
+                delegate: SheetBarHeader(background: AppColors.card),
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.gutter,
                   4,
@@ -194,11 +197,13 @@ class PrSnapshot extends ConsumerWidget {
                   ],
                 ),
               ),
-              Container(height: 1, color: AppColors.line2),
-              Expanded(
-                child: ListView.separated(
-                  controller: scrollController,
-                  padding: const EdgeInsets.symmetric(vertical: 4),
+              ),
+              SliverToBoxAdapter(
+                child: Container(height: 1, color: AppColors.line2),
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                sliver: SliverList.separated(
                   itemCount: prs.length,
                   separatorBuilder: (_, _) =>
                       Container(height: 1, color: AppColors.line2),
@@ -215,7 +220,6 @@ class PrSnapshot extends ConsumerWidget {
                 ),
               ),
             ],
-          ),
           ),
         ),
       )),

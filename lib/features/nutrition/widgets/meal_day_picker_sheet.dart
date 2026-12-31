@@ -74,7 +74,7 @@ class _MealDayPickerSheetState extends State<MealDayPickerSheet> {
       child: SheetFrame(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
-              AppSpacing.gutter, 18, AppSpacing.gutter, 20),
+              AppSpacing.gutter, 0, AppSpacing.gutter, 20),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

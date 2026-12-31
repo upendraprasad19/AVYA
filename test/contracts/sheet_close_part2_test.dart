@@ -13,6 +13,7 @@ import 'package:icanbefitter/features/ai_coach/widgets/compass_tools_sheet.dart'
 import 'package:icanbefitter/features/home/widgets/day_detail_sheet.dart';
 import 'package:icanbefitter/features/home/widgets/streak_explainer_sheet.dart';
 import 'package:icanbefitter/features/profile/widgets/proposal_card.dart';
+import 'package:icanbefitter/features/profile/widgets/rank_service_record_sheet.dart';
 import 'package:icanbefitter/features/train/widgets/swap_picker_sheet.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_card.dart';
 import 'package:icanbefitter/features/train/widgets/workout_receipt_sheet.dart';
@@ -135,19 +136,28 @@ void main() {
     });
   }
 
-  testWidgets('the compass tools keep the close button while the list scrolls',
-      (tester) async {
-    await _smallPhone(tester);
-    await _open(tester, CompassToolsSheet(onSelect: (_, _) {}),
-        textScale: 2.0, scrollControlled: true);
-    expect(tester.takeException(), isNull);
-    final close = tester.getRect(find.byTooltip('Close'));
-    await tester.drag(find.byType(CustomScrollView), const Offset(0, -500));
-    await tester.pumpAndSettle();
-    expect(find.byTooltip('Close'), findsOneWidget);
-    expect(tester.getRect(find.byTooltip('Close')).top,
-        lessThanOrEqualTo(close.top));
-  });
+  for (final (name, sheet) in <(String, Widget)>[
+    ('compass tools', CompassToolsSheet(onSelect: (_, _) {})),
+    ('rank service record', const RankServiceRecordSheet()),
+  ]) {
+    testWidgets('the close button of the $name stays put while the list '
+        'scrolls', (tester) async {
+      await _smallPhone(tester);
+      await _open(tester, sheet, textScale: 2.0, scrollControlled: true);
+      expect(tester.takeException(), isNull);
+      // The first drag grows the sheet to its full height.
+      final list = find.byType(CustomScrollView);
+      await tester.drag(list, const Offset(0, -600));
+      await tester.pumpAndSettle();
+      final close = tester.getRect(find.byTooltip('Close'));
+      await tester.drag(list, const Offset(0, -400));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.byTooltip('Close')), close);
+      await tester.tap(find.byTooltip('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byWidget(sheet), findsNothing);
+    });
+  }
 
   testWidgets('a long workout card keeps its actions on screen', (tester) async {
     await _smallPhone(tester);
@@ -172,4 +182,26 @@ void main() {
         lessThanOrEqualTo(568));
     expect(find.byTooltip('Close'), findsOneWidget);
   });
+
+  testWidgets('the workout card actions clear the bottom system bar',
+      (tester) async {
+    await _smallPhone(tester);
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    await _open(
+      tester,
+      WorkoutReceiptSheet(
+          receiptData: WorkoutReceiptData(
+              date: DateTime(2031, 3, 10),
+              workoutName: 'LEGS',
+              exercises: const [],
+              totalVolumeKg: 0,
+              totalSets: 0,
+              tagline: '')),
+      scrollControlled: true,
+    );
+    expect(tester.getRect(find.text('AMEND LOG')).bottom,
+        lessThanOrEqualTo(568 - 48));
+  });
+
 }

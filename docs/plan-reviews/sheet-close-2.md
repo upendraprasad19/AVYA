@@ -6,6 +6,8 @@ blast_radius: account
 review_rounds: 4
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/5f8c588f2-review.md
 ---
 
 # Plan-review record: a close button on the sheets you read or choose from (part 2)

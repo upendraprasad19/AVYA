@@ -40,7 +40,9 @@ class _WorkoutReceiptSheetState extends State<WorkoutReceiptSheet> {
       margin: const EdgeInsets.all(16),
       // Only the card scrolls: the share button stays in view however long
       // the workout is.
-      child: Column(
+      child: SafeArea(
+        top: false,
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const SheetTopBar(background: AppColors.card),
@@ -141,6 +143,7 @@ class _WorkoutReceiptSheetState extends State<WorkoutReceiptSheet> {
             ),
           ),
         ],
+      ),
       ),
     );
   }
