@@ -179,14 +179,9 @@ void main() {
           isFalse);
     });
 
-    test('the shown date is the display date, as the IST day', () {
-      expect(
-          section.contains(
-              'final shownExpiry = subInfo.displayExpiresAt ?? subInfo.expiresAt;'),
-          isTrue);
-      expect(
-          section.contains(
-              'final shownIst = shownExpiry == null ? null : istDateOf(shownExpiry);'),
+    // The date itself (the store's own, as the IST day): leaving_words_test.
+    test('the shown date is the one proUntilText gives', () {
+      expect(section.contains("final expiryStr = proUntilText(subInfo) ??"),
           isTrue);
     });
 

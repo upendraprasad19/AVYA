@@ -108,6 +108,29 @@ const _looksAt = {
   CaptainsLogKind.usualSteps,
 };
 
+/// The one place that puts the safety flags together.
+List<String> _flagsOf(Ref ref) {
+  final food = ref.watch(nutritionHistoryProvider);
+  return reviewFlags(
+    profile: ref.watch(userProfileProvider),
+    ins: weighIns(
+        [for (final e in ref.watch(weightHistoryProvider)) (e.date, e.weight)]),
+    days: food.days,
+    todayKey: food.todayKey,
+  );
+}
+
+/// The safety flags alone, for who asks nothing else (the farewell on Profile).
+/// Null while they cannot be known: the logs are not all back, or a read failed.
+final reviewFlagsProvider = Provider.autoDispose<List<String>?>((ref) {
+  try {
+    return ownLogsAreBack(ref) ? _flagsOf(ref) : null;
+  } catch (e) {
+    debugPrint('[reviewFlagsProvider] ${e.runtimeType}');
+    return null;
+  }
+});
+
 /// Watched by the screen alone, so nothing of it is worked out all day.
 final progressReviewInputsProvider = Provider.autoDispose<ReviewInputs>((ref) {
   ref.watch(authUserIdTokenProvider); // c4055a: rebuilt on a change of account
@@ -139,8 +162,7 @@ final progressReviewInputsProvider = Provider.autoDispose<ReviewInputs>((ref) {
           recent: recent,
           logsWell: material.findings.any((f) => f.code == 'logging_good'),
           todayKey: food.todayKey),
-      flags: reviewFlags(
-          profile: profile, ins: ins, days: food.days, todayKey: food.todayKey),
+      flags: _flagsOf(ref),
       gapSpot: _missing(profile['date_of_birth'])
           ? Spot.dateOfBirth
           : _missing(profile['height_cm'])

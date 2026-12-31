@@ -570,7 +570,20 @@ class WardroomCopy {
 
   /// Sign-out + danger.
   static const profileSignOut = 'Sign Out';
-  static const profileDangerZone = 'Danger Zone';
+
+  /// The end of Profile (`leavingWords`). After a rank the first letter is small.
+  static const leavingHeading = 'Leaving the service?';
+  static const leavingAnswer = 'You leave with honour.';
+  static const leavingPhysique = 'Happy with the physique you built?';
+  static const leavingPhysiqueAnswer = 'Then you leave with honour.';
+  static const leavingAlready = 'Leaving already?';
+  static const leavingAlreadyAnswer = 'No hard feelings.';
+  static const leavingBreak = 'If you only need a break, sign out instead. '
+      'Your record comes back when you sign in again.';
+  static const leavingAlerts = 'Too many alerts?';
+  static const leavingAlertsHint = 'Change your notifications';
+  static const leavingDelete = 'Delete account';
+  static const leavingDeleteHint = 'Erases your record for good';
 
   // ── ONBOARDING ─────────────────────────────────────────────────────────
   /// Welcome screen.
