@@ -8724,7 +8724,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/profile/screens/profile/profile_content.dart
-        line_range: 107-115
+        line_range: 138-146
         method: _buildProfileContent (ProfileIdentity avatarUrl / bannerUrl)
         semantic: display-only
         fields_read: [avatar_url, banner_url]
@@ -17428,12 +17428,12 @@ concepts:
           `extra`. A `time` or a `day` in a stored map (the pickers this screen
           had until OI-737) has no reader, here or on the server.
       - file: lib/features/profile/screens/profile/screen.dart
-        line_range: 161-182
+        line_range: 163-184
         method: _loadNotificationPreferences
         semantic: display-only
         fields_read: [enabled]
       - file: lib/features/profile/screens/profile/profile_content.dart
-        line_range: 71-226
+        line_range: 82-387
         method: build — "N/M enabled" subtitle
         semantic: aggregated
         fields_read: [enabled]
@@ -19350,7 +19350,7 @@ concepts:
         method: build — meter shown on the Log Food tab
         semantic: client-read
       - file: lib/features/profile/screens/profile/subscription_section.dart
-        line_range: 188-192
+        line_range: 184-188
         method: build — free-tier rate-limit meter
         semantic: client-read
       - file: supabase/functions/ai-proxy/index.ts
@@ -19944,7 +19944,7 @@ concepts:
       the account is there takes it away. clearAllData clears it with the box.
     writers:
       - file: lib/features/profile/screens/delete_account_screen.dart
-        line_range: 89-149
+        line_range: 91-151
         method: _onConfirmDelete (remember before the request, forget when runAccountDeletion hears that the account is there)
       - file: lib/core/services/deleted_account_watch.dart
         line_range: 106-162
@@ -24044,7 +24044,7 @@ concepts:
         line_range: 162-193
         method: lastUnitInches + preferredInches (profile measurement_unit, then the legacy per-user key, then the units setting)
       - file: lib/features/profile/screens/profile/screen.dart
-        line_range: 118-158
+        line_range: 120-160
         method: invalidateOnBackgroundRestore (re-seeds _isMetric on the restore tick) + _onUnitsChanged (the Units row; no build-time re-read, so no snap-back)
       - file: lib/features/ai_coach/widgets/diff_preview/switch_goal_diff.dart
         line_range: 51-82

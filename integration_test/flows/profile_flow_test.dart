@@ -20,7 +20,7 @@ import '../helpers/test_data_helper.dart';
 /// drag, so no scroll ever happened, and a row far down the page is not even
 /// built until it is scrolled near. SHARE & GROW now sits below the AVYA block,
 /// which made that matter for T11 / T15; T10 and T12-T14 (SETTINGS rows and the
-/// DANGER ZONE) had the same dead step and use this too. The first Scrollable on
+/// LEAVING THE SERVICE) had the same dead step and use this too. The first Scrollable on
 /// the Profile tab is that list.
 Future<void> scrollProfileTo(WidgetTester tester, String text) async {
   await tester.scrollUntilVisible(
@@ -336,10 +336,10 @@ void main() {
     await signInWithTestUser(tester);
     await navigateToProfile(tester);
 
-    // Scroll all the way down to the DANGER ZONE, which is a collapsed
-    // ExpansionTile: its children (Delete Account) are not built until it opens.
-    await scrollProfileTo(tester, 'DANGER ZONE');
-    await tester.tap(find.text('DANGER ZONE'));
+    // The last section of the page, a collapsed ExpansionTile: its rows are not
+    // built until it opens.
+    await scrollProfileTo(tester, 'Leaving the service?');
+    await tester.tap(find.text('Leaving the service?'));
     await tester.pumpAndSettle();
 
     final hasDelete = anyTextVisible(

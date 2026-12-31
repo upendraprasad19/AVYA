@@ -20,6 +20,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/utils/name_format.dart';
 
 import '../../helpers/read_screen_source.dart';
@@ -99,26 +100,27 @@ void main() {
     final src = _src(_screenPath);
 
     // ── DPDP blast-radius copy ────────────────────────────────────────────
-    test('Contains "Delete your profile, workouts, meals, weight history, photos."', () {
+    test('names everything that is erased', () {
       expect(
         src,
-        contains('Delete your profile, workouts, meals, weight history, photos.'),
+        contains('Your profile, workouts, meals, weight history, photos and '),
         reason: 'Step 1 must list exact DPDP data-erasure disclosure',
       );
     });
 
     test('Contains subscription cancellation copy', () {
+      expect(src, contains('proLossWords('));
       expect(
-        src,
-        contains('Cancel your active subscription'),
+        PurchaseCopy.deleteNoRefund,
+        contains('We cancel it when we delete your account, without a refund.'),
         reason: 'Step 1 must disclose subscription cancellation',
       );
     });
 
-    test('Contains "Sign you out on every device."', () {
+    test('Contains "signed out on every device"', () {
       expect(
         src,
-        contains('Sign you out on every device.'),
+        contains('You are signed out on every device.'),
       );
     });
 

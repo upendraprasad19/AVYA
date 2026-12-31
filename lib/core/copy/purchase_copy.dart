@@ -201,6 +201,18 @@ class PurchaseCopy {
       'Your Google Play subscription keeps renewing until it is cancelled. '
       'Cancel it in Google Play before you delete your account.';
 
+  /// Delete account: what ends of PRO (`proLossWords`).
+  static const String deleteEndsPro = 'Your PRO ends today';
+  static const String deleteEndsFreePro = 'Your free PRO days end today';
+  static const String deleteEndsNewPro = 'Your new PRO ends too';
+  static const String deletePaymentPending =
+      'Your payment is still being confirmed. '
+      'Write to support before you delete.';
+  static const String deleteNoRefund =
+      'We cancel it when we delete your account, without a refund. '
+      'To ask for one, write to support first.';
+  static const String deletePlayRefund = 'Google Play decides about refunds.';
+
   /// Delete account, Play variant of the receipts line.
   static const String playReceiptsKept =
       'Google Play keeps your purchase receipts.';

@@ -42,7 +42,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 | `.claude/rules/health-notifications.md` | `notification_preferences`; `widgets/health_sync_sheet.dart`; The sync after a new install; `notifications_screen.dart`; A reminder is promised only through `workoutReminderReaching`; A tap on a push opens the screen it names; It lands on the thing |
 | `.claude/rules/referral.md` | `referral_invite_message` (OI-686); `referral_redemption`; EST seal date (OI-341 B2b); `invite_friends_sheet.dart` |
 | `.claude/rules/rank.md` | `rank_promotion_log`; `rank_ladder_screen.dart`; `promotion_celebration_screen.dart` |
-| `.claude/rules/account-submissions.md` | `submissions`; "Delete account leaves orphan rows"; "Community review vote refused by the server (`submissions_screen.dart` `_vote`)"; `delete_account_screen.dart`; `services/account_deletion.dart`; `submissions_screen.dart` |
+| `.claude/rules/account-submissions.md` | `submissions`; "Delete account leaves orphan rows"; "Community review vote refused by the server (`submissions_screen.dart` `_vote`)"; `delete_account_screen.dart`; `services/account_deletion.dart`; `widgets/leaving_section.dart`; `submissions_screen.dart` |
 
 ## Single-source-of-truth contracts
 
