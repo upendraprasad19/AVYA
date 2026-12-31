@@ -20,7 +20,7 @@ ReviewInputsRead _facts({
         owner: owner,
         material: (findings: const [], parts: parts, strong: strong),
         flags: flags,
-        profileGap: false,
+        gapSpot: null,
         partFailed: partFailed);
 
 ReviewDoc _doc({bool reduced = false, String? period}) => ReviewDoc(

@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
+import 'package:icanbefitter/core/router/landing.dart';
+import 'package:icanbefitter/shared/widgets/landing_anchor.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -423,9 +425,11 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
       );
     }
 
-    return ListView(
+    return SingleChildScrollView(
       padding: const EdgeInsets.all(AppSpacing.screenPadding),
-      children: [
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
         if (ref.watch(hasWeekRecapProvider)) ...[
           _buildRecapRow(),
           const SizedBox(height: AppSpacing.sectionGap),
@@ -439,7 +443,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         const SizedBox(height: AppSpacing.sectionGap),
 
         // Weight trend
-        _buildWeightTrend(),
+        LandingAnchor(spot: Spot.weightTrend, child: _buildWeightTrend()),
         const SizedBox(height: AppSpacing.sectionGap),
 
         ReadinessTrendCard(
@@ -451,9 +455,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         const SizedBox(height: AppSpacing.sectionGap),
 
         // AI report (PRO gated)
-        _buildAiReport(context),
+        LandingAnchor(spot: Spot.aiReport, child: _buildAiReport(context)),
         const SizedBox(height: 24),
-      ],
+        ],
+      ),
     );
   }
 

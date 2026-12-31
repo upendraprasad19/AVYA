@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_read_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -60,7 +61,7 @@ class ReviewInputsRead extends ReviewInputs {
     required this.owner,
     required this.material,
     required this.flags,
-    required this.profileGap,
+    required this.gapSpot,
     required this.partFailed,
     this.sections = const [],
   });
@@ -75,7 +76,9 @@ class ReviewInputsRead extends ReviewInputs {
 
   /// The date of birth, the height or every weight is missing in the profile:
   /// asked of the profile, since the flags for it have other causes too.
-  final bool profileGap;
+  /// The first figure a review misses in the profile.
+  final String? gapSpot;
+  bool get profileGap => gapSpot != null;
 
   /// An entry of the log that a review looks at could not be read: a review with
   /// a hole would be the one for life.
@@ -138,9 +141,13 @@ final progressReviewInputsProvider = Provider.autoDispose<ReviewInputs>((ref) {
           todayKey: food.todayKey),
       flags: reviewFlags(
           profile: profile, ins: ins, days: food.days, todayKey: food.todayKey),
-      profileGap: _missing(profile['date_of_birth']) ||
-          _missing(profile['height_cm']) ||
-          _missing(profile['current_weight_kg']) && ins.isEmpty,
+      gapSpot: _missing(profile['date_of_birth'])
+          ? Spot.dateOfBirth
+          : _missing(profile['height_cm'])
+              ? Spot.height
+              : _missing(profile['current_weight_kg']) && ins.isEmpty
+                  ? Spot.weight
+                  : null,
       partFailed: log.entries.any((e) =>
           e.state == CaptainsLogState.failed && _looksAt.contains(e.kind)),
     );

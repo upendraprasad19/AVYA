@@ -27,7 +27,8 @@ extension _BodyStats on _ProfileScreenState {
             ),
           ),
           end: GestureDetector(
-            onTap: () => context.go('/profile/edit'),
+            onTap: () =>
+                openEditProfile(GoRouter.of(context), Spot.height),
             child: Text(
               'EDIT',
               style: AppTypography.monoXs.copyWith(

@@ -1,0 +1,256 @@
+// A tap lands on the thing it asks for (founder, 2026-12-31).
+// closes-diagnose: b6e2d4
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/landing.dart';
+import 'package:icanbefitter/core/router/tab_navigator_keys.dart';
+import 'package:icanbefitter/shared/widgets/landing_anchor.dart';
+
+/// Stands for the profile form: it registers itself as the real one does, and
+/// its body fat spot is far below the screen.
+class _Form extends StatefulWidget {
+  const _Form();
+  static int made = 0;
+  @override
+  State<_Form> createState() => _FormState();
+}
+
+class _FormState extends State<_Form> {
+  @override
+  void initState() {
+    super.initState();
+    _Form.made++;
+    openProfileForms.add(context);
+  }
+
+  @override
+  void dispose() {
+    openProfileForms.remove(context);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+        body: SingleChildScrollView(
+          child: Column(children: [
+            TextField(key: Key('typed')),
+            SizedBox(height: 2000),
+            LandingAnchor(
+                spot: Spot.bodyFat,
+                child: SizedBox(height: 60, child: Text('BODY FAT'))),
+            SizedBox(height: 400),
+          ]),
+        ),
+      );
+}
+
+class _Shell extends StatelessWidget {
+  const _Shell(this.shell);
+  final StatefulNavigationShell shell;
+  @override
+  Widget build(BuildContext context) => Scaffold(body: shell);
+}
+
+GoRouter _router() {
+  StatefulShellBranch branch(int i, String path, [List<RouteBase>? under]) =>
+      StatefulShellBranch(navigatorKey: appTabNavigatorKeys[i], routes: [
+        GoRoute(
+          path: path,
+          builder: (_, __) => Scaffold(body: Text('TAB $path')),
+          routes: under ?? const [],
+        ),
+      ]);
+  return GoRouter(initialLocation: '/home', routes: [
+    StatefulShellRoute.indexedStack(
+      builder: (_, __, shell) => _Shell(shell),
+      branches: [
+        branch(0, '/home'),
+        branch(1, '/train'),
+        branch(2, '/nutrition'),
+        branch(3, '/ai-coach'),
+        branch(4, '/profile',
+            [GoRoute(path: 'edit', builder: (_, __) => const _Form())]),
+      ],
+    ),
+  ]);
+}
+
+void main() {
+  setUp(() {
+    _Form.made = 0;
+    openProfileForms.clear();
+    LandingRequest.instance.ask(null);
+    LandingRequest.now = DateTime.now;
+  });
+
+  Future<GoRouter> boot(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final router = _router();
+    await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+    await tester.pumpAndSettle();
+    return router;
+  }
+
+  void landed(WidgetTester tester) {
+    expect(find.text('BODY FAT'), findsOneWidget);
+    final r = tester.getRect(find.text('BODY FAT'));
+    expect(r.top >= 0 && r.bottom <= 800, isTrue, reason: 'not on screen: $r');
+  }
+
+  testWidgets('a fresh form opens scrolled to the spot; with no spot it stays '
+      'at the top', (tester) async {
+    final router = await boot(tester);
+    unawaited(openEditProfile(router, Spot.bodyFat));
+    await tester.pumpAndSettle();
+    landed(tester);
+
+    router.pop();
+    await tester.pumpAndSettle();
+    unawaited(openEditProfile(router));
+    await tester.pumpAndSettle();
+    expect(tester.getRect(find.text('BODY FAT')).top, greaterThan(800));
+  });
+
+  for (final from in ['/profile', '/home']) {
+    testWidgets('a form left open (pushed from $from) is shown again: one form, '
+        'what was typed is kept', (tester) async {
+      final router = await boot(tester);
+      router.go(from);
+      await tester.pumpAndSettle();
+      unawaited(openEditProfile(router));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('typed')), 'kept');
+      final tab = from == '/home' ? '/nutrition' : '/home';
+      router.go(tab);
+      await tester.pumpAndSettle();
+
+      unawaited(openEditProfile(router, Spot.bodyFat));
+      await tester.pumpAndSettle();
+      expect(_Form.made, 1);
+      expect(openProfileForms, hasLength(1));
+      expect(find.text('kept', skipOffstage: false), findsOneWidget);
+      landed(tester);
+    });
+  }
+
+  testWidgets('a tap while on the form scrolls again', (tester) async {
+    final router = await boot(tester);
+    unawaited(openEditProfile(router, Spot.bodyFat));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 3000));
+    await tester.pumpAndSettle();
+    unawaited(openEditProfile(router, Spot.bodyFat));
+    await tester.pumpAndSettle();
+    expect(_Form.made, 1);
+    landed(tester);
+  });
+
+  testWidgets('a sheet and a page above the form are closed', (tester) async {
+    final router = await boot(tester);
+    unawaited(openEditProfile(router));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('typed')), 'kept');
+    final form = openProfileForms.single;
+    unawaited(showModalBottomSheet<void>(
+        context: form, builder: (_) => const Text('SHEET')));
+    await tester.pumpAndSettle();
+    unawaited(openEditProfile(router, Spot.bodyFat));
+    await tester.pumpAndSettle();
+    expect(find.text('SHEET'), findsNothing);
+    landed(tester);
+
+    unawaited(Navigator.of(form).push(MaterialPageRoute<void>(
+        builder: (_) => const Scaffold(body: Text('ABOVE')))));
+    await tester.pumpAndSettle();
+    unawaited(openEditProfile(router, Spot.bodyFat));
+    await tester.pumpAndSettle();
+    expect(find.text('ABOVE'), findsNothing);
+    expect(find.text('kept'), findsOneWidget);
+    landed(tester);
+    // The keyboard is down: it would cover the spot and pull the form back.
+    expect(
+        tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
+        isFalse);
+  });
+
+  test('a request is taken once and forgotten after its time', () {
+    var now = DateTime.utc(2030);
+    LandingRequest.now = () => now;
+    LandingRequest.instance.ask(Spot.pace);
+    expect(LandingRequest.instance.take(Spot.bodyFat), isFalse);
+    expect(LandingRequest.instance.take(Spot.pace), isTrue);
+    expect(LandingRequest.instance.take(Spot.pace), isFalse);
+    LandingRequest.instance.ask(Spot.pace);
+    now = now.add(LandingRequest.keepFor);
+    expect(LandingRequest.instance.take(Spot.pace), isFalse);
+  });
+
+  test('the form has one way in: nothing else names its path', () {
+    final own = [
+      'lib/core/router/landing.dart',
+      'lib/core/router/app_router.dart',
+    ];
+    final found = <String>[];
+    for (final f in Directory('lib').listSync(recursive: true)) {
+      if (f is! File || !f.path.endsWith('.dart')) continue;
+      final path = f.path.replaceAll('\\', '/');
+      if (own.contains(path)) continue;
+      final code = f
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      if (RegExp(r'''['"]/(profile/edit|edit-profile)\b|['"]editProfile['"]''')
+          .hasMatch(code)) {
+        found.add(path);
+      }
+    }
+    expect(found, isEmpty);
+  });
+
+  // Presence only: which spot each way in asks for.
+  test('each tap asks for its own spot', () {
+    const asks = {
+      'lib/features/home/widgets/body_fat_prompt_slot.dart': 'Spot.bodyFat',
+      'lib/features/profile/widgets/profile_completeness_card.dart':
+          'openEditProfile(GoRouter.of(context), field.key)',
+      'lib/features/home/widgets/profile_nudge_card.dart':
+          'openEditProfile(GoRouter.of(context), field.key)',
+      'lib/features/home/widgets/completeness_nudge.dart':
+          'openEditProfile(GoRouter.of(context), missing.key)',
+      'lib/features/profile/screens/profile/pace_detail_sheet.dart':
+          'openEditProfile(router, Spot.pace)',
+      'lib/features/profile/screens/profile/body_stats.dart': 'Spot.height',
+      'lib/features/profile/screens/progress_review_screen.dart':
+          'inputs.gapSpot',
+      'lib/features/nutrition/widgets/diet_supplements_section.dart':
+          'Spot.dateOfBirth',
+      'lib/features/profile/services/tape_estimate_offer.dart':
+          'spot: Spot.bodyFat',
+      'lib/features/profile/widgets/proposal_cards.dart':
+          'notSavedSpot: Spot.sessionLength',
+      'lib/features/profile/screens/profile/profile_content.dart':
+          'openReports(GoRouter.of(context), Spot.aiReport)',
+      'lib/features/ai_coach/widgets/coach_deep_analysis_card.dart':
+          'openReports(GoRouter.of(context), Spot.aiReport)',
+      'lib/features/home/screens/home_screen.dart':
+          'openReports(GoRouter.of(context), Spot.weightTrend)',
+      'lib/features/profile/screens/week_recap_screen.dart':
+          'openReports(GoRouter.of(context))',
+      'lib/features/home/widgets/home_weight_trend_card.dart':
+          'onLogWeight: () => showWeightLogSheet(context)',
+      'lib/features/profile/screens/profile/journey_timeline.dart':
+          'showWeightLogSheet(context)',
+    };
+    for (final e in asks.entries) {
+      final code = File(e.key).readAsStringSync().replaceAll(RegExp(r'\s+'), ' ');
+      expect(code, contains(e.value), reason: e.key);
+    }
+  });
+}

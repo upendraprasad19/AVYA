@@ -6,6 +6,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/core/copy/measurement_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
@@ -104,10 +106,18 @@ Future<void> offerTapeEstimate({
   // UTC: the cloud column is a timestamptz, and the label's day is read from it.
   final assessedAt = now.toUtc();
   var wrote = false;
-  void say(String message) {
+  void say(String message, {String? spot}) {
     if (context.mounted && HiveUserSession.currentOwnerFullId == owner) {
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(message)));
+      // Read now: the sheet may be gone when the action is tapped.
+      final router = spot == null ? null : GoRouter.of(context);
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
+        content: Text(message),
+        persist: false,
+        action: router == null
+            ? null
+            : SnackBarAction(
+                label: 'OPEN', onPressed: () => openEditProfile(router, spot)),
+      ));
     }
   }
 
@@ -132,7 +142,7 @@ Future<void> offerTapeEstimate({
   } catch (e, st) {
     unawaited(ErrorTelemetry.recordNonFatal(e, st,
         reason: 'tape_estimate_apply_failed'));
-    say(MeasurementCopy.tapeFailed);
+    say(MeasurementCopy.tapeFailed, spot: Spot.bodyFat);
   }
   // The figure may be stored although the recompute failed: the screens and the
   // open form must still take it.

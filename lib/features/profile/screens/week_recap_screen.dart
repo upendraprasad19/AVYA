@@ -6,6 +6,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
 import 'package:icanbefitter/core/copy/week_recap_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -75,11 +76,13 @@ class _WeekRecapScreenState extends ConsumerState<WeekRecapScreen> {
     }
     if (!ref.watch(hasWeekRecapProvider)) {
       // PRO since the message came, or switched off.
-      return _page(null, const [
+      return _page(null, [
         EmptyState(
           icon: Icons.calendar_today,
           title: WeekRecapCopy.noneTitle,
           subtitle: WeekRecapCopy.noneText,
+          ctaLabel: WeekRecapCopy.openReports,
+          onCta: () => openReports(GoRouter.of(context)),
         ),
       ]);
     }

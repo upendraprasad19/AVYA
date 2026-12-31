@@ -97,10 +97,13 @@ extension _JourneyTimeline on _ProfileScreenState {
               color: AppColors.ok,
             ),
           if (ends == null && targetWeight > 0)
-            _journeyInsight(
-              icon: Icons.scale_outlined,
-              text: 'Log your weight to see your change',
-              color: AppColors.textDim,
+            InkWell(
+              onTap: () => showWeightLogSheet(context),
+              child: _journeyInsight(
+                icon: Icons.scale_outlined,
+                text: 'Log your weight to see your change',
+                color: AppColors.textDim,
+              ),
             ),
 
           // Next milestone

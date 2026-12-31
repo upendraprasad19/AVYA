@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:icanbefitter/core/router/landing.dart';
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
@@ -29,7 +30,7 @@ class CompletenessNudge extends ConsumerWidget {
       child: WardCard(
         variant: WardCardVariant.inset,
         padding: const EdgeInsets.all(12),
-        onTap: () => context.pushNamed('editProfile'),
+        onTap: () => openEditProfile(GoRouter.of(context), missing.key),
         child: Row(
           children: [
             WardChip(

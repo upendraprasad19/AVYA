@@ -1,3 +1,5 @@
+import 'package:icanbefitter/core/router/landing.dart';
+import 'package:icanbefitter/shared/widgets/landing_anchor.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/router/tab_reset.dart';
@@ -463,6 +465,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _openedWith = _formContent;
     // Last: a throw above leaves no dispose to take it back.
     PushTap.typing++;
+    openProfileForms.add(context);
   }
 
   /// What the form opened with; a tap on the Profile tab asks when it differs.
@@ -529,6 +532,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   void dispose() {
     PushTap.typing--;
+    openProfileForms.remove(context);
     _nameHealSub?.close();
     _bodyFatSub?.close();
     _nameController.dispose();
@@ -629,9 +633,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       body: SafeArea(
         child: Form(
           key: _formKey,
-          child: ListView(
+          // Every field is built, so a tap can scroll to one far below.
+          child: SingleChildScrollView(
             padding: const EdgeInsets.all(AppSpacing.screenPadding),
-            children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
               _sectionHeader('Personal Info'),
               const SizedBox(height: 10),
               _buildTextField(
@@ -650,7 +657,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               const SizedBox(height: AppSpacing.gridGap),
               _buildGenderSelector(),
               const SizedBox(height: AppSpacing.gridGap),
-              _buildDateOfBirthField(),
+              LandingAnchor(spot: Spot.dateOfBirth, child: _buildDateOfBirthField()),
               const SizedBox(height: AppSpacing.gridGap),
               _buildWakeUpTimeField(),
               const SizedBox(height: AppSpacing.gridGap),
@@ -664,34 +671,34 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                   Expanded(
                     // Imperial height is TOTAL inches with one decimal
                     // (prefilled `(cm / 2.54).toStringAsFixed(1)`).
-                    child: _buildNumberField(
+                    child: LandingAnchor(spot: Spot.height, child: _buildNumberField(
                       controller: _heightController,
                       label: _isMetric ? 'Height (cm)' : 'Height (in)',
                       icon: Icons.height,
                       maxIntDigits: 3,
                       maxDecimals: _isMetric ? 0 : 1,
-                    ),
+                    )),
                   ),
                   const SizedBox(width: AppSpacing.gridGap),
                   Expanded(
-                    child: _buildNumberField(
+                    child: LandingAnchor(spot: Spot.weight, child: _buildNumberField(
                       controller: _weightController,
                       label: _isMetric ? 'Weight (kg)' : 'Weight (lbs)',
                       icon: Icons.monitor_weight_outlined,
                       maxIntDigits: 3,
                       maxDecimals: 1,
-                    ),
+                    )),
                   ),
                 ],
               ),
               const SizedBox(height: AppSpacing.gridGap),
-              _buildNumberField(
+              LandingAnchor(spot: Spot.targetWeight, child: _buildNumberField(
                 controller: _targetWeightController,
                 label: _isMetric ? 'Target Weight (kg)' : 'Target Weight (lbs)',
                 icon: Icons.flag,
                 maxIntDigits: 3,
                 maxDecimals: 1,
-              ),
+              )),
               const SizedBox(height: AppSpacing.sectionGap),
 
               _sectionHeader('Fitness'),
@@ -737,11 +744,11 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               const SizedBox(height: AppSpacing.gridGap),
               _buildLifestyleSelector(),
               const SizedBox(height: AppSpacing.gridGap),
-              _buildPaceSelector(),
+              LandingAnchor(spot: Spot.pace, child: _buildPaceSelector()),
               const SizedBox(height: AppSpacing.gridGap),
-              _buildSessionDurationSelector(),
+              LandingAnchor(spot: Spot.sessionLength, child: _buildSessionDurationSelector()),
               const SizedBox(height: AppSpacing.gridGap),
-              _buildPhysiqueFocusSelector(),
+              LandingAnchor(spot: Spot.physiqueFocus, child: _buildPhysiqueFocusSelector()),
               const SizedBox(height: AppSpacing.gridGap),
               _buildExperienceSelector(),
               const SizedBox(height: AppSpacing.sectionGap),
@@ -750,12 +757,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
               const SizedBox(height: 10),
               _buildDietPreferenceChips(),
               const SizedBox(height: AppSpacing.gridGap),
-              _buildInjuriesChips(),
+              LandingAnchor(spot: Spot.injuries, child: _buildInjuriesChips()),
               const SizedBox(height: AppSpacing.sectionGap),
 
               _sectionHeader('Body Composition'),
               const SizedBox(height: 10),
-              _buildBodyFatField(),
+              LandingAnchor(spot: Spot.bodyFat, child: _buildBodyFatField()),
               const SizedBox(height: AppSpacing.sectionGap),
 
               _sectionHeader('Location'),
@@ -766,7 +773,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                 icon: Icons.location_city,
               ),
               const SizedBox(height: 40),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -95,7 +95,7 @@ ReviewInputsRead _facts({
         owner: owner,
         material: (findings: const [], parts: parts, strong: false),
         flags: flags,
-        profileGap: false,
+        gapSpot: null,
         partFailed: failed);
 final _ready = _facts();
 

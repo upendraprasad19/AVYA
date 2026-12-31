@@ -99,7 +99,7 @@ ReviewInputsRead _facts({
         owner: owner,
         material: (findings: const [], parts: parts, strong: false),
         flags: flags,
-        profileGap: gap,
+        gapSpot: gap ? 'date_of_birth' : null,
         partFailed: failed);
 
 const _long = 'Dumbbell Over Bench Single Arm Neutral Grip Wrist Curl Slowly'; // 61
@@ -503,7 +503,7 @@ void _screen() {
           owner: kTestUserId,
           material: (findings: const [], parts: _three, strong: false),
           flags: const [],
-          profileGap: false,
+          gapSpot: null,
           partFailed: false,
           sections: const [
             (section: ReviewSectionId.training, code: 'a', values: {}),
