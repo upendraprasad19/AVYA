@@ -2,7 +2,7 @@
 branch: sheet-close
 date: 2026-12-31
 plan: docs/plans/sheet-close.md
-blast_radius: platform
+blast_radius: account
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged

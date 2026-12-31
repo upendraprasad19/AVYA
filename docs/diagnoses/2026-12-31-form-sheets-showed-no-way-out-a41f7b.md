@@ -3,7 +3,7 @@ bug_id: a41f7b
 date: 2026-12-31
 batch: sheet-close
 status: fixed
-blast_radius: platform
+blast_radius: account
 symptom: |
   Body measurements (and fourteen other sheets a person types into) showed no close or back control. Some also left the keyboard over their lower fields.
 concept: measurement_surface_hosts
