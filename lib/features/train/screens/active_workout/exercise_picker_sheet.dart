@@ -87,18 +87,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // Handle bar
-          Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 6),
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.line2,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
+          const SheetTopBar(),
 
           // Title + Create Custom button
           Padding(
@@ -118,15 +107,12 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
                     context: context,
                     backgroundColor: Colors.transparent,
                     isScrollControlled: true,
-                    builder: (_) => Padding(
-                      padding: EdgeInsets.only(
-                          bottom: MediaQuery.of(context).viewInsets.bottom),
-                      child: CreateCustomExerciseSheet(
+                    useSafeArea: true,
+                    builder: (_) => CreateCustomExerciseSheet(
                         onCreated: (ex) {
                           widget.onSelect(ex);
                         },
                       ),
-                    ),
                   );
                   // Refresh list in case user created and then dismissed
                   if (mounted) {

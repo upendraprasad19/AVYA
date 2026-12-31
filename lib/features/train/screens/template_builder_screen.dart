@@ -22,6 +22,7 @@ import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/utils/exercise_words.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 import '../../home/providers/home_provider.dart';
 import '../providers/train_provider.dart';
 import '../services/template_limit_gate.dart';
@@ -353,6 +354,7 @@ class _TemplateBuilderScreenState
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      useSafeArea: true,
       builder: (_) => _ExerciseSearchSheet(
         takenNames: _takenNames,
         onSelect: (exercise) {
@@ -643,16 +645,13 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => Padding(
-        padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: CreateCustomExerciseSheet(
+      useSafeArea: true,
+      builder: (_) => CreateCustomExerciseSheet(
           onCreated: (ex) {
             // Immediately add the newly-created exercise to the template.
             widget.onSelect(ex);
           },
         ),
-      ),
     );
     // Refresh so the new custom exercise is visible in the list even if
     // the user dismisses without the create sheet's auto-add firing.
@@ -675,16 +674,7 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
       ),
       child: Column(
         children: [
-          // Handle
-          Container(
-            width: 40,
-            height: 4,
-            margin: const EdgeInsets.only(top: 12, bottom: 12),
-            decoration: BoxDecoration(
-              color: AppColors.line2,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
+          const SheetTopBar(),
 
           // Title + Create Custom button
           Padding(

@@ -15,6 +15,7 @@ import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/exercise_words.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import '../repositories/workout_repository.dart';
 import '../services/log_exercise_logic.dart' show kLogRepsMax;
@@ -296,11 +297,13 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
 
   Future<void> _save() async {
     if (_saving) return;
-    _saving = true;
+    // The close button is off while the write (or delete) runs.
+    setState(() => _saving = true);
     try {
       await _saveOnce();
     } finally {
       _saving = false;
+      if (mounted) setState(() {});
     }
   }
 
@@ -323,11 +326,12 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
   /// Edit mode: confirm, then delete through the repository door.
   Future<void> _delete() async {
     if (_saving) return;
-    _saving = true;
+    setState(() => _saving = true);
     try {
       await _deleteOnce();
     } finally {
       _saving = false;
+      if (mounted) setState(() {});
     }
   }
 
@@ -537,7 +541,12 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
   @override
   Widget build(BuildContext context) {
     final isEdit = _isEdit;
-    return Container(
+    // The sheet clears the keyboard itself: a page inside the tabs reads the
+    // keyboard height as 0, so an opener cannot do it.
+    return Padding(
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.85,
       ),
@@ -545,217 +554,215 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
         color: AppColors.card,
         borderRadius: BorderRadius.vertical(top: Radius.circular(6)),
       ),
-      padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Handle
-            Center(
-              child: Container(
-                width: 36,
-                height: 3,
-                decoration: BoxDecoration(
-                  color: AppColors.line2,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              isEdit ? 'EDIT EXERCISE' : 'NEW EXERCISE',
-              style: AppTypography.mono.copyWith(
-                color: AppColors.accent,
-                letterSpacing: 2.4,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              isEdit ? 'Edit custom' : 'Create custom',
-              style: AppTypography.h2,
-            ),
-            const SizedBox(height: 14),
+      padding: const EdgeInsets.fromLTRB(22, 0, 22, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SheetTopBar(busy: _saving),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isEdit ? 'EDIT EXERCISE' : 'NEW EXERCISE',
+                    style: AppTypography.mono.copyWith(
+                      color: AppColors.accent,
+                      letterSpacing: 2.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    isEdit ? 'Edit custom' : 'Create custom',
+                    style: AppTypography.h2,
+                  ),
+                  const SizedBox(height: 14),
 
-            // Name field
-            _fieldLabel('Exercise Name'),
-            const SizedBox(height: 6),
-            _sharpTextField(
-              controller: _nameCtrl,
-              autofocus: !isEdit,
-              hint: 'e.g. Band Pull-Apart',
-              // Name locked in edit mode: the deterministic v5 UUID is
-              // derived from the lowercased name, so a rename would mint a
-              // NEW id and orphan the name-keyed log history.
-              readOnly: isEdit,
-              // createCustomExercise's own cap. Its second bound
-              // (kCustomNameMaxUnits) only stops long rows of joined emoji.
-              maxLength: kCustomNameMax,
-            ),
-            const SizedBox(height: 12),
+                  // Name field
+                  _fieldLabel('Exercise Name'),
+                  const SizedBox(height: 6),
+                  _sharpTextField(
+                    controller: _nameCtrl,
+                    autofocus: !isEdit,
+                    hint: 'e.g. Band Pull-Apart',
+                    // Name locked in edit mode: the deterministic v5 UUID is
+                    // derived from the lowercased name, so a rename would mint a
+                    // NEW id and orphan the name-keyed log history.
+                    readOnly: isEdit,
+                    // createCustomExercise's own cap. Its second bound
+                    // (kCustomNameMaxUnits) only stops long rows of joined emoji.
+                    maxLength: kCustomNameMax,
+                  ),
+                  const SizedBox(height: 12),
 
-            // Category + Logging Type row
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  // Category + Logging Type row
+                  Row(
                     children: [
-                      _fieldLabel('Category'),
-                      const SizedBox(height: 6),
-                      _sharpDropdown<String>(
-                        value: _category,
-                        items:
-                            _withStored(
-                                _categories,
-                                widget.existing?['category'],
-                                plainWord),
-                        itemLabel: plainWord,
-                        onChanged: (v) =>
-                            setState(() => _category = v ?? _category),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _fieldLabel('Category'),
+                            const SizedBox(height: 6),
+                            _sharpDropdown<String>(
+                              value: _category,
+                              items:
+                                  _withStored(
+                                      _categories,
+                                      widget.existing?['category'],
+                                      plainWord),
+                              itemLabel: plainWord,
+                              onChanged: (v) =>
+                                  setState(() => _category = v ?? _category),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _fieldLabel('Logging Type'),
+                            const SizedBox(height: 6),
+                            _sharpDropdown<String>(
+                              value: _loggingType,
+                              items: _withStored(
+                                  _loggingTypes,
+                                  widget.existing?['logging_type'],
+                                  loggingTypeWord),
+                              itemLabel: loggingTypeWord,
+                              onChanged: (v) =>
+                                  setState(() => _loggingType = v ?? _loggingType),
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  const SizedBox(height: 12),
+
+                  // Sets + (Reps | Duration) row
+                  Row(
                     children: [
-                      _fieldLabel('Logging Type'),
-                      const SizedBox(height: 6),
-                      _sharpDropdown<String>(
-                        value: _loggingType,
-                        items: _withStored(
-                            _loggingTypes,
-                            widget.existing?['logging_type'],
-                            loggingTypeWord),
-                        itemLabel: loggingTypeWord,
-                        onChanged: (v) =>
-                            setState(() => _loggingType = v ?? _loggingType),
+                      Expanded(
+                        child: _numberBox(
+                          label: 'Default Sets',
+                          controller: _setsCtrl,
+                          ints: 2,
+                          hint: '3 if empty',
+                          last: !_showRepsField && !_showDurationField,
+                          fieldKey: const Key('custom_default_sets'),
+                        ),
+                      ),
+                      if (_showRepsField) ...[
+                        const SizedBox(width: 10),
+                        Expanded(child: _repsField()),
+                      ],
+                      if (_showDurationField) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _numberBox(
+                            label: 'Default Duration (sec)',
+                            controller: _durationCtrl,
+                            ints: 4,
+                            hint: '30 s if empty',
+                            last: true,
+                            fieldKey: const Key('custom_default_duration'),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+
+                  // Target muscles (optional) — multi-select chips. Tokens are
+                  // library-canonical lowercase tokens, read by weak-muscle
+                  // detection (TrainingHistoryAnalyzer), repeat-pin rebuilds
+                  // (buildPinnedDays) and the picker subtitle. (They once also fed
+                  // the generator's custom auto-append, L2 — removed 2026-10-21,
+                  // diagnose d4b8e1.)
+                  _fieldLabel('Target Muscles (optional)'),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: CreateCustomExerciseSheet.muscleOptions
+                        .map(_muscleChip)
+                        .toList(),
+                  ),
+                  if (_unmappedMuscleTokens.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Keeping: ${_unmappedMuscleTokens.join(', ')}',
+                      style: AppTypography.bodyS.copyWith(
+                        color: AppColors.textMute,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+
+                  // Share with community toggle
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Share with AVYA community',
+                          style: AppTypography.bodySm.copyWith(
+                            color: AppColors.textDim,
+                          ),
+                        ),
+                      ),
+                      Switch(
+                        value: _shareWithCommunity,
+                        onChanged: (v) => setState(() => _shareWithCommunity = v),
+                        activeThumbColor: AppColors.accent,
+                        activeTrackColor:
+                            AppColors.accent.withValues(alpha: 0.3),
                       ),
                     ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
+                  const SizedBox(height: 12),
 
-            // Sets + (Reps | Duration) row
-            Row(
-              children: [
-                Expanded(
-                  child: _numberBox(
-                    label: 'Default Sets',
-                    controller: _setsCtrl,
-                    ints: 2,
-                    hint: '3 if empty',
-                    last: !_showRepsField && !_showDurationField,
-                    fieldKey: const Key('custom_default_sets'),
-                  ),
-                ),
-                if (_showRepsField) ...[
-                  const SizedBox(width: 10),
-                  Expanded(child: _repsField()),
-                ],
-                if (_showDurationField) ...[
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _numberBox(
-                      label: 'Default Duration (sec)',
-                      controller: _durationCtrl,
-                      ints: 4,
-                      hint: '30 s if empty',
-                      last: true,
-                      fieldKey: const Key('custom_default_duration'),
+                  if (_error != null) ...[
+                    Text(
+                      _error!,
+                      key: const Key('custom_exercise_error'),
+                      style: AppTypography.bodyS.copyWith(color: AppColors.bad),
                     ),
+                    const SizedBox(height: 10),
+                  ],
+                  // Sharp 2-px SAVE slab
+                  WardButton(
+                    label: 'SAVE',
+                    onPressed: _save,
                   ),
-                ],
-              ],
-            ),
-            const SizedBox(height: 12),
-
-            // Target muscles (optional) — multi-select chips. Tokens are
-            // library-canonical lowercase tokens, read by weak-muscle
-            // detection (TrainingHistoryAnalyzer), repeat-pin rebuilds
-            // (buildPinnedDays) and the picker subtitle. (They once also fed
-            // the generator's custom auto-append, L2 — removed 2026-10-21,
-            // diagnose d4b8e1.)
-            _fieldLabel('Target Muscles (optional)'),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: CreateCustomExerciseSheet.muscleOptions
-                  .map(_muscleChip)
-                  .toList(),
-            ),
-            if (_unmappedMuscleTokens.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(
-                'Keeping: ${_unmappedMuscleTokens.join(', ')}',
-                style: AppTypography.bodyS.copyWith(
-                  color: AppColors.textMute,
-                ),
-              ),
-            ],
-            const SizedBox(height: 12),
-
-            // Share with community toggle
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Share with AVYA community',
-                    style: AppTypography.bodySm.copyWith(
-                      color: AppColors.textDim,
+                  if (isEdit && customExerciseLocked(widget.existing!)) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      WardroomCopy.customExerciseApprovedLine,
+                      key: const Key('custom_exercise_approved_line'),
+                      style: AppTypography.bodyS.copyWith(
+                        color: AppColors.textMute,
+                      ),
                     ),
-                  ),
-                ),
-                Switch(
-                  value: _shareWithCommunity,
-                  onChanged: (v) => setState(() => _shareWithCommunity = v),
-                  activeThumbColor: AppColors.accent,
-                  activeTrackColor:
-                      AppColors.accent.withValues(alpha: 0.3),
-                ),
-              ],
+                  ] else if (isEdit && SyncFlags.customExerciseDeleteEnabled) ...[
+                    const SizedBox(height: 10),
+                    WardButton(
+                      key: const Key('custom_exercise_delete'),
+                      label: WardroomCopy.customExerciseDeleteButton,
+                      variant: WardButtonVariant.danger,
+                      onPressed: _delete,
+                    ),
+                  ],
+                ],
+              ),
             ),
-            const SizedBox(height: 12),
-
-            if (_error != null) ...[
-              Text(
-                _error!,
-                key: const Key('custom_exercise_error'),
-                style: AppTypography.bodyS.copyWith(color: AppColors.bad),
-              ),
-              const SizedBox(height: 10),
-            ],
-            // Sharp 2-px SAVE slab
-            WardButton(
-              label: 'SAVE',
-              onPressed: _save,
-            ),
-            if (isEdit && customExerciseLocked(widget.existing!)) ...[
-              const SizedBox(height: 12),
-              Text(
-                WardroomCopy.customExerciseApprovedLine,
-                key: const Key('custom_exercise_approved_line'),
-                style: AppTypography.bodyS.copyWith(
-                  color: AppColors.textMute,
-                ),
-              ),
-            ] else if (isEdit && SyncFlags.customExerciseDeleteEnabled) ...[
-              const SizedBox(height: 10),
-              WardButton(
-                key: const Key('custom_exercise_delete'),
-                label: WardroomCopy.customExerciseDeleteButton,
-                variant: WardButtonVariant.danger,
-                onPressed: _delete,
-              ),
-            ],
-          ],
-        ),
+          ),
+        ],
+      ),
       ),
     );
   }

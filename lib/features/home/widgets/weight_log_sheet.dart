@@ -14,6 +14,8 @@ import 'package:icanbefitter/core/services/weight_photo_flags.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import '../../profile/services/weigh_in_target_refresh.dart';
 import '../providers/home_provider.dart';
 import '../../profile/providers/measurement_flag_provider.dart';
 import '../../profile/providers/measurement_prompt_provider.dart';
@@ -28,6 +30,7 @@ Future<void> showWeightLogSheet(BuildContext context) =>
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => const WeightLogSheet(),
     );
 
@@ -58,6 +61,9 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
   /// the row or the scroll view around the autofocused field). Read without
   /// `ref`; with the switch set, `build` returns the tree without the row.
   bool _showPhotoCheckIn = false;
+
+  /// A save is in flight.
+  bool _saving = false;
 
   /// The text the weight field opened with. A field still showing it holds a
   /// PREFILL (the last weigh-in or the profile weight), not a weight the user
@@ -158,13 +164,22 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
   Future<void> _save() async {
     final weight = _typed();
     if (weight == null || weight < 20 || weight > 300) return;
+    if (_saving) return;
+    // The close button and SAVE are off until the write has finished.
+    setState(() => _saving = true);
 
     // Bug w7r4c3 (APK Test #16.2) — await the HealthWriteService put
     // before invalidating, otherwise the provider rebuilds reading
     // stale Hive and the entries-count footer stays at the prior value
     // while the chart picks up the new dot on a later rebuild.
-    final result =
-        await ref.read(weightLogNotifierProvider.notifier).logWeight(weight);
+    final WeightLogResult result;
+    try {
+      result =
+          await ref.read(weightLogNotifierProvider.notifier).logWeight(weight);
+    } catch (_) {
+      if (mounted) setState(() => _saving = false);
+      rethrow;
+    }
     if (!mounted) return;
     ref.invalidate(weightHistoryProvider);
     ref.invalidate(todayWeightLoggedProvider);
@@ -203,175 +218,173 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
       ),
       padding: EdgeInsets.fromLTRB(
         AppSpacing.gutter,
-        12,
+        0,
         AppSpacing.gutter,
         MediaQuery.of(context).viewInsets.bottom + 24,
       ),
-      child: _scrollIfLinked(Column(
+      child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Drag handle
-          Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.line2,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-          const SizedBox(height: 16),
+          SheetTopBar(busy: _saving),
+          Flexible(
+            child: _scrollIfLinked(Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Title — mono caps eyebrow
+                Text(
+                  'LOG WEIGHT',
+                  style: AppTypography.mono.copyWith(
+                    color: AppColors.accent,
+                    letterSpacing: 3,
+                  ),
+                ),
+                const SizedBox(height: 6),
 
-          // Title — mono caps eyebrow
-          Text(
-            'LOG WEIGHT',
-            style: AppTypography.mono.copyWith(
-              color: AppColors.accent,
-              letterSpacing: 3,
-            ),
-          ),
-          const SizedBox(height: 6),
+                // Last logged
+                if (_lastWeight != null)
+                  Text(
+                    'LAST: ${_lastWeight!.toStringAsFixed(1)} KG${_lastDate != null ? ' \u00B7 ${_formatDate(_lastDate!).toUpperCase()}' : ''}',
+                    style: AppTypography.monoXs.copyWith(
+                      color: AppColors.textMute,
+                      letterSpacing: 1.5,
+                    ),
+                  ),
+                const SizedBox(height: 20),
 
-          // Last logged
-          if (_lastWeight != null)
-            Text(
-              'LAST: ${_lastWeight!.toStringAsFixed(1)} KG${_lastDate != null ? ' \u00B7 ${_formatDate(_lastDate!).toUpperCase()}' : ''}',
-              style: AppTypography.monoXs.copyWith(
-                color: AppColors.textMute,
-                letterSpacing: 1.5,
-              ),
-            ),
-          const SizedBox(height: 20),
-
-          // Weight input row: [-] [weight] [+]
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              _RoundButton(
-                icon: Icons.remove,
-                onTap: () => _increment(-0.1),
-              ),
-              const SizedBox(width: 16),
-
-              SizedBox(
-                width: 160,
-                child: Row(
+                // Weight input row: [-] [weight] [+]
+                Row(
                   mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
                   children: [
-                    IntrinsicWidth(
-                      child: WardNumberInput(
-                        controller: _controller,
-                        autofocus: true,
-                        maxIntDigits: 3,
-                        maxDecimals: 1,
-                        last: true,
-                        semanticsLabel: 'Weight in kilograms',
-                        style: AppTypography.display.copyWith(
-                          color: AppColors.accent,
-                          height: 1,
-                        ),
-                        textAlign: TextAlign.center,
-                        decoration: InputDecoration(
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                          hintText: '\u2014',
-                          hintStyle: AppTypography.display.copyWith(
-                            color: AppColors.textGhost,
-                            height: 1,
+                    _RoundButton(
+                      icon: Icons.remove,
+                      onTap: () => _increment(-0.1),
+                    ),
+                    const SizedBox(width: 16),
+
+                    SizedBox(
+                      width: 160,
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          IntrinsicWidth(
+                            child: WardNumberInput(
+                              controller: _controller,
+                              autofocus: true,
+                              maxIntDigits: 3,
+                              maxDecimals: 1,
+                              last: true,
+                              semanticsLabel: 'Weight in kilograms',
+                              style: AppTypography.display.copyWith(
+                                color: AppColors.accent,
+                                height: 1,
+                              ),
+                              textAlign: TextAlign.center,
+                              decoration: InputDecoration(
+                                isDense: true,
+                                contentPadding: EdgeInsets.zero,
+                                hintText: '\u2014',
+                                hintStyle: AppTypography.display.copyWith(
+                                  color: AppColors.textGhost,
+                                  height: 1,
+                                ),
+                              ).bare,
+                              // Rebuild for SAVE's state and the KG warning.
+                              onChanged: (_) => setState(() {}),
+                            ),
                           ),
-                        ).bare,
-                        // Rebuild for SAVE's state and the KG warning.
-                        onChanged: (_) => setState(() {}),
+                          const SizedBox(width: 6),
+                          // Turns the warn colour while the typed weight is outside
+                          // 20..300 kg: the reason SAVE is disabled, with no added
+                          // line (the sheet's height never changes).
+                          Text(
+                            'KG',
+                            key: const Key('weight_sheet_unit'),
+                            style: AppTypography.mono.copyWith(
+                              color: _controller.text.isNotEmpty && !_canSave
+                                  ? AppColors.warn
+                                  : AppColors.textMute,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(width: 6),
-                    // Turns the warn colour while the typed weight is outside
-                    // 20..300 kg: the reason SAVE is disabled, with no added
-                    // line (the sheet's height never changes).
-                    Text(
-                      'KG',
-                      key: const Key('weight_sheet_unit'),
-                      style: AppTypography.mono.copyWith(
-                        color: _controller.text.isNotEmpty && !_canSave
-                            ? AppColors.warn
-                            : AppColors.textMute,
-                        letterSpacing: 2,
-                      ),
+                    const SizedBox(width: 16),
+
+                    _RoundButton(
+                      icon: Icons.add,
+                      onTap: () => _increment(0.1),
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 16),
+                const SizedBox(height: 24),
 
-              _RoundButton(
-                icon: Icons.add,
-                onTap: () => _increment(0.1),
-              ),
-            ],
+                // Weekly photo check-in (weight photo timeline, slice 1). The row
+                // watches its own provider: this build stays free of `ref`.
+                if (_showPhotoCheckIn) ...[
+                  WeightPhotoCheckInRow(currentWeight: _photoWeight),
+                  const SizedBox(height: 16),
+                ],
+
+                // Save button — sharp 2-px accent
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton(
+                    onPressed: _canSave && !_saving ? _save : null,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppColors.accent,
+                      foregroundColor: Colors.black,
+                      disabledBackgroundColor: AppColors.line2,
+                      disabledForegroundColor: AppColors.textMute,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(AppRadius.sharp),
+                      ),
+                      elevation: 0,
+                    ),
+                    child: Text(
+                      'SAVE',
+                      style: AppTypography.mono.copyWith(
+                        color: _canSave ? Colors.black : AppColors.textMute,
+                        letterSpacing: 2,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+                // L2b Landing B (E2): offered only when the prompt provider is not
+                // `none` at the moment the sheet opened (latched in initState). A
+                // typed but unsaved weight is discarded by the pop (no weight log is
+                // written); accepted and tested.
+                if (_showMeasurementsLink)
+                  TextButton(
+                    onPressed: () {
+                      // Synchronous, from this sheet's own context: `Navigator.of`
+                      // resolves while the popped route's exit animation runs.
+                      Navigator.pop(context);
+                      BodyMeasurementsSheet.show(context);
+                    },
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size.fromHeight(44),
+                      foregroundColor: AppColors.accent,
+                    ),
+                    child: Text(
+                      MeasurementCopy.weightSheetLink,
+                      style: AppTypography.bodyS.copyWith(
+                        color: AppColors.accent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 8),
+              ],
+            )),
           ),
-          const SizedBox(height: 24),
-
-          // Weekly photo check-in (weight photo timeline, slice 1). The row
-          // watches its own provider: this build stays free of `ref`.
-          if (_showPhotoCheckIn) ...[
-            WeightPhotoCheckInRow(currentWeight: _photoWeight),
-            const SizedBox(height: 16),
-          ],
-
-          // Save button — sharp 2-px accent
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton(
-              onPressed: _canSave ? _save : null,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accent,
-                foregroundColor: Colors.black,
-                disabledBackgroundColor: AppColors.line2,
-                disabledForegroundColor: AppColors.textMute,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(AppRadius.sharp),
-                ),
-                elevation: 0,
-              ),
-              child: Text(
-                'SAVE',
-                style: AppTypography.mono.copyWith(
-                  color: _canSave ? Colors.black : AppColors.textMute,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ),
-          ),
-          // L2b Landing B (E2): offered only when the prompt provider is not
-          // `none` at the moment the sheet opened (latched in initState). A
-          // typed but unsaved weight is discarded by the pop (no weight log is
-          // written); accepted and tested.
-          if (_showMeasurementsLink)
-            TextButton(
-              onPressed: () {
-                // Synchronous, from this sheet's own context: `Navigator.of`
-                // resolves while the popped route's exit animation runs.
-                Navigator.pop(context);
-                BodyMeasurementsSheet.show(context);
-              },
-              style: TextButton.styleFrom(
-                minimumSize: const Size.fromHeight(44),
-                foregroundColor: AppColors.accent,
-              ),
-              child: Text(
-                MeasurementCopy.weightSheetLink,
-                style: AppTypography.bodyS.copyWith(
-                  color: AppColors.accent,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          const SizedBox(height: 8),
         ],
-      )),
+      ),
     );
   }
 

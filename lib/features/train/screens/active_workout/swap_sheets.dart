@@ -32,6 +32,7 @@ Future<void> _showExercisePickerSheet(BuildContext context, WidgetRef ref) {
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (ctx) => _ExercisePickerSheet(
       takenNames: _sessionNameKeys(ref),
       onSelect: (exerciseData) {
@@ -169,6 +170,7 @@ void _openCreateAndAutoSwap(
     context: context,
     backgroundColor: Colors.transparent,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (_) => CreateCustomExerciseSheet(
       onCreated: (newExercise) {
         final newName = (newExercise['name'] as String?) ?? 'Exercise';

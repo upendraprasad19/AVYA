@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
     show HealthToggle;
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// What the card says under its first line.
 enum _Face { usual, asksOff, refused, missing }
@@ -260,6 +261,8 @@ class _BiometricSyncCardState extends State<BiometricSyncCard> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => ManualSleepSheet(
         initialHours: widget.sleepHours,
         onSave: widget.onLogSleep,
@@ -316,136 +319,136 @@ class _ManualSleepSheetState extends State<ManualSleepSheet> {
     final warn = hours == null && _hoursController.text.trim().isNotEmpty;
     return Padding(
       padding:
-          EdgeInsets.fromLTRB(18, 14, 18, MediaQuery.of(context).viewInsets.bottom + 24),
+          EdgeInsets.fromLTRB(18, 0, 18, MediaQuery.of(context).viewInsets.bottom + 24),
       child: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.line2,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            'LOG SLEEP',
-            style: AppTypography.mono.copyWith(
-              color: AppColors.textMute,
-              letterSpacing: 2,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Log Sleep',
-            style: AppTypography.h2,
-          ),
-          const SizedBox(height: 14),
+          const SheetTopBar(),
+          Flexible(
+            child: SingleChildScrollView(
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'LOG SLEEP',
+                  style: AppTypography.mono.copyWith(
+                    color: AppColors.textMute,
+                    letterSpacing: 2,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Log Sleep',
+                  style: AppTypography.h2,
+                ),
+                const SizedBox(height: 14),
 
-          // Duration
-          Text(
-            'Duration (hours)',
-            style: AppTypography.bodySm.copyWith(
-              color: AppColors.textDim,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          // number-field 3b: the shared field (2 whole digits, 1 decimal; a
-          // comma reads as a dot). The range line is a helper (the hint shows
-          // only while the field is empty, so it cannot carry the warning).
-          WardNumberInput(
-            fieldKey: const ValueKey('manual_sleep_hours'),
-            controller: _hoursController,
-            maxIntDigits: 2,
-            maxDecimals: 1,
-            last: true,
-            onChanged: (_) => setState(() {}),
-            style: AppTypography.body
-                .copyWith(fontSize: 16, color: AppColors.textPrimary),
-            decoration: InputDecoration(
-              hintText: 'e.g. 7.5',
-              hintStyle: AppTypography.body.copyWith(color: AppColors.textDim),
-              helperText: '0 to 24 hours',
-              helperStyle: AppTypography.bodySm.copyWith(
-                  color: warn ? AppColors.warn : AppColors.textDim),
-              filled: true,
-              fillColor: AppColors.bgRaise,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                borderSide: const BorderSide(color: AppColors.line2),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                borderSide: const BorderSide(color: AppColors.line2),
-              ),
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            ),
-          ),
-          const SizedBox(height: 14),
+                // Duration
+                Text(
+                  'Duration (hours)',
+                  style: AppTypography.bodySm.copyWith(
+                    color: AppColors.textDim,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                // number-field 3b: the shared field (2 whole digits, 1 decimal; a
+                // comma reads as a dot). The range line is a helper (the hint shows
+                // only while the field is empty, so it cannot carry the warning).
+                WardNumberInput(
+                  fieldKey: const ValueKey('manual_sleep_hours'),
+                  controller: _hoursController,
+                  maxIntDigits: 2,
+                  maxDecimals: 1,
+                  last: true,
+                  onChanged: (_) => setState(() {}),
+                  style: AppTypography.body
+                      .copyWith(fontSize: 16, color: AppColors.textPrimary),
+                  decoration: InputDecoration(
+                    hintText: 'e.g. 7.5',
+                    hintStyle: AppTypography.body.copyWith(color: AppColors.textDim),
+                    helperText: '0 to 24 hours',
+                    helperStyle: AppTypography.bodySm.copyWith(
+                        color: warn ? AppColors.warn : AppColors.textDim),
+                    filled: true,
+                    fillColor: AppColors.bgRaise,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      borderSide: const BorderSide(color: AppColors.line2),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(AppRadius.card),
+                      borderSide: const BorderSide(color: AppColors.line2),
+                    ),
+                    contentPadding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  ),
+                ),
+                const SizedBox(height: 14),
 
-          // Quality
-          Text(
-            'Quality',
-            style: AppTypography.bodySm.copyWith(
-              color: AppColors.textDim,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: _qualities.map((q) {
-              final isActive = _quality == q;
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(right: q != _qualities.last ? 6 : 0),
-                  child: GestureDetector(
-                    onTap: () => setState(() => _quality = q),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isActive ? AppColors.info : AppColors.bgRaise,
-                        borderRadius: BorderRadius.circular(AppRadius.pill),
-                        border: Border.all(
-                          color: isActive ? AppColors.info : AppColors.line2,
-                        ),
-                      ),
-                      child: Center(
-                        child: Text(
-                          q,
-                          style: AppTypography.bodySm.copyWith(
-                            fontWeight: FontWeight.w700,
-                            color: isActive
-                                ? AppColors.bgDeep
-                                : AppColors.textDim,
+                // Quality
+                Text(
+                  'Quality',
+                  style: AppTypography.bodySm.copyWith(
+                    color: AppColors.textDim,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: _qualities.map((q) {
+                    final isActive = _quality == q;
+                    return Expanded(
+                      child: Padding(
+                        padding: EdgeInsets.only(right: q != _qualities.last ? 6 : 0),
+                        child: GestureDetector(
+                          onTap: () => setState(() => _quality = q),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            decoration: BoxDecoration(
+                              color: isActive ? AppColors.info : AppColors.bgRaise,
+                              borderRadius: BorderRadius.circular(AppRadius.pill),
+                              border: Border.all(
+                                color: isActive ? AppColors.info : AppColors.line2,
+                              ),
+                            ),
+                            child: Center(
+                              child: Text(
+                                q,
+                                style: AppTypography.bodySm.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: isActive
+                                      ? AppColors.bgDeep
+                                      : AppColors.textDim,
+                                ),
+                              ),
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                  ),
+                    );
+                  }).toList(),
                 ),
-              );
-            }).toList(),
-          ),
-          const SizedBox(height: 18),
+                const SizedBox(height: 18),
 
-          // Save button — sharp 2-px gold slab
-          // Disabled (not a silent no-op) while the hours are missing or out
-          // of range.
-          WardButton(
-            key: const ValueKey('manual_sleep_save'),
-            label: 'Save',
-            onPressed: hours == null
-                ? null
-                : () {
-                    widget.onSave?.call(hours, _quality.toLowerCase());
-                    Navigator.of(context).pop();
-                  },
+                // Save button — sharp 2-px gold slab
+                // Disabled (not a silent no-op) while the hours are missing or out
+                // of range.
+                WardButton(
+                  key: const ValueKey('manual_sleep_save'),
+                  label: 'Save',
+                  onPressed: hours == null
+                      ? null
+                      : () {
+                          widget.onSave?.call(hours, _quality.toLowerCase());
+                          Navigator.of(context).pop();
+                        },
+                ),
+              ],
+            ),
+            ),
           ),
         ],
       ),

@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 import '../providers/nutrition_provider.dart';
 import '../services/meal_slot_inference.dart';
 
@@ -358,109 +359,114 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
-      builder: (_) => Padding(
-        padding:
-            EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      useSafeArea: true,
+      // The sheet's own context: a page inside the tabs reads the keyboard
+      // height as 0.
+      builder: (sheetContext) => Padding(
+        padding: EdgeInsets.only(
+            bottom: MediaQuery.of(sheetContext).viewInsets.bottom),
         child: Container(
           decoration: BoxDecoration(
             color: AppColors.card,
             borderRadius: BorderRadius.vertical(
                 top: Radius.circular(AppRadius.card)),
           ),
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Center(
-                child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                        color: AppColors.line2,
-                        borderRadius: BorderRadius.circular(2))),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'EDIT — ${item.name}'.toUpperCase(),
-                style: AppTypography.mono.copyWith(
-                  color: AppColors.textMute,
-                  letterSpacing: 2,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  Expanded(
-                      child: _editField(
-                          'Calories', calCtrl, AppColors.accent,
-                          maxIntDigits: 5)),
-                  const SizedBox(width: 6),
-                  Expanded(
-                      child: _editField('Protein (g)', proteinCtrl,
-                          AppColors.accent,
-                          hint: item.unknown.contains('protein')
-                              ? '?'
-                              : null)),
-                  const SizedBox(width: 6),
-                  Expanded(
-                      child: _editField('Carbs (g)', carbsCtrl,
-                          AppColors.warn,
-                          hint: item.unknown.contains('carbs')
-                              ? '?'
-                              : null)),
-                  const SizedBox(width: 6),
-                  Expanded(
-                      child: _editField('Fat (g)', fatCtrl, AppColors.bad,
-                          hint: item.unknown.contains('fat')
-                              ? '?'
-                              : null)),
-                  const SizedBox(width: 6),
-                  Expanded(
-                      child:
-                          _editField('Fiber (g)', fiberCtrl, AppColors.ok,
-                              maxIntDigits: 3, last: true)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: GestureDetector(
-                  onTap: () {
-                    ref.read(aiBreakdownProvider.notifier).updateItem(
-                          index,
-                          calories: wholeNumberOf(calCtrl.text) ?? item.calories,
-                          protein: wholeNumberOf(proteinCtrl.text) ?? 0,
-                          carbs: wholeNumberOf(carbsCtrl.text) ?? 0,
-                          fat: wholeNumberOf(fatCtrl.text) ?? 0,
-                          fiber: wholeNumberOf(fiberCtrl.text) ?? item.fiber,
-                          stated: statedByWholeNumber(
-                            initial: initialTexts,
-                            current: {
-                              'protein': proteinCtrl.text,
-                              'carbs': carbsCtrl.text,
-                              'fat': fatCtrl.text,
-                            },
-                          ),
-                        );
-                    Navigator.of(context).pop();
-                  },
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    decoration: BoxDecoration(
-                      color: AppColors.accent,
-                      borderRadius:
-                          BorderRadius.circular(AppRadius.sharp),
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      'SAVE',
+              const SheetTopBar(),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'EDIT — ${item.name}'.toUpperCase(),
                       style: AppTypography.mono.copyWith(
-                        color: AppColors.bgDeep,
+                        color: AppColors.textMute,
                         letterSpacing: 2,
                       ),
                     ),
-                  ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                            child: _editField(
+                                'Calories', calCtrl, AppColors.accent,
+                                maxIntDigits: 5)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                            child: _editField('Protein (g)', proteinCtrl,
+                                AppColors.accent,
+                                hint: item.unknown.contains('protein')
+                                    ? '?'
+                                    : null)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                            child: _editField('Carbs (g)', carbsCtrl,
+                                AppColors.warn,
+                                hint: item.unknown.contains('carbs')
+                                    ? '?'
+                                    : null)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                            child: _editField('Fat (g)', fatCtrl, AppColors.bad,
+                                hint: item.unknown.contains('fat')
+                                    ? '?'
+                                    : null)),
+                        const SizedBox(width: 6),
+                        Expanded(
+                            child:
+                                _editField('Fiber (g)', fiberCtrl, AppColors.ok,
+                                    maxIntDigits: 3, last: true)),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: GestureDetector(
+                        onTap: () {
+                          ref.read(aiBreakdownProvider.notifier).updateItem(
+                                index,
+                                calories: wholeNumberOf(calCtrl.text) ?? item.calories,
+                                protein: wholeNumberOf(proteinCtrl.text) ?? 0,
+                                carbs: wholeNumberOf(carbsCtrl.text) ?? 0,
+                                fat: wholeNumberOf(fatCtrl.text) ?? 0,
+                                fiber: wholeNumberOf(fiberCtrl.text) ?? item.fiber,
+                                stated: statedByWholeNumber(
+                                  initial: initialTexts,
+                                  current: {
+                                    'protein': proteinCtrl.text,
+                                    'carbs': carbsCtrl.text,
+                                    'fat': fatCtrl.text,
+                                  },
+                                ),
+                              );
+                          Navigator.of(context).pop();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          decoration: BoxDecoration(
+                            color: AppColors.accent,
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.sharp),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            'SAVE',
+                            style: AppTypography.mono.copyWith(
+                              color: AppColors.bgDeep,
+                              letterSpacing: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 ),
               ),
             ],
