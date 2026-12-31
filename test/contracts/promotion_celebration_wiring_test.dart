@@ -248,7 +248,7 @@ void main() {
       expect(idx, greaterThan(-1));
       final body = stripped.substring(idx);
       final clearIdx = body.indexOf('clearPendingPromotionRankCode');
-      final pushIdx = body.indexOf('navigator.push(');
+      final pushIdx = body.indexOf('PendingPromotionGate.celebrate(');
       expect(clearIdx, greaterThan(-1));
       expect(pushIdx, greaterThan(-1));
       expect(clearIdx < pushIdx, isTrue,

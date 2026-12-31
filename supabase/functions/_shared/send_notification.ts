@@ -30,6 +30,8 @@ export interface PushNotificationParams {
   screen?: PushScreen;
   /** The place on it the message is about. */
   spot?: PushSpot;
+  /** The rank a promotion is about: the app celebrates it first. */
+  rank?: string;
   /** Give up waiting for the answer after this long (it then reads `unknown`); absent = wait. */
   timeoutMs?: number;
 }
@@ -60,6 +62,7 @@ export async function sendPushNotificationDetailed({
   message,
   screen,
   spot,
+  rank,
   timeoutMs,
 }: PushNotificationParams): Promise<PushResult> {
   if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_API_KEY) {
@@ -80,6 +83,7 @@ export async function sendPushNotificationDetailed({
       payload.data = {
         screen,
         ...(spot ? { spot } : {}),
+        ...(rank ? { rank } : {}),
         // The app shows the message in the chat of this user, so the coach never opens without what it said.
         ...(screen === "/ai_coach" ? { chat_for: userId } : {}),
       };

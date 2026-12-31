@@ -238,7 +238,7 @@ async function loadUserContext(
  * restore). Throws when the push did not go out; the shared sender has logged OneSignal's answer.
  */
 export async function sendPromotionPush(
-  user_id: string, _rank_code: string, congrats: string,
+  user_id: string, rank_code: string, congrats: string,
   send: typeof sendPushNotificationDetailed = sendPushNotificationDetailed,
 ): Promise<void> {
   const result = await send({
@@ -246,6 +246,7 @@ export async function sendPromotionPush(
     title: "🎖️ Promotion Day",
     message: congrats,
     screen: "/ai_coach",
+    rank: rank_code,
   });
   if (result !== "sent") throw new Error(`promotion push ${result}`);
 }

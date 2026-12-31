@@ -16,7 +16,10 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
+import 'package:icanbefitter/features/home/widgets/pending_promotion_gate.dart';
 import 'package:icanbefitter/features/home/widgets/weight_log_sheet.dart';
+import 'package:icanbefitter/features/profile/screens/promotion_celebration_screen.dart';
+import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/landing_anchor.dart';
 
 import '../helpers/hive_test_setup.dart';
@@ -186,6 +189,72 @@ void main() {
           expect(here(), '/ai-coach');
           expect(HiveService.instance.coachBox.keys, isEmpty);
         }
+      });
+    });
+
+    group('a promotion', () {
+      const promoted = {...mine, 'rank': 'SD1'};
+      final celebration = find.byType(PromotionCelebrationScreen);
+      setUp(() => HiveService.instance.userBox.clear());
+
+      Future<void> frames(WidgetTester tester) async {
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 200));
+        }
+      }
+
+      testWidgets('is celebrated first; closing that shows the coach',
+          (tester) async {
+        await tester.runAsync(() async {
+          await open(tester, '/home');
+          PushTap.instance.tapped(promoted, id: 'n1', text: 'words');
+          await frames(tester);
+          expect(celebration, findsOneWidget);
+          await tester.tap(find.text('Tap anywhere to dismiss'));
+          await frames(tester);
+          expect(celebration, findsNothing);
+          expect(here(), '/ai-coach');
+          expect(said(tester), contains('words'));
+          // Once per rank: a second tap goes straight to the coach.
+          PushTap.instance.tapped(promoted, id: 'n1', text: 'words');
+          await frames(tester);
+          expect(celebration, findsNothing);
+          // The phone's own rank check comes later with the same rank.
+          await UserRepository.instance.setPendingPromotionRankCode('SD1');
+          expect(PendingPromotionGate.celebrationDue, isFalse);
+          await UserRepository.instance.setPendingPromotionRankCode('LS');
+          expect(PendingPromotionGate.celebrationDue, isTrue);
+        });
+      });
+
+      testWidgets('of somebody else, of the first rung or unknown is not',
+          (tester) async {
+        await tester.runAsync(() async {
+          await open(tester, '/home');
+          for (final data in [
+            {...promoted, 'chat_for': 'other'},
+            {...promoted, 'rank': 'SD2'},
+            {...promoted, 'rank': 'XX'},
+            {...promoted, 'rank': 3},
+          ]) {
+            PushTap.instance.tapped(data, id: 'n1', text: 'words');
+            await frames(tester);
+            expect(celebration, findsNothing, reason: '$data');
+            expect(here(), '/ai-coach');
+          }
+        });
+      });
+
+      testWidgets('is celebrated over Home when the free AI has ended',
+          (tester) async {
+        await tester.runAsync(() async {
+          await open(tester, '/train', ai: FreeAiState.ended);
+          PushTap.instance.tapped(promoted, id: 'n1', text: 'words');
+          await frames(tester);
+          expect(celebration, findsOneWidget);
+          expect(here(), '/home');
+          expect(HiveService.instance.coachBox.keys, isEmpty);
+        });
       });
     });
 

@@ -136,6 +136,9 @@ class ChatMessage {
   /// tile's `created_at` against it.
   final DateTime? turnAt;
 
+  /// The rank a tapped promotion told of: the next step stands under it.
+  final String? promotionRank;
+
   const ChatMessage({
     required this.text,
     required this.isUser,
@@ -156,6 +159,7 @@ class ChatMessage {
     this.toolIntents = const [],
     this.replyKey,
     this.turnAt,
+    this.promotionRank,
   });
 
   /// Unit 8 — returns a copy with media-consent fields overridden. Used by
@@ -265,11 +269,12 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
 
     entries.sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
-    // The coach's lines that are drawn: a restore brings the row of a
-    // promotion, whose push may already stand here as a note.
-    final drawn = {
+    // A restore brings the row of a promotion whose push stands here as a note
+    // already. The note is drawn: it has the next step under it.
+    final noted = {
       for (final e in entries)
-        if (e.data['kind'] == null) e.data['ai_response'],
+        if (e.data['kind'] == CoachInteractionRepository.pushNoteKind)
+          e.data['text'],
     };
 
     for (final entry in entries) {
@@ -279,13 +284,18 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
       // for Retry, no cards.
       if (interaction['kind'] == CoachInteractionRepository.pushNoteKind) {
         final text = interaction['text'];
-        if (text is String && !drawn.contains(text)) {
+        if (text is String) {
           messages.add(ChatMessage(
             text: text,
             isUser: false,
             timestamp: DateTime.tryParse(entry.createdAt) ?? DateTime.now(),
+            promotionRank: interaction['rank'] as String?,
           ));
         }
+        continue;
+      }
+      if ('${interaction['user_message'] ?? ''}'.isEmpty &&
+          noted.contains(interaction['ai_response'])) {
         continue;
       }
 

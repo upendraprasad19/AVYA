@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import 'package:icanbefitter/features/ai_coach/repositories/coach_interaction_repository.dart';
+import 'package:icanbefitter/features/home/widgets/pending_promotion_gate.dart';
 import 'package:icanbefitter/features/home/widgets/weight_log_sheet.dart';
 
 import 'landing.dart';
@@ -45,7 +46,7 @@ typedef PushTarget = ({
   int tab,
   String path,
   String? spot,
-  ({String id, String text, String chatFor})? note,
+  ({String id, String text, String chatFor, String? rank})? note,
 });
 
 /// The screen of the last tapped push, until the tabs take it. They exist only
@@ -82,7 +83,12 @@ class PushTap extends ChangeNotifier {
               id != null &&
               id.isNotEmpty &&
               (text ?? '').trim().isNotEmpty
-          ? (id: id, text: text!, chatFor: chatFor)
+          ? (
+              id: id,
+              text: text!,
+              chatFor: chatFor,
+              rank: data['rank'] is String ? data['rank'] as String : null,
+            )
           : null,
     );
     _at = now();
@@ -133,11 +139,13 @@ class _PushTapOpenerState extends ConsumerState<PushTapOpener> {
         ref.read(freeAiStateProvider) == FreeAiState.ended) {
       final home = kPushScreens['/home']!;
       _go(home.tab, home.path);
+      _celebrate(to.note);
       return;
     }
     if (to.path == '/ai-coach') _note(to.note);
     final formOpen = PushTap.typing > 0;
     _go(to.tab, to.path);
+    _celebrate(to.note);
     // With a form open the tab is as it was left, not at the screen.
     final spot = to.spot;
     if (spot == null || formOpen) return;
@@ -160,18 +168,28 @@ class _PushTapOpenerState extends ConsumerState<PushTapOpener> {
 
   /// The push, as the coach's own message in the chat of whom it was for. The
   /// owner is asked and the row put in one step: nobody can sign in between.
-  void _note(({String id, String text, String chatFor})? note) {
-    if (note == null || HiveUserSession.currentOwnerFullId != note.chatFor) {
-      return;
-    }
+  void _note(({String id, String text, String chatFor, String? rank})? note) {
+    if (note == null || !_isMine(note.chatFor)) return;
     try {
       CoachInteractionRepository.instance
-          .addPushNote(id: note.id, text: note.text)
+          .addPushNote(id: note.id, text: note.text, rank: note.rank)
           .catchError(_noteFailed);
       ref.read(chatHistoryProvider.notifier).refreshFromHive();
     } catch (e, s) {
       _noteFailed(e, s);
     }
+  }
+
+  static bool _isMine(String user) => HiveUserSession.currentOwnerFullId == user;
+
+  /// A promotion is celebrated first: over the coach, who stands there when it
+  /// is closed.
+  void _celebrate(
+      ({String id, String text, String chatFor, String? rank})? note) {
+    final rank = note?.rank;
+    if (rank == null || !_isMine(note!.chatFor)) return;
+    PendingPromotionGate.celebrate(
+        Navigator.of(context, rootNavigator: true), rank);
   }
 
   static void _noteFailed(Object e, StackTrace s) => unawaited(

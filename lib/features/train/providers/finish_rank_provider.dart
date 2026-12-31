@@ -12,7 +12,9 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
 
 import '../services/finish_moments.dart';
 
-final finishRankProvider = Provider.autoDispose<FinishRankRow?>((ref) {
+/// The next rank as the promotion rule sees it; null until the numbers can be
+/// trusted.
+final nextRankViewProvider = Provider.autoDispose<NextRankView?>((ref) {
   ref.watch(restoreCompletedTickProvider);
   // A promotion invalidates the profile: the row moves to the next rank.
   ref.watch(userProfileProvider);
@@ -23,6 +25,10 @@ final finishRankProvider = Provider.autoDispose<FinishRankRow?>((ref) {
       ? SyncService.instance.restoreSettledForCurrentUser
       : SyncService.instance.restoreCompletedTick.value > 0;
   if (!settled) return null;
-  return finishRankRow(
-      RankService.instance.nextRankView(streakDays: streak));
+  return RankService.instance.nextRankView(streakDays: streak);
+});
+
+final finishRankProvider = Provider.autoDispose<FinishRankRow?>((ref) {
+  final view = ref.watch(nextRankViewProvider);
+  return view == null ? null : finishRankRow(view);
 });

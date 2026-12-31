@@ -62,6 +62,7 @@ Deno.test("the place goes with the screen, and a push for the coach says whose c
   for (const [more, data] of [
     [{ screen: "/home", spot: "log_weight" }, { screen: "/home", spot: "log_weight" }],
     [{ screen: "/ai_coach" }, { screen: "/ai_coach", chat_for: "u1" }],
+    [{ screen: "/ai_coach", rank: "SD1" }, { screen: "/ai_coach", rank: "SD1", chat_for: "u1" }],
     [{ screen: undefined }, undefined],
   ] as const) {
     const [, , bodies] = await ask(true, ok, more);

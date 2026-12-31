@@ -34,12 +34,43 @@ class PendingPromotionGate extends StatefulWidget {
   static bool get celebrationDue {
     if (_opening || _open > 0) return true;
     try {
-      return pendingPromotionAction(
+      return _actionFor(
               UserRepository.instance.getPendingPromotionRankCode()) ==
           PendingPromotionAction.clearAndCelebrate;
     } catch (_) {
       return false; // no session open
     }
+  }
+
+  /// A stamp of a rank that was celebrated already is only cleared.
+  static PendingPromotionAction _actionFor(String? code) {
+    final action = pendingPromotionAction(code);
+    return action == PendingPromotionAction.clearAndCelebrate &&
+            UserRepository.instance.getCelebratedRankCode() == code
+        ? PendingPromotionAction.clearOnly
+        : action;
+  }
+
+  /// Opens the celebration of [rankCode] over everything, once per rank: by
+  /// Home's stamp, or by a tap on the promotion's notification.
+  static void celebrate(NavigatorState root, String rankCode,
+      {VoidCallback? onGone}) {
+    if (rankByCode(rankCode) == null ||
+        _actionFor(rankCode) != PendingPromotionAction.clearAndCelebrate) {
+      return;
+    }
+    unawaited(UserRepository.instance.setCelebratedRankCode(rankCode));
+    unawaited(ErrorTelemetry.logEvent('rank_promotion_celebration_shown',
+        message: 'rank_code=$rankCode'));
+    _opening = true;
+    unawaited(root.push(MaterialPageRoute<void>(
+      fullscreenDialog: true,
+      builder: (_) => _Celebration(rankCode: rankCode, onGone: onGone),
+    )));
+    // From the next frame the screen itself says whether it is there.
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) => _opening = false)
+      ..ensureVisualUpdate();
   }
 
   @override
@@ -93,7 +124,7 @@ class _PendingPromotionGateState extends State<PendingPromotionGate>
   void _maybeShowPendingPromotion() {
     // Behind another tab, or under a sheet or a window: keep the stamp.
     if (!mounted || !routeOnTop(context)) return;
-    if (pendingPromotionAction(_pending()) == PendingPromotionAction.none) {
+    if (_pending() == null) {
       return;
     }
     WidgetsBinding.instance
@@ -106,26 +137,14 @@ class _PendingPromotionGateState extends State<PendingPromotionGate>
     // Gone or covered since the check: the stamp stays for the next Home.
     if (!mounted || !routeOnTop(context)) return;
     final rankCode = _pending();
-    final action = pendingPromotionAction(rankCode);
-    if (rankCode == null || action == PendingPromotionAction.none) return;
+    if (rankCode == null) return;
     final navigator = Navigator.of(context, rootNavigator: true);
     // Clear the slot BEFORE pushing the modal — guards against re-fire
     // if the user backgrounds the app mid-celebration.
     unawaited(UserRepository.instance.clearPendingPromotionRankCode());
     // Diagnose 8b1f3d: a floor stamp left by an older build is cleared
     // above and never shown (no route, no "shown" event).
-    if (action == PendingPromotionAction.clearOnly) return;
-    unawaited(ErrorTelemetry.logEvent('rank_promotion_celebration_shown',
-        message: 'rank_code=$rankCode'));
-    PendingPromotionGate._opening = true;
-    unawaited(navigator.push(MaterialPageRoute<void>(
-      fullscreenDialog: true,
-      builder: (_) => _Celebration(rankCode: rankCode, onGone: _onGone),
-    )));
-    // From the next frame the screen itself says whether it is there.
-    WidgetsBinding.instance
-      ..addPostFrameCallback((_) => PendingPromotionGate._opening = false)
-      ..ensureVisualUpdate();
+    PendingPromotionGate.celebrate(navigator, rankCode, onGone: _onGone);
   }
 
   void _onGone() {
@@ -143,7 +162,7 @@ class _Celebration extends StatefulWidget {
   const _Celebration({required this.rankCode, required this.onGone});
 
   final String rankCode;
-  final VoidCallback onGone;
+  final VoidCallback? onGone;
 
   @override
   State<_Celebration> createState() => _CelebrationState();
@@ -160,9 +179,11 @@ class _CelebrationState extends State<_Celebration> {
   void dispose() {
     PendingPromotionGate._open--;
     final gone = widget.onGone;
-    WidgetsBinding.instance
-      ..addPostFrameCallback((_) => gone())
-      ..ensureVisualUpdate();
+    if (gone != null) {
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => gone())
+        ..ensureVisualUpdate();
+    }
     super.dispose();
   }
 

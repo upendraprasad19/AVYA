@@ -190,14 +190,14 @@ Deno.test("8b1f3d: an unauthenticated floor payload is still a 401 (auth runs fi
   assertEquals(res.status, 401);
 });
 
-Deno.test("a tap on the promotion opens the coach, which can show the whole text", async () => {
+Deno.test("a tap on the promotion opens the coach, which can show the whole text, and says which rank it is", async () => {
   const long = "Congratulations. ".repeat(20);
   const sent: unknown[] = [];
   await sendPromotionPush("u-1", "SD1", long, (p) => {
     sent.push(p);
     return Promise.resolve("sent");
   });
-  assertEquals(sent, [{ userId: "u-1", title: "🎖️ Promotion Day", message: long, screen: "/ai_coach" }]);
+  assertEquals(sent, [{ userId: "u-1", title: "🎖️ Promotion Day", message: long, screen: "/ai_coach", rank: "SD1" }]);
 });
 
 for (const result of ["refused", "unknown"] as const) {

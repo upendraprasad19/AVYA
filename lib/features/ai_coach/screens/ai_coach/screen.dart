@@ -42,6 +42,7 @@ import '../../widgets/coach_ended_bar.dart';
 import '../../widgets/coach_reply_suggestion.dart';
 import '../../widgets/intent_terminal_pill.dart';
 import '../../widgets/completion_prompt_card.dart';
+import '../../widgets/promotion_next_step.dart';
 import '../../widgets/prompt_chip.dart';
 import '../../widgets/log_confirm_card.dart';
 import '../../services/chat_row_layout.dart';

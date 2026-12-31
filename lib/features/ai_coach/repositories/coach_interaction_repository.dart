@@ -111,13 +111,16 @@ class CoachInteractionRepository {
   /// this phone only (never pushed: no `coach_` key, and a `kind`). The words
   /// are under `text`, so nothing that reads turns counts it as one. A second
   /// tap on the same notification changes nothing.
-  Future<void> addPushNote({required String id, required String text}) async {
+  /// [rank]: of a promotion, for the next step under it.
+  Future<void> addPushNote(
+      {required String id, required String text, String? rank}) async {
     final box = _hive.coachBox;
     final key = '$pushNotePrefix$id';
     if (box.containsKey(key)) return;
     await box.put(key, {
       'kind': pushNoteKind,
       'text': cutText(text, _turnLimit),
+      'rank': ?rank,
       'created_at': DateTime.now().toUtc().toIso8601String(),
     });
   }

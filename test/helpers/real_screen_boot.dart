@@ -20,6 +20,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:hive/hive.dart';
@@ -132,6 +133,7 @@ class RealScreenBoot {
     Map<String, Map<String, dynamic>> healthRows = const {},
     Map<String, Map<String, dynamic>> customRows = const {},
     Size size = const Size(900, 9000),
+    List<Override> overrides = const [],
   }) async {
     PathProviderPlatform.instance = _FakePathProvider(_tempDir.path);
     await tester.runAsync(() async {
@@ -183,6 +185,7 @@ class RealScreenBoot {
 
     await tester.pumpWidget(ProviderScope(
       overrides: [
+        ...overrides,
         authStateProvider.overrideWith((ref) => const Stream.empty()),
         authUserIdTokenProvider.overrideWithValue(kRealScreenUser),
         // The real notifier subscribes to the connectivity plugin and a

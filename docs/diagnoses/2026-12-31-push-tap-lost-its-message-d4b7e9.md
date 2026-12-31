@@ -32,9 +32,9 @@ forbidden_patterns_checked:
 proposed_fix: |
   The promotion sent data.deep_link, which nothing reads: it goes through the shared sender now. A push names a place beside its screen, and one for the coach says whose chat it belongs in; the app opens the place and shows the words. An app without the change ignores both fields.
 regression_test_planned: |
-  test/router/push_tap_lands_test.dart, test/contracts/push_note_writer_to_reader_test.dart, test/router/push_tap_opens_screen_test.dart, supabase/functions/_shared/send_notification_test.ts, supabase/functions/proactive-coach-promotion/index_test.ts, supabase/functions/morning-alert/handler_test.ts
+  test/router/push_tap_lands_test.dart, test/ai_coach/promotion_next_step_test.dart, test/contracts/push_note_writer_to_reader_test.dart, test/router/push_tap_opens_screen_test.dart, supabase/functions/_shared/send_notification_test.ts, supabase/functions/proactive-coach-promotion/index_test.ts, supabase/functions/morning-alert/handler_test.ts
 mutation_proof: |
-  Eleven breaks, each applied and red: owner check dropped, a spot of another screen, sheet over a sheet, sheet over a dialog, form open ignored, no refresh, words under ai_response, doubled promotion: 1 red each; user turn behind an exchange, history without the note: 3 red each; a second tap restamps the note: green at first, 1 red after the test compared the stored row.
+  Eleven breaks, each applied and red: owner check dropped, a spot of another screen, sheet over a sheet, sheet over a dialog, form open ignored, no refresh, words under ai_response, doubled promotion: 1 red each; user turn behind an exchange, history without the note: 3 red each; a second tap restamps the note: green at first, 1 red after the test compared the stored row. The promotion part, eight more, 1 red each: rank not remembered, unknown rank, somebody else's promotion, no celebration when the free AI ended, card stays after a later message, stale rank, numbers not in, restored row drawn twice.
 impact_analysis: |
   Every push for the coach (protein gap, plateau, check-in, workout window, promotion), the Monday weigh-in sent alone, the Sunday brief, the plan that ends. All other pushes send what they sent.
 touched_layers_checked:
