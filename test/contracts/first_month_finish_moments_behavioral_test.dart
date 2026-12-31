@@ -301,7 +301,7 @@ void main() {
       final sub = c.listen(finishRankProvider, (_, _) {});
       expect(sub.read(), isNull);
       SyncService.instance.debugSetRestoreSettledUserIdForTest(kTestUserId);
-      c.invalidate(finishRankProvider);
+      c.invalidate(nextRankViewProvider);
       expect(sub.read()?.line, '4 more streak days and you are promoted.');
     });
   });

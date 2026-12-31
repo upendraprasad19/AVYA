@@ -94,35 +94,44 @@ void main() {
     });
 
     test(
-        'Home gate: read -> clear -> clearOnly return -> "shown" event -> push, in '
-        'that order', () {
+        'Home gate: read -> clear -> celebrate; in celebrate: the action -> '
+        'return -> "shown" event -> push, in that order', () {
       final src = _stripComments(
           File('lib/features/home/widgets/pending_promotion_gate.dart')
               .readAsStringSync());
       final body = _methodBody(src, 'void _open()');
       final read = body.indexOf('final rankCode = _pending()');
-      final action = body.indexOf('pendingPromotionAction(rankCode)');
       final clear = body.indexOf('clearPendingPromotionRankCode()');
-      final floorReturn =
-          body.indexOf('if (action == PendingPromotionAction.clearOnly) return;');
-      final shown = body.indexOf("'rank_promotion_celebration_shown'");
-      final push = body.indexOf('navigator.push(');
+      final opens = body.indexOf('PendingPromotionGate.celebrate(');
+      // celebrate(root, rankCode, {onGone}): the one opener, for this stamp
+      // and for a tapped push.
+      final opener = _methodBody(src, 'onGone}) {');
+      final floorReturn = opener.indexOf(
+          '_actionFor(rankCode) != PendingPromotionAction.clearAndCelebrate) {');
+      final leaves = opener.indexOf('return;');
+      final shown = opener.indexOf("'rank_promotion_celebration_shown'");
+      final push = opener.indexOf('root.push(');
+      final rule = _methodBody(
+          src, 'static PendingPromotionAction _actionFor(String? code)');
+      expect(rule, contains('pendingPromotionAction(code)'));
+      expect(body, isNot(contains('.push(')));
       expect(
           body.contains('Navigator.of(context, rootNavigator: true)'), isTrue);
       for (final (name, at) in [
         ('read', read),
-        ('action', action),
         ('clear', clear),
+        ('opens', opens),
         ('floorReturn', floorReturn),
+        ('leaves', leaves),
         ('shown', shown),
         ('push', push),
       ]) {
         expect(at, greaterThan(-1), reason: 'missing $name');
       }
-      expect(read < action && action < clear, isTrue);
-      expect(clear < floorReturn, isTrue,
+      expect(read < clear, isTrue);
+      expect(clear < opens, isTrue,
           reason: 'a floor stamp must be CLEARED before the floor return');
-      expect(floorReturn < shown, isTrue,
+      expect(floorReturn < leaves && leaves < shown, isTrue,
           reason: 'no "shown" event for a celebration that never happens');
       expect(shown < push, isTrue);
     });
