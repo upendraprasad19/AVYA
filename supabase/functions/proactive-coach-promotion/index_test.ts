@@ -87,7 +87,7 @@ Deno.test("the ai_coach_interactions insert no longer mislabels model_used as ge
 // Importing index.ts binds no server (serve() sits under import.meta.main) and
 // reads no env at module scope. Auth is the real isAuthorizedCronCall: the
 // CRON_SECRET escape hatch, set per test and restored.
-import { handler } from "./index.ts";
+import { handler, sendPromotionPush } from "./index.ts";
 
 const SECRET = "test-cron-secret-promo-1234567890abcdef";
 
@@ -189,3 +189,21 @@ Deno.test("8b1f3d: an unauthenticated floor payload is still a 401 (auth runs fi
   );
   assertEquals(res.status, 401);
 });
+
+Deno.test("a tap on the promotion opens the coach, which can show the whole text", async () => {
+  const long = "Congratulations. ".repeat(20);
+  const sent: unknown[] = [];
+  await sendPromotionPush("u-1", "SD1", long, (p) => {
+    sent.push(p);
+    return Promise.resolve("sent");
+  });
+  assertEquals(sent, [{ userId: "u-1", title: "🎖️ Promotion Day", message: long, screen: "/ai_coach" }]);
+});
+
+for (const result of ["refused", "unknown"] as const) {
+  Deno.test(`a promotion push that is ${result} is a failure, as before`, async () => {
+    let failed = "";
+    await sendPromotionPush("u-1", "SD1", "x", () => Promise.resolve(result)).catch((e) => failed = String(e));
+    assertEquals(failed, `Error: promotion push ${result}`);
+  });
+}

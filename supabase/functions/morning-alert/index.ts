@@ -40,7 +40,7 @@
  */
 import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
-import { sendPushNotification, sendPushNotificationDetailed } from "../_shared/send_notification.ts";
+import { type PushSpot, sendPushNotification, sendPushNotificationDetailed } from "../_shared/send_notification.ts";
 import { fetchCoachMemory } from "../_shared/coach_memory.ts";
 import { markProactiveSent, shouldSendProactive } from "../_shared/proactive_dedup.ts";
 import { logCronStart, logCronEnd as logCronEndReal } from "../_shared/cron_telemetry.ts";
@@ -185,12 +185,14 @@ async function sendPushToUser(
   userId: string,
   title: string,
   body: string,
+  spot?: PushSpot,
 ): Promise<boolean> {
   return deps.sendPushNotification({
     userId,
     title,
     message: body,
     screen: "/home",
+    ...(spot ? { spot } : {}),
   });
 }
 
@@ -514,6 +516,7 @@ async function deliverAlerts(
             snap.user_id,
             "ICANBEFITTER",
             ask ? `${push.body} ${morningQuestion(workout!)}` : push.body,
+            push.type === "weekly_checkin_reminder" ? "log_weight" : undefined,
           );
           if (pushOk) {
             pushSent++;

@@ -87,7 +87,7 @@ void main() {
   }
 
   Future<void> tap(WidgetTester tester, Object? screen) async {
-    PushTap.instance.tapped(screen);
+    PushTap.instance.tapped({'screen': screen});
     await tester.pumpAndSettle();
   }
 
@@ -112,7 +112,7 @@ void main() {
   });
 
   testWidgets('a tap that starts the app opens its screen once the tabs are there', (tester) async {
-    PushTap.instance.tapped('/ai_coach');
+    PushTap.instance.tapped({'screen': '/ai_coach'});
     await open(tester, '/home');
     expect(here(), '/ai-coach');
   });
@@ -135,7 +135,7 @@ void main() {
     final start = DateTime(2031, 3, 10, 7);
     for (final (minutes, seconds, lands) in [(9, 59, '/ai-coach'), (10, 0, '/home')]) {
       PushTap.now = () => start;
-      PushTap.instance.tapped('/ai_coach');
+      PushTap.instance.tapped({'screen': '/ai_coach'});
       PushTap.now = () => start.add(Duration(minutes: minutes, seconds: seconds));
       await open(tester, '/home');
       expect(here(), lands);
@@ -153,8 +153,8 @@ void main() {
 
   testWidgets('an unknown name does not take away a tap that waits', (tester) async {
     PushTap.instance
-      ..tapped('/ai_coach')
-      ..tapped('/nowhere');
+      ..tapped({'screen': '/ai_coach'})
+      ..tapped({'screen': '/nowhere'});
     await open(tester, '/home');
     expect(here(), '/ai-coach');
   });
@@ -217,6 +217,21 @@ void main() {
     expect(ts, contains('  screen?: PushScreen;'));
     expect(RegExp('"([^"]+)"').allMatches(union).map((m) => m.group(1)).toSet(), kPushScreens.keys.toSet());
 
+    // The places: the same set, each with the screen it is on, which the app opens.
+    final spots = RegExp(r'export type PushSpot = ([^;]+);').firstMatch(ts)!.group(1)!;
+    expect(RegExp('"([^"]+)"').allMatches(spots).map((m) => m.group(1)).toSet(), kPushSpots.keys.toSet());
+    expect(kPushScreens.keys, containsAll(kPushSpots.values));
+
+    // The two senders with no test that runs them name theirs.
+    for (final (fn, screen, spot) in [
+      ('expiry-reminder', '/profile', 'subscription'),
+      ('weekly-recap-ready', '/profile/reports', 'ai_report'),
+    ]) {
+      expect(File('supabase/functions/$fn/index.ts').readAsStringSync(),
+          matches(RegExp('screen: "$screen",\\s+spot: "$spot",')), reason: fn);
+      expect(kPushSpots[spot], screen);
+    }
+
     final paths = <String>{};
     void walk(List<RouteBase> routes, String above) {
       for (final r in routes) {
@@ -238,7 +253,7 @@ void main() {
     expect(File('lib/core/router/app_router.dart').readAsStringSync(), contains('return PushTapOpener('));
     final code = File('lib/features/profile/services/notification_inbox_service.dart').readAsStringSync();
     final listener = code.substring(code.indexOf('addClickListener((event)'));
-    final passes = listener.indexOf("PushTap.instance.tapped(event.notification.additionalData?['screen']);");
+    final passes = listener.indexOf(RegExp(r'PushTap\.instance\.tapped\(push\.additionalData,\s+id: push\.notificationId, text: push\.body\);'));
     expect(passes, greaterThan(0));
     expect(passes, lessThan(listener.indexOf('_ingestFromOsNotification(')));
   });

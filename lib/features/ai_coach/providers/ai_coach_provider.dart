@@ -232,7 +232,7 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
       if (key.toString() == 'coaching_notes') continue;
       final interaction = Map<String, dynamic>.from(raw);
       // Unit 1 (coach-completion-tap-card) — kind-tagged action rows
-      // (currently only 'completion_prompt') are NOT ordinary user/AI turns.
+      // ('completion_prompt', 'push_note') are NOT ordinary user/AI turns.
       // They carry no user_message / ai_response and MUST NOT be rendered as
       // a chat bubble. A collapsed 'completion_prompt' row is still an entry
       // so it can sort into place — but it's rendered by the dedicated branch
@@ -265,8 +265,29 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
 
     entries.sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
+    // The coach's lines that are drawn: a restore brings the row of a
+    // promotion, whose push may already stand here as a note.
+    final drawn = {
+      for (final e in entries)
+        if (e.data['kind'] == null) e.data['ai_response'],
+    };
+
     for (final entry in entries) {
       final interaction = entry.data;
+
+      // A tapped notification, as the coach's own line. Not a turn: no key
+      // for Retry, no cards.
+      if (interaction['kind'] == CoachInteractionRepository.pushNoteKind) {
+        final text = interaction['text'];
+        if (text is String && !drawn.contains(text)) {
+          messages.add(ChatMessage(
+            text: text,
+            isUser: false,
+            timestamp: DateTime.tryParse(entry.createdAt) ?? DateTime.now(),
+          ));
+        }
+        continue;
+      }
 
       // Unit 1 (coach-completion-tap-card) — an UNRESOLVED completion-prompt
       // row (resolved rows were already filtered out above) renders as a

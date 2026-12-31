@@ -175,6 +175,7 @@ serve(async (req: Request) => {
         title: "PRO plan expiring soon",
         message: `Your PRO plan expires ${daysText}. Renew to keep your data and features.`,
         screen: "/profile",
+        spot: "subscription",
       });
 
       if (ok) {

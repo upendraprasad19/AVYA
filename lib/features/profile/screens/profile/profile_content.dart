@@ -576,8 +576,16 @@ extension _ProfileContent on _ProfileScreenState {
               // Bug #14 — Subscription moved to the bottom (full upsell banner
               // in the closing-pitch position). Premium pill at the top is the
               // primary discoverability surface; this card is the closer.
-              const SectionHeader('SUBSCRIPTION'),
-              _buildSubscriptionSection(subInfo, isPro, usageService),
+              LandingAnchor(
+                spot: Spot.subscription,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SectionHeader('SUBSCRIPTION'),
+                    _buildSubscriptionSection(subInfo, isPro, usageService),
+                  ],
+                ),
+              ),
               const SizedBox(height: 8),
 
               // Bug #21 — Achievements are now rendered as the compact inline

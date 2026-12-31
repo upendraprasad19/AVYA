@@ -1,5 +1,6 @@
 import 'package:icanbefitter/features/home/widgets/weight_log_sheet.dart';
 import 'package:icanbefitter/core/router/landing.dart';
+import 'package:icanbefitter/shared/widgets/landing_anchor.dart';
 import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'dart:async';
 

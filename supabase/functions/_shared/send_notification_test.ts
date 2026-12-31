@@ -5,7 +5,7 @@ import { assertEquals } from "https://deno.land/std@0.224.0/testing/asserts.ts";
 const ENV = ["ONESIGNAL_APP_ID", "ONESIGNAL_REST_API_KEY"];
 let copy = 0;
 
-async function ask(credentials: boolean, answer: () => Promise<Response>) {
+async function ask(credentials: boolean, answer: () => Promise<Response>, more: Record<string, unknown> = {}) {
   const before = ENV.map((k) => Deno.env.get(k));
   const realFetch = globalThis.fetch;
   const o = { warn: console.warn, error: console.error };
@@ -18,7 +18,7 @@ async function ask(credentials: boolean, answer: () => Promise<Response>) {
       bodies.push(JSON.parse(String(init.body)));
       return answer();
     }) as typeof fetch;
-    const push = { userId: "u1", title: "T", message: "M", screen: "/train" };
+    const push = { userId: "u1", title: "T", message: "M", screen: "/train", ...more };
     return [await m.sendPushNotificationDetailed(push), await m.sendPushNotification(push), bodies] as const;
   } finally {
     globalThis.fetch = realFetch;
@@ -55,4 +55,16 @@ Deno.test("sendPushNotification: a request that throws is unknown, and false", a
 Deno.test("sendPushNotification: without credentials nothing goes out: refused, and false", async () => {
   const [detailed, plain, bodies] = await ask(false, () => Promise.resolve(new Response("x")));
   assertEquals([detailed, plain, bodies], ["refused", false, []]);
+});
+
+Deno.test("the place goes with the screen, and a push for the coach says whose chat it belongs in", async () => {
+  const ok = () => Promise.resolve(new Response("x"));
+  for (const [more, data] of [
+    [{ screen: "/home", spot: "log_weight" }, { screen: "/home", spot: "log_weight" }],
+    [{ screen: "/ai_coach" }, { screen: "/ai_coach", chat_for: "u1" }],
+    [{ screen: undefined }, undefined],
+  ] as const) {
+    const [, , bodies] = await ask(true, ok, more);
+    assertEquals((bodies[0] as { data?: unknown }).data, data);
+  }
 });

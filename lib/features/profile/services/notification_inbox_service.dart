@@ -21,7 +21,7 @@ import '../models/app_notification.dart';
 ///   NOT used: we still want the OS banner to show. Writes happen in
 ///   parallel with native display.
 /// * [OneSignal.Notifications.addClickListener] — fires when the user
-///   taps a background push to open the app. We open the screen it names
+///   taps a background push to open the app. We open what it names
 ///   ([PushTap]), save it + mark it read since the user has clearly seen it.
 ///
 /// Notifications received while the app is fully killed (neither
@@ -53,7 +53,9 @@ class NotificationInboxService {
       });
       OneSignal.Notifications.addClickListener((event) {
         // First: filing the message must not be able to stop it.
-        PushTap.instance.tapped(event.notification.additionalData?['screen']);
+        final push = event.notification;
+        PushTap.instance.tapped(push.additionalData,
+            id: push.notificationId, text: push.body);
         _ingestFromOsNotification(event.notification, markRead: true);
       });
       _wired = true;
