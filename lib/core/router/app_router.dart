@@ -55,9 +55,11 @@ import 'package:icanbefitter/features/onboarding/screens/plan_generation_screen.
 import 'package:icanbefitter/shared/repositories/plan_generator.dart';
 import 'package:icanbefitter/features/dev/dev_panel_screen.dart';
 import 'package:icanbefitter/features/admin/screens/admin_dashboard_screen.dart';
+import 'package:icanbefitter/core/router/open_on_tabs.dart';
 import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/core/router/root_navigator_key.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
+import 'package:icanbefitter/shared/widgets/web_update_bar.dart';
 
 /// GoRouter configuration with auth redirect logic.
 ///
@@ -424,6 +426,7 @@ class AppRouter {
           // Tab 0: Home
           StatefulShellBranch(
             navigatorKey: tabNavigatorKeys[0],
+            observers: [TabActivityObserver()],
             routes: [
               GoRoute(
                 path: '/home',
@@ -436,6 +439,7 @@ class AppRouter {
           // Tab 1: Train
           StatefulShellBranch(
             navigatorKey: tabNavigatorKeys[1],
+            observers: [TabActivityObserver()],
             routes: [
               GoRoute(
                 path: '/train',
@@ -497,6 +501,7 @@ class AppRouter {
           // Tab 2: Nutrition
           StatefulShellBranch(
             navigatorKey: tabNavigatorKeys[2],
+            observers: [TabActivityObserver()],
             routes: [
               GoRoute(
                 path: '/nutrition',
@@ -521,6 +526,7 @@ class AppRouter {
           // Tab 3: AI Coach
           StatefulShellBranch(
             navigatorKey: tabNavigatorKeys[3],
+            observers: [TabActivityObserver()],
             routes: [
               GoRoute(
                 path: '/ai-coach',
@@ -533,6 +539,7 @@ class AppRouter {
           // Tab 4: Profile
           StatefulShellBranch(
             navigatorKey: tabNavigatorKeys[4],
+            observers: [TabActivityObserver()],
             routes: [
               GoRoute(
                 path: '/profile',
@@ -990,10 +997,16 @@ class _MainShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: MainNavigationBar(
-        currentIndex: navigationShell.currentIndex,
-        onSelected: (index) =>
-            _tabTaps.onSelected(context, navigationShell, index),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const WebUpdateBar(),
+          MainNavigationBar(
+            currentIndex: navigationShell.currentIndex,
+            onSelected: (index) =>
+                _tabTaps.onSelected(context, navigationShell, index),
+          ),
+        ],
       ),
     );
   }

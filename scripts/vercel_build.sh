@@ -36,10 +36,21 @@ else
 fi
 export PATH="$PWD/flutter/bin:$PATH"
 
+# The marker of this build: the content of what goes into the app, not the
+# commit, so a release of docs, tests or server code tells no open tab to
+# refresh (docs/plans/web-update-bar.md).
+# build-id:start
+WEB_BUILD_ID="$(find lib web assets pubspec.yaml pubspec.lock scripts/vercel_build.sh -type f -print0 \
+  | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -c1-16)"
+# build-id:end
+
 # Build web (release).
 flutter config --enable-web
 flutter pub get
 flutter build web --release \
   --dart-define=SUPABASE_URL="$SUPABASE_URL" \
   --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
-  --dart-define=RAZORPAY_KEY_ID="$RAZORPAY_KEY_ID"
+  --dart-define=RAZORPAY_KEY_ID="$RAZORPAY_KEY_ID" \
+  --dart-define=WEB_BUILD_ID="$WEB_BUILD_ID"
+
+printf '{"id":"%s"}\n' "$WEB_BUILD_ID" > build/web/build_id.json
