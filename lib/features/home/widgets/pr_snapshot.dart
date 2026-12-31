@@ -10,6 +10,7 @@ import 'package:icanbefitter/features/home/providers/pr_series_provider.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_series.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import 'pr_trend_sheet.dart';
 
@@ -148,6 +149,7 @@ class PrSnapshot extends ConsumerWidget {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => ViewOnlyRoute(child: DraggableScrollableSheet(
         initialChildSize: 0.65,
         maxChildSize: 0.92,
@@ -159,19 +161,11 @@ class PrSnapshot extends ConsumerWidget {
               top: Radius.circular(AppRadius.card),
             ),
           ),
-          child: Column(
+          child: ScrollWhenShort(
+            minHeight: 260 * MediaQuery.textScalerOf(context).scale(14) / 14,
+            child: Column(
             children: [
-              Padding(
-                padding: const EdgeInsets.only(top: 12, bottom: 8),
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.line2,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
+              const SheetTopBar(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.gutter,
@@ -221,6 +215,7 @@ class PrSnapshot extends ConsumerWidget {
                 ),
               ),
             ],
+          ),
           ),
         ),
       )),

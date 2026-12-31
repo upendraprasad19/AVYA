@@ -263,6 +263,12 @@ void main() {
         warnIfMissed: false);
     await tester.pump();
     expect(calls.whole, 1);
+    // The close button is off while the write runs.
+    expect(
+        tester
+            .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.close))
+            .onPressed,
+        isNull);
     gate.complete(WriteResult.ok('k'));
     await tester.pumpAndSettle();
     expect(calls.whole, 1);

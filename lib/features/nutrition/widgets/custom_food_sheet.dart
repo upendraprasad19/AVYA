@@ -42,6 +42,7 @@ void showCustomFoodSheet(BuildContext context,
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) => _CustomFoodSheet(existing: existing),
   );

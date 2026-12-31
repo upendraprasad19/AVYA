@@ -11,6 +11,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import '../services/proposal_catalogue.dart';
 import '../services/proposal_engine.dart';
@@ -168,42 +169,44 @@ class ProposalReasonSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Semantics(
-              header: true,
-              child: Text(ProposalCopy.reasonTitle,
-                  style: AppTypography.titleS
-                      .copyWith(color: AppColors.textPrimary)),
-            ),
-            const SizedBox(height: 8),
-            for (final (kind, label) in reasons)
+      child: SheetFrame(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
               Semantics(
-                button: true,
-                child: InkWell(
-                  key: Key('proposal_reason_${kind.name}'),
-                  onTap: () => Navigator.of(context).pop(kind),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(label,
-                              style: AppTypography.body
-                                  .copyWith(color: AppColors.textPrimary)),
-                        ),
-                        const Icon(Icons.chevron_right,
-                            color: AppColors.textDim, size: 20),
-                      ],
+                header: true,
+                child: Text(ProposalCopy.reasonTitle,
+                    style: AppTypography.titleS
+                        .copyWith(color: AppColors.textPrimary)),
+              ),
+              const SizedBox(height: 8),
+              for (final (kind, label) in reasons)
+                Semantics(
+                  button: true,
+                  child: InkWell(
+                    key: Key('proposal_reason_${kind.name}'),
+                    onTap: () => Navigator.of(context).pop(kind),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(label,
+                                style: AppTypography.body
+                                    .copyWith(color: AppColors.textPrimary)),
+                          ),
+                          const Icon(Icons.chevron_right,
+                              color: AppColors.textDim, size: 20),
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

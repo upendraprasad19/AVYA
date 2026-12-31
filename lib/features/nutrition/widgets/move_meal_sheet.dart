@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart'
     show authUserIdTokenProvider;
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import '../services/meal_slot_inference.dart';
 
@@ -61,6 +62,7 @@ Future<void> showMoveMealSheet(
     // back press and a barrier tap, not a drag).
     enableDrag: false,
     backgroundColor: Colors.transparent,
+    useSafeArea: true,
     builder: (_) => MoveMealSheet(
       meal: meal,
       moveItem: moveItem,
@@ -212,7 +214,9 @@ class _MoveMealSheetState extends ConsumerState<MoveMealSheet> {
           20,
           20 + MediaQuery.of(context).viewPadding.bottom,
         ),
-        child: SingleChildScrollView(
+        child: SheetFrame(
+          busy: _busy,
+          handle: false,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,

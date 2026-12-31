@@ -3,6 +3,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/utils/card_share_service.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 import 'edit_workout_log_sheet.dart';
 import 'workout_receipt_card.dart';
 
@@ -42,6 +43,7 @@ class _WorkoutReceiptSheetState extends State<WorkoutReceiptSheet> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          const SheetTopBar(background: AppColors.card),
           // The shareable card
           Flexible(
             child: SingleChildScrollView(
@@ -102,6 +104,8 @@ class _WorkoutReceiptSheetState extends State<WorkoutReceiptSheet> {
             },
             child: Container(
               width: double.infinity,
+              constraints: const BoxConstraints(minHeight: 48),
+              alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(vertical: 12),
               decoration: BoxDecoration(
                 color: AppColors.accentSoft,
@@ -133,23 +137,6 @@ class _WorkoutReceiptSheetState extends State<WorkoutReceiptSheet> {
           ),
           const SizedBox(height: 4),
 
-          // Close
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => Navigator.of(context).pop(),
-            child: Container(
-              width: double.infinity,
-              constraints: const BoxConstraints(minHeight: 48),
-              alignment: Alignment.center,
-              child: Text(
-                'DISMISS',
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.textDim,
-                  letterSpacing: 2.4,
-                ),
-              ),
-            ),
-          ),
               ],
             ),
           ),

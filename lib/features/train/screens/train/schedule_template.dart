@@ -11,6 +11,7 @@ extension _ScheduleTemplate on _TrainScreenState {
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
+      useSafeArea: true,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) {
           // Build 6 weeks of dates starting from Monday of this week
@@ -34,129 +35,121 @@ extension _ScheduleTemplate on _TrainScreenState {
                 top: Radius.circular(AppRadius.card),
               ),
             ),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // Handle
-                Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.line2,
-                    borderRadius: BorderRadius.circular(2),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+            child: SheetFrame(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Schedule "$name"',
+                    style: AppTypography.h2.copyWith(fontSize: 16),
                   ),
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Schedule "$name"',
-                  style: AppTypography.h2.copyWith(fontSize: 16),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Tap days to select. Any combination.',
-                  style:
-                      AppTypography.bodySm.copyWith(color: AppColors.textDim),
-                ),
-                const SizedBox(height: 16),
-                // Day headers
-                Row(
-                  children: dayLabels
-                      .map((l) => Expanded(
-                            child: Center(
-                              child: Text(
-                                l,
-                                style: AppTypography.monoXs.copyWith(
-                                  color: AppColors.textDim,
-                                  letterSpacing: 1.5,
-                                ),
-                              ),
-                            ),
-                          ))
-                      .toList(),
-                ),
-                const SizedBox(height: 8),
-                // Calendar grid
-                ...weeks.map((week) => Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Row(
-                        children: week.map((date) {
-                          if (date == null) {
-                            return const Expanded(child: SizedBox());
-                          }
-                          final isPast = date.isBefore(today);
-                          final isSelected = selected.contains(date);
-                          final isToday = date == today;
-                          return Expanded(
-                            child: GestureDetector(
-                              onTap: isPast
-                                  ? null
-                                  : () {
-                                      setState(() {
-                                        if (isSelected) {
-                                          selected.remove(date);
-                                        } else {
-                                          selected.add(date);
-                                        }
-                                      });
-                                    },
-                              child: Container(
-                                height: 36,
-                                margin:
-                                    const EdgeInsets.symmetric(horizontal: 2),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? AppColors.accent
-                                      : isToday
-                                          ? AppColors.accent
-                                              .withValues(alpha: 0.15)
-                                          : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: isToday && !isSelected
-                                      ? Border.all(
-                                          color: AppColors.accent, width: 1)
-                                      : null,
-                                ),
-                                alignment: Alignment.center,
+                  const SizedBox(height: 4),
+                  Text(
+                    'Tap days to select. Any combination.',
+                    style:
+                        AppTypography.bodySm.copyWith(color: AppColors.textDim),
+                  ),
+                  const SizedBox(height: 16),
+                  // Day headers
+                  Row(
+                    children: dayLabels
+                        .map((l) => Expanded(
+                              child: Center(
                                 child: Text(
-                                  '${date.day}',
-                                  style: AppTypography.numeric.copyWith(
-                                    fontSize: 13,
-                                    color: isPast
-                                        ? AppColors.textDim
-                                            .withValues(alpha: 0.3)
-                                        : isSelected
-                                            ? AppColors.bgDeep
-                                            : AppColors.textPrimary,
+                                  l,
+                                  style: AppTypography.monoXs.copyWith(
+                                    color: AppColors.textDim,
+                                    letterSpacing: 1.5,
                                   ),
                                 ),
                               ),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    )),
-                const SizedBox(height: 16),
-                // Selected count
-                if (selected.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Text(
-                      '${selected.length} DAY${selected.length == 1 ? '' : 'S'} SELECTED',
-                      style: AppTypography.monoXs.copyWith(
-                        color: AppColors.accent,
-                        letterSpacing: 1.5,
+                            ))
+                        .toList(),
+                  ),
+                  const SizedBox(height: 8),
+                  // Calendar grid
+                  ...weeks.map((week) => Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Row(
+                          children: week.map((date) {
+                            if (date == null) {
+                              return const Expanded(child: SizedBox());
+                            }
+                            final isPast = date.isBefore(today);
+                            final isSelected = selected.contains(date);
+                            final isToday = date == today;
+                            return Expanded(
+                              child: GestureDetector(
+                                onTap: isPast
+                                    ? null
+                                    : () {
+                                        setState(() {
+                                          if (isSelected) {
+                                            selected.remove(date);
+                                          } else {
+                                            selected.add(date);
+                                          }
+                                        });
+                                      },
+                                child: Container(
+                                  height: 36,
+                                  margin:
+                                      const EdgeInsets.symmetric(horizontal: 2),
+                                  decoration: BoxDecoration(
+                                    color: isSelected
+                                        ? AppColors.accent
+                                        : isToday
+                                            ? AppColors.accent
+                                                .withValues(alpha: 0.15)
+                                            : Colors.transparent,
+                                    borderRadius: BorderRadius.circular(8),
+                                    border: isToday && !isSelected
+                                        ? Border.all(
+                                            color: AppColors.accent, width: 1)
+                                        : null,
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text(
+                                    '${date.day}',
+                                    style: AppTypography.numeric.copyWith(
+                                      fontSize: 13,
+                                      color: isPast
+                                          ? AppColors.textDim
+                                              .withValues(alpha: 0.3)
+                                          : isSelected
+                                              ? AppColors.bgDeep
+                                              : AppColors.textPrimary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        ),
+                      )),
+                  const SizedBox(height: 16),
+                  // Selected count
+                  if (selected.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Text(
+                        '${selected.length} DAY${selected.length == 1 ? '' : 'S'} SELECTED',
+                        style: AppTypography.monoXs.copyWith(
+                          color: AppColors.accent,
+                          letterSpacing: 1.5,
+                        ),
                       ),
                     ),
+                  // Schedule button
+                  WardButton(
+                    label: 'SCHEDULE',
+                    onPressed: selected.isEmpty
+                        ? null
+                        : () => Navigator.of(ctx).pop(true),
                   ),
-                // Schedule button
-                WardButton(
-                  label: 'SCHEDULE',
-                  onPressed: selected.isEmpty
-                      ? null
-                      : () => Navigator.of(ctx).pop(true),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },

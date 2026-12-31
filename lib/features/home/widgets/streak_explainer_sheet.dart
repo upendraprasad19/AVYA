@@ -1,5 +1,6 @@
 import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import '../../../core/copy/streak_freeze_copy.dart';
 import '../../../core/theme/colors.dart';
@@ -45,79 +46,70 @@ class StreakExplainerSheet extends StatelessWidget {
     const proMax = 3;
     final maxFreezes = isPro ? proMax : freeMax;
     return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter, 14, AppSpacing.gutter, 28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.line2,
-                  borderRadius: BorderRadius.circular(2),
+      child: SheetFrame(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.gutter, 14, AppSpacing.gutter, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'STREAK \u00B7 FIELD MANUAL',
+                style: AppTypography.monoXs.copyWith(
+                  color: AppColors.accent,
+                  letterSpacing: 3,
                 ),
               ),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              'STREAK \u00B7 FIELD MANUAL',
-              style: AppTypography.monoXs.copyWith(
-                color: AppColors.accent,
-                letterSpacing: 3,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                const Icon(Icons.local_fire_department,
-                    color: AppColors.accent, size: 22),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    'How your streak works',
-                    style: AppTypography.h2.copyWith(
-                      color: AppColors.textPrimary,
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(Icons.local_fire_department,
+                      color: AppColors.accent, size: 22),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'How your streak works',
+                      style: AppTypography.h2.copyWith(
+                        color: AppColors.textPrimary,
+                      ),
                     ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              _rule('You earn +1 for every scheduled training day you complete. '
+                  'Rest days never count against you.'),
+              _rule('Rest days and off days don\'t count against you.'),
+              _rule(kStreakFreezeRuleMissed),
+              _rule(streakFreezeRuleRefill(maxFreezes)),
+              _rule('You have $freezesAvailable freeze${freezesAvailable == 1 ? "" : "s"} '
+                  'available right now.'),
+              if (!isPro) ...[
+                const SizedBox(height: 10),
+                WardCard(
+                  variant: WardCardVariant.inset,
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.workspace_premium,
+                          color: AppColors.proGold, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          streakFreezeProNote(freeMax: freeMax, proMax: proMax),
+                          style: AppTypography.bodySm.copyWith(
+                            color: AppColors.proGold,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
-            ),
-            const SizedBox(height: 14),
-            _rule('You earn +1 for every scheduled training day you complete. '
-                'Rest days never count against you.'),
-            _rule('Rest days and off days don\'t count against you.'),
-            _rule(kStreakFreezeRuleMissed),
-            _rule(streakFreezeRuleRefill(maxFreezes)),
-            _rule('You have $freezesAvailable freeze${freezesAvailable == 1 ? "" : "s"} '
-                'available right now.'),
-            if (!isPro) ...[
-              const SizedBox(height: 10),
-              WardCard(
-                variant: WardCardVariant.inset,
-                padding: const EdgeInsets.all(12),
-                child: Row(
-                  children: [
-                    const Icon(Icons.workspace_premium,
-                        color: AppColors.proGold, size: 18),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        streakFreezeProNote(freeMax: freeMax, proMax: proMax),
-                        style: AppTypography.bodySm.copyWith(
-                          color: AppColors.proGold,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
             ],
-          ],
+          ),
         ),
       ),
     );

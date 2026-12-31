@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// What [PaywallSheet] shows when this binary sells nothing
 /// (`PurchaseMode.showsPurchaseUi` is false; ADR-0022, plan section 4).
@@ -55,129 +56,121 @@ class PaywallUnavailableBody extends StatelessWidget {
         ),
       ),
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter,
-            AppSpacing.stackM,
-            AppSpacing.gutter,
-            AppSpacing.stackL,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: AppSpacing.stackL),
-                  decoration: BoxDecoration(
-                    color: AppColors.line2,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+        child: SheetFrame(
+          scrolls: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.gutter,
+              0,
+              AppSpacing.gutter,
+              AppSpacing.stackL,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                WardLetterhead(
+                  eyebrow: PurchaseCopy.eyebrow,
+                  title: title,
+                  divider: false,
+                  padding: EdgeInsets.zero,
                 ),
-              ),
-              WardLetterhead(
-                eyebrow: PurchaseCopy.eyebrow,
-                title: title,
-                divider: false,
-                padding: EdgeInsets.zero,
-              ),
-              const SizedBox(height: AppSpacing.stackS),
-              const WardRule(gold: true, margin: EdgeInsets.zero),
-              const SizedBox(height: AppSpacing.stackM),
-              Text(
-                subtitle,
-                style: AppTypography.body.copyWith(
-                  color: AppColors.textDim,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.stackL),
-              WardCard(
-                variant: WardCardVariant.inset,
-                padding: const EdgeInsets.all(AppSpacing.cardPadding),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      PurchaseCopy.benefitsLabel,
-                      style: AppTypography.mono.copyWith(
-                        color: AppColors.textMute,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                    const SizedBox(height: AppSpacing.stackS),
-                    ...benefits.map(
-                      (benefit) => Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 5),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.check,
-                              color: AppColors.accent,
-                              size: 15,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                benefit,
-                                style: AppTypography.body.copyWith(
-                                  color: AppColors.textPrimary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.stackL),
-              WardCard(
-                variant: WardCardVariant.inset,
-                padding: const EdgeInsets.all(AppSpacing.cardPadding),
-                child: Text(
-                  PurchaseCopy.card,
-                  key: const ValueKey('paywall-unavailable-card'),
+                const SizedBox(height: AppSpacing.stackS),
+                const WardRule(gold: true, margin: EdgeInsets.zero),
+                const SizedBox(height: AppSpacing.stackM),
+                Text(
+                  subtitle,
                   style: AppTypography.body.copyWith(
-                    color: AppColors.textPrimary,
+                    color: AppColors.textDim,
                     height: 1.4,
                   ),
+                  textAlign: TextAlign.center,
                 ),
-              ),
-              if (statusMessage != null) ...[
-                const SizedBox(height: AppSpacing.stackM),
-                Semantics(
-                  liveRegion: true,
+                const SizedBox(height: AppSpacing.stackL),
+                WardCard(
+                  variant: WardCardVariant.inset,
+                  padding: const EdgeInsets.all(AppSpacing.cardPadding),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        PurchaseCopy.benefitsLabel,
+                        style: AppTypography.mono.copyWith(
+                          color: AppColors.textMute,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.stackS),
+                      ...benefits.map(
+                        (benefit) => Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 5),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(
+                                Icons.check,
+                                color: AppColors.accent,
+                                size: 15,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  benefit,
+                                  style: AppTypography.body.copyWith(
+                                    color: AppColors.textPrimary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.stackL),
+                WardCard(
+                  variant: WardCardVariant.inset,
+                  padding: const EdgeInsets.all(AppSpacing.cardPadding),
                   child: Text(
-                    statusMessage!,
-                    key: const ValueKey('paywall-unavailable-status'),
-                    style: AppTypography.bodySm.copyWith(color: AppColors.warn),
+                    PurchaseCopy.card,
+                    key: const ValueKey('paywall-unavailable-card'),
+                    style: AppTypography.body.copyWith(
+                      color: AppColors.textPrimary,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
+                if (statusMessage != null) ...[
+                  const SizedBox(height: AppSpacing.stackM),
+                  Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      statusMessage!,
+                      key: const ValueKey('paywall-unavailable-status'),
+                      style: AppTypography.bodySm.copyWith(color: AppColors.warn),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.stackM),
+                WardButton(
+                  label: isProcessing ? '...' : PurchaseCopy.checkStatusButton,
+                  onPressed: isProcessing ? null : onCheckStatus,
+                  variant: WardButtonVariant.outline,
+                  fullWidth: true,
+                ),
+                const SizedBox(height: AppSpacing.stackS),
+                TextButton(
+                  onPressed: onClose,
+                  child: Text(
+                    PurchaseCopy.closeButton,
+                    style: AppTypography.monoXs.copyWith(
+                      color: AppColors.textMute,
+                      letterSpacing: 2,
+                    ),
                   ),
                 ),
               ],
-              const SizedBox(height: AppSpacing.stackM),
-              WardButton(
-                label: isProcessing ? '...' : PurchaseCopy.checkStatusButton,
-                onPressed: isProcessing ? null : onCheckStatus,
-                variant: WardButtonVariant.outline,
-                fullWidth: true,
-              ),
-              const SizedBox(height: AppSpacing.stackS),
-              TextButton(
-                onPressed: onClose,
-                child: Text(
-                  PurchaseCopy.closeButton,
-                  style: AppTypography.monoXs.copyWith(
-                    color: AppColors.textMute,
-                    letterSpacing: 2,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

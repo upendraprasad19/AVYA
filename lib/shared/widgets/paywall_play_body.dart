@@ -17,6 +17,7 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
     show SubscriptionInfoData, subscriptionInfoProvider;
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// What [PaywallSheet] shows in a Google Play build (`PurchaseMode.playBilling`,
 /// OI-519, plan section 5). Still inside `PaywallSheet` (CLAUDE.md rule 7).
@@ -325,103 +326,95 @@ class _PaywallPlayBodyState extends ConsumerState<PaywallPlayBody> {
         ),
       ),
       child: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter,
-            AppSpacing.stackM,
-            AppSpacing.gutter,
-            AppSpacing.stackL,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  margin: const EdgeInsets.only(bottom: AppSpacing.stackL),
-                  decoration: BoxDecoration(
-                    color: AppColors.line2,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
+        child: SheetFrame(
+          scrolls: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.gutter,
+              0,
+              AppSpacing.gutter,
+              AppSpacing.stackL,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                WardLetterhead(
+                  eyebrow: info.hasActivePaidPlan ? PurchaseCopy.eyebrow : 'GO PRO',
+                  title: widget.title,
+                  divider: false,
+                  padding: EdgeInsets.zero,
                 ),
-              ),
-              WardLetterhead(
-                eyebrow: info.hasActivePaidPlan ? PurchaseCopy.eyebrow : 'GO PRO',
-                title: widget.title,
-                divider: false,
-                padding: EdgeInsets.zero,
-              ),
-              const SizedBox(height: AppSpacing.stackS),
-              const WardRule(gold: true, margin: EdgeInsets.zero),
-              const SizedBox(height: AppSpacing.stackM),
-              Text(
-                widget.subtitle,
-                style: AppTypography.body.copyWith(
-                  color: AppColors.textDim,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.stackL),
-              _benefits(),
-              const SizedBox(height: AppSpacing.stackL),
-              if (info.hasActivePaidPlan)
-                ..._alreadyPro(info)
-              else
-                ..._purchase(info, busy),
-              if (_message != null) ...[
                 const SizedBox(height: AppSpacing.stackS),
+                const WardRule(gold: true, margin: EdgeInsets.zero),
+                const SizedBox(height: AppSpacing.stackM),
                 Text(
-                  _message!,
-                  key: const ValueKey('paywall-play-status'),
+                  widget.subtitle,
+                  style: AppTypography.body.copyWith(
+                    color: AppColors.textDim,
+                    height: 1.4,
+                  ),
                   textAlign: TextAlign.center,
-                  style: AppTypography.bodySm.copyWith(
-                    color: _messageOk ? AppColors.ok : AppColors.textDim,
-                  ),
                 ),
-              ],
-              if (_showManage && !info.hasActivePaidPlan) ...[
-                const SizedBox(height: AppSpacing.stackS),
-                _manageButton(),
-              ],
-              const SizedBox(height: AppSpacing.stackS),
-              // A Wrap: with large system text on a narrow phone RESTORE goes
-              // to a second line instead of past the edge (OI-715).
-              Wrap(
-                alignment: WrapAlignment.center,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  TextButton(
-                    onPressed: widget.onClose,
-                    child: Text(
-                      'MAYBE LATER',
-                      style: AppTypography.monoXs.copyWith(
-                        color: AppColors.textMute,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                  ),
+                const SizedBox(height: AppSpacing.stackL),
+                _benefits(),
+                const SizedBox(height: AppSpacing.stackL),
+                if (info.hasActivePaidPlan)
+                  ..._alreadyPro(info)
+                else
+                  ..._purchase(info, busy),
+                if (_message != null) ...[
+                  const SizedBox(height: AppSpacing.stackS),
                   Text(
-                    '·',
+                    _message!,
+                    key: const ValueKey('paywall-play-status'),
+                    textAlign: TextAlign.center,
                     style: AppTypography.bodySm.copyWith(
-                      color: AppColors.textGhost,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed:
-                        busy ? null : () => _confirm(afterPurchase: false),
-                    child: Text(
-                      'RESTORE',
-                      style: AppTypography.monoXs.copyWith(
-                        color: AppColors.accent,
-                        letterSpacing: 2,
-                      ),
+                      color: _messageOk ? AppColors.ok : AppColors.textDim,
                     ),
                   ),
                 ],
-              ),
-            ],
+                if (_showManage && !info.hasActivePaidPlan) ...[
+                  const SizedBox(height: AppSpacing.stackS),
+                  _manageButton(),
+                ],
+                const SizedBox(height: AppSpacing.stackS),
+                // A Wrap: with large system text on a narrow phone RESTORE goes
+                // to a second line instead of past the edge (OI-715).
+                Wrap(
+                  alignment: WrapAlignment.center,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    TextButton(
+                      onPressed: widget.onClose,
+                      child: Text(
+                        'MAYBE LATER',
+                        style: AppTypography.monoXs.copyWith(
+                          color: AppColors.textMute,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '·',
+                      style: AppTypography.bodySm.copyWith(
+                        color: AppColors.textGhost,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed:
+                          busy ? null : () => _confirm(afterPurchase: false),
+                      child: Text(
+                        'RESTORE',
+                        style: AppTypography.monoXs.copyWith(
+                          color: AppColors.accent,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ),
       ),

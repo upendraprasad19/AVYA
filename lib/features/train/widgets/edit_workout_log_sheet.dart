@@ -51,6 +51,7 @@ class EditWorkoutLogSheet extends ConsumerStatefulWidget {
       context: context,
       backgroundColor: Colors.transparent,
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (_) => EditWorkoutLogSheet(date: date),
     );
   }

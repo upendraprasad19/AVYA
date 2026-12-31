@@ -20,6 +20,7 @@ Future<FreeReviewYes?> askForFreeReview(BuildContext context) =>
       context: context,
       backgroundColor: AppColors.card,
       isScrollControlled: true,
+      useSafeArea: true,
       shape: const RoundedRectangleBorder(
         borderRadius:
             BorderRadius.vertical(top: Radius.circular(AppRadius.card)),

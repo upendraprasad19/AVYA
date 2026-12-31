@@ -244,6 +244,13 @@ void main() {
         await tester.tap(
             find.text(DaySwapCopy.pickerButton(fri, thu).toUpperCase()));
       });
+      // The write is in flight: the close button is off.
+      await tester.pump();
+      expect(
+          tester
+              .widget<IconButton>(find.widgetWithIcon(IconButton, Icons.close))
+              .onPressed,
+          isNull);
       // Now alternate real-time waits (let the Hive write's continuation run)
       // with frame pumps (let the pop + exit animation actually advance)
       // until the sheet is truly gone AND the result has landed — the actual

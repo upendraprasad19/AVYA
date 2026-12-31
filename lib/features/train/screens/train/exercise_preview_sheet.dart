@@ -62,29 +62,21 @@ extension _ExercisePreviewSheet on _TrainScreenState {
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
       isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
         return DraggableScrollableSheet(
           expand: false,
           initialChildSize: 0.55,
           maxChildSize: 0.9,
-          builder: (_, scrollCtrl) => Padding(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 24),
+          builder: (_, scrollCtrl) => ScrollWhenShort(
+            minHeight: 260 * MediaQuery.textScalerOf(context).scale(14) / 14,
+            child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Drag handle
-              Center(
-                child: Container(
-                  width: 36,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.line2,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
+              const SheetTopBar(),
 
               // Title row: workout name + completed badge
               Row(
@@ -357,6 +349,7 @@ extension _ExercisePreviewSheet on _TrainScreenState {
                 ),
               ),
             ],
+          ),
           ),
           ),
         );

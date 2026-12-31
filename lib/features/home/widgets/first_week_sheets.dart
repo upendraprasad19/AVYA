@@ -15,6 +15,7 @@ Future<T?> _sheet<T>(BuildContext context, Widget child) =>
     showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: AppColors.card,
       builder: (_) => SafeArea(
         child: SingleChildScrollView(

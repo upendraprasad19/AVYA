@@ -23,6 +23,7 @@ void showLogFoodSheet(BuildContext context, {LogFoodMode? initial, String? locke
   showModalBottomSheet(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) => LogFoodSheet(
       initial: initial,

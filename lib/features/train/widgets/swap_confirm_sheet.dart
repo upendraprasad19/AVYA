@@ -39,6 +39,7 @@ class SwapConfirmSheet extends ConsumerStatefulWidget {
     return showModalBottomSheet<DaySwapResult?>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => SwapConfirmSheet(dayA: dayA, dayB: dayB, origin: origin),
     );

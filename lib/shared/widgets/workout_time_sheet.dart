@@ -5,6 +5,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/utils/workout_times.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 /// The picked time as `HH:MM`, null when the list was closed. [stored] (from
 /// `clockOf`) marks the nearest choice and is not changed by looking.
@@ -13,7 +14,9 @@ Future<String?> pickWorkoutTime(BuildContext context, {String? stored}) {
   return showModalBottomSheet<String>(
     context: context,
     backgroundColor: AppColors.bgRaise,
-    builder: (_) => SafeArea(child: _TimeList(marked: marked)),
+    builder: (_) => SafeArea(
+        child:
+            SheetFrame(scrolls: false, child: _TimeList(marked: marked))),
   );
 }
 

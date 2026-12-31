@@ -68,6 +68,7 @@ import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/features/profile/services/share_user_data_export.dart';
 import 'package:icanbefitter/core/copy/referral_copy.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 
 part 'profile_content.dart';
@@ -220,77 +221,81 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
+      isScrollControlled: true,
+      useSafeArea: true,
       builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(22, 18, 22, 28),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'MANAGE SUBSCRIPTION',
-                style: AppTypography.mono.copyWith(
-                  fontSize: 10,
-                  color: AppColors.accent,
-                  letterSpacing: 2,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                PurchaseCopy.manageSubscription,
-                style: AppTypography.body.copyWith(
-                  color: AppColors.textDim,
-                  height: 1.5,
-                ),
-              ),
-              const SizedBox(height: 18),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.bgDeep,
-                  border: Border.all(color: AppColors.line2),
-                  borderRadius: BorderRadius.circular(AppRadius.sharp),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.mail_outline,
-                        size: 16, color: AppColors.accent),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'upendra@icanbefitter.com',
-                        style: AppTypography.body.copyWith(
-                          color: AppColors.textPrimary,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-              GestureDetector(
-                onTap: () => Navigator.of(ctx).pop(),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
+        return SheetFrame(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(22, 0, 22, 28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'MANAGE SUBSCRIPTION',
+                  style: AppTypography.mono.copyWith(
+                    fontSize: 10,
                     color: AppColors.accent,
+                    letterSpacing: 2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  PurchaseCopy.manageSubscription,
+                  style: AppTypography.body.copyWith(
+                    color: AppColors.textDim,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppColors.bgDeep,
+                    border: Border.all(color: AppColors.line2),
                     borderRadius: BorderRadius.circular(AppRadius.sharp),
                   ),
-                  child: Text(
-                    'GOT IT',
-                    style: AppTypography.mono.copyWith(
-                      fontSize: 11,
-                      color: AppColors.bgDeep,
-                      letterSpacing: 2,
-                      fontWeight: FontWeight.w700,
+                  child: Row(
+                    children: [
+                      Icon(Icons.mail_outline,
+                          size: 16, color: AppColors.accent),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'upendra@icanbefitter.com',
+                          style: AppTypography.body.copyWith(
+                            color: AppColors.textPrimary,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                GestureDetector(
+                  onTap: () => Navigator.of(ctx).pop(),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: AppColors.accent,
+                      borderRadius: BorderRadius.circular(AppRadius.sharp),
+                    ),
+                    child: Text(
+                      'GOT IT',
+                      style: AppTypography.mono.copyWith(
+                        fontSize: 11,
+                        color: AppColors.bgDeep,
+                        letterSpacing: 2,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },

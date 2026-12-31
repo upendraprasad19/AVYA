@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import '../services/nutrition_history.dart' show dayKeyOf, parseDayKey;
 import '../services/past_meals.dart';
@@ -26,6 +27,7 @@ Future<String?> showMealDayPicker(
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
       ),
+      useSafeArea: true,
       builder: (_) =>
           MealDayPickerSheet(days: days, shown: shown, today: today),
     );
@@ -69,70 +71,72 @@ class _MealDayPickerSheetState extends State<MealDayPickerSheet> {
     }
     final dim = AppTypography.bodySm.copyWith(color: AppColors.textDim);
     return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-            AppSpacing.gutter, 18, AppSpacing.gutter, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    liveRegion: true,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                          '${_monthNames[_month.month - 1]} ${_month.year}',
-                          style: AppTypography.h2),
+      child: SheetFrame(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+              AppSpacing.gutter, 18, AppSpacing.gutter, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Semantics(
+                      header: true,
+                      liveRegion: true,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                            '${_monthNames[_month.month - 1]} ${_month.year}',
+                            style: AppTypography.h2),
+                      ),
                     ),
                   ),
-                ),
-                _arrow('Month before', Icons.chevron_left, canGoBack, -1),
-                _arrow('Month after', Icons.chevron_right, canGoOn, 1),
-              ],
-            ),
-            const SizedBox(height: 6),
-            ExcludeSemantics(
-              child: Row(
-                children: [
-                  for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
-                    Expanded(
-                      child: Text(d,
-                          textAlign: TextAlign.center,
-                          style: AppTypography.mono.copyWith(
-                              letterSpacing: 0, color: AppColors.textDim)),
-                    ),
+                  _arrow('Month before', Icons.chevron_left, canGoBack, -1),
+                  _arrow('Month after', Icons.chevron_right, canGoOn, 1),
                 ],
               ),
-            ),
-            const SizedBox(height: 6),
-            for (var i = 0; i < cells.length; i += 7)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
+              const SizedBox(height: 6),
+              ExcludeSemantics(
                 child: Row(
                   children: [
-                    for (final day in cells.sublist(i, i + 7))
+                    for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
                       Expanded(
-                        child: day == null
-                            ? const SizedBox(height: 44)
-                            : _day(day, first),
+                        child: Text(d,
+                            textAlign: TextAlign.center,
+                            style: AppTypography.mono.copyWith(
+                                letterSpacing: 0, color: AppColors.textDim)),
                       ),
                   ],
                 ),
               ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const _Dot(on: true),
-                const SizedBox(width: 8),
-                Text('Meals logged', style: dim),
-              ],
-            ),
-          ],
+              const SizedBox(height: 6),
+              for (var i = 0; i < cells.length; i += 7)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Row(
+                    children: [
+                      for (final day in cells.sublist(i, i + 7))
+                        Expanded(
+                          child: day == null
+                              ? const SizedBox(height: 44)
+                              : _day(day, first),
+                        ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  const _Dot(on: true),
+                  const SizedBox(width: 8),
+                  Text('Meals logged', style: dim),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
