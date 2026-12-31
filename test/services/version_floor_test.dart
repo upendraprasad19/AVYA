@@ -118,6 +118,10 @@ void main() {
     await f.check();
     expect((f.tooOld, told), (true, 1));
     now = now.add(const Duration(minutes: 1));
+    answer = () async => null;
+    await f.check();
+    expect((f.tooOld, told), (true, 1));
+    now = now.add(const Duration(minutes: 1));
     answer = () async => 0;
     await f.check();
     expect((f.tooOld, told), (false, 2));

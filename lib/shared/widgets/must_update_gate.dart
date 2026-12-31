@@ -78,8 +78,6 @@ class _MustUpdateGateState extends ConsumerState<MustUpdateGate>
   }
 
   void _appeared(Duration _) {
-    // The keyboard of a field below would stay up.
-    FocusManager.instance.primaryFocus?.unfocus();
     if (_reported) return;
     _reported = true;
     unawaited(ErrorTelemetry.logEvent('version_floor_shown',
