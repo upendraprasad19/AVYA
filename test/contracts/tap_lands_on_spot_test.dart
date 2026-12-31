@@ -172,8 +172,8 @@ void main() {
             .widget<CustomPaint>(find.descendant(
                 of: find.byType(LandingAnchor),
                 matching: find.byWidgetPredicate(
-                    (w) => w is CustomPaint && w.painter is LandingTintPainter)))
-            .painter! as LandingTintPainter)
+                    (w) => w is CustomPaint && w.foregroundPainter is LandingTintPainter)))
+            .foregroundPainter! as LandingTintPainter)
         .strength;
     unawaited(openEditProfile(router, Spot.bodyFat));
     await tester.pump();

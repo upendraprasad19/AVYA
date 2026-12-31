@@ -60,7 +60,7 @@ class _LandingAnchorState extends State<LandingAnchor>
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-      painter: LandingTintPainter(_glow), child: widget.child);
+      foregroundPainter: LandingTintPainter(_glow), child: widget.child);
 }
 
 /// The tint behind a landed spot, a little wider than the spot itself.

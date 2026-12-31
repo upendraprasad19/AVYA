@@ -43,3 +43,31 @@ class SheetTopBar extends StatelessWidget {
         ),
       );
 }
+
+/// A sheet whose fixed rows can be taller than the room left (small phone,
+/// large text, keyboard up) keeps its layout at [minHeight] and scrolls as a
+/// whole. With room to spare it lays out as if this were not there. The
+/// structure never changes, so a focused field keeps its focus.
+class ScrollWhenShort extends StatelessWidget {
+  const ScrollWhenShort({
+    super.key,
+    required this.minHeight,
+    required this.child,
+  });
+
+  final double minHeight;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight:
+                  box.maxHeight < minHeight ? minHeight : box.maxHeight,
+            ),
+            child: child,
+          ),
+        ),
+      );
+}

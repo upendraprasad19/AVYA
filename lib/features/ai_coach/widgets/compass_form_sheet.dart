@@ -143,9 +143,18 @@ class _CompassFormSheetState extends State<CompassFormSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const SheetTopBar(),
-            _buildHeader(),
-            const SizedBox(height: 12),
-            Flexible(child: SingleChildScrollView(child: _buildFields())),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildHeader(),
+                    const SizedBox(height: 12),
+                    _buildFields(),
+                  ],
+                ),
+              ),
+            ),
             const SizedBox(height: 14),
             WardButton(
               label: 'USE THIS',

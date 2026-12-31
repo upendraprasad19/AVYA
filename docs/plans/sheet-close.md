@@ -21,6 +21,8 @@ Split after review round 2 (too large to converge as one): **part 1** = the form
 
 Body measurements; log today's workout (bar at `build` level so loading and empty states get it; the duplicate CLOSE goes); create/edit custom exercise; edit macros; coach draft edit sets; AI result edit food; log weight; set water target; log sleep; save as template; coach form; search any food; portion; add exercise (template builder); add exercise (workout).
 
+Added by the code review: the coach swap sheet (sheet 16); the two exercise search sheets pad for the keyboard; `ScrollWhenShort` for sheets whose fixed rows can exceed a short phone.
+
 ## Tests
 
 - The bar: ✕ closes with a null result; `busy` disables it.

@@ -102,7 +102,9 @@ class _DietPlanFoodSearchSheetState extends State<DietPlanFoodSearchSheet> {
     final dim =
         AppTypography.bodySm.copyWith(fontSize: 11, color: AppColors.textDim);
     return SafeArea(
-      child: Padding(
+      child: ScrollWhenShort(
+        minHeight: 420,
+        child: Padding(
         padding: const EdgeInsets.fromLTRB(AppSpacing.screenPadding, 0,
             AppSpacing.screenPadding, AppSpacing.screenPadding),
         child: Column(
@@ -186,6 +188,7 @@ class _DietPlanFoodSearchSheetState extends State<DietPlanFoodSearchSheet> {
             ),
           ],
         ),
+      ),
       ),
     );
   }

@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
+import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
 import '../../../core/copy/wardroom_copy.dart';
 import '../../../core/services/hive_service.dart';
@@ -50,6 +51,7 @@ Future<void> showCoachSwapSheet(BuildContext context, WidgetRef ref) {
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
+    useSafeArea: true,
     builder: (_) => const CoachSwapSheet(),
   );
 }
@@ -194,14 +196,27 @@ class _CoachSwapSheetState extends ConsumerState<CoachSwapSheet> {
   Widget build(BuildContext context) {
     return SafeArea(
       child: Padding(
-        padding: EdgeInsets.fromLTRB(AppSpacing.gutter, 14, AppSpacing.gutter,
+        padding: EdgeInsets.fromLTRB(AppSpacing.gutter, 0, AppSpacing.gutter,
             18 + MediaQuery.of(context).viewInsets.bottom),
-        child: !_loaded
-            ? const SizedBox(
-                height: 120,
-                child: Center(child: CircularProgressIndicator()))
-            : _today.isEmpty
-                ? _buildEmpty()                : _buildBody(),
+        child: ScrollWhenShort(
+          minHeight: 360,
+          child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SheetTopBar(),
+            Flexible(
+              child: !_loaded
+                  ? const SizedBox(
+                      height: 120,
+                      child: Center(child: CircularProgressIndicator()))
+                  : _today.isEmpty
+                      ? _buildEmpty()
+                      : _buildBody(),
+            ),
+          ],
+        ),
+        ),
       ),
     );
   }
@@ -210,17 +225,6 @@ class _CoachSwapSheetState extends ConsumerState<CoachSwapSheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Center(
-          child: Container(
-            width: 36,
-            height: 4,
-            decoration: BoxDecoration(
-              color: AppColors.border,
-              borderRadius: BorderRadius.circular(2),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
         Text(title,
             style: AppTypography.mono.copyWith(
               fontSize: 11,

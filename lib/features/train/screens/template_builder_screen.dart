@@ -664,7 +664,11 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
   @override
   Widget build(BuildContext context) {
     final isTakenName = PickerRows.takenMatcher(widget.takenNames);
-    return Container(
+    return Padding(
+      // Clears the keyboard itself: a page inside the tabs reads its height as 0.
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
       height: MediaQuery.of(context).size.height * 0.75,
       decoration: BoxDecoration(
         color: AppColors.card,
@@ -672,7 +676,9 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
           top: Radius.circular(AppRadius.card),
         ),
       ),
-      child: Column(
+      child: ScrollWhenShort(
+        minHeight: 420,
+        child: Column(
         children: [
           const SheetTopBar(),
 
@@ -784,6 +790,8 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
           ),
         ],
       ),
+      ),
+    ),
     );
   }
 }

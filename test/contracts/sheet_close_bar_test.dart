@@ -23,6 +23,12 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/features/train/widgets/create_custom_exercise_sheet.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
+import 'package:icanbefitter/features/ai_coach/widgets/compass_form_sheet.dart';
+import 'package:icanbefitter/features/ai_coach/widgets/compass_tools_sheet.dart'
+    show CompassAction;
+import 'package:icanbefitter/features/nutrition/widgets/diet_plan_food_search_sheet.dart';
+import 'package:icanbefitter/features/nutrition/widgets/edit_macros_sheet.dart';
+
 import '../helpers/hive_test_setup.dart';
 
 /// (file, marker of the class or method that builds the sheet's body).
@@ -57,6 +63,8 @@ const _bodies = <(String, String)>[
       'class _ExerciseSearchSheetState'),
   ('lib/features/train/screens/active_workout/exercise_picker_sheet.dart',
       'class _ExercisePickerSheetState'),
+  ('lib/features/ai_coach/widgets/swap_exercise_coach_sheet.dart',
+      'class _CoachSwapSheetState'),
 ];
 
 /// Every opener: what its `showModalBottomSheet(...)` call contains, and how
@@ -77,7 +85,17 @@ const _openers = <(String, int)>[
   ('DietPlanPortionSheet(', 1),
   ('_ExerciseSearchSheet(', 1),
   ('_ExercisePickerSheet(', 1),
+  ('CoachSwapSheet()', 1),
 ];
+
+/// The sheets whose opener pads for the keyboard, from the sheet's own
+/// context. Every other sheet pads itself, so its opener must add nothing.
+const _openerPads = <String, String>{
+  '_editField(': 'MediaQuery.of(sheetContext).viewInsets',
+  "'SAVE AS TEMPLATE'": 'MediaQuery.of(ctx).viewInsets',
+  'DietPlanPortionSheet(': 'MediaQuery.of(ctx).viewInsets',
+  'DietPlanFoodSearchSheet(': 'mq.viewInsets',
+};
 
 /// The index of the bracket closing the one at [open] (strings, comments and
 /// `${}` skipped).
@@ -193,6 +211,29 @@ Future<void> _open(
   await tester.pumpAndSettle();
 }
 
+/// The smallest phone, the keyboard up, with the app's own fonts.
+Future<void> _smallPhone(WidgetTester tester) async {
+  for (final (family, file) in [
+    ('DM Sans', 'DMSans'),
+    ('Fraunces', 'Fraunces'),
+    ('JetBrains Mono', 'JetBrainsMono'),
+  ]) {
+    final loader = FontLoader(family);
+    for (final face in Directory('assets/fonts')
+        .listSync()
+        .whereType<File>()
+        .where((f) => f.path.contains('$file-') && f.path.endsWith('.ttf'))) {
+      loader.addFont(
+          Future.value(ByteData.sublistView(face.readAsBytesSync())));
+    }
+    await loader.load();
+  }
+  tester.view.physicalSize = const Size(360, 568);
+  tester.view.devicePixelRatio = 1.0;
+  tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+  addTearDown(tester.view.reset);
+}
+
 void main() {
   test('every typed-input sheet draws the close bar', () {
     for (final (file, marker) in _bodies) {
@@ -220,8 +261,10 @@ void main() {
       for (final (file, call) in found) {
         expect(call, contains('isScrollControlled: true'), reason: '$file $needle');
         expect(call, contains('useSafeArea: true'), reason: '$file $needle');
-        // A page inside the tabs reads the keyboard height as 0.
-        expect(call, isNot(contains('MediaQuery.of(context).viewInsets')),
+        // A page inside the tabs reads the keyboard height as 0; a second
+        // padding on top of the sheet's own lifts it twice.
+        final pads = _openerPads[needle];
+        expect(call, pads == null ? isNot(contains('viewInsets')) : contains(pads),
             reason: '$file $needle');
       }
     }
@@ -283,27 +326,88 @@ void main() {
     ]);
     await tester.enterText(find.byType(TextField), '80');
     await tester.pump();
-    await tester.ensureVisible(find.text('SAVE'));
-    await tester.tap(find.text('SAVE'));
+    final Future<void> saving =
+        (tester.state(find.byType(WeightLogSheet)) as dynamic).saveForTest();
+    Object? thrown;
+    unawaited(saving.catchError((Object e) {
+      thrown = e;
+    }));
     await tester.pump();
     expect(_closeButton(tester).onPressed, isNull);
+    write.gate.completeError(StateError('disk'));
+    await tester.pump();
+    expect(thrown, isA<StateError>());
+    expect(_closeButton(tester).onPressed, isNotNull,
+        reason: 'a failed save gives the way out back');
+  });
+
+  // Presence only: a held SAVE needs a real disk write that hangs this
+  // harness; the DELETE test below observes the same flag on screen.
+  test('the exercise form rebuilds when SAVE starts, so the button goes off',
+      () {
+    expect(
+        _body('lib/features/train/widgets/create_custom_exercise_sheet.dart',
+            'Future<void> _save() async'),
+        contains('setState(() => _saving = true)'));
+  });
+
+  testWidgets('edit macros keeps SAVE above the keyboard', (tester) async {
+    final dir = (await tester.runAsync(setUpHiveForTests))!;
+    addTearDown(() => tearDownHiveForTests(dir));
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(tester.view.reset);
+    await _open(
+      tester,
+      (c) => showEditMacrosSheet(c, {
+        'id': 'nlog_1',
+        'meal_type': 'lunch',
+        'date': '2026-12-01',
+        'total_calories': 500,
+        'items': <Map<String, dynamic>>[],
+      }),
+    );
+    final save = find.text('SAVE');
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    expect(tester.getRect(save).bottom, lessThanOrEqualTo(480));
+  });
+
+  for (final action in [
+    CompassAction.injuryForm,
+    CompassAction.scheduleForm,
+    CompassAction.switchForm,
+    CompassAction.historyForm,
+  ]) {
+    testWidgets('$action fits a small phone with large text and the keyboard',
+        (tester) async {
+      await _smallPhone(tester);
+      await _open(
+        tester,
+        (c) => showCompassFormSheet(c, action, onCompose: (_) {}),
+        textScale: 2.0,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('food search fits a small phone with large text and the keyboard',
+      (tester) async {
+    await _smallPhone(tester);
+    await _open(
+      tester,
+      (c) => showDietPlanFoodSearchSheet(c,
+          search: (_) => const [], role: null, hiddenCount: 3),
+      textScale: 2.0,
+    );
+    expect(find.byType(SheetTopBar), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('log sleep fits a small phone with large text and the keyboard',
       (tester) async {
-    final loader = FontLoader('DM Sans');
-    for (final face in Directory('assets/fonts')
-        .listSync()
-        .whereType<File>()
-        .where((f) => f.path.endsWith('.ttf'))) {
-      loader.addFont(
-          Future.value(ByteData.sublistView(face.readAsBytesSync())));
-    }
-    await loader.load();
-    tester.view.physicalSize = const Size(360, 640);
-    tester.view.devicePixelRatio = 1.0;
-    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-    addTearDown(tester.view.reset);
+    await _smallPhone(tester);
     await _open(
       tester,
       (c) => showModalBottomSheet<void>(

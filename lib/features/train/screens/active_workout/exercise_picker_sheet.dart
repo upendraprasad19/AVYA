@@ -69,7 +69,11 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   @override
   Widget build(BuildContext context) {
     final isTakenName = PickerRows.takenMatcher(widget.takenNames);
-    return Container(
+    return Padding(
+      // Clears the keyboard itself: a page inside the tabs reads its height as 0.
+      padding:
+          EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      child: Container(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.of(context).size.height * 0.75,
       ),
@@ -84,7 +88,9 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
           right: BorderSide(color: AppColors.line2),
         ),
       ),
-      child: Column(
+      child: ScrollWhenShort(
+        minHeight: 420,
+        child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           const SheetTopBar(),
@@ -218,6 +224,8 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
           ),
         ],
       ),
+      ),
+    ),
     );
   }
 

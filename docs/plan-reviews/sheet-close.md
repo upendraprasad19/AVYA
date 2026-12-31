@@ -6,6 +6,8 @@ blast_radius: account
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/0bcec8dde-review.md
 ---
 
 # Plan-review record: a visible way out of every form sheet (part 1)
