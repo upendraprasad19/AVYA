@@ -34,6 +34,10 @@ void main() {
       expect(r.top >= 0 && r.bottom <= 800, isTrue, reason: '$spot: $r');
     }
 
+    // The real form says it is open, and whether something on it is unsaved.
+    expect(openProfileForms, hasLength(1));
+    expect(openProfileForms.single.unsaved(), isFalse);
+
     inView(Spot.bodyFat);
     for (final spot in [
       Spot.dateOfBirth,
@@ -50,5 +54,13 @@ void main() {
       await tester.pumpAndSettle();
       inView(spot);
     }
+
+    await tester.enterText(find.byType(EditableText).first, 'Somebody Else');
+    await tester.pumpAndSettle();
+    expect(openProfileForms.single.unsaved(), isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump();
+    expect(openProfileForms, isEmpty);
   });
 }

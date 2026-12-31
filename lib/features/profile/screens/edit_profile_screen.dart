@@ -465,7 +465,8 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     _openedWith = _formContent;
     // Last: a throw above leaves no dispose to take it back.
     PushTap.typing++;
-    openProfileForms.add(context);
+    openProfileForms
+        .add((context: context, unsaved: () => _hasUnsavedChanges));
   }
 
   /// What the form opened with; a tap on the Profile tab asks when it differs.
@@ -532,7 +533,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   @override
   void dispose() {
     PushTap.typing--;
-    openProfileForms.remove(context);
+    openProfileForms.removeWhere((f) => f.context == context);
     _nameHealSub?.close();
     _bodyFatSub?.close();
     _nameController.dispose();

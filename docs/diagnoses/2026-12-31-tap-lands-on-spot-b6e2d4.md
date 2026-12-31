@@ -29,13 +29,13 @@ cross_account_guard: "unchanged; nothing is read or written"
 forbidden_patterns_checked:
   - { pattern: "'/profile/edit' or 'editProfile' outside landing.dart and the router", absent: true }
 proposed_fix: |
-  One opener asks for a spot, the anchor of that spot scrolls itself into view; an open form is shown again as it was left. Both screens build all their fields.
+  One opener asks for a spot, the anchor of that spot scrolls itself into view; an open form with unsaved changes is shown again as it was left. Both screens build all their fields.
 regression_test_planned: |
   test/contracts/tap_lands_on_spot_test.dart, test/profile/edit_profile_lands_on_spot_test.dart, test/profile/reports_lands_on_spot_test.dart
 mutation_proof: |
-  Removed the anchor's scroll: 7 red. No look when the anchor is built: 3 red. Never reuse an open form: 4 red. No pop above the form: 1 red. No unfocus: 1 red.
+  Removed the anchor's scroll: 7 red. No look when the anchor is built: 3 red. Never reuse an open form: 4 red. No unfocus: 1 red. After the code review: old untouched form reused, real form not registering, any anchor taking the request: 1 red each.
 impact_analysis: |
-  Every way into the profile form and into Reports from another screen. Taps that carry no spot open as before, except that an open form is shown again instead of a second one.
+  Every way into the profile form and into Reports from another screen. Taps that carry no spot open as before, except that a form with unsaved changes is shown again instead of a second one.
 touched_layers_checked:
   - { tier: 1, name: "Client code", status: fixed_in_this_batch, evidence: "the three tests above and the tests of every touched screen" }
   - { tier: 12, name: "Client -> server contract", status: not_applicable, evidence: "no request changed" }

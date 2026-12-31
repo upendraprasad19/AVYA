@@ -20,29 +20,32 @@ class _Form extends StatefulWidget {
 }
 
 class _FormState extends State<_Form> {
+  final _typed = TextEditingController();
+
   @override
   void initState() {
     super.initState();
     _Form.made++;
-    openProfileForms.add(context);
+    openProfileForms
+        .add((context: context, unsaved: () => _typed.text.isNotEmpty));
   }
 
   @override
   void dispose() {
-    openProfileForms.remove(context);
+    openProfileForms.removeWhere((f) => f.context == context);
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => const Scaffold(
+  Widget build(BuildContext context) => Scaffold(
         body: SingleChildScrollView(
           child: Column(children: [
-            TextField(key: Key('typed')),
-            SizedBox(height: 2000),
-            LandingAnchor(
+            TextField(key: const Key('typed'), controller: _typed),
+            const SizedBox(height: 2000),
+            const LandingAnchor(
                 spot: Spot.bodyFat,
                 child: SizedBox(height: 60, child: Text('BODY FAT'))),
-            SizedBox(height: 400),
+            const SizedBox(height: 400),
           ]),
         ),
       );
@@ -168,38 +171,58 @@ void main() {
     await tester.pumpAndSettle();
     await tester.drag(find.byType(SingleChildScrollView), const Offset(0, 3000));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('typed'), skipOffstage: false),
+        warnIfMissed: false);
     unawaited(openEditProfile(router, Spot.bodyFat));
     await tester.pumpAndSettle();
     expect(_Form.made, 1);
     landed(tester);
+    // The keyboard is down: it would cover the spot and pull the form back.
+    expect(
+        tester
+            .widget<EditableText>(
+                find.byType(EditableText, skipOffstage: false))
+            .focusNode
+            .hasFocus,
+        isFalse);
   });
 
-  testWidgets('a sheet and a page above the form are closed', (tester) async {
+  testWidgets('a sheet above the form is left as it is', (tester) async {
     final router = await boot(tester);
     unawaited(openEditProfile(router));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('typed')), 'kept');
-    final form = openProfileForms.single;
     unawaited(showModalBottomSheet<void>(
-        context: form, builder: (_) => const Text('SHEET')));
+        context: openProfileForms.single.context,
+        builder: (_) => const Text('SHEET')));
+    await tester.pumpAndSettle();
+    router.go('/nutrition');
     await tester.pumpAndSettle();
     unawaited(openEditProfile(router, Spot.bodyFat));
     await tester.pumpAndSettle();
-    expect(find.text('SHEET'), findsNothing);
-    landed(tester);
+    expect(find.text('SHEET'), findsOneWidget);
+    expect(_Form.made, 1);
+  });
 
-    unawaited(Navigator.of(form).push(MaterialPageRoute<void>(
-        builder: (_) => const Scaffold(body: Text('ABOVE')))));
+  testWidgets('an untouched form left on another tab is not brought back',
+      (tester) async {
+    final router = await boot(tester);
+    unawaited(openEditProfile(router));
+    await tester.pumpAndSettle();
+    router.go('/profile');
     await tester.pumpAndSettle();
     unawaited(openEditProfile(router, Spot.bodyFat));
     await tester.pumpAndSettle();
-    expect(find.text('ABOVE'), findsNothing);
-    expect(find.text('kept'), findsOneWidget);
+    expect(_Form.made, 2);
     landed(tester);
-    // The keyboard is down: it would cover the spot and pull the form back.
-    expect(
-        tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus,
-        isFalse);
+  });
+
+  testWidgets('two calls in one frame make one form', (tester) async {
+    final router = await boot(tester);
+    unawaited(openEditProfile(router));
+    unawaited(openEditProfile(router));
+    await tester.pumpAndSettle();
+    expect(_Form.made, 1);
   });
 
   test('a request is taken once and forgotten after its time', () {

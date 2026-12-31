@@ -35,7 +35,7 @@ class _LandingAnchorState extends State<LandingAnchor>
   }
 
   void _look() {
-    if (!LandingRequest.instance.take(widget.spot)) return;
+    if (!LandingRequest.instance.take(widget.spot, context)) return;
     WidgetsBinding.instance
       ..addPostFrameCallback((_) {
         if (!mounted) return;

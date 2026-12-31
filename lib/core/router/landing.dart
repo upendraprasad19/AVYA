@@ -33,57 +33,79 @@ class LandingRequest extends ChangeNotifier {
 
   String? _spot;
   DateTime? _at;
+  BuildContext? _only;
+  List<BuildContext> _not = const [];
 
-  /// Null forgets an earlier request.
-  void ask(String? spot) {
+  /// Null forgets an earlier request. [only] is the one profile form that may
+  /// take it; a form in [not] may not (an older one, still open somewhere).
+  void ask(String? spot,
+      {BuildContext? only, List<BuildContext> not = const []}) {
     _spot = spot;
     _at = now();
+    _only = only;
+    _not = not;
     notifyListeners();
   }
 
   /// True once, for the anchor of the asked spot.
-  bool take(String spot) {
+  bool take(String spot, [BuildContext? anchor]) {
     if (_spot != spot || now().difference(_at!) >= keepFor) return false;
+    final form = anchor == null ? null : _formOf(anchor);
+    if (_only != null && form != _only || _not.contains(form)) return false;
     _spot = null;
     return true;
   }
+
+  static BuildContext? _formOf(BuildContext anchor) {
+    BuildContext? found;
+    anchor.visitAncestorElements((element) {
+      if (openProfileForms.any((f) => f.context == element)) found = element;
+      return found == null;
+    });
+    return found;
+  }
 }
 
-/// The profile forms that are open, on any tab. The form adds itself.
-final List<BuildContext> openProfileForms = [];
+/// The profile forms that are open, on any tab. A form adds itself, with the
+/// answer to "is something on it not saved".
+final List<({BuildContext context, bool Function() unsaved})> openProfileForms =
+    [];
 
-/// The one way into the profile form. An open form is shown again as it was
-/// left: going to its path would drop what was typed, and pushing would make a
-/// second one.
+bool _opening = false;
+
+/// The one way into the profile form. A form left open with unsaved changes is
+/// shown again as it was left, and so is the one on screen. An untouched form
+/// elsewhere is not: it still holds the values of when it opened, and its SAVE
+/// would write them over newer ones.
 Future<void> openEditProfile(GoRouter router, [String? spot]) {
-  // Forgotten first: a form that opens below must not take an older one.
-  LandingRequest.instance.ask(null);
-  if (openProfileForms.isNotEmpty) {
-    final form = openProfileForms.last;
-    final navigator = Navigator.of(form);
+  // Two taps in one frame make one form.
+  if (_opening) return Future<void>.value();
+  _opening = true;
+  _afterFrame(() => _opening = false);
+
+  for (final form in openProfileForms.reversed) {
+    final context = form.context;
+    final route = ModalRoute.of(context);
+    // A form on its way out is no form to come back to.
+    if (route == null || !route.isActive) continue;
+    final navigator = Navigator.of(context);
     final tab =
         appTabNavigatorKeys.indexWhere((k) => k.currentState == navigator);
-    final shell = StatefulNavigationShell.maybeOf(form);
-    final route = ModalRoute.of(form);
-    if (tab >= 0 && shell != null && route != null) {
-      // Switch first: popping a page of a tab that is not shown leaves it in
-      // go_router's saved list (as `TabTapHandler` does).
-      shell.goBranch(tab);
-      _afterFrame(() {
-        if (!form.mounted) return;
-        Router.neglect(
-            form, () => navigator.popUntil((r) => r == route || r.isFirst));
-        // Asked after the pop: a page that closes gives the typed field its
-        // focus back, and that scrolls the form back to the field.
-        _afterFrame(() {
-          FocusManager.instance.primaryFocus?.unfocus();
-          _afterFrame(() => LandingRequest.instance.ask(spot));
-        });
-      });
-      return Future<void>.value();
-    }
+    final shell = StatefulNavigationShell.maybeOf(context);
+    if (tab < 0 || shell == null) continue;
+    final onScreen = shell.currentIndex == tab && route.isCurrent;
+    if (!onScreen && !form.unsaved()) continue;
+    // Nothing above it is closed: a sheet there may hold typed text.
+    shell.goBranch(tab);
+    _afterFrame(() {
+      FocusManager.instance.primaryFocus?.unfocus();
+      _afterFrame(() => LandingRequest.instance.ask(spot, only: context));
+    });
+    return Future<void>.value();
   }
-  LandingRequest.instance.ask(spot);
+
+  LandingRequest.instance
+      .ask(spot, not: [for (final f in openProfileForms) f.context]);
   // From the Profile tab's own page the form has an address: the browser's
   // Back closes it. From anywhere else it is pushed, so Back returns there.
   if (router.routerDelegate.currentConfiguration.uri.path == '/profile') {

@@ -45,3 +45,5 @@ Small points from the last check: the tab keys move to a leaf file (`lib/core/ro
 Promotion push sends `screen`; Monday weigh-in, weekly report and plan expiry pushes get exact destinations; protein, plateau and check-in pushes put their message into the coach chat. New push names need `kPushScreens` + `PushScreen` together (`push_tap_opens_screen_test.dart`).
 
 **Found in the browser:** a pushed form has no address, so the browser's Back did not close it. From `/profile` itself the opener uses `go` as those rows did before; from elsewhere it pushes as before.
+
+**After the code review (replaces design 1's opener):** an open form is reused only when it has unsaved changes or is on screen (an untouched one holds old values its SAVE would write back); nothing above a form is closed; a request names the one form that may take it, or the older ones that may not; one call per frame.
