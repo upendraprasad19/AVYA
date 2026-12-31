@@ -32,6 +32,10 @@ No P0, no P1. Each finding was checked against the code before it was folded or 
 7. **P3, an average of 800 to 1,199 kcal is shown beside the target.** Kept as planned (D10): under two thirds of the floor the food section is cut and the review is flagged.
 8. **P3, the sections are worked out in one go when the screen opens, and an unreadable tape box fails the review.** Kept: the log on the same screen reads the same boxes, no delay was seen in the browser with 8 weeks of data (years of data: not measured), and a failed review can be tried again while a stored one with a hole cannot. The plan (D19) says it now.
 
+## The second look (server seat, at 987f881b7)
+
+No new fault. The refusal of app finding 5 was run: 48 reviews with old steps, each with a real new step. Two sentences still read badly with 1 ("1 of 1 workouts were not done", "0 of 1 sets a week"); the app never sends them with 1 (a slipping day and a muscle behind need several planned). The reason for keeping the 20,000 character limit is a judgement: the largest request the seat could build has 4,671.
+
 ## Breaks
 
 Server, in a copy: the four new guards, each removed once, 1 or 2 tests red each. App: the button state and the list screen's request, each removed once, 1 test red each. The break that survived on GitHub before ("every lift") has a test that catches it.
