@@ -6,7 +6,7 @@ import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show listEquals, visibleForTesting;
+import 'package:flutter/foundation.dart' show setEquals, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -1795,7 +1795,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
                     next.add(option);
                   }
                   // Sorted so a save is byte-stable regardless of tap order —
-                  // otherwise listEquals sees a change that is not one and the
+                  // otherwise the plan check sees a change that is not one and the
                   // reschedule prompt fires on a no-op edit.
                   next.sort();
                   _equipmentOwned = next;
@@ -2483,11 +2483,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         if (_equipment != _originalEquipment) {
           changes.add('Equipment: ${_equipmentOptions[_originalEquipment]} → ${_equipmentOptions[_equipment]}');
         }
-        if (!listEquals(_equipmentExclusions, _originalEquipmentExclusions)) {
-          changes.add('Equipment customized: ${_originalEquipmentExclusions.length} → ${_equipmentExclusions.length} excluded');
-        }
-        if (!listEquals(_equipmentOwned, _originalEquipmentOwned)) {
-          changes.add('Equipment owned: ${_originalEquipmentOwned.length} → ${_equipmentOwned.length} item(s)');
+        for (final line in [
+          listChangeLine("Equipment you don't have",
+              _originalEquipmentExclusions, _equipmentExclusions,
+              EquipmentVocab.chipLabel),
+          listChangeLine('Extra equipment you have', _originalEquipmentOwned,
+              _equipmentOwned, EquipmentVocab.chipLabel),
+        ]) {
+          if (line != null) changes.add(line);
         }
         if (_fitnessExperience != _originalFitnessExperience) {
           String label(String e) => e[0].toUpperCase() + e.substring(1);
@@ -2513,15 +2516,17 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           }
           changes.add('Focus: ${label(_originalPhysiqueFocus)} → ${label(_physiqueFocus)}');
         }
-        if (!listEquals(_injuries, _originalInjuries)) {
-          changes.add('Injuries: ${_originalInjuries.length} → ${_injuries.length} listed');
-        }
+        final injuryLine = listChangeLine(
+            'Injuries', _originalInjuries, _injuries, InjuryVocab.chipLabel);
+        if (injuryLine != null) changes.add(injuryLine);
 
         impactShown = targetImpact != null;
         final shouldReschedule = await showDialog<bool>(
           context: context,
           barrierDismissible: false,
           builder: (ctx) => AlertDialog(
+            // The names of a long list outgrow a small screen.
+            scrollable: true,
             backgroundColor: AppColors.card,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(AppRadius.cardM),
@@ -2670,6 +2675,28 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   }
 }
 
+Set<String> _choices(List<String> picked) => picked.toSet()..remove('none');
+
+/// Whether two picked lists hold the same choices: the order does not count, and
+/// `['none']` is the empty list (O17).
+@visibleForTesting
+bool sameChoices(List<String> a, List<String> b) =>
+    setEquals(_choices(a), _choices(b));
+
+/// `Injuries: none → Knee`: what changed in a picked list, by name; null when
+/// nothing did. A count could not tell (`1 → 1`, O17).
+@visibleForTesting
+String? listChangeLine(String title, List<String> before, List<String> after,
+    String Function(String token) label) {
+  if (sameChoices(before, after)) return null;
+  String names(List<String> picked) {
+    final labels = _choices(picked).map(label).toList()..sort();
+    return labels.isEmpty ? 'none' : labels.join(', ');
+  }
+
+  return '$title: ${names(before)} → ${names(after)}';
+}
+
 /// Pure helper extracted from `_EditProfileScreenState._save` (a2b-2,
 /// single-owner batch, 2026-09-27) — mirrors `computePlanChanged` below.
 /// Returns the subset of `diet_preference` / `lifestyle_activity` /
@@ -2689,7 +2716,7 @@ List<String> computeCoachExtractionFieldsToLock({
   return <String>[
     if (dietPreference != originalDietPreference) 'diet_preference',
     if (lifestyleActivity != originalLifestyleActivity) 'lifestyle_activity',
-    if (!listEquals(injuries, originalInjuries)) 'injuries',
+    if (!sameChoices(injuries, originalInjuries)) 'injuries',
   ];
 }
 
@@ -2723,11 +2750,11 @@ bool computePlanChanged({
       fitnessExperience != originalFitnessExperience ||
       sessionDuration != originalSessionDuration ||
       physiqueFocus != originalPhysiqueFocus ||
-      !listEquals(injuries, originalInjuries) ||
-      !listEquals(equipmentExclusions, originalEquipmentExclusions) ||
+      !sameChoices(injuries, originalInjuries) ||
+      !sameChoices(equipmentExclusions, originalEquipmentExclusions) ||
       // ⑦ OI-89: owning a new item WIDENS the pool, so the plan can improve.
       // It joins the existing eight fields on the "Reschedule Workouts?" prompt
       // rather than regenerating silently — no new regeneration behaviour, and
       // the user stays in control of when their plan changes under them.
-      !listEquals(equipmentOwned, originalEquipmentOwned);
+      !sameChoices(equipmentOwned, originalEquipmentOwned);
 }

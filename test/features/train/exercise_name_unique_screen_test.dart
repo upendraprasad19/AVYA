@@ -13,7 +13,7 @@ import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/widgets/create_custom_exercise_sheet.dart';
-import 'package:icanbefitter/features/train/widgets/picker_chip_hint.dart';
+import 'package:icanbefitter/features/train/widgets/picker_others_heading.dart';
 
 import 'log_exercise/card_harness.dart';
 import '../../helpers/large_text.dart';
@@ -383,28 +383,45 @@ void main() {
           reason: 'mirror: with nothing typed the chip still narrows');
 
       // A typed name can always be reached, whatever chip is selected: the
-      // duplicate-name refusal tells the user to search it (81a2dd). Since the
-      // founder's 2026-12-10 call the chip narrows a search too, and the one hint
-      // line counts what it hides and shows it in one tap.
+      // duplicate-name refusal tells the user to search it (81a2dd). The chip
+      // orders a search and hides nothing (O16).
+      final others = _inSheet(find.text(PickerOthersHeading.words));
+      await tester.enterText(_inSheet(find.byType(TextField)).first, 'test');
+      await _settle(tester);
+      expect(top('Twin Test'), lessThan(tester.getTopLeft(others).dy));
+      expect(top('Floor Press Test'), greaterThan(tester.getTopLeft(others).dy));
+      expect(top('Floor Press Test'), lessThan(top('Barbell Row Test')));
       await tester.enterText(_inSheet(find.byType(TextField)).first, 'floor');
       await _settle(tester);
-      expect(_inSheet(find.text('Floor Press Test')), findsNothing,
-          reason: 'a Push row under the CORE chip is hidden by the chip');
-      expect(_inSheet(find.byKey(PickerChipHint.hintKey)), findsOneWidget);
-      expect(find.textContaining('1 MORE IN OTHER CATEGORIES', findRichText: true),
-          findsOneWidget);
-      await tester.tap(_inSheet(find.byKey(PickerChipHint.hintKey)));
-      await _settle(tester);
+      expect(others, findsOneWidget, reason: 'the first row, with no Core match');
       expect(_inSheet(find.text('Floor Press Test')), findsOneWidget);
       expect(_inSheet(find.text('Twin Test')), findsNothing,
           reason: 'mirror: the search still narrows');
+      await tester.enterText(_inSheet(find.byType(TextField)).first, 'zzz');
+      await _settle(tester);
+      expect(others, findsNothing);
+      expect(_inSheet(find.text('No exercises found')), findsOneWidget);
 
-      await tester.tap(_inSheet(find.text('ALL')).first);
-      await tester.enterText(_inSheet(find.byType(TextField)).first, '');
+      await tester.enterText(_inSheet(find.byType(TextField)).first, 'barbell row');
       await _settle(tester);
       await tester.tap(_inSheet(find.text('Barbell Row Test')));
       await _settle(tester);
-      expect(_names(h), [_bench, 'Barbell Row Test']);
+      expect(_names(h), [_bench, 'Barbell Row Test'],
+          reason: 'a Push row, picked under the CORE chip');
+    });
+
+    testWidgets('a name of the session found under another chip stays dead',
+        (tester) async {
+      final h = await _pump(tester, [_bench, _row]);
+      await _openAddPicker(tester);
+      await tester.tap(_inSheet(find.text('CORE')).first);
+      await tester.enterText(_inSheet(find.byType(TextField)).first, _row);
+      await _settle(tester);
+      expect(_inSheet(find.text(PickerOthersHeading.words)), findsOneWidget);
+      await tester.tap(_inSheet(find.text(_row)).last);
+      await _settle(tester);
+      expect(_inSheet(find.text(_takenTag)), findsOneWidget);
+      expect(_names(h), [_bench, _row]);
     });
   });
 

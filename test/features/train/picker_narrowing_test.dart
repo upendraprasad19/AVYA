@@ -1,4 +1,4 @@
-// Pure rule shared by the two Train sheets that have category chips.
+// Pure rule (O16) shared by the two Train sheets that have category chips.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/features/train/services/picker_narrowing.dart';
 
@@ -21,48 +21,49 @@ List<String> _names(List<Map<String, dynamic>> rows) =>
     [for (final r in rows) r['name'] as String];
 
 void main() {
-  test('empty query + chip: a plain filter, nothing hidden', () {
+  test('empty query + chip: a plain filter, no others', () {
     final r = narrowPickerRows(_rows, query: '', category: 'Legs');
     expect(_names(r.shown), ['Goblet Squat']);
-    expect(r.hiddenByChip, 0);
+    expect(r.others, isEmpty);
   });
 
   test('empty query + All: every row', () {
     final r = narrowPickerRows(_rows, query: '', category: 'All');
     expect(r.shown.length, 3);
-    expect(r.hiddenByChip, 0);
+    expect(r.others, isEmpty);
   });
 
-  test('query + All: every match, nothing hidden', () {
+  test('query + All: every match, no others', () {
     final r = narrowPickerRows(_rows, query: 'goblet', category: 'all');
     expect(_names(r.shown), ['Goblet Squat', 'Goblet Row']);
-    expect(r.hiddenByChip, 0);
+    expect(r.others, isEmpty);
   });
 
-  test('query + chip: matches in two categories, one shown and one counted', () {
+  test('query + chip: matches in two categories, the chip first, then the other', () {
     final r = narrowPickerRows(_rows, query: 'goblet', category: 'Legs');
     expect(_names(r.shown), ['Goblet Squat']);
-    expect(r.hiddenByChip, 1);
+    expect(_names(r.others), ['Goblet Row']);
   });
 
-  test('mirror: a row that does not match the query is never counted', () {
+  test('mirror: a row that does not match the query is in neither list', () {
     final r = narrowPickerRows(_rows, query: 'goblet', category: 'Push');
     expect(r.shown, isEmpty);
-    expect(r.hiddenByChip, 2, reason: 'Bench Press does not match "goblet"');
+    expect(_names(r.others), ['Goblet Squat', 'Goblet Row'],
+        reason: 'in list order; Bench Press does not match "goblet"');
   });
 
   test('an alias matches the query', () {
     final rows = [..._rows, _row('Hip Thrust', 'Legs', aliases: ['Glute Bridge Old'])];
     final r = narrowPickerRows(rows, query: 'glute bridge', category: 'Legs');
     expect(_names(r.shown), ['Hip Thrust']);
-    expect(r.hiddenByChip, 0);
+    expect(r.others, isEmpty);
   });
 
   test('a row found through picker_categories belongs under that chip', () {
     final rows = [_row('Stand-In Row', 'Pull', also: ['Legs'])];
     final r = narrowPickerRows(rows, query: 'stand', category: 'Legs');
     expect(_names(r.shown), ['Stand-In Row']);
-    expect(r.hiddenByChip, 0);
+    expect(r.others, isEmpty);
   });
 
   test('a spaces-only query is no search', () {
@@ -71,6 +72,6 @@ void main() {
     expect(isPickerSearch(' squat '), isTrue);
     final r = narrowPickerRows(_rows, query: '   ', category: 'Legs');
     expect(_names(r.shown), ['Goblet Squat']);
-    expect(r.hiddenByChip, 0);
+    expect(r.others, isEmpty);
   });
 }

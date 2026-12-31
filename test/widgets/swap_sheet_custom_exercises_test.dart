@@ -83,8 +83,12 @@ void main() {
       // The empty-state condition must check BOTH lists. Pre-fix this
       // was `if (filtered.isEmpty)` only → misleading message rendered
       // above non-empty custom results.
+      // Behaviour: picker_chip_narrows_search_test.dart ('an own exercise shows
+      // under any chip').
       expect(
-        source.contains('filtered.isEmpty && filteredCustom.isEmpty'),
+        source.replaceAll(RegExp(r'\s+'), ' ').contains(
+            'if (matching.isEmpty && filteredCustom.isEmpty && '
+            'other.isEmpty && inOtherCategories.isEmpty)'),
         isTrue,
         reason: 'Empty-state guard must require both library AND custom '
             'lists to be empty before showing "No matching exercises '

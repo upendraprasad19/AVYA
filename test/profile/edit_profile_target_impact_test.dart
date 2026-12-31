@@ -32,6 +32,7 @@ import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
+import 'package:icanbefitter/core/utils/equipment_vocab.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/services/water_target_service.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -217,6 +218,14 @@ void main() {
     await tester.ensureVisible(find.text('SAVE'));
     await tester.tap(find.text('SAVE'));
     for (var i = 0; i < 8; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 100)));
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+  }
+
+  Future<void> settleSave(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(milliseconds: 250));
@@ -419,6 +428,52 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
     }
     expect(dialog, findsNothing, reason: 'no second dialog follows');
+  });
+
+  testWidgets('O17: the question names what changed, and fits a small phone',
+      (tester) async {
+    final gym = EquipmentVocab.tierExcludableItems('full_gym');
+    await boot(tester, {..._profile(), 'equipment_exclusions': gym});
+    await tester.runAsync(() async {
+      await HiveService.instance.workoutBox
+          .put('current_plan', <String, dynamic>{'plan': 'x'});
+    });
+    await tester.ensureVisible(find.text('Knee'));
+    await tester.tap(find.text('Knee'));
+    await tester.ensureVisible(find.text('Full Gym'));
+    await tester.tap(find.text('Full Gym'));
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Bodyweight Only').last);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tapSave(tester);
+    expect(find.text('Reschedule Workouts?'), findsOneWidget);
+    expect(find.text('Injuries: none → Knee'), findsOneWidget);
+    final line = tester
+        .widget<Text>(find.textContaining("Equipment you don't have: "))
+        .data!;
+    expect(line, contains('Barbell, '));
+    expect(line, contains(' → '));
+
+    while (tester.takeException() != null) {}
+    tester.view.physicalSize = const Size(320, 568);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pump(const Duration(milliseconds: 400));
+    while (tester.takeException() != null) {} // the form behind it
+    final keep = find.text('Keep Current Plan');
+    for (final f in [keep, find.text('Reschedule')]) {
+      final r = tester.getRect(f);
+      expect(r.top >= 0 && r.bottom <= 568, isTrue, reason: '$r');
+    }
+    // The last lines can be reached above the buttons.
+    final last = find.textContaining('Regenerate future workouts');
+    unawaited(Scrollable.ensureVisible(tester.element(last), alignment: 1));
+    await tester.pump();
+    expect(tester.getRect(last).bottom,
+        lessThanOrEqualTo(tester.getRect(keep).top));
+    await tester.tap(keep);
+    await settleSave(tester);
+    expect(find.text('Reschedule Workouts?'), findsNothing);
   });
 
   // Body fat piece 1: a free account's one photo estimate.
