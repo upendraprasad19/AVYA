@@ -208,9 +208,12 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
   /// [items] with the row's own value in it, as it is stored: the coach writes
   /// `pull` and types this sheet does not offer, and a value outside its list
   /// leaves the box empty (O19).
-  static List<String> _withStored(List<String> items, Object? stored) {
+  /// It takes the place of the item that reads the same ([word]), so no word
+  /// stands there twice.
+  static List<String> _withStored(
+      List<String> items, Object? stored, String Function(Object?) word) {
     if (stored is! String || items.contains(stored)) return items;
-    final i = items.indexWhere((c) => c.toLowerCase() == stored.toLowerCase());
+    final i = items.indexWhere((c) => word(c) == word(stored));
     return i < 0 ? [...items, stored] : ([...items]..[i] = stored);
   }
 
@@ -603,7 +606,10 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
                       _sharpDropdown<String>(
                         value: _category,
                         items:
-                            _withStored(_categories, widget.existing?['category']),
+                            _withStored(
+                                _categories,
+                                widget.existing?['category'],
+                                plainWord),
                         itemLabel: plainWord,
                         onChanged: (v) =>
                             setState(() => _category = v ?? _category),
@@ -621,7 +627,9 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
                       _sharpDropdown<String>(
                         value: _loggingType,
                         items: _withStored(
-                            _loggingTypes, widget.existing?['logging_type']),
+                            _loggingTypes,
+                            widget.existing?['logging_type'],
+                            loggingTypeWord),
                         itemLabel: loggingTypeWord,
                         onChanged: (v) =>
                             setState(() => _loggingType = v ?? _loggingType),

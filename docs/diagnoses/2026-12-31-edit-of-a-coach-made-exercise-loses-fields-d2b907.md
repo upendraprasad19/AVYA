@@ -11,9 +11,9 @@ sot_registry_entry: custom_exercises_mutations
 writers:
   - { file: lib/features/train/repositories/workout_repository.dart, method_or_widget: "createCustomExercise", line: 1341 }
 readers:
-  - { file: lib/features/train/widgets/create_custom_exercise_sheet.dart, method_or_widget: "_withStored", line: 211 }
-  - { file: lib/features/train/widgets/create_custom_exercise_sheet.dart, method_or_widget: "_kept", line: 219 }
-  - { file: lib/features/train/widgets/create_custom_exercise_sheet.dart, method_or_widget: "_saveOnce", line: 391 }
+  - { file: lib/features/train/widgets/create_custom_exercise_sheet.dart, method_or_widget: "_withStored", line: 213 }
+  - { file: lib/features/train/widgets/create_custom_exercise_sheet.dart, method_or_widget: "_kept", line: 222 }
+  - { file: lib/features/train/widgets/create_custom_exercise_sheet.dart, method_or_widget: "_saveOnce", line: 394 }
 hive_key_prefix: custom_exercise_
 hive_key_formula: "custom_exercise_<uuid>"
 sync_methods: []

@@ -234,6 +234,25 @@ void main() {
     });
   }
 
+  testWidgets('O19: no word stands twice in a list', (tester) async {
+    await ensureHive(tester);
+    await _clear(tester);
+    await _pumpSheet(tester, existing: {
+      ...coachRow({'logging_type': 'reps_only', 'category': 'pull'}),
+      '_key': 'custom_exercise_1',
+    });
+    await tester.tap(find.text('Reps only'));
+    await tester.pumpAndSettle();
+    // The box behind the open list, and one item in it.
+    expect(find.text('Reps only'), findsNWidgets(2));
+    await tester.tap(find.text('Reps only').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Pull'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pull'), findsNWidgets(2));
+    expect(find.text('Push'), findsOneWidget);
+  });
+
   testWidgets('O19: a restored run keeps its time under the app key',
       (tester) async {
     await ensureHive(tester);

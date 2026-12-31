@@ -11896,7 +11896,7 @@ concepts:
           custom-picker-fix (2026-09-17): the sheet's EDIT mode now routes
           through here (source `edit_sheet`).
       - file: lib/features/train/widgets/create_custom_exercise_sheet.dart
-        line_range: 286-506
+        line_range: 289-509
         method: _save
         notes: |
           CREATE mode calls WorkoutRepository.createCustomExercise (d5c2e8,

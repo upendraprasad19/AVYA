@@ -27,7 +27,7 @@ One pure file `lib/core/utils/exercise_words.dart`:
 - `joinWords(List<String>)`: the non-empty ones with ` · ` between.
 - `newExerciseWords(Map payload)`: `Pull · Full Gym`, for the coach card.
 - In the existing `EquipmentVocab`, `tierLabels`: Edit Profile's four words (`Bodyweight Only`, `Home Dumbbells`, `Basic Gym`, `Full Gym`) move there from `_equipmentOptions` of `edit_profile_screen.dart`, which then points at it. Onboarding's own words stay.
-- In the sheet, `_withStored(items, stored)`: the list of a dropdown with the stored value in it: in the place of the item it equals ignoring case, else added at the end. The sheet keeps the stored value as it is, and draws every item through the words file (its `firstWhere` over four types goes).
+- In the sheet, `_withStored(items, stored)`: the list of a dropdown with the stored value in it: in the place of the item that reads the same, else added at the end. The sheet keeps the stored value as it is, and draws every item through the words file (its `firstWhere` over four types goes).
 - In the sheet, `_kept(value)`: for a type that shows neither box, an edit that keeps the type keeps its default reps and time; another type drops them, as today.
 
 Every place of the table uses them. The swap sheet's missing type stays `weight_reps` (its rule today). The admin list keeps `Exercise` for a missing category and leaves a missing type out. The own-exercise sheet shows `loggingTypeWord` of its four types, so the list and the sheet say the same.
@@ -55,3 +55,7 @@ Rule row in `swaps-and-pickers.md` (a stored word is never drawn) and one line e
 **Round 1** (context-blind, 0173427f2): one P1 (the coach's line after the tap), one P2 (equipment words the app has already), P3s. Folded, with one fault found while checking its remark on the dropdown (the empty category box). Not taken: "Cardio" as the word of the type `cardio` (the box asks how a set is logged; the category says cardio), "load" for "weight" (the box says KG).
 
 **Round 2** (context-blind, 51b6414cd): needs-changes. One P1: the coach's line after the tap does not exist for this tool (the pill draws destructive actions only; verified in `chat_area.dart`), so that part is out again. Two P2: an unchanged save drops defaults (taken in, `_kept`), and the `firstWhere` must go. P3s folded. The P1 removes work and the rest is settled by tests, so the plan is converged.
+
+## 6. Breaks
+
+18 deliberate breaks on GitHub (`remote_mutants`, run 52938338776, at 679617952), all caught: each door drawn raw again, the words themselves (underscore, capital, empty word, type, tier), the stored value missing from its list, the item that differs only in case added instead of replaced, the kept defaults lost, kept over a new type, and the cloud's time key ignored. After the code review one more, by hand: the item compared by its value instead of its word reddens `no word stands twice in a list`.
