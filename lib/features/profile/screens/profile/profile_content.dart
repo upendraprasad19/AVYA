@@ -85,6 +85,37 @@ extension _ProfileContent on _ProfileScreenState {
     }
     final totalNotifCount = controllableNotifKeys.length;
 
+    // The Notifications row and "Too many alerts?" at the end of the page.
+    void openNotifications() => unawaited(context.push(
+          '/profile/notification-settings',
+          extra: {
+            'notifPrefs': _notifPrefs,
+            'isPro': subInfo.isPro,
+            // Locked PRO rows open the paywall (§4.4 r7 — PaywallSheet
+            // is the only paywall UI). Passed as a callback because
+            // subscription.gateAndVerify() is an action dispatcher and cannot
+            // render a chip (round-3 F9).
+            //
+            // The tapped row passes its OWN title (OI-76). This used to
+            // pass `AppConstants.featureProgressPhotos` — the only one of
+            // ~25 showPaywallSheet call sites passing a snake_case id
+            // rather than a display string. PaywallSheet renders the value
+            // verbatim ("<feature> is a PRO feature") and switches on
+            // display strings for its subtitle, so a free user tapping a
+            // locked notification row was shown the literal text
+            // "progress_photos is a PRO feature" plus copy for an
+            // unrelated feature.
+            'onProLockedTap': (String feature) => showPaywallSheet(
+                  context,
+                  feature: feature,
+                ),
+            'onSave': (Map<String, dynamic> prefs) {
+              setState(() => _notifPrefs = prefs);
+              _saveNotificationPreferences();
+            },
+          },
+        ));
+
     return Scaffold(
       backgroundColor: AppColors.bg,
       body: Column(
@@ -354,35 +385,7 @@ extension _ProfileContent on _ProfileScreenState {
                   title: 'Notifications',
                   subtitle: '$enabledNotifCount/$totalNotifCount enabled',
                   trailing: const ProfileRowChevron(),
-                  onTap: () => context.push(
-                    '/profile/notification-settings',
-                    extra: {
-                      'notifPrefs': _notifPrefs,
-                      'isPro': subInfo.isPro,
-                      // Locked PRO rows open the paywall (§4.4 r7 — PaywallSheet
-                      // is the only paywall UI). Passed as a callback because
-                      // subscription.gateAndVerify() is an action dispatcher and cannot
-                      // render a chip (round-3 F9).
-                      //
-                      // The tapped row passes its OWN title (OI-76). This used to
-                      // pass `AppConstants.featureProgressPhotos` — the only one of
-                      // ~25 showPaywallSheet call sites passing a snake_case id
-                      // rather than a display string. PaywallSheet renders the value
-                      // verbatim ("<feature> is a PRO feature") and switches on
-                      // display strings for its subtitle, so a free user tapping a
-                      // locked notification row was shown the literal text
-                      // "progress_photos is a PRO feature" plus copy for an
-                      // unrelated feature.
-                      'onProLockedTap': (String feature) => showPaywallSheet(
-                            context,
-                            feature: feature,
-                          ),
-                      'onSave': (Map<String, dynamic> prefs) {
-                        setState(() => _notifPrefs = prefs);
-                        _saveNotificationPreferences();
-                      },
-                    },
-                  ),
+                  onTap: () => openNotifications(),
                 ),
                 ProfileRow(
                   icon: Icons.tune,
@@ -591,19 +594,19 @@ extension _ProfileContent on _ProfileScreenState {
               // Bug #21 — Achievements are now rendered as the compact inline
               // row inside ProfileIdentity. Full grid opens via its chevron.
 
-              // Sign Out — sharp 2-px bad-tinted slab
+              // Sign Out: quiet, because it harms nothing; red is for deleting.
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.gutter),
                 child: WardButton(
                   label: 'Sign Out',
-                  variant: WardButtonVariant.danger,
+                  variant: WardButtonVariant.ghost,
                   onPressed: () => _showSignOutDialog(),
                 ),
               ),
 
-              // #9 Delete Account — hidden behind expandable danger zone
+              // #9 Leaving the service: Delete account
               const SizedBox(height: 8),
-              _buildDangerZone(),
+              _buildDangerZone(openNotifications),
               const SizedBox(height: 16),
               const BuildStamp(),
               const SizedBox(height: 30),

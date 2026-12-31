@@ -5,7 +5,7 @@
 // Two-step confirm:
 //   Step 1 — Blast-radius page. Lists exactly what is deleted and what
 //             stays (DPDP §6 disclosure requirement). Gold "KEEP MY
-//             ACCOUNT" is the safe-path CTA. Ghost "CONTINUE" advances
+//             ACCOUNT" is the safe-path CTA. Red-outlined "CONTINUE TO DELETE" advances
 //             to step 2.
 //   Step 2 — Type-to-confirm. User must enter their first name (case-
 //             insensitive) followed by the word DELETE (case-sensitive,
@@ -44,6 +44,8 @@ import 'package:icanbefitter/shared/widgets/paywall_play_body.dart'
     show playManageOpenerProvider;
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/account_deletion.dart';
+import 'package:icanbefitter/features/profile/providers/leaving_facts_provider.dart';
+import 'package:icanbefitter/features/profile/services/leaving_words.dart';
 
 class DeleteAccountScreen extends ConsumerStatefulWidget {
   const DeleteAccountScreen({super.key});
@@ -205,7 +207,13 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
   // ── Step 1 — blast radius ─────────────────────────────────────────
 
+  TextStyle get _boxTitle => AppTypography.body
+      .copyWith(color: AppColors.textPrimary, fontWeight: FontWeight.w700);
+
   Widget _buildStep1() {
+    final facts = ref.watch(leavingFactsProvider);
+    final proLoss =
+        proLossWords(ref.watch(subscriptionInfoProvider), PurchaseMode.current);
     return SingleChildScrollView(
       key: const ValueKey('step1'),
       padding: const EdgeInsets.fromLTRB(
@@ -232,7 +240,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
           // Title
           Text(
-            'Permanent deletion.',
+            'This is permanent.',
             style: AppTypography.h1,
           ),
           const SizedBox(height: 24),
@@ -249,18 +257,31 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'THIS WILL PERMANENTLY:',
-                  style: AppTypography.mono.copyWith(
-                    color: AppColors.bad,
-                    letterSpacing: 1.4,
-                  ),
-                ),
+                Text('You will erase', style: _boxTitle),
                 const SizedBox(height: 12),
+                for (final (n, one, many) in [
+                  (facts.workouts, 'workout', 'workouts'),
+                  (facts.weeks, 'week of service', 'weeks of service'),
+                ])
+                  if (n != null && n > 0)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text.rich(TextSpan(children: [
+                        TextSpan(
+                            text: '$n',
+                            style: AppTypography.h2
+                                .copyWith(color: AppColors.textPrimary)),
+                        TextSpan(
+                            text: '  ${n == 1 ? one : many}',
+                            style: AppTypography.body
+                                .copyWith(color: AppColors.textDim)),
+                      ])),
+                    ),
+                const SizedBox(height: 4),
                 ..._bullets([
-                  'Delete your profile, workouts, meals, weight history, photos.',
-                  'Cancel your active subscription (no refund — request via support if applicable).',
-                  'Sign you out on every device.',
+                  'Your profile, workouts, meals, weight history, photos and '
+                      'your ${facts.rankName == null ? '' : '${facts.rankName} '}rank.',
+                  'You are signed out on every device.',
                 ], color: AppColors.bad),
               ],
             ),
@@ -308,6 +329,35 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             const SizedBox(height: 16),
           ],
 
+          if (proLoss != null) ...[
+            Container(
+              key: const ValueKey('delete-account-pro-loss'),
+              width: double.infinity,
+              padding: const EdgeInsets.all(AppSpacing.cardPadding),
+              decoration: BoxDecoration(
+                color: AppColors.card,
+                borderRadius: BorderRadius.circular(AppRadius.card),
+                border:
+                    Border.all(color: AppColors.bad.withValues(alpha: 0.3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(proLoss.title, style: _boxTitle),
+                  if (proLoss.body.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      proLoss.body,
+                      style: AppTypography.body
+                          .copyWith(color: AppColors.textDim, height: 1.4),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+          ],
+
           // ── What stays ────────────────────────────────────────────
           Container(
             padding: const EdgeInsets.all(AppSpacing.cardPadding),
@@ -320,13 +370,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'WHAT STAYS:',
-                  style: AppTypography.mono.copyWith(
-                    color: AppColors.textMute,
-                    letterSpacing: 1.4,
-                  ),
-                ),
+                Text('What stays', style: _boxTitle),
                 const SizedBox(height: 12),
                 ..._bullets([
                   // OI-519: a Play build never names the web payment provider.
@@ -385,23 +429,23 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           const SizedBox(height: 12),
 
           // ── Ghost CTA: continue to step 2 ────────────────────────
-          SizedBox(
-            width: double.infinity,
-            height: 48,
+          ConstrainedBox(
+            constraints: const BoxConstraints(
+                minWidth: double.infinity, minHeight: 48),
             child: OutlinedButton(
               onPressed: () => setState(() => _step = 2),
               style: OutlinedButton.styleFrom(
-                foregroundColor: AppColors.textMute,
-                side: BorderSide(
-                    color: AppColors.textMute.withValues(alpha: 0.4)),
+                foregroundColor: AppColors.bad,
+                side: BorderSide(color: AppColors.bad.withValues(alpha: 0.45)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppRadius.sharp),
                 ),
               ),
               child: Text(
-                'CONTINUE',
+                'CONTINUE TO DELETE',
+                textAlign: TextAlign.center,
                 style: AppTypography.mono.copyWith(
-                  color: AppColors.textMute,
+                  color: AppColors.bad,
                   letterSpacing: 2.5,
                   fontSize: 11,
                 ),

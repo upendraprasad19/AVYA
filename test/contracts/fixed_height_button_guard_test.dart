@@ -20,7 +20,6 @@ const _oneLine = <String, List<String>>{
   'lib/features/onboarding/screens/onboarding_chat_screen.dart': ["LET'S GO"],
   'lib/features/auth/screens/restoring_screen.dart': ['CONTINUE  \u2192'],
   'lib/features/profile/screens/apply_referral_sheet.dart': ['APPLY CODE  \u2192'],
-  'lib/features/profile/screens/delete_account_screen.dart': ['CONTINUE'],
   'lib/features/profile/screens/invite_friends_sheet.dart': ['REGENERATE  \u2192', 'APPLY'],
 };
 

@@ -15,9 +15,10 @@ void main() {
 
   // What the coach says, and where the app draws it.
   const places = <String, List<(String, String)>>{
-    'Danger Zone': [
-      ('lib/features/profile/screens/profile/danger_zone.dart', "'DANGER ZONE'"),
-      ('lib/features/profile/screens/profile/danger_zone.dart', "'Delete Account'"),
+    'at the bottom of Profile: Delete account': [
+      ('lib/core/copy/wardroom_copy.dart', "leavingDelete = 'Delete account'"),
+      ('lib/features/profile/widgets/leaving_section.dart', 'WardroomCopy.leavingDelete,'),
+      ('lib/features/profile/screens/profile/danger_zone.dart', 'LeavingSection('),
     ],
     'Clear conversation': [
       ('lib/features/ai_coach/screens/ai_coach/compact_header.dart', "'Clear conversation'"),
@@ -46,6 +47,6 @@ void main() {
         .allMatches(rule)
         .map((m) => m[0]!)
         .toSet();
-    expect(named, {'Danger Zone', 'Edit Profile', 'Nutrition tab'});
+    expect(named, {'Edit Profile', 'Nutrition tab'});
   });
 }

@@ -52,8 +52,10 @@ import '../../providers/referral_eligibility_provider.dart';
 import '../../utils/profile_image_url.dart';
 import '../../providers/goal_forecast_provider.dart';
 import '../../services/est_seal_date.dart';
+import '../../services/leaving_words.dart' show proUntilText;
 import '../apply_referral_sheet.dart';
 import '../../widgets/journey_phase_dots.dart';
+import '../../widgets/leaving_section.dart';
 import '../../widgets/profile_identity.dart';
 import '../../widgets/profile_row.dart';
 import '../../widgets/section_header.dart';
@@ -191,8 +193,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       'subscription_reminders': {'enabled': true},
     };
   }
-
-  static String _monthName(int m) => const ['', 'Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m];
 
   /// "EST" seal date for the PRO subscription card corner (see welcome.jsx
   /// `EST · 2026`). The rule lives in `services/est_seal_date.dart`.

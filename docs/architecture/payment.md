@@ -76,6 +76,6 @@ User-initiated hard delete via `/profile/delete-account` (2-step confirm UI: bla
 9. **A deletion that is refused, breaks off, does not end, or leaves a subscription or files behind** writes a critical `alerts` row, source `account_delete_refused` (`delete-account/refused.ts`, OI-753, diagnose `c753b1`).
 10. Client wipes Hive (`HiveService.instance.clearAllData`) + `signOut(global)` + routes to `/sign-in`.
 
-Step 1 copy explicitly states: subscription cancelled with no refund, Razorpay payment receipts retained per Indian tax law, backups purge within 30 days. No refund automation, no 24-hour grace period, no soft-delete fallback.
+Step 1 states what ends of PRO, by kind (`proLossWords`: a bought plan is cancelled without a refund, Google Play decides about its own, free referral days end, a free user reads nothing of it), Razorpay payment receipts retained per Indian tax law, backups purge within 30 days. No refund automation, no 24-hour grace period, no soft-delete fallback.
 
 `UserRepository.softDeleteAccount` is `@Deprecated` — kept for back-compat only, no active callers remain.

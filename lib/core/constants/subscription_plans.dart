@@ -9,3 +9,6 @@
 library;
 
 const String kReferralTrialPlan = 'referral_trial';
+
+/// The plans somebody can buy. Any other name was given.
+const Set<String> kBoughtPlans = {'monthly', 'yearly'};

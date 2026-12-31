@@ -14,11 +14,7 @@ extension _SubscriptionSection on _ProfileScreenState {
       // and a dashed-divider + MANAGE SUBSCRIPTION → CTA below.
       // OI-519: the SHOWN date is the store's own expiry for a Play row (its
       // end_date carries a 3-hour renewal window), as the IST calendar day.
-      final shownExpiry = subInfo.displayExpiresAt ?? subInfo.expiresAt;
-      final shownIst = shownExpiry == null ? null : istDateOf(shownExpiry);
-      final expiryStr = shownIst != null
-          ? '${shownIst.day} ${_ProfileScreenState._monthName(shownIst.month)} ${shownIst.year}'
-          : '\u2014';
+      final expiryStr = proUntilText(subInfo) ?? '\u2014';
       final planLabel = (subInfo.plan ?? 'monthly').toUpperCase();
       // "EST" seal carries the member-since date — the Wardroom brand
       // motif mirrors the welcome screen's "EST · 2026" + the founder
