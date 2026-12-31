@@ -21,7 +21,7 @@ import '../services/proposal_name.dart';
 void showProposalLine(BuildContext context, String line, {String? spot}) {
   if (!context.mounted) return;
   // Read now: the card may be gone when the action is tapped.
-  final router = spot == null ? null : GoRouter.of(context);
+  final router = spot == null ? null : GoRouter.maybeOf(context);
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
     persist: false,
     action: router == null

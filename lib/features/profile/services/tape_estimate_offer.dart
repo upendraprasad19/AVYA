@@ -109,7 +109,7 @@ Future<void> offerTapeEstimate({
   void say(String message, {String? spot}) {
     if (context.mounted && HiveUserSession.currentOwnerFullId == owner) {
       // Read now: the sheet may be gone when the action is tapped.
-      final router = spot == null ? null : GoRouter.of(context);
+      final router = spot == null ? null : GoRouter.maybeOf(context);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
         content: Text(message),
         persist: false,
