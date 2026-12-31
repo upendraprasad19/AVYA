@@ -140,6 +140,28 @@ void main() {
     });
   }
 
+  testWidgets('from the Profile page the form has an address of its own, from '
+      'another tab it is pushed', (tester) async {
+    final router = await boot(tester);
+    String path() => router.routerDelegate.currentConfiguration.uri.path;
+    router.go('/profile');
+    await tester.pumpAndSettle();
+    unawaited(openEditProfile(router));
+    await tester.pumpAndSettle();
+    expect(path(), '/profile/edit');
+
+    router.go('/home');
+    await tester.pumpAndSettle();
+    router.go('/profile');
+    await tester.pumpAndSettle();
+    openProfileForms.clear();
+    router.go('/home');
+    await tester.pumpAndSettle();
+    unawaited(openEditProfile(router));
+    await tester.pumpAndSettle();
+    expect(path(), '/home');
+  });
+
   testWidgets('a tap while on the form scrolls again', (tester) async {
     final router = await boot(tester);
     unawaited(openEditProfile(router, Spot.bodyFat));

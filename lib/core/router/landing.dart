@@ -84,6 +84,12 @@ Future<void> openEditProfile(GoRouter router, [String? spot]) {
     }
   }
   LandingRequest.instance.ask(spot);
+  // From the Profile tab's own page the form has an address: the browser's
+  // Back closes it. From anywhere else it is pushed, so Back returns there.
+  if (router.routerDelegate.currentConfiguration.uri.path == '/profile') {
+    router.go('/profile/edit');
+    return Future<void>.value();
+  }
   return router.push<void>('/profile/edit');
 }
 

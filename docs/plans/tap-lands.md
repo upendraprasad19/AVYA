@@ -43,3 +43,5 @@ Small points from the last check: the tab keys move to a leaf file (`lib/core/ro
 ## Part 2 (separate PR, app before server, each deploy its own yes)
 
 Promotion push sends `screen`; Monday weigh-in, weekly report and plan expiry pushes get exact destinations; protein, plateau and check-in pushes put their message into the coach chat. New push names need `kPushScreens` + `PushScreen` together (`push_tap_opens_screen_test.dart`).
+
+**Found in the browser:** a pushed form has no address, so the browser's Back did not close it. From `/profile` itself the opener uses `go` as those rows did before; from elsewhere it pushes as before.
