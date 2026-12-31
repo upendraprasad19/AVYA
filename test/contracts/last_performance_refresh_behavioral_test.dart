@@ -267,4 +267,97 @@ void main() {
     expect(c.read(activeWorkoutProvider).lastBeforeSave, isEmpty);
     expect(_sessionLast(c), 60, reason: 'the new session compares with today');
   });
+
+  group('O18: the best set without a load', () {
+    Future<LastPerformanceData> stored(String name, Object? type,
+        List<Map<String, dynamic>>? sets) async {
+      await HiveService.instance.workoutBox
+          .put('exlog_o18_${name.hashCode}', <String, dynamic>{
+        'type': 'exercise_log',
+        'date': '2026-01-05',
+        'exercise_name': name,
+        'logging_type': ?type,
+        'reps_completed': 99,
+        'sets': ?sets,
+      });
+      return _container().read(lastPerformanceProvider(name));
+    }
+
+    test('as the app writes it: the most reps, the longest hold', () async {
+      Future<LastPerformanceData> logged(
+          String name, String type, List<ExerciseSet> sets) async {
+        final r = await WorkoutWriteService.instance.logExercise(
+            date: _old,
+            exerciseName: name,
+            sets: sets,
+            loggingTypeHint: type,
+            source: WriteSource.activeWorkout);
+        expect(r.success, isTrue, reason: r.errorMessage);
+        return _container().read(lastPerformanceProvider(name));
+      }
+
+      final reps = await logged('Hanging Knee Test', 'bodyweight_reps', const [
+        ExerciseSet(weightKg: 0, reps: 12),
+        ExerciseSet(weightKg: 0, reps: 15),
+        ExerciseSet(weightKg: 0, reps: 10),
+      ]);
+      expect((reps.bestReps, reps.bestSeconds), (15, null));
+      expect((reps.lastReps, reps.topReps), (12, 12),
+          reason: 'the prefill keeps the first set');
+      expect(reps.learnedTry, isNull);
+      final hold = await logged('Hold Test', 'timed', const [
+        ExerciseSet(weightKg: 0, reps: 0, durationSec: 45),
+        ExerciseSet(weightKg: 0, reps: 0, durationSec: 40),
+      ]);
+      expect((hold.bestReps, hold.bestSeconds), (null, 45));
+    });
+
+    test('a restored hold has the other spelling and no reps', () async {
+      final d = await stored('R', 'timed', [
+        {'duration_sec': 0, 'duration_seconds': 60},
+        {'duration_seconds': 30},
+      ]);
+      expect(d.bestSeconds, 60);
+      expect(d.hasData, isTrue);
+    });
+
+    test('each rep type counts; a load keeps the load line', () async {
+      for (final t in [
+        'bodyweight_reps', 'reps_only', 'weighted_bodyweight', 'weight_reps',
+      ]) {
+        final d = await stored('T $t', t, [
+          {'weight_kg': 0, 'reps': 0, 'reps_completed': 9},
+        ]);
+        expect(d.bestReps, 9, reason: t);
+      }
+      final dip = await stored('Dip', 'weighted_bodyweight', [
+        {'weight_kg': 5, 'reps': 8},
+        {'weight_kg': 0, 'reps': 20},
+      ]);
+      expect((dip.topWeight, dip.topReps), (5, 8));
+    });
+
+    test('nothing from a run, a carry, no type, no sets, or an assisted lift',
+        () async {
+      for (final (name, type, sets) in [
+        ('Run', 'cardio', [{'duration_sec': 600, 'reps': 3}]),
+        ('Carry', 'distance', [{'duration_sec': 60, 'reps': 3}]),
+        ('Old', null, [{'weight_kg': 0, 'reps': 7}]),
+        ('Sum', 'bodyweight_reps', null),
+        ('Assisted Pull Up', 'weight_reps', [{'weight_kg': 0, 'reps': 7}]),
+        ('Zero', 'timed', [{'duration_sec': 0, 'reps': 0}]),
+      ]) {
+        final d = await stored(name, type, sets);
+        expect((d.bestReps, d.bestSeconds), (null, null), reason: name);
+      }
+    });
+
+    test('the type of the row counts, not the one the exercise has now',
+        () async {
+      final d = await stored('Was Reps', 'bodyweight_reps', [
+        {'reps': 10, 'duration_sec': 0},
+      ]);
+      expect(d.bestReps, 10);
+    });
+  });
 }

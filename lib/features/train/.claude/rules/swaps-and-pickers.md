@@ -17,7 +17,7 @@ paths:
   - "widgets/day_swap_row_trailing.dart"
   - "widgets/move_day_sheet.dart"
   - "widgets/exercise_swap_sheet.dart"
-  - "widgets/picker_chip_hint.dart"
+  - "widgets/picker_others_heading.dart"
   - "widgets/swap_confirm_sheet.dart"
   - "widgets/swap_picker_sheet.dart"
 ---
@@ -37,4 +37,4 @@ paths:
 | Pitfall | How to avoid | Source |
 |---|---|---|
 | A hand-pick exercise list hides rows the user's equipment cannot do | A user adding or swapping BY HAND can pick any exercise (founder 2026-11-28): equipment only ORDERS the list. A hand-pick list goes through `PickerRows.arrange` (`lib/shared/repositories/picker_rows.dart`: their equipment first, one row per name), never `canPerform` / `canOfferInPicker`. What the APP picks still filters (generator, warm-up, finisher, `InjurySwapPlanner`); the swap write itself has no equipment check. Duplicate names stay refused. | 81a2dd, `custom_picker_capability_wiring_test.dart` plus one widget test per list |
-| A chip sheet's search ignores its category chip, or the two chip sheets disagree | The swap sheet and the add sheet narrow through ONE rule, `narrowPickerRows` (`services/picker_narrowing.dart`): a search AND the chip both narrow; the matches the chip hides are counted and offered by the one `PickerChipHint` line (`N MORE IN OTHER CATEGORIES · SHOW ALL`, a tap sets the chip to All); a query of only spaces is no search (`isPickerSearch`). The swap sheet's own exercises still ignore the chip. The template builder and the coach swap sheet have no chips and keep their own search. | founder 2026-12-10, `test/widgets/picker_chip_narrows_search_test.dart`, `test/features/train/picker_narrowing_test.dart` |
+| A chip sheet's search hides a match, or the two chip sheets disagree | The swap sheet and the add sheet narrow through ONE rule, `narrowPickerRows` (`services/picker_narrowing.dart`). Without a search the chip is a filter. WITH one it only decides the order: its matches first (`shown`), then every other match (`others`) under the one `PickerOthersHeading` (`IN OTHER CATEGORIES`): the app picks the swap sheet's chip itself, so what it hides reads as "not in the app" (O16, `c3a7e9`; the count line `N MORE … · SHOW ALL` of 2026-12-10 was not noticed). A query of only spaces is no search (`isPickerSearch`). The swap sheet's own exercises ignore the chip. No heading over nothing. The template builder and the coach swap sheet have no chips and keep their own search. | founder 2026-12-31, `test/widgets/picker_chip_narrows_search_test.dart`, `test/features/train/picker_narrowing_test.dart`, `exercise_name_unique_screen_test.dart` (add sheet) |

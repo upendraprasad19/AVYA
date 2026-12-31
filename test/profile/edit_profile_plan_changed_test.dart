@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/utils/equipment_vocab.dart';
+import 'package:icanbefitter/core/utils/injury_vocab.dart';
 import 'package:icanbefitter/features/profile/screens/edit_profile_screen.dart';
 
 void main() {
@@ -82,18 +84,23 @@ void main() {
       expect(callWith(equipmentExclusions: const ['cables']), isTrue);
     });
 
-    test('injuries list contents reordered but same set → true (order matters)', () {
-      // listEquals is order-sensitive. Profile model never reorders the
-      // injuries list at rest, so order-flip should still trigger
-      // regen — the saved chips list IS the order. If we wanted a
-      // set-equal semantics, we'd switch to Set comparison.
+    test('the same choices in another order → false (O17)', () {
       expect(
-        callWith(
-          injuries: const ['knee', 'none'],
-          originalInjuries: const ['none', 'knee'],
-        ),
-        isTrue,
-      );
+          callWith(
+            injuries: const ['hip', 'knee'],
+            originalInjuries: const ['knee', 'hip'],
+            equipmentExclusions: const ['cables', 'bench'],
+            originalEquipmentExclusions: const ['bench', 'cables'],
+            equipmentOwned: const ['kettlebell', 'barbell'],
+            originalEquipmentOwned: const ['barbell', 'kettlebell'],
+          ),
+          isFalse);
+      expect(callWith(injuries: const [], originalInjuries: const ['none']),
+          isFalse, reason: 'two ways to store "no injuries"');
+    });
+
+    test('one item owned more → true', () {
+      expect(callWith(equipmentOwned: const ['bench']), isTrue);
     });
 
     test('session duration null → 60 → true', () {
@@ -137,6 +144,34 @@ void main() {
         ),
         isFalse,
       );
+    });
+  });
+
+  group('listChangeLine: names, not counts (O17)', () {
+    String? injuries(List<String> before, List<String> after) =>
+        listChangeLine('Injuries', before, after, InjuryVocab.chipLabel);
+
+    test('none is a word, never one injury', () {
+      expect(injuries(['none'], ['knee']), 'Injuries: none → Knee');
+      expect(injuries(['knee'], ['none']), 'Injuries: Knee → none');
+      expect(injuries([], ['knee']), 'Injuries: none → Knee');
+    });
+
+    test('both sides in one order, by the word shown', () {
+      expect(injuries(['wrist', 'lower_back'], ['ankle', 'wrist', 'lower_back']),
+          'Injuries: Lower Back, Wrist → Ankle, Lower Back, Wrist');
+    });
+
+    test('nothing changed: no line', () {
+      expect(injuries(['knee', 'hip'], ['hip', 'knee']), isNull);
+      expect(injuries([], ['none']), isNull);
+    });
+
+    test('equipment by its own words', () {
+      expect(
+          listChangeLine("Equipment you don't have", [], ['ez-bar', 'bench'],
+              EquipmentVocab.chipLabel),
+          "Equipment you don't have: none → Bench, EZ-Bar");
     });
   });
 }

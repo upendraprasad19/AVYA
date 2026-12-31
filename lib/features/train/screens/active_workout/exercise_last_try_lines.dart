@@ -8,15 +8,37 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/assisted_lift.dart';
+import 'package:icanbefitter/core/utils/cardio_format.dart'
+    show formatExactDuration;
 import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/next_load.dart';
 
 import '../../providers/train_provider.dart';
 import '../../services/log_exercise_logic.dart';
 
+/// The words of the LAST line, or null for no line: the heaviest set; without a
+/// load (O18) the most reps, or the longest hold, in seconds below two minutes.
+String? lastLineText(LastPerformanceData last) {
+  final load = last.topWeight;
+  if (load != null && load > 0) {
+    return 'LAST: ${load.toStringAsFixed(1)}KG × '
+        '${countLabel(last.topReps ?? '?', 'REP')}';
+  }
+  final reps = last.bestReps;
+  if (reps != null && reps > 0) return 'LAST: ${countLabel(reps, 'REP')}';
+  final secs = last.bestSeconds;
+  if (secs != null && secs > 0) {
+    final time =
+        secs < 120 ? '$secs SEC' : formatExactDuration(secs).toUpperCase();
+    return 'LAST: $time';
+  }
+  return null;
+}
+
 /// "LAST: 50.0KG × 10 REPS" and "TRY: 52.5KG × 10" for [exerciseName].
 ///
-/// LAST names the heaviest set of the last session, the one TRY starts from.
+/// LAST names the heaviest set of the last session, the one TRY starts from;
+/// without a load its best set ([lastLineText]).
 ///
 /// [showTry] is `ActiveWorkoutData.showsTry`: no TRY while a session cut is on
 /// (⑦b, ⑥ 6-B: it would contradict the reduced prefill) and none in a deload
@@ -54,9 +76,8 @@ class ExerciseLastTryLines extends ConsumerWidget {
 
     final children = <Widget>[];
 
-    // "Last: 50.0kg × 10 reps" line
-    final topWeight = lastPerf.topWeight;
-    if (topWeight != null && topWeight > 0) {
+    final lastText = lastLineText(lastPerf);
+    if (lastText != null) {
       children.add(Padding(
         key: const Key('exercise-last-line'),
         padding: const EdgeInsets.only(top: 4),
@@ -69,7 +90,7 @@ class ExerciseLastTryLines extends ConsumerWidget {
             // overflowed (flip R4A-03).
             Flexible(
               child: Text(
-                'LAST: ${topWeight.toStringAsFixed(1)}KG × ${countLabel(lastPerf.topReps ?? '?', 'REP')}',
+                lastText,
                 maxLines: lastMaxLines,
                 overflow: TextOverflow.ellipsis,
                 style: AppTypography.monoXs.copyWith(

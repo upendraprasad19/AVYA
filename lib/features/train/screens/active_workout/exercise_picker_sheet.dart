@@ -20,7 +20,9 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   String _selectedCategory = 'All';
   List<Map<String, dynamic>> _allExercises = [];
   List<Map<String, dynamic>> _filtered = [];
-  int _hiddenByChip = 0;
+
+  /// Search matches of other categories, listed after [_filtered].
+  List<Map<String, dynamic>> _others = [];
 
   static const _categoryFilters = [
     'All', 'Push', 'Pull', 'Legs', 'Core', 'Cardio', 'Flexibility',
@@ -42,7 +44,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
       capability: TrainingHistoryAnalyzer.resolveCapabilityFromProfile(),
     ).merged;
     _filtered = _allExercises;
-    _hiddenByChip = 0;
+    _others = [];
   }
 
   @override
@@ -52,8 +54,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   }
 
   void _applyFilter() {
-    // One rule with the swap sheet: the query and the chip both narrow, and
-    // the matches the chip hides are counted for the hint line.
+    // One rule with the swap sheet.
     final narrowed = narrowPickerRows(
       _allExercises,
       query: _searchController.text,
@@ -61,7 +62,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
     );
     setState(() {
       _filtered = narrowed.shown;
-      _hiddenByChip = narrowed.hiddenByChip;
+      _others = narrowed.others;
     });
   }
 
@@ -205,7 +206,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
 
           // Exercise list
           Flexible(
-            child: _filtered.isEmpty && _hiddenByChip == 0
+            child: _filtered.isEmpty && _others.isEmpty
                 ? Center(
                     child: Padding(
                       padding: const EdgeInsets.all(32),
@@ -218,105 +219,104 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
                   )
                 : ListView.builder(
                     padding: const EdgeInsets.only(bottom: 20),
-                    itemCount: _filtered.length + (_hiddenByChip > 0 ? 1 : 0),
+                    itemCount: _filtered.length +
+                        (_others.isEmpty ? 0 : 1 + _others.length),
                     itemBuilder: (_, i) {
-                      if (i == _filtered.length) {
-                        return PickerChipHint(
-                          hiddenByChip: _hiddenByChip,
-                          horizontalPadding: 16,
-                          onShowAll: () {
-                            setState(() => _selectedCategory = 'All');
-                            _applyFilter();
-                          },
-                        );
-                      }
-                      final ex = _filtered[i];
-                      final name = ex['name'] as String? ?? 'Unknown';
-                      final category = ex['category'] as String? ?? '';
-                      final muscles =
-                          (ex['primary_muscles'] as List?)?.join(', ') ?? '';
-                      final loggingType =
-                          ex['logging_type'] as String? ?? 'weight_reps';
-                      final taken = isTakenName(name);
-
-                      return InkWell(
-                        onTap: taken ? null : () => widget.onSelect(ex),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10),
-                          decoration: const BoxDecoration(
-                            border: Border(
-                              bottom: BorderSide(
-                                  color: AppColors.line2, width: 0.5),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      name,
-                                      style: AppTypography.h3.copyWith(
-                                          fontSize: 13,
-                                          color:
-                                              taken ? AppColors.textGhost : null),
-                                    ),
-                                    if (taken)
-                                      Padding(
-                                        padding:
-                                            const EdgeInsets.only(top: 2),
-                                        child: Text(
-                                          WardroomCopy.activeAlreadyInWorkoutTag,
-                                          style: AppTypography.monoXs.copyWith(
-                                            color: AppColors.textMute,
-                                            letterSpacing: 1.2,
-                                          ),
-                                        ),
-                                      ),
-                                    if (muscles.isNotEmpty)
-                                      Padding(
-                                        padding:
-                                            const EdgeInsets.only(top: 2),
-                                        child: Text(
-                                          muscles,
-                                          style: AppTypography.bodySm
-                                              .copyWith(
-                                                  color: AppColors.textDim),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              // Category badge
-                              WardChip(
-                                label: category,
-                                tone: WardChipTone.gold,
-                              ),
-                              const SizedBox(width: 6),
-                              // Logging type icon
-                              Icon(
-                                loggingType == 'timed'
-                                    ? Icons.timer_outlined
-                                    : loggingType == 'cardio'
-                                        ? Icons.directions_run
-                                        : Icons.fitness_center,
-                                size: 14,
-                                color: AppColors.textGhost,
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
+                      final n = _filtered.length;
+                      if (i < n) return _row(_filtered[i], isTakenName);
+                      return i == n
+                          ? const PickerOthersHeading(horizontalPadding: 16)
+                          : _row(_others[i - n - 1], isTakenName);
                     },
                   ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _row(
+      Map<String, dynamic> ex, bool Function(String name) isTakenName) {
+    final name = ex['name'] as String? ?? 'Unknown';
+    final category = ex['category'] as String? ?? '';
+    final muscles =
+        (ex['primary_muscles'] as List?)?.join(', ') ?? '';
+    final loggingType =
+        ex['logging_type'] as String? ?? 'weight_reps';
+    final taken = isTakenName(name);
+
+    return InkWell(
+      onTap: taken ? null : () => widget.onSelect(ex),
+      child: Container(
+        padding: const EdgeInsets.symmetric(
+            horizontal: 16, vertical: 10),
+        decoration: const BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+                color: AppColors.line2, width: 0.5),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: AppTypography.h3.copyWith(
+                        fontSize: 13,
+                        color:
+                            taken ? AppColors.textGhost : null),
+                  ),
+                  if (taken)
+                    Padding(
+                      padding:
+                          const EdgeInsets.only(top: 2),
+                      child: Text(
+                        WardroomCopy.activeAlreadyInWorkoutTag,
+                        style: AppTypography.monoXs.copyWith(
+                          color: AppColors.textMute,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
+                    ),
+                  if (muscles.isNotEmpty)
+                    Padding(
+                      padding:
+                          const EdgeInsets.only(top: 2),
+                      child: Text(
+                        muscles,
+                        style: AppTypography.bodySm
+                            .copyWith(
+                                color: AppColors.textDim),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            // Category badge
+            WardChip(
+              label: category,
+              tone: WardChipTone.gold,
+            ),
+            const SizedBox(width: 6),
+            // Logging type icon
+            Icon(
+              loggingType == 'timed'
+                  ? Icons.timer_outlined
+                  : loggingType == 'cardio'
+                      ? Icons.directions_run
+                      : Icons.fitness_center,
+              size: 14,
+              color: AppColors.textGhost,
+            ),
+          ],
+        ),
       ),
     );
   }
