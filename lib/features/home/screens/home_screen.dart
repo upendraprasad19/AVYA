@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/features/home/widgets/pending_promotion_gate.dart';
 import 'package:icanbefitter/features/home/widgets/rating_ask_gate.dart';
 import 'package:icanbefitter/features/train/providers/week_offer_provider.dart';
@@ -757,12 +758,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             state: weightLogged
                 ? QuickActionState.completed
                 : QuickActionState.idle,
-            onTap: () => showModalBottomSheet(
-              context: context,
-              backgroundColor: Colors.transparent,
-              isScrollControlled: true,
-              builder: (_) => const WeightLogSheet(),
-            ),
+            onTap: () => showWeightLogSheet(context),
           ),
         ],
       ),
@@ -1036,7 +1032,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             0;
     return HomeWeightTrendCard(
       targetWeight: target,
-      onViewFullHistory: () => context.go('/profile/reports'),
+      onViewFullHistory: () =>
+          openReports(GoRouter.of(context), Spot.weightTrend),
     );
   }
 

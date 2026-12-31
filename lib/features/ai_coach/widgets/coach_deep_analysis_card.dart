@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -24,7 +25,7 @@ class CoachDeepAnalysisCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(22, 18, 22, 0),
       child: GestureDetector(
-        onTap: () => context.go('/profile/reports'),
+        onTap: () => openReports(GoRouter.of(context), Spot.aiReport),
         behavior: HitTestBehavior.opaque,
         child: WardDashedBorder(
           color: AppColors.accent.withValues(alpha: 0.40),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/core/copy/body_fat_prompt_copy.dart';
 import 'package:icanbefitter/features/home/widgets/measurement_due_banner.dart';
 import 'package:icanbefitter/features/profile/providers/body_fat_prompt_provider.dart';
@@ -31,7 +32,7 @@ class BodyFatPromptSlot extends ConsumerWidget {
       icon: tape ? Icons.straighten : Icons.photo_camera_outlined,
       onOpen: () => tape
           ? BodyMeasurementsSheet.show(context)
-          : context.push('/profile/edit'),
+          : openEditProfile(GoRouter.of(context), Spot.bodyFat),
       onDismiss: () => ref.read(bodyFatPromptProvider.notifier).dismiss(),
     );
   }

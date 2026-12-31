@@ -86,6 +86,7 @@ abstract final class WeekRecapCopy {
 
   static const noneTitle = 'Your week is in Reports';
   static const noneText = 'Open Reports in your profile to see it.';
+  static const openReports = 'OPEN REPORTS';
   static const emptyTitle = 'Your first recap comes on Sunday';
   static const emptyText = 'It shows your workouts, meals and protein.';
   static const loadFailed = 'Could not read your week.';

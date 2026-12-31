@@ -168,6 +168,9 @@ class WeightTrendChart extends StatefulWidget {
   /// Optional tap on the "View full history →" footer (Home → Reports).
   final VoidCallback? onViewFullHistory;
 
+  /// Opens the weight sheet from the empty chart's hint.
+  final VoidCallback? onLogWeight;
+
   /// The user's progress photos: a drawn day that holds one gets a green dot
   /// (`weightTrendMarkers`). Empty (the default) draws gold dots only.
   final List<WeightTrendPhoto> photos;
@@ -197,6 +200,7 @@ class WeightTrendChart extends StatefulWidget {
     this.goal = '',
     this.chartHeight = 150,
     this.onViewFullHistory,
+    this.onLogWeight,
     this.photos = const [],
     this.onPhotoMarkerTap,
     this.footerBuilder,
@@ -239,7 +243,9 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
 
     if (allPts.isEmpty) {
       return _card(
-        child: Row(
+        child: InkWell(
+          onTap: widget.onLogWeight,
+          child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             const Icon(Icons.monitor_weight_outlined,
@@ -252,6 +258,7 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
                       AppTypography.bodySm.copyWith(color: AppColors.textDim)),
             ),
           ],
+          ),
         ),
       );
     }

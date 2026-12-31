@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -203,7 +204,8 @@ bool _openNewPlan(
 Future<bool> _changeProfile(
     BuildContext context, Proposal p, bool Function() record,
     {required Map<String, dynamic>? Function(Map<String, dynamic>) change,
-    required String notSaved}) async {
+    required String notSaved,
+    String? notSavedSpot}) async {
   final owner = HiveUserSession.currentOwnerFullId;
   if (owner == null) return false;
   final container = ProviderScope.containerOf(context, listen: false);
@@ -215,7 +217,7 @@ Future<bool> _changeProfile(
         );
   } catch (_) {
     // The write service reported it.
-    if (context.mounted) showProposalLine(context, notSaved);
+    if (context.mounted) showProposalLine(context, notSaved, spot: notSavedSpot);
     return false;
   }
   return wrote && _recordAfter(container, p, record);
@@ -229,7 +231,8 @@ Future<bool> _planShorter(
       change: (profile) => SessionBudget.initialSessionDuration(profile) == from
           ? {'session_duration_minutes': to}
           : null,
-      notSaved: ProposalCopy.notSaved);
+      notSaved: ProposalCopy.notSaved,
+      notSavedSpot: Spot.sessionLength);
 }
 
 /// R1: the usual training time, in the shape Edit Profile writes.

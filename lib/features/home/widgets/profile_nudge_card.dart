@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -64,7 +65,7 @@ class ProfileNudgeCard extends ConsumerWidget {
       child: WardCard(
         variant: WardCardVariant.inset,
         padding: const EdgeInsets.only(left: 14),
-        onTap: () => context.push('/profile/edit'),
+        onTap: () => openEditProfile(GoRouter.of(context), field.key),
         child: Row(
           children: [
             Icon(Icons.auto_awesome,

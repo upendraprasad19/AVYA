@@ -19,6 +19,8 @@
 //     again is a PRO action.
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/core/constants/diet_supplement_doses.dart';
 import 'package:icanbefitter/core/constants/food_types.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
@@ -188,9 +190,13 @@ class DietSupplementsFootnotes extends ConsumerWidget {
       }
       return Padding(
         padding: const EdgeInsets.only(top: 8),
-        child: Text(kDietSupplementsNeedsDobHint,
-            key: const ValueKey('diet_supplements_needs_dob_hint'),
-            style: dim),
+        child: InkWell(
+          onTap: () =>
+              openEditProfile(GoRouter.of(context), Spot.dateOfBirth),
+          child: Text(kDietSupplementsNeedsDobHint,
+              key: const ValueKey('diet_supplements_needs_dob_hint'),
+              style: dim.copyWith(decoration: TextDecoration.underline)),
+        ),
       );
     }
     final isPro = ref.watch(subscriptionInfoProvider.select((s) => s.isPro));

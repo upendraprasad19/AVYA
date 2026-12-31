@@ -310,12 +310,13 @@ extension _ProfileContent on _ProfileScreenState {
                     if (!firstReportViewed) {
                       ref.read(firstReportViewedProvider.notifier).markViewed();
                     }
-                    context.go('/profile/reports');
+                    openReports(GoRouter.of(context), Spot.aiReport);
                   },
                   onUpgradeTap: () {
                     SubscriptionService.instance.gateAndVerify(
                       AppConstants.featureWeeklyAiReport,
-                      onPro: () => context.go('/profile/reports'),
+                      onPro: () =>
+                          openReports(GoRouter.of(context), Spot.aiReport),
                       onFree: () => showPaywallSheet(context, feature: 'Weekly AI Report'),
                     );
                   },
@@ -352,7 +353,7 @@ extension _ProfileContent on _ProfileScreenState {
                   title: 'Edit Profile',
                   subtitle: 'Goal, stats, preferences',
                   trailing: const ProfileRowChevron(),
-                  onTap: () => context.go('/profile/edit'),
+                  onTap: () => openEditProfile(GoRouter.of(context)),
                 ),
                 ProfileRow(
                   icon: Icons.notifications_outlined,
