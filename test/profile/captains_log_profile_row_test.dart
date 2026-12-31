@@ -115,7 +115,7 @@ void main() {
         reason: 'the weight entry reads the trend it carries');
 
     // ═══ AS6e-1d: the Progress Review's row, in the log since 2026-12-28 ═══
-    expect(find.text('Your last four weeks, written up'), findsOneWidget);
+    expect(find.text('Your last eight weeks, written up'), findsOneWidget);
     final row = find.descendant(
         of: find.byType(ProfileRow), matching: find.text('Progress Review'));
     await tester.pump(const Duration(seconds: 1));

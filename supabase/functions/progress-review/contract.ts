@@ -18,7 +18,7 @@ export const MAX_LIFTS = 3;
 export type Kind = "win" | "watchout" | "note";
 export type Group = "goal" | "lifts" | "days" | "logging" | "protein" | "weight" | "sleep" | "steps";
 
-type ValueSpec =
+export type ValueSpec =
   | { type: "date"; optional?: true }
   | { type: "kg" }
   | { type: "set" } // {kg, reps}
@@ -290,7 +290,7 @@ function day(v: unknown, today: string): string | undefined {
 }
 
 /** The value as it is stored, or undefined when it is not one. */
-function clean(v: unknown, spec: ValueSpec, today: string): unknown {
+export function clean(v: unknown, spec: ValueSpec, today: string): unknown {
   switch (spec.type) {
     case "date":
       return day(v, today);
@@ -354,8 +354,10 @@ export function parseRequest(body: unknown, today: string): ParsedRequest {
   // Before the other keys: another version can have others.
   if (body.contract_version !== CONTRACT_VERSION) return { ok: false, error: "unsupported_version" };
   const ask = ASKS.find((a) => a === body.ask);
+  // `sections` may be there (OI-793): sections.ts reads it, and nothing in it refuses a request.
+  const { sections: _, ...rest } = body;
   if (
-    !hasExactly(body, ["contract_version", "ask", "for_user", "findings", "safety_flags"]) || !ask || typeof body.for_user !== "string"
+    !hasExactly(rest, ["contract_version", "ask", "for_user", "findings", "safety_flags"]) || !ask || typeof body.for_user !== "string"
   ) return { ok: false, error: "bad_request" };
   const flags = body.safety_flags;
   if (

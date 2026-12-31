@@ -51,7 +51,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 | `.claude/rules/templates-and-custom.md` | `workout_templates`; `custom_exercises_mutations`; `custom_exercise_default_bounds` (number-field 3c-2d, `9b4f2e`; SoT `train_number_field_bounds`) |
 | `.claude/rules/train-screen.md` | `session_set_budget` display (B2, ON since 2026-11-02); `cardio_finisher_shown` (Unit 3C, OI-396, f3c9a6); `scheduled_workouts_mutations`; `week_completion_check`; `past_week_in_place` (train-history-sheet-style); `week_character_display` (was `phase_arc_display`, train-header-b2); "A past Phase week lists only some of its days, or a past group's later weeks have no chip"; "Past completed phases invisible after unlock" |
 | `.claude/rules/hold-and-phases.md` | `hold_display_read_path`; `hold_week_identity` (OI-60); `hold_week_materialization` (Unit 3D-b, OI-175, d57); `hold_week_marker` (Unit 3D-b, d80); "A phase label past XII reads "13""; "Phases II and III invisible to free users"; "Phase Unlock card surfaces from Monday of Week 4"; "Graduation Phase 2 preview hardcoded `5 DAYS/WEEK`"; "Graduation unlock logic living in the screen"; "A PRO user paging ahead into a not-yet-generated future PHASE sees a generic empty state"; "A PRO user whose phase EXPIRED sees "Complete Phase III to unlock Phase IV" on the W5 chip (`plan.currentWeek` is clamped to 4)" |
-| `.claude/rules/training-facts.md` | The training hour; The usual training weekdays; The chosen training days; Session changes |
+| `.claude/rules/training-facts.md` | The training hour; The usual training weekdays; The chosen training days; Session changes; Sets a week per muscle |
 
 ## Single-source-of-truth contracts
 

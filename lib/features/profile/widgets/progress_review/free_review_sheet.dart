@@ -11,6 +11,7 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../providers/progress_review_inputs_provider.dart';
 import '../../providers/progress_review_provider.dart';
 import '../../services/free_review_window.dart';
+import '../../services/progress_review_sections.dart' show ReviewSectionId;
 import '../../services/progress_review_view.dart';
 
 /// The user's yes, or null.
@@ -34,8 +35,8 @@ class _FreeReviewSheet extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(progressReviewProvider);
-    final view =
-        reviewViewOf(ref.watch(progressReviewInputsProvider), state);
+    final inputs = ref.watch(progressReviewInputsProvider);
+    final view = reviewViewOf(inputs, state);
     final owner = state.owner;
     if (owner == null || !view.canAsk || !view.asksFirst) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -66,6 +67,15 @@ class _FreeReviewSheet extends ConsumerWidget {
                     view.ready.length, view.parts.length),
                 style: AppTypography.body
                     .copyWith(color: AppColors.textDim, height: 1.4)),
+            const SizedBox(height: 8),
+            if (inputs is ReviewInputsRead)
+              Text(
+                  ProgressReviewCopy.freeSections(
+                      {for (final l in inputs.sections) l.section}.length,
+                      ReviewSectionId.values.length),
+                  key: const Key('free_review_sections'),
+                  style: AppTypography.body
+                      .copyWith(color: AppColors.textDim, height: 1.4)),
             const SizedBox(height: 8),
             Text(ProgressReviewCopy.freeOpens(kReviewOpensDays),
                 style: AppTypography.body

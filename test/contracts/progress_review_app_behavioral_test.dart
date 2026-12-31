@@ -11,10 +11,13 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/services/workout_write_service.dart';
+import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -265,8 +268,12 @@ void main() {
       answers[0] = _written;
       expect(await ask(yes: true), isTrue);
       final request = asked.last;
-      expect(request.keys,
-          {'contract_version', 'ask', 'for_user', 'findings', 'safety_flags'});
+      expect(request.keys, {
+        'contract_version', 'ask', 'for_user', 'findings', 'safety_flags', //
+        'sections',
+      });
+      expect(asked.first.keys, isNot(contains('sections')),
+          reason: 'where the user stands is asked without them');
       expect(request['for_user'], kTestUserId);
       expect(request['safety_flags'], isEmpty);
       expect(codes(request), [
@@ -337,6 +344,202 @@ void main() {
       expect(
           reports.where((r) => r.startsWith('progress_review_inputs')).single,
           isNot(contains('2000-06-01')));
+    });
+  });
+
+  group('the six sections', () {
+    DateTime at(int day) => DateTime.utc(2027, 1, 4 + day, 6, 30);
+    Map<String, Object?> sent() => {
+          for (final l in asked.last['sections'] as List)
+            if (l case {'code': final String code, 'values': final Object v})
+              switch (code) {
+                'body_tape' => '$code ${(v as Map)['site']}',
+                'strength_lift' => '$code ${(v as Map)['lift']}',
+                _ => code,
+              }: v,
+        };
+
+    /// Mondays and Thursdays of eight weeks with a plan; the last three
+    /// Thursdays were left out. Every row but the plan's goes through its writer.
+    Future<void> train() async {
+      final hive = HiveService.instance;
+      await hive.exerciseBox.putAll({
+        'E001': {
+          'id': 'E001', 'name': 'Barbell Bench Press', //
+          'primary_muscles': ['Chest'], 'exercise_type': ['compound'],
+          'logging_type': 'weight_reps',
+        },
+        'E051': {
+          'id': 'E051', 'name': 'Standing Calf Raise', //
+          'primary_muscles': ['Calves (Gastrocnemius)'],
+          'exercise_type': ['isolation'], 'logging_type': 'weight_reps',
+        },
+      });
+      for (var w = 1; w <= 8; w++) {
+        for (final d in [-7 * w, -7 * w + 3]) {
+          final left = d == -4 || d == -11 || d == -18;
+          await hive.workoutBox.put('schedule_${key(d)}', {
+            'date': key(d),
+            'type': 'workout',
+            'status': left ? 'planned' : 'completed',
+            'exercises': [
+              {'exercise_id': 'E001', 'exercise_name': 'Barbell Bench Press', 'sets': 4},
+              {'exercise_id': 'E051', 'exercise_name': 'Standing Calf Raise', 'sets': 3},
+            ],
+          });
+          if (left) {
+            await hive.workoutBox.delete('wlog_$d');
+            continue;
+          }
+          for (final (name, id, sets, kg) in [
+            ('barbell bench press', 'E001', 4, w > 3 ? 60.0 : 65.0),
+            ('Standing Calf Raise', 'E051', 1, 40.0),
+            if (w == 2) ('My Own Move', null, 2, 10.0),
+          ]) {
+            final r = await WorkoutWriteService.instance.logExercise(
+                date: at(d),
+                exerciseName: name,
+                exerciseId: id,
+                sets: [
+                  for (var i = 0; i < sets; i++)
+                    ExerciseSet(
+                        weightKg: kg,
+                        reps: 8,
+                        loggedAtMs: at(d).millisecondsSinceEpoch + i * 90000),
+                ],
+                source: WriteSource.activeWorkout);
+            expect(r.success, isTrue);
+          }
+        }
+      }
+      for (final (day, waist) in [(-200, 95.0), (-3, 90.5)]) {
+        final r = await HealthWriteService.instance.logMeasurements(
+            date: at(day), sites: {'waist': waist}, source: WriteSource.manual);
+        expect(r.success, isTrue);
+      }
+      await hive.userBox.put('progress_photo_index', [
+        for (final (i, day) in const [(2, '2026-12-30'), (1, '2026-07-01')])
+          {
+            'id': '$i$i$i$i$i$i$i$i-1111-4111-8111-111111111111',
+            'storage_path': '$kTestUserId/$day.jpg',
+            'body_area': 'front',
+            'taken_at': '${day}T06:30:00Z',
+          },
+      ]);
+    }
+
+    Future<void> write() async {
+      answers.add(_state('free'));
+      await open();
+      answers[0] = _written;
+      expect(await ask(yes: true), isTrue);
+    }
+
+    test('from the rows on the phone to what the server is asked', () async {
+      await train();
+      await write();
+      expect(sent(), {
+        'train_done': {'done': 13, 'planned': 16, 'weeks': 8},
+        'train_best_week': {'monday': '2026-12-07', 'done': 2, 'planned': 2},
+        'strength_lift Standing Calf Raise': isNotNull,
+        'strength_lift Barbell Bench Press': {
+          'lift': 'Barbell Bench Press',
+          'from': {'kg': 60, 'reps': 8},
+          'to': {'kg': 65, 'reps': 8},
+          'record': 65,
+          'record_day': '2026-12-14',
+        },
+        'muscle_sets': {
+          'groups': [
+            {'group': 'Chest', 'done': 5, 'planned': 8},
+            {'group': 'Calves', 'done': 1, 'planned': 6},
+          ],
+        },
+        'muscle_behind': {'group': 'Calves', 'done': 1, 'planned': 6},
+        'muscle_unknown': {'sets': 2},
+        'body_weight': {
+          'from_kg': 80, 'from_day': '2026-12-08', //
+          'to_kg': 78.52, 'to_day': '2027-01-03',
+        },
+        'body_tape waist': {
+          'site': 'waist', 'from_cm': 95, 'from_day': '2026-06-18', //
+          'to_cm': 90.5, 'to_day': '2027-01-01',
+        },
+        'body_photos': {
+          'then_id': '11111111-1111-4111-8111-111111111111',
+          'then_day': '2026-07-01',
+          'now_id': '22222222-1111-4111-8111-111111111111',
+          'now_day': '2026-12-30',
+        },
+        'food_kcal': {'kcal': 1800, 'full_days': 28, 'target_kcal': 2000},
+        'food_protein': {'grams': 100, 'target_grams': 120},
+        'food_weekend': {'weekday_kcal': 1800, 'weekend_kcal': 1800},
+      });
+    });
+
+    test('a flag of the phone: nothing of the body and of food leaves it',
+        () async {
+      await train();
+      await setProfile({'date_of_birth': '2012-01-01'});
+      answers.add({
+        'status': 'ready', 'stored': false, 'review': _review(reduced: true), //
+      });
+      expect(await ask(), isTrue);
+      expect(sent().keys, {
+        'train_done', 'train_best_week', //
+        'strength_lift Standing Calf Raise', 'muscle_sets',
+        'strength_lift Barbell Bench Press',
+        'muscle_behind', 'muscle_unknown',
+      });
+    });
+
+    test('the plan rows of a restored phone hold no exercises: no muscle line',
+        () async {
+      await train();
+      final box = HiveService.instance.workoutBox;
+      for (final day in [key(-7), key(-14)]) {
+        final row = Map.of(box.get('schedule_$day') as Map)..remove('exercises');
+        await box.put('schedule_$day', row);
+      }
+      await write();
+      expect(sent().keys.where((k) => k.startsWith('muscle')), isEmpty);
+      expect(sent()['train_done'], {'done': 13, 'planned': 16, 'weeks': 8});
+    });
+
+    test('a server from before them: asked once more without, and the review '
+        'is there', () async {
+      answers.add(_state('free'));
+      await open();
+      answers
+        ..clear()
+        ..addAll([
+          (400, {'error': 'bad_request', 'request_id': 'x'}),
+          _written,
+        ]);
+      expect(await ask(yes: true), isTrue);
+      expect(asks(), ['status', 'free_review', 'free_review']);
+      expect([for (final a in asked.skip(1)) a.containsKey('sections')],
+          [true, false]);
+      expect({...asked[1]}..remove('sections'), asked[2]);
+      expect(view().stage, ReviewStage.done);
+    });
+
+    test('any other refusal, or an answer that was lost: sent once', () async {
+      for (final answer in <Object>[
+        (400, {'error': 'bad_finding'}),
+        (409, {'error': 'other_user'}),
+        (500, {'error': 'internal_error'}),
+        (503, {'error': 'try_later'}),
+      ]) {
+        asked.clear();
+        answers
+          ..clear()
+          ..add(_state('free'));
+        await open();
+        answers[0] = answer;
+        await ask(yes: true);
+        expect(asks(), ['status', 'free_review'], reason: '$answer');
+      }
     });
   });
 

@@ -2,6 +2,8 @@
 // screen. Plan docs/plans/athlete-state-as6e2a-review-comparison.md. What it may
 // show: `reviewListViewOf`.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -34,6 +36,13 @@ class _ProgressReviewListScreenState
     extends ConsumerState<ProgressReviewListScreen> {
   /// When the review that is open was written; one at a time.
   DateTime? _open;
+
+  @override
+  void initState() {
+    super.initState();
+    // The two photos of a review are looked up in the list on this phone.
+    unawaited(ref.read(reviewPhotosProvider)());
+  }
 
   static String _problemLine(ReviewProblem p) => switch (p) {
         ReviewProblem.unreachable => ProgressReviewCopy.listUnreachable,

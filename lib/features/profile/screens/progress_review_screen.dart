@@ -38,8 +38,16 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
   @override
   void initState() {
     super.initState();
+    _photos = ref.read(reviewPhotosProvider)();
     _openAfterFrame();
   }
+
+  /// The list of the user's photos, on its way: on a new phone nothing but Home's
+  /// weight card has asked for it, and a review keeps what it was written with.
+  late final Future<void> _photos;
+
+  /// A tap waits for [_photos], up to six seconds: the button says so.
+  bool _preparing = false;
 
   ReviewInputs get _inputs => ref.read(progressReviewInputsProvider);
 
@@ -59,6 +67,10 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
   /// A free user is asked first, with the numbers of this moment. The notifier
   /// decides: without a yes, or with one to anything else, nothing is sent.
   Future<void> _ask() async {
+    setState(() => _preparing = true);
+    await _photos;
+    if (!mounted) return;
+    setState(() => _preparing = false);
     final view = reviewViewOf(_inputs, ref.read(progressReviewProvider));
     final yes = view.asksFirst ? await askForFreeReview(context) : null;
     // A sheet that went by itself is no request for another kind of review.
@@ -118,6 +130,7 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
             children: [
               ProgressReviewBody(
                 view: view,
+                preparing: _preparing,
                 period: state.standing?.period,
                 profileGap: inputs is ReviewInputsRead && inputs.profileGap,
                 log: inputs is ReviewInputsRead

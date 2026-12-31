@@ -2,12 +2,15 @@
 // Progress Review screen with the real notifier; the facts and the server's
 // answers are given.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/features/profile/services/progress_review_sections.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/copy/progress_review_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -104,10 +107,12 @@ ReviewDoc _doc(
         {bool reduced = false,
         String? period,
         bool one = false,
-        ReviewSince? since}) =>
+        ReviewSince? since,
+        List<ReviewSection> sections = const []}) =>
     ReviewDoc(
       reduced: reduced,
       since: since,
+      sections: sections,
       wins: const [
         (
           code: 'lift_up',
@@ -204,6 +209,7 @@ void _screen() {
   Future<void> pump(WidgetTester tester, ReviewInputs inputs, _Server server,
       {double scale = 1,
       Size size = const Size(390, 4000),
+      Future<void> Function()? photos,
       bool suggests = false}) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -213,6 +219,7 @@ void _screen() {
       authUserIdTokenProvider.overrideWith((ref) => ref.watch(token)),
       progressReviewInputsProvider.overrideWith((ref) => ref.watch(facts)),
       progressReviewRepositoryProvider.overrideWithValue(server),
+      reviewPhotosProvider.overrideWithValue(photos ?? () async {}),
       captainsLogProvider.overrideWith((ref) {
         logBuilds++;
         return _log;
@@ -314,6 +321,204 @@ void _screen() {
     'Add a protein food.',
   ];
 
+  group('the six sections', () {
+    final shared = jsonDecode(File(
+            'supabase/functions/_shared/testdata/progress_review_sections.json')
+        .readAsStringSync()) as Map<String, dynamic>;
+    final behind = (shared['codes'] as Map)['muscle_behind'] as Map;
+
+    /// As the server stores them, read by the app's own reader.
+    ReviewDoc stored(
+            {bool reduced = false,
+            bool missing = false,
+            List<Map<String, Object?>>? of}) =>
+        ReviewDoc.of({
+          'contract_version': 1,
+          'reduced': reduced,
+          'findings': [
+            {'id': 'f1', 'code': 'protein_even', 'values': <String, Object>{}},
+          ],
+          'wins': [
+            {'finding_id': 'f1', 'text': 'The summary.'},
+          ],
+          'watchouts': <Object>[],
+          'notes': <Object>[],
+          'next_four_weeks': [
+            {'finding_id': 'f1', 'text': 'The old step.'},
+          ],
+          'period_key': 'free_lifetime',
+          'created_at': '2026-12-23T20:00:00Z',
+          'sections': of ??
+              [
+                for (final id in shared['sections'] as List)
+                  {
+                    'id': id,
+                    'lines': [
+                      if (missing)
+                        {
+                          'code': '${id}_missing',
+                          'text': (shared['missing'] as Map)[id],
+                          'values': <String, Object>{},
+                        }
+                      else if (id == 'next')
+                        {
+                          'code': 'muscle_behind',
+                          'text': behind['next'],
+                          'why': behind['text'],
+                          'values': (shared['examples'] as Map)['muscle_behind'],
+                        }
+                      else
+                        for (final e in (shared['codes'] as Map).entries)
+                          if ((e.value as Map)['section'] == id)
+                            {
+                              'code': e.key,
+                              'text': (e.value as Map)['text'],
+                              'values': (shared['examples'] as Map)[e.key],
+                            },
+                    ],
+                  },
+              ],
+        })!;
+    Future<void> show(WidgetTester tester, ReviewDoc doc,
+            {double scale = 1, Size size = const Size(390, 6000)}) =>
+        pump(tester, _facts(), _Server([ReviewStanding(done: true, review: doc)]),
+            scale: scale, size: size);
+
+    testWidgets('below the summary, in their order; the steps stand once, with '
+        'their reason', (tester) async {
+      await show(tester, stored());
+      final all = texts(tester);
+      final titles = ProgressReviewCopy.sections.values.toList();
+      expect([for (final t in all) if (titles.contains(t)) t], titles);
+      expect(all.indexOf('The summary.'), lessThan(all.indexOf('TRAINING')));
+      expect(all, isNot(contains('NEXT FOUR WEEKS')));
+      expect(all, isNot(contains('The old step.')));
+      final step = all.indexOf(
+          'Do the Calves sets of your plan first, while you are fresh.');
+      expect(all[step + 1],
+          'Furthest behind your plan: Calves, 2 of 6 sets a week.');
+      // The muscles are rows, not one long sentence.
+      expect(all, containsAllInOrder(['Chest', '11 of 12', 'Calves', '0 of 6']));
+      expect(all.where((t) => t.contains('done and planned')), isEmpty);
+      expect(all, contains('Body fat: 22.5%, from the tape on 3 Dec 2026.'));
+    });
+
+    testWidgets('a photo that is not on this phone: words, and no other photo',
+        (tester) async {
+      await show(tester, stored());
+      expect(find.text(ProgressReviewCopy.photoGone), findsNWidgets(2));
+      expect(find.byType(Image), findsNothing);
+      expect(texts(tester), containsAll(['1 Jul 2026', '20 Dec 2026']));
+    });
+
+    testWidgets('a section without data says what is missing', (tester) async {
+      await show(tester, stored(missing: true));
+      expect(texts(tester),
+          containsAll((shared['missing'] as Map).values.cast<String>()));
+      expect(texts(tester), isNot(contains('The old step.')));
+    });
+
+    testWidgets('a review from before them is the review of then', (tester) async {
+      await show(tester, stored(of: const []));
+      expect(texts(tester), containsAllInOrder(['NEXT FOUR WEEKS', 'The old step.']));
+      for (final t in ProgressReviewCopy.sections.values) {
+        expect(find.text(t), findsNothing);
+      }
+    });
+
+    testWidgets('reduced: nothing of body and food, whatever the server sent',
+        (tester) async {
+      await pump(
+          tester,
+          _facts(flags: ['minor']),
+          _Server([ReviewWritten(stored(reduced: true), stored: false)]));
+      await tap(tester, button('ask'));
+      final all = texts(tester);
+      expect(all, containsAll(['TRAINING', 'STRENGTH', 'MUSCLE BALANCE']));
+      expect(all, isNot(contains('BODY')));
+      expect(all, isNot(contains('FOOD')));
+      expect(all.where((t) => RegExp(r'kcal|Weight:|Waist|Body fat').hasMatch(t)),
+          isEmpty);
+    });
+
+    testWidgets('what a newer server adds is left out, the rest is there',
+        (tester) async {
+      await show(
+          tester,
+          stored(of: [
+            {'id': 'later', 'lines': [{'code': 'x', 'text': 'New.', 'values': {}}]},
+            {'id': 'training', 'lines': [
+              {'code': 'x', 'text': '{{later}} days.', 'values': {'later': 3}},
+              {'code': 'train_missing', 'text': 'Old.', 'values': {}},
+              'junk',
+            ]},
+            {'id': 'food', 'lines': 'junk'},
+          ]));
+      final all = texts(tester);
+      expect(all, containsAllInOrder(['TRAINING', 'Old.']));
+      expect(all, isNot(contains('New.')));
+      expect(all, isNot(contains('FOOD')));
+    });
+
+    testWidgets('a small screen with large text: nothing runs over',
+        (tester) async {
+      await show(tester, stored(), scale: 2, size: const Size(320, 9000));
+      expect(tester.takeException(), isNull);
+      expect(find.text('MUSCLE BALANCE'), findsOneWidget);
+    });
+
+    testWidgets('the list of photos is asked for when the screen opens, and '
+        'nothing is written before it is there', (tester) async {
+      final list = Completer<void>();
+      var asked = 0;
+      final server = _Server([const ReviewStanding()]);
+      await pump(tester, _facts(), server, photos: () {
+        asked++;
+        return list.future;
+      });
+      expect(asked, 1);
+      await tester.tap(button('ask'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(ProgressReviewCopy.freeTitle), findsNothing);
+      // The button says that it heard the tap; a second one is no second ask.
+      expect(find.text(ProgressReviewCopy.preparing), findsOneWidget);
+      await tester.tap(button('ask'));
+      await tester.pump();
+      list.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(ProgressReviewCopy.freeTitle), findsOneWidget);
+      expect(find.text(ProgressReviewCopy.preparing), findsNothing);
+      expect(asked, 1);
+      expect(server.asked, ['status']);
+      // The list of all reviews draws the same photos and asks on its own.
+      await tap(tester, find.byKey(const Key('free_review_no')));
+      expect(find.text(ProgressReviewCopy.freeTitle), findsNothing);
+      router.go('/profile/captains-log/progress-review/all');
+      await tester.pumpAndSettle();
+      expect(asked, 2);
+    });
+
+    testWidgets('the sheet says how many sections have data', (tester) async {
+      final read = ReviewInputsRead(
+          owner: kTestUserId,
+          material: (findings: const [], parts: _three, strong: false),
+          flags: const [],
+          profileGap: false,
+          partFailed: false,
+          sections: const [
+            (section: ReviewSectionId.training, code: 'a', values: {}),
+            (section: ReviewSectionId.training, code: 'b', values: {}),
+            (section: ReviewSectionId.food, code: 'c', values: {}),
+          ]);
+      await pump(tester, read, _Server([const ReviewStanding()]));
+      await tap(tester, button('ask'));
+      expect(
+          find.text('Below the summary, 2 of 5 sections about training, '
+              'strength, muscles, body and food can be filled today.'),
+          findsOneWidget);
+    });
+  });
+
   testWidgets('day 1: the parts with what each one needs, no button; the way to '
       'the log', (tester) async {
     await pump(tester, _facts(parts: {}), _Server([const ReviewStanding()]));
@@ -322,6 +527,7 @@ void _screen() {
       'WHAT A REVIEW READS',
       'Goal',
       'Lifts',
+      CaptainsLogCopy.liftsNeedsMore,
       'Training days',
       '4 of 6 training days, covering 16 of 21 days.',
       'Food logging',

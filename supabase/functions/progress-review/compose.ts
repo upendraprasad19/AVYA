@@ -3,6 +3,7 @@
  * names inside the typed values. The order of the catalogue is the priority.
  */
 import { CATALOGUE, CONTRACT_VERSION, type Finding, type Group, type Kind } from "./contract.ts";
+import type { Section } from "./sections.ts";
 import type { Since } from "./since.ts";
 
 const MAX_PER_KIND: Record<Kind, number> = { win: 3, watchout: 3, note: 4 };
@@ -36,6 +37,8 @@ export interface Review {
   /** Written in the catalogue's `other` words; not there = in the first ones (AS6e-2a). */
   wording?: "other";
   since?: Since;
+  /** Not there = the app that asked knows none, or they are switched off (OI-793). */
+  sections?: Section[];
 }
 
 /** Null when no win and no watch-out is left: notes alone are no review. */

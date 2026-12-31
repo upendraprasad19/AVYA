@@ -1,0 +1,401 @@
+{
+  "today": "2026-12-24",
+  "max_lines": 40,
+  "sections": [
+    "training",
+    "strength",
+    "muscles",
+    "body",
+    "food",
+    "next"
+  ],
+  "when_reduced": [
+    "training",
+    "strength",
+    "muscles",
+    "next"
+  ],
+  "codes": {
+    "train_done": {
+      "section": "training",
+      "values": {
+        "done": {
+          "type": "int",
+          "min": 0,
+          "max": 56
+        },
+        "planned": {
+          "type": "int",
+          "min": 1,
+          "max": 56
+        },
+        "weeks": {
+          "type": "int",
+          "min": 1,
+          "max": 8
+        }
+      },
+      "text": "Planned workouts you did in the last {{weeks}}: {{done}} of {{planned}}."
+    },
+    "train_best_week": {
+      "section": "training",
+      "values": {
+        "monday": {
+          "type": "past_day"
+        },
+        "done": {
+          "type": "int",
+          "min": 1,
+          "max": 7
+        },
+        "planned": {
+          "type": "int",
+          "min": 1,
+          "max": 7
+        }
+      },
+      "text": "Your best week began on {{monday}}: {{done}} of {{planned}} done."
+    },
+    "train_missed_day": {
+      "section": "training",
+      "values": {
+        "weekday": {
+          "type": "int",
+          "min": 1,
+          "max": 7
+        },
+        "missed": {
+          "type": "int",
+          "min": 1,
+          "max": 8
+        },
+        "planned": {
+          "type": "int",
+          "min": 1,
+          "max": 8
+        }
+      },
+      "text": "{{weekday}} is the day that slips most often: {{missed}} of {{planned}} workouts were not done.",
+      "next": "Move your {{weekday}} workout to a day that suits you better."
+    },
+    "strength_lift": {
+      "section": "strength",
+      "values": {
+        "lift": {
+          "type": "lift"
+        },
+        "from": {
+          "type": "set"
+        },
+        "to": {
+          "type": "set"
+        },
+        "record": {
+          "type": "kg_optional"
+        },
+        "record_day": {
+          "type": "past_day",
+          "optional": true
+        }
+      },
+      "text": "{{lift}}: {{from}} before, {{to}} now. Your record is {{record}}, from {{record_day}}.",
+      "text_without": "{{lift}}: {{from}} before, {{to}} now.",
+      "max": 8
+    },
+    "muscle_sets": {
+      "section": "muscles",
+      "values": {
+        "groups": {
+          "type": "groups"
+        }
+      },
+      "text": "Sets a week, done and planned: {{groups}}."
+    },
+    "muscle_behind": {
+      "section": "muscles",
+      "values": {
+        "group": {
+          "type": "one_of",
+          "of": [
+            "Chest",
+            "Back",
+            "Shoulders",
+            "Biceps",
+            "Triceps",
+            "Quads",
+            "Hamstrings",
+            "Glutes",
+            "Core",
+            "Calves"
+          ]
+        },
+        "done": {
+          "type": "int",
+          "min": 0,
+          "max": 100
+        },
+        "planned": {
+          "type": "int",
+          "min": 1,
+          "max": 100
+        }
+      },
+      "text": "Furthest behind your plan: {{group}}, {{done}} of {{planned}} sets a week.",
+      "next": "Do the {{group}} sets of your plan first, while you are fresh."
+    },
+    "muscle_unknown": {
+      "section": "muscles",
+      "values": {
+        "sets": {
+          "type": "int",
+          "min": 1,
+          "max": 2000
+        }
+      },
+      "text": "Sets not counted here, because the app does not know the muscles of those exercises: {{sets}}."
+    },
+    "body_weight": {
+      "section": "body",
+      "values": {
+        "from_kg": {
+          "type": "kg"
+        },
+        "from_day": {
+          "type": "past_day"
+        },
+        "to_kg": {
+          "type": "kg"
+        },
+        "to_day": {
+          "type": "past_day"
+        }
+      },
+      "text": "Weight: {{from_kg}} on {{from_day}}, {{to_kg}} on {{to_day}}."
+    },
+    "body_fat": {
+      "section": "body",
+      "values": {
+        "percent": {
+          "type": "decimal",
+          "min": 3,
+          "max": 60
+        },
+        "day": {
+          "type": "past_day"
+        },
+        "source": {
+          "type": "one_of",
+          "of": [
+            "photo",
+            "tape",
+            "typed"
+          ]
+        }
+      },
+      "text": "Body fat: {{percent}}, {{source}} on {{day}}."
+    },
+    "body_tape": {
+      "section": "body",
+      "values": {
+        "site": {
+          "type": "one_of",
+          "of": [
+            "chest",
+            "waist",
+            "hips",
+            "arms",
+            "neck"
+          ]
+        },
+        "from_cm": {
+          "type": "decimal",
+          "min": 10,
+          "max": 300
+        },
+        "from_day": {
+          "type": "past_day"
+        },
+        "to_cm": {
+          "type": "decimal",
+          "min": 10,
+          "max": 300
+        },
+        "to_day": {
+          "type": "past_day"
+        }
+      },
+      "text": "{{site}}: {{from_cm}} on {{from_day}}, {{to_cm}} on {{to_day}}.",
+      "max": 5
+    },
+    "body_photos": {
+      "section": "body",
+      "values": {
+        "then_id": {
+          "type": "uuid"
+        },
+        "then_day": {
+          "type": "past_day"
+        },
+        "now_id": {
+          "type": "uuid"
+        },
+        "now_day": {
+          "type": "past_day"
+        }
+      },
+      "text": "Your photos, then and now: {{then_day}} and {{now_day}}."
+    },
+    "food_kcal": {
+      "section": "food",
+      "values": {
+        "kcal": {
+          "type": "int",
+          "min": 1,
+          "max": 20000
+        },
+        "full_days": {
+          "type": "int",
+          "min": 1,
+          "max": 28
+        },
+        "target_kcal": {
+          "type": "int_optional",
+          "min": 1,
+          "max": 20000
+        }
+      },
+      "text": "On the {{full_days}} days with a full food log, the average was {{kcal}} a day. Your target on those days was {{target_kcal}}.",
+      "text_without": "On the {{full_days}} days with a full food log, the average was {{kcal}} a day."
+    },
+    "food_protein": {
+      "section": "food",
+      "values": {
+        "grams": {
+          "type": "int",
+          "min": 1,
+          "max": 1000
+        },
+        "target_grams": {
+          "type": "int_optional",
+          "min": 1,
+          "max": 1000
+        }
+      },
+      "text": "Protein on those days: {{grams}} on average, with a target of {{target_grams}}.",
+      "text_without": "Protein on those days: {{grams}} on average."
+    },
+    "food_weekend": {
+      "section": "food",
+      "values": {
+        "weekday_kcal": {
+          "type": "int",
+          "min": 1,
+          "max": 20000
+        },
+        "weekend_kcal": {
+          "type": "int",
+          "min": 1,
+          "max": 20000
+        }
+      },
+      "text": "From Monday to Friday you logged {{weekday_kcal}} a day, at the weekend {{weekend_kcal}}."
+    }
+  },
+  "missing": {
+    "training": "Nothing to count yet. This part fills when your first planned workouts are behind you.",
+    "strength": "Nothing to compare yet. This part follows lifts with weight that you log on several days, over some weeks.",
+    "muscles": "Nothing to compare yet. This part needs some weeks with a plan and logged workouts on this phone.",
+    "body": "Nothing to compare yet. This part shows your weight, tape measurements and photos, as far as they are on this phone.",
+    "food": "Not enough full days yet. This part needs days with most of your meals logged, over a few weeks.",
+    "next": "No single step stands out right now."
+  },
+  "examples": {
+    "train_done": {
+      "done": 19,
+      "planned": 24,
+      "weeks": 8
+    },
+    "train_best_week": {
+      "monday": "2026-11-30",
+      "done": 4,
+      "planned": 4
+    },
+    "train_missed_day": {
+      "weekday": 5,
+      "missed": 5,
+      "planned": 8
+    },
+    "strength_lift": {
+      "lift": "Bench Press",
+      "from": {
+        "kg": 60,
+        "reps": 8
+      },
+      "to": {
+        "kg": 65,
+        "reps": 8
+      },
+      "record": 70,
+      "record_day": "2026-12-10"
+    },
+    "muscle_sets": {
+      "groups": [
+        {
+          "group": "Chest",
+          "done": 11,
+          "planned": 12
+        },
+        {
+          "group": "Calves",
+          "done": 0,
+          "planned": 6
+        }
+      ]
+    },
+    "muscle_behind": {
+      "group": "Calves",
+      "done": 2,
+      "planned": 6
+    },
+    "muscle_unknown": {
+      "sets": 9
+    },
+    "body_weight": {
+      "from_kg": 80.4,
+      "from_day": "2026-11-01",
+      "to_kg": 78.9,
+      "to_day": "2026-12-23"
+    },
+    "body_fat": {
+      "percent": 22.5,
+      "day": "2026-12-03",
+      "source": "tape"
+    },
+    "body_tape": {
+      "site": "waist",
+      "from_cm": 92.5,
+      "from_day": "2026-08-01",
+      "to_cm": 88,
+      "to_day": "2026-12-20"
+    },
+    "body_photos": {
+      "then_id": "11111111-1111-4111-8111-111111111111",
+      "then_day": "2026-07-01",
+      "now_id": "22222222-2222-4222-8222-222222222222",
+      "now_day": "2026-12-20"
+    },
+    "food_kcal": {
+      "kcal": 2010,
+      "full_days": 21,
+      "target_kcal": 2100
+    },
+    "food_protein": {
+      "grams": 104,
+      "target_grams": 120
+    },
+    "food_weekend": {
+      "weekday_kcal": 1950,
+      "weekend_kcal": 2300
+    }
+  }
+}

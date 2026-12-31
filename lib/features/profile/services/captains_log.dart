@@ -384,20 +384,26 @@ CaptainsLogEntry trainingDaysEntry(TrainingPattern pattern, int? usualHour) {
   );
 }
 
+/// The usable ones of [lifts], those with the most days first. The log shows the
+/// first [kCaptainsLogLifts]; the Progress Review's strength section more.
+List<({String name, LiftProgress progress})> usableLifts(
+        Map<String, LiftProgress> lifts) =>
+    [
+      for (final MapEntry(key: name, value: progress) in lifts.entries)
+        if (progress.confidence.usable) (name: name, progress: progress),
+    ]..sort((a, b) {
+        final byDays = b.progress.loggedDays.compareTo(a.progress.loggedDays);
+        if (byDays != 0) return byDays;
+        final byLast = b.progress.lastDay!.compareTo(a.progress.lastDay!);
+        return byLast != 0 ? byLast : a.name.compareTo(b.name);
+      });
+
 /// [lifts] is `liftsProgress`: null without any. The usable lifts with the most
 /// days, never those that moved best; as sure as the least sure one shown.
 CaptainsLogEntry? liftProgressEntry(Map<String, LiftProgress> lifts) {
   const kind = CaptainsLogKind.liftProgress;
   if (lifts.isEmpty) return null;
-  final usable = [
-    for (final MapEntry(key: name, value: progress) in lifts.entries)
-      if (progress.confidence.usable) (name: name, progress: progress),
-  ]..sort((a, b) {
-      final byDays = b.progress.loggedDays.compareTo(a.progress.loggedDays);
-      if (byDays != 0) return byDays;
-      final byLast = b.progress.lastDay!.compareTo(a.progress.lastDay!);
-      return byLast != 0 ? byLast : a.name.compareTo(b.name);
-    });
+  final usable = usableLifts(lifts);
   if (usable.isEmpty) {
     return const CaptainsLogEntry(
         kind: kind, state: CaptainsLogState.needsMore);

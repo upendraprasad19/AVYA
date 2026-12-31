@@ -82,6 +82,7 @@ import 'package:icanbefitter/features/profile/services/daily_burn.dart';
 import 'package:icanbefitter/features/profile/providers/photo_check_in_provider.dart';
 import 'package:icanbefitter/features/profile/providers/photo_timeline_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_completeness_provider.dart';
+import 'package:icanbefitter/features/profile/providers/progress_review_inputs_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/providers/promotion_history_provider.dart';
 import 'package:icanbefitter/features/profile/providers/proposal_decisions_provider.dart';
@@ -532,6 +533,8 @@ const _kTokenWatchSites = <String, int>{
   // AS6e-1c: build() reads no box, so no `_cases()` entry
   // (progress_review_app_behavioral_test.dart).
   'lib/features/profile/providers/progress_review_provider.dart': 1,
+  // OI-793: reads the workout box (a case below).
+  'lib/features/profile/providers/progress_review_inputs_provider.dart': 1,
   // AS6e-3a: reads userBox (a case below).
   'lib/features/profile/providers/card_rights_provider.dart': 1,
   // AS6e-3b: 2 = the watch in build() + the read in the guard; build() reads no
@@ -610,6 +613,13 @@ List<_Case> _cases() => <_Case>[
         freeReviewOnProvider, (_, _) {},
         onError: (e, _) => onError(e)),
     read: (c) => c.read(freeReviewOnProvider),
+  ),
+  // OI-793: it reads the workout box itself for the six sections. Between two
+  // accounts it says that the logs are not back, never "failed".
+  _Case(
+    'progressReviewInputsProvider (OI-793)',
+    progressReviewInputsProvider,
+    isEmpty: (v) => v is ReviewInputsWaiting,
   ),
   _Case(
     'proposalDecisionsProvider (AS3b-1)',

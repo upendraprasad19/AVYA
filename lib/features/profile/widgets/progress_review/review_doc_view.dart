@@ -12,6 +12,7 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../services/progress_review_answer.dart';
 import '../../services/progress_review_text.dart';
+import 'review_sections_view.dart';
 
 class ReviewDocView extends StatelessWidget {
   const ReviewDocView({
@@ -28,7 +29,11 @@ class ReviewDocView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final wins = _texts(doc.wins), watchouts = _texts(doc.watchouts);
-    final notes = _texts(doc.notes), next = _texts(doc.next);
+    final notes = _texts(doc.notes);
+    // The same steps stand in the last section, with their reasons.
+    final next = doc.sections.any((s) => s.id == 'next' && s.lines.isNotEmpty)
+        ? const <String>[]
+        : _texts(doc.next);
     return Semantics(
       liveRegion: true,
       container: true,
@@ -46,6 +51,10 @@ class ReviewDocView extends StatelessWidget {
               large: wins.isEmpty),
           _section('notes', ProgressReviewCopy.notes, notes),
           _section('next', ProgressReviewCopy.next, next),
+          ReviewSectionsView(
+              sections: doc.sections,
+              reduced: doc.reduced,
+              textOf: (line) => _texts([line]).firstOrNull),
         ],
       ),
     );

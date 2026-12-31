@@ -345,6 +345,10 @@ void main() {
             log(CaptainsLogKind.loggingDays, CaptainsLogState.noPattern)),
         ProgressReviewCopy.foodNeeds);
     expect(reviewPartNeeds(ReviewPart.goal, null), isNull);
+    // A new user's log has no lift entry: the row still says what is missing.
+    expect(reviewPartNeeds(ReviewPart.lifts, const CaptainsLog([])),
+        CaptainsLogCopy.liftsNeedsMore);
+    expect(reviewPartNeeds(ReviewPart.lifts, null), isNull);
   });
 
   test('the next one of a PRO user', () {
