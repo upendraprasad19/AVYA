@@ -59,3 +59,7 @@ Rule rows in `swaps-and-pickers.md` and `prs-and-suggestions.md`, `edit-profile.
 **Round 1** (context-blind, a4f710ddf): needs-changes; one P1 (the lock test), eight P2, four P3. All folded; kept as they are: warm-up reps (said above), and the heading without a chip match (`IN OTHER CATEGORIES` says it).
 
 **Round 2** (context-blind, 20780629b): needs-changes; one P1 (the dialog does not scroll, against what round 1 noted here), three P3 (the heading for a screen reader; a stored 0 beside the other spelling, and a changed type; the one `hasData` reader). All folded into sections 1 to 3; each has a test.
+
+## 7. Breaks
+
+25 deliberate breaks on GitHub (`remote_mutants`, run 52918899644, at 3c474c44e): 24 caught. `dialog does not scroll` survived: the test looked at the buttons only. It now asks that the last line can be scrolled above the buttons; with the break its lower edge stands at 2146 where at most 350 is allowed (red), with the fix green.
