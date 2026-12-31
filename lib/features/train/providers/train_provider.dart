@@ -105,6 +105,11 @@ class LastPerformanceData {
   final double? topWeight;
   final int? topReps;
 
+  /// The last session's best set without a load (O18): its most reps, or for a
+  /// timed exercise its longest hold. Only for the LAST line's words.
+  final int? bestReps;
+  final int? bestSeconds;
+
   /// AS5a-1b: the load rule's answer for the next session. Null: no TRY line.
   final NextTry? learnedTry;
 
@@ -115,11 +120,18 @@ class LastPerformanceData {
     this.lastDate,
     double? topWeight,
     int? topReps,
+    this.bestReps,
+    this.bestSeconds,
     this.learnedTry,
   })  : topWeight = topWeight ?? lastWeight,
         topReps = topWeight == null ? lastReps : topReps;
 
-  bool get hasData => lastWeight != null || lastReps != null;
+  /// A restored hold has no reps key, so its seconds count too.
+  bool get hasData =>
+      lastWeight != null ||
+      lastReps != null ||
+      bestReps != null ||
+      bestSeconds != null;
 }
 
 /// OI-39 (audit-2026-05-17 Hermes C5) — delegates to
@@ -164,6 +176,8 @@ LastPerformanceData _getLastPerformance(String exerciseName) {
       ? null
       : topSetOf(latest, latestDate);
 
+  final noLoad = _bestWithoutLoad(exerciseName, latest);
+
   return LastPerformanceData(
     lastWeight: lastWeight,
     lastReps: lastReps,
@@ -171,8 +185,50 @@ LastPerformanceData _getLastPerformance(String exerciseName) {
     lastDate: latestDate,
     topWeight: top?.weight,
     topReps: (top?.reps ?? 0) > 0 ? top!.reps : null,
+    bestReps: noLoad.reps,
+    bestSeconds: noLoad.seconds,
     learnedTry: _learnedTry(exerciseName, logs),
   );
+}
+
+/// The logging types whose set is told by its reps when it carries no load.
+const _toldByReps = {
+  'bodyweight_reps',
+  'reps_only',
+  'weighted_bodyweight',
+  'weight_reps',
+};
+
+/// The best set of [row] (one logged exercise) told without a load: the most
+/// reps, or for a timed one the longest hold. By the type the ROW was logged
+/// under: an exercise whose type changed later keeps what was done that day.
+/// Nothing for a run or a carry (one number does not say what was done), for a
+/// row without its sets (its top-level reps are a sum), without a type, and for
+/// an assisted lift (no help logged is a gap, not a record).
+({int? reps, int? seconds}) _bestWithoutLoad(
+    String exerciseName, Map<String, dynamic> row) {
+  final type = row['logging_type'];
+  final timed = type == 'timed';
+  final sets = row['sets'];
+  if (sets is! List ||
+      !(timed || _toldByReps.contains(type)) ||
+      isAssistedLift(exerciseName)) {
+    return (reps: null, seconds: null);
+  }
+  // Two spellings of each field; a stored 0 must not hide the other one.
+  final keys = timed
+      ? const ['duration_sec', 'duration_seconds']
+      : const ['reps_completed', 'reps'];
+  var best = 0;
+  for (final s in sets) {
+    if (s is! Map) continue;
+    for (final k in keys) {
+      final v = s[k];
+      if (v is num && v.isFinite && v.toInt() > best) best = v.toInt();
+    }
+  }
+  if (best <= 0) return (reps: null, seconds: null);
+  return timed ? (reps: null, seconds: best) : (reps: best, seconds: null);
 }
 
 /// AS5a-1b: the load rule over [logs] (this lift's rows, oldest first, not

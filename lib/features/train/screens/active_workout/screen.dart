@@ -43,7 +43,7 @@ import '../../services/log_exercise_logic.dart';
 import '../../services/move_mode_controller.dart';
 import '../../services/picker_narrowing.dart';
 import '../../services/swap_move_hint.dart';
-import '../../widgets/picker_chip_hint.dart';
+import '../../widgets/picker_others_heading.dart';
 import '../../../home/providers/device_pr_flags_provider.dart';
 import '../../../home/providers/home_provider.dart';
 import '../../../home/widgets/weekly_calendar.dart';

@@ -9,7 +9,7 @@ import 'package:icanbefitter/shared/repositories/picker_rows.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/train_provider.dart';
 import '../services/picker_narrowing.dart';
-import 'picker_chip_hint.dart';
+import 'picker_others_heading.dart';
 
 /// Bottom sheet for swapping an exercise or adding a new one.
 /// Reads from Hive exerciseBox, with category chips and search.
@@ -112,9 +112,9 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
   bool _isTaken(Map<String, dynamic> ex) =>
       _takenName(ex['name'] as String? ?? '');
 
-  /// The query and the chip both narrow the library rows (one rule with the
-  /// add sheet, [narrowPickerRows]).
-  ({List<PickerRow> shown, int hiddenByChip}) _filtered(
+  /// The library rows for the query and the chip (one rule with the add sheet,
+  /// [narrowPickerRows]).
+  ({List<PickerRow> shown, List<PickerRow> others}) _filtered(
           List<Map<String, dynamic>> rows) =>
       narrowPickerRows(rows,
           query: _searchQuery, category: _selectedCategory);
@@ -142,9 +142,11 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
     final otherNarrowed = _filtered(_otherLibrary);
     final matching = matchingNarrowed.shown;
     final other = otherNarrowed.shown;
-    final hiddenByChip =
-        matchingNarrowed.hiddenByChip + otherNarrowed.hiddenByChip;
-    final filtered = [...matching, ...other];
+    final inOtherCategories = [
+      ...matchingNarrowed.others,
+      ...otherNarrowed.others,
+    ];
+    final searching = isPickerSearch(_searchQuery);
     final filteredCustom = _filteredCustom;
 
     return Container(
@@ -309,22 +311,24 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
               padding: EdgeInsets.zero,
               shrinkWrap: true,
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),
-                  child: Text(
-                    isPickerSearch(_searchQuery)
-                        ? (_selectedCategory == 'All'
-                            ? 'RESULTS · ALL CATEGORIES'
-                            : 'RESULTS · ${_selectedCategory.toUpperCase()}')
-                        : _selectedCategory == 'All'
-                            ? 'LIBRARY · ALL EXERCISES'
-                            : 'LIBRARY · ${_selectedCategory.toUpperCase()}',
-                    style: AppTypography.mono.copyWith(
-                      color: AppColors.textMute,
-                      letterSpacing: 2,
+                // RESULTS stands only over rows of its own.
+                if (!searching || matching.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(22, 10, 22, 6),
+                    child: Text(
+                      searching
+                          ? (_selectedCategory == 'All'
+                              ? 'RESULTS · ALL CATEGORIES'
+                              : 'RESULTS · ${_selectedCategory.toUpperCase()}')
+                          : _selectedCategory == 'All'
+                              ? 'LIBRARY · ALL EXERCISES'
+                              : 'LIBRARY · ${_selectedCategory.toUpperCase()}',
+                      style: AppTypography.mono.copyWith(
+                        color: AppColors.textMute,
+                        letterSpacing: 2,
+                      ),
                     ),
                   ),
-                ),
 
                 // APK Test #15.4 / A5 — render library results when non-empty.
                 // Empty-state moved below to fire only when BOTH library AND
@@ -379,13 +383,15 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
                   ...other.map(_libraryItem),
                 ],
 
-                if (hiddenByChip > 0)
-                  PickerChipHint(
-                    hiddenByChip: hiddenByChip,
-                    onShowAll: () => setState(() => _selectedCategory = 'All'),
-                  ),
+                if (inOtherCategories.isNotEmpty) ...[
+                  const PickerOthersHeading(),
+                  ...inOtherCategories.map(_libraryItem),
+                ],
 
-                if (filtered.isEmpty && filteredCustom.isEmpty && hiddenByChip == 0)
+                if (matching.isEmpty &&
+                    filteredCustom.isEmpty &&
+                    other.isEmpty &&
+                    inOtherCategories.isEmpty)
                   Padding(
                     padding: const EdgeInsets.all(22),
                     child: Text(

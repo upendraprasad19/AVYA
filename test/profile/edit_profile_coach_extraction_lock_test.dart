@@ -53,12 +53,12 @@ void main() {
       expect(result, isEmpty);
     });
 
-    test('injuries reordered with the SAME elements -> IS locked (matches computePlanChanged\'s existing order-sensitive listEquals convention — the chip UI writes a stable order, so a real reorder without a genuine edit should not happen in practice)', () {
+    test('the same injuries in another order -> NOT locked (O17: no edit)', () {
       final result = callWith(
         injuries: ['knee', 'shoulder'],
         originalInjuries: ['shoulder', 'knee'],
       );
-      expect(result, ['injuries']);
+      expect(result, isEmpty);
     });
 
     test('all three changed -> locks all three, in field order', () {
