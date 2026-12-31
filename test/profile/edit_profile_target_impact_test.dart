@@ -465,6 +465,12 @@ void main() {
       final r = tester.getRect(f);
       expect(r.top >= 0 && r.bottom <= 568, isTrue, reason: '$r');
     }
+    // The last lines can be reached above the buttons.
+    final last = find.textContaining('Regenerate future workouts');
+    unawaited(Scrollable.ensureVisible(tester.element(last), alignment: 1));
+    await tester.pump();
+    expect(tester.getRect(last).bottom,
+        lessThanOrEqualTo(tester.getRect(keep).top));
     await tester.tap(keep);
     await settleSave(tester);
     expect(find.text('Reschedule Workouts?'), findsNothing);
