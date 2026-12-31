@@ -14,18 +14,9 @@ class TabActivity extends ChangeNotifier {
   TabActivity._();
   static final TabActivity instance = TabActivity._();
 
-  bool _due = false;
-
-  void _soon() {
-    if (_due) return;
-    _due = true;
-    WidgetsBinding.instance
-      ..addPostFrameCallback((_) {
-        _due = false;
-        notifyListeners();
-      })
-      ..ensureVisualUpdate();
-  }
+  void _soon() => WidgetsBinding.instance
+    ..addPostFrameCallback((_) => notifyListeners())
+    ..ensureVisualUpdate();
 }
 
 /// One per tab: a navigator takes an observer for itself.

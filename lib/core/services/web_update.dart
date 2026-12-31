@@ -39,6 +39,7 @@ class WebUpdate extends ChangeNotifier {
 
   static const dismissedOnKey = 'web_update_dismissed_on';
   static const Duration checkEvery = Duration(minutes: 5);
+  static const Duration retryAfter = Duration(minutes: 1);
   static const Duration timeLimit = Duration(seconds: 10);
 
   /// Empty outside the deployed web build: then nothing here ever runs.
@@ -48,30 +49,31 @@ class WebUpdate extends ChangeNotifier {
 
   bool _available = false;
   bool _checking = false;
-  DateTime? _answeredAt;
+  DateTime? _restUntil;
 
   /// A newer version is live and the bar was not closed today.
   bool get showable =>
       _available &&
       HiveService.instance.configBox.get(dismissedOnKey) != istTodayStr();
 
-  /// Asks the server, at most once per [checkEvery] that it answers. No answer
-  /// is no news: being offline is normal.
+  /// Asks the server, then rests for [checkEvery], or for [retryAfter] without
+  /// an answer. No answer is no news: being offline is normal.
   Future<void> check() async {
     if (ownId.isEmpty || _available || _checking) return;
-    final last = _answeredAt;
-    if (last != null && clock().difference(last) < checkEvery) return;
+    if (_restUntil?.isAfter(clock()) ?? false) return;
     _checking = true;
+    var rest = retryAfter;
     try {
       final live = buildIdFrom(await fetch().timeout(timeLimit));
       if (live == null) return;
-      _answeredAt = clock();
+      rest = checkEvery;
       if (live == ownId) return;
       _available = true;
       notifyListeners();
     } catch (_) {
-      // The next look asks again.
+      // A later look asks again.
     } finally {
+      _restUntil = clock().add(rest);
       _checking = false;
     }
   }

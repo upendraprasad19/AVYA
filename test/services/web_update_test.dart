@@ -50,6 +50,7 @@ void main() {
       '{"id":5}',
       '{"id":""}',
       '{"id":"not-an-id"}',
+      '{"id":"${_mine}0"}',
     ]) {
       expect(buildIdFrom(other), isNull, reason: '$other');
     }
@@ -70,14 +71,19 @@ void main() {
     expect((told, asked), (1, 2));
   });
 
-  test('an answer rests the question for five minutes, a failure does not',
+  test('an answer rests the question for five minutes, a failure for one',
       () async {
     Future<String?> Function() answer = () => Future.error('offline');
     final u = make(() => answer());
     await u.check();
     answer = () async => '<html></html>';
+    now = now.add(const Duration(seconds: 59));
+    await u.check();
+    expect(asked, 1);
+    now = now.add(const Duration(seconds: 1));
     await u.check();
     expect((asked, u.showable), (2, false));
+    now = now.add(const Duration(minutes: 1));
 
     answer = () async => _file(_mine);
     await u.check();

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/web_update_copy.dart';
 import 'package:icanbefitter/core/router/open_on_tabs.dart';
-import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/core/router/unsaved_work.dart';
 import 'package:icanbefitter/core/services/cross_tab_sign_out.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
@@ -63,7 +62,6 @@ class _WebUpdateBarState extends ConsumerState<WebUpdateBar> {
   bool _mayShow() =>
       _update.showable &&
       !anyOpenOnTabs() &&
-      PushTap.typing == 0 &&
       !ref.read(sendMessageProvider) &&
       !ref.read(aiAnalysingProvider) &&
       !ref.read(scanMealProvider).isScanning &&

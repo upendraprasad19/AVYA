@@ -10,7 +10,6 @@ import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/copy/web_update_copy.dart';
 import 'package:icanbefitter/core/router/app_router.dart';
 import 'package:icanbefitter/core/router/open_on_tabs.dart';
-import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/core/router/tab_navigator_keys.dart';
 import 'package:icanbefitter/core/router/unsaved_work.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -64,7 +63,6 @@ void main() {
     reloads = asked = 0;
     now = DateTime.utc(2031, 3, 4, 6);
     unsaved = readOnly = false;
-    PushTap.typing = 0;
     homeText = TextEditingController();
     coachText = TextEditingController();
     update = WebUpdate(
@@ -102,17 +100,9 @@ void main() {
     return GoRouter(initialLocation: '/home', routes: [
       GoRoute(path: '/out', builder: (_, _) => const Scaffold()),
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => Scaffold(
-          body: shell,
-          bottomNavigationBar: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              WebUpdateBar(update: update, reload: () => reloads++),
-              MainNavigationBar(
-                  currentIndex: shell.currentIndex,
-                  onSelected: shell.goBranch),
-            ],
-          ),
+        builder: (_, _, shell) => MainShell(
+          navigationShell: shell,
+          updateBar: WebUpdateBar(update: update, reload: () => reloads++),
         ),
         branches: [
           tab('/home', TextField(controller: homeText)),
@@ -175,6 +165,11 @@ void main() {
     await open(tester);
     expect(bar, findsNothing);
     expect(tester.getSize(find.byType(WebUpdateBar)).height, 0);
+    // The shell is as it was without the bar.
+    final tabs = tester.getRect(find.byType(NavigationBar));
+    expect((tabs.left, tabs.right, tabs.bottom), (0, 800, 600));
+    expect(tester.getRect(find.byType(StatefulNavigationShell)),
+        Rect.fromLTRB(0, 0, 800, tabs.top));
   });
 
   testWidgets('away while a sheet is open on the tab, back when it closes',
@@ -249,16 +244,6 @@ void main() {
       await tester.pump();
       expect(bar, findsOneWidget, reason: name);
     }
-  });
-
-  testWidgets('Edit Profile open somewhere: a tap hides it, no reload',
-      (tester) async {
-    await open(tester);
-    PushTap.typing = 1;
-    addTearDown(() => PushTap.typing = 0);
-    await tester.tap(refresh);
-    await tester.pump();
-    expect((reloads, bar.evaluate().length), (0, 0));
   });
 
   testWidgets('a payment being confirmed: gone when the app hears of it, and a '
@@ -339,6 +324,22 @@ void main() {
         of: find.byType(AlertDialog), matching: find.text('Refresh')));
     await tester.pumpAndSettle();
     expect(reloads, 1);
+  });
+
+  testWidgets('blanks in a field, or a mark that is gone, are nothing to lose',
+      (tester) async {
+    unsaved = true;
+    await open(tester);
+    await tester.tap(find.text('Coach'));
+    await tester.pumpAndSettle();
+    router.go('/out');
+    await tester.pumpAndSettle();
+    homeText.text = '  ';
+    router.go('/home');
+    await tester.pumpAndSettle();
+    await tester.tap(refresh);
+    await tester.pumpAndSettle();
+    expect((reloads, question.evaluate().length), (1, 0));
   });
 
   testWidgets('dictated words in a read-only field count', (tester) async {

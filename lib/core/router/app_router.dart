@@ -419,7 +419,7 @@ class AppRouter {
         builder: (context, state, navigationShell) {
           return PushTapOpener(
             shell: navigationShell,
-            child: _MainShell(navigationShell: navigationShell),
+            child: MainShell(navigationShell: navigationShell),
           );
         },
         branches: [
@@ -988,10 +988,17 @@ class AppRouter {
 
 final TabTapHandler _tabTaps = TabTapHandler(AppRouter.tabNavigatorKeys);
 
-class _MainShell extends StatelessWidget {
+class MainShell extends StatelessWidget {
   final StatefulNavigationShell navigationShell;
 
-  const _MainShell({required this.navigationShell});
+  /// Tests pass one that has news.
+  final Widget updateBar;
+
+  const MainShell({
+    super.key,
+    required this.navigationShell,
+    this.updateBar = const WebUpdateBar(),
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -1000,7 +1007,7 @@ class _MainShell extends StatelessWidget {
       bottomNavigationBar: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          const WebUpdateBar(),
+          updateBar,
           MainNavigationBar(
             currentIndex: navigationShell.currentIndex,
             onSelected: (index) =>

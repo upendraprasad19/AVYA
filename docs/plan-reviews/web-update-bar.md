@@ -6,6 +6,8 @@ blast_radius: account
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/4fa97abcb-review.md
 ---
 
 # Plan-review record: a bar that says a new web version is ready
