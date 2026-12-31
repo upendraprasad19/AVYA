@@ -7861,7 +7861,7 @@ The fix of OI-782 stops the loss; it does not bring back what was lost. Plan wit
 ## OI-793 — Progress Review: six new sections (training, strength, muscle balance, body, food, what to do next), decided 2026-12-31
 
 - **Status**: OPEN
-- **Blocked on**: the release of the web check fixes (branch `web-check-fixes`); it starts right after, as its own project with its own web build
+- **Blocked on**: nothing: started 2026-12-31 on branch `progress-review-six`, its own project with its own web build
 - **Verified**: 2026-12-31, the founder's decision in chat (web check, observation O5)
 - **Identified**: 2026-12-31 · filed via mint_oi.sh from branch `web-check-fixes`
 - **What happens**: the Progress Review is short. Decided: the review of today stays on top as the summary; under it six sections of our own fixed sentences, no AI: training, strength, muscle balance, body, food, what to do next.
