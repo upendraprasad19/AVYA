@@ -4,6 +4,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -16,9 +18,16 @@ import '../services/proposal_engine.dart';
 import '../services/proposal_name.dart';
 
 /// One line after a suggestion was turned off or on.
-void showProposalLine(BuildContext context, String line) {
+void showProposalLine(BuildContext context, String line, {String? spot}) {
   if (!context.mounted) return;
+  // Read now: the card may be gone when the action is tapped.
+  final router = spot == null ? null : GoRouter.maybeOf(context);
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+    persist: false,
+    action: router == null
+        ? null
+        : SnackBarAction(
+            label: 'OPEN', onPressed: () => openEditProfile(router, spot)),
     content: Text(line,
         style: AppTypography.body.copyWith(color: AppColors.textPrimary)),
     backgroundColor: AppColors.card,

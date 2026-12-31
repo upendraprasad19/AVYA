@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
@@ -88,7 +89,7 @@ class SettingsScreen extends ConsumerWidget {
                   context,
                   'ACCOUNT',
                   [
-                    _Row(label: 'Profile', onTap: () => context.go('/edit-profile')),
+                    _Row(label: 'Profile', onTap: () => openEditProfile(GoRouter.of(context))),
                     _Row(label: 'Email', value: 'Manage'),
                     _Row(label: 'Password', value: 'Change'),
                   ],

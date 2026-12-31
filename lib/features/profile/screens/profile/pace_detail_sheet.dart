@@ -66,8 +66,10 @@ extension _PaceDetailSheet on _ProfileScreenState {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: () {
+                    // Read before the sheet goes.
+                    final router = GoRouter.of(context);
                     Navigator.of(ctx).pop();
-                    context.go('/profile/edit');
+                    openEditProfile(router, Spot.pace);
                   },
                   child: Text(
                     'CHANGE PACE →',

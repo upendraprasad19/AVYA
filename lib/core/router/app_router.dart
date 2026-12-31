@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart'
     show kDebugMode, kIsWeb, visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/tab_navigator_keys.dart';
 import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
@@ -76,10 +77,8 @@ class AppRouter {
   static final GlobalKey<NavigatorState> navigatorKey = rootNavigatorKey;
 
   /// One navigator per tab, so a tab tap can close what is open on it.
-  static final List<GlobalKey<NavigatorState>> tabNavigatorKeys = [
-    for (final name in const ['home', 'train', 'nutrition', 'coach', 'profile'])
-      GlobalKey<NavigatorState>(debugLabel: 'tab-$name'),
-  ];
+  static final List<GlobalKey<NavigatorState>> tabNavigatorKeys =
+      appTabNavigatorKeys;
 
   /// Set by [main] when the URL hash contains `type=recovery`
   /// (password reset from email link). [ResetPasswordScreen] reads this

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -52,7 +53,8 @@ class ProfileCompletenessCard extends ConsumerWidget {
             const SizedBox(height: AppSpacing.stackM),
             ...data.allMissing.map(
               (field) => GestureDetector(
-                onTap: () => context.go('/profile/edit'),
+                onTap: () =>
+                    openEditProfile(GoRouter.of(context), field.key),
                 behavior: HitTestBehavior.opaque,
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 6),

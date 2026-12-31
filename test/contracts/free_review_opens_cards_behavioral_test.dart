@@ -70,7 +70,7 @@ const _inputs = ReviewInputsRead(
       strong: false
     ),
     flags: [],
-    profileGap: false,
+    gapSpot: null,
     partFailed: false);
 
 ReviewDoc _doc(

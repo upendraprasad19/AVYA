@@ -22,6 +22,15 @@ import '../../profile/services/measurement_prompt_rules.dart';
 import '../../profile/widgets/body_measurements_sheet.dart';
 import 'weight_photo_check_in_row.dart';
 
+/// The one way the weight sheet is opened.
+Future<void> showWeightLogSheet(BuildContext context) =>
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (_) => const WeightLogSheet(),
+    );
+
 /// Bottom sheet for quickly logging today's weight from the home screen.
 class WeightLogSheet extends ConsumerStatefulWidget {
   const WeightLogSheet({super.key});

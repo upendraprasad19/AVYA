@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/router/landing.dart';
 import 'package:icanbefitter/core/copy/progress_review_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
@@ -79,8 +80,10 @@ class _ProgressReviewScreenState extends ConsumerState<ProgressReviewScreen> {
   }
 
   Future<void> _editProfile() async {
-    await context.push('/profile/edit');
-    _open();
+    final inputs = ref.read(progressReviewInputsProvider);
+    await openEditProfile(GoRouter.of(context),
+        inputs is ReviewInputsRead ? inputs.gapSpot : null);
+    if (mounted) _open();
   }
 
   @override
