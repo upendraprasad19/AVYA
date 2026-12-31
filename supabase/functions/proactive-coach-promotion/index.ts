@@ -38,6 +38,7 @@ import {
   isNotificationEnabled,
 } from "../_shared/notification_prefs.ts";
 import { isFloorRank } from "../_shared/rank_engine.ts";
+import { sendPushNotificationDetailed } from "../_shared/send_notification.ts";
 import { composeCongrats } from "./congrats.ts";
 
 export interface PromotionDeps {
@@ -192,7 +193,7 @@ function realDeps(): PromotionDeps {
   return {
     createAdmin: () => createClient(SUPABASE_URL, SERVICE_ROLE_KEY),
     fetchPrefs: fetchNotificationPrefs,
-    sendPush: sendOneSignalPush,
+    sendPush: sendPromotionPush,
   };
 }
 
@@ -232,34 +233,22 @@ async function loadUserContext(
   };
 }
 
-async function sendOneSignalPush(
+/**
+ * The whole text, not a preview: the phone shows what it received in the chat (the row above reaches it only with a
+ * restore). Throws when the push did not go out; the shared sender has logged OneSignal's answer.
+ */
+export async function sendPromotionPush(
   user_id: string, rank_code: string, congrats: string,
+  send: typeof sendPushNotificationDetailed = sendPushNotificationDetailed,
 ): Promise<void> {
-  // OneSignal `external_user_id` is the Supabase user_id by convention
-  // (set by client on first sign-in).
-  const ONESIGNAL_APP_ID = Deno.env.get("ONESIGNAL_APP_ID")!;
-  const ONESIGNAL_REST_API_KEY = Deno.env.get("ONESIGNAL_REST_API_KEY")!;
-  const preview = congrats.length > 80
-    ? congrats.slice(0, 77) + "..."
-    : congrats;
-  const res = await fetch("https://onesignal.com/api/v1/notifications", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Authorization": `Basic ${ONESIGNAL_REST_API_KEY}`,
-    },
-    body: JSON.stringify({
-      app_id: ONESIGNAL_APP_ID,
-      include_external_user_ids: [user_id],
-      headings: { en: "🎖️ Promotion Day" },
-      contents: { en: preview },
-      data: { deep_link: "/ai-coach", kind: "proactive_promotion",
-              rank_code },
-    }),
+  const result = await send({
+    userId: user_id,
+    title: "🎖️ Promotion Day",
+    message: congrats,
+    screen: "/ai_coach",
+    rank: rank_code,
   });
-  if (!res.ok) {
-    throw new Error(`OneSignal ${res.status}: ${await res.text()}`);
-  }
+  if (result !== "sent") throw new Error(`promotion push ${result}`);
 }
 
 async function logTelemetry(

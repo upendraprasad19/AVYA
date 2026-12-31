@@ -16,6 +16,9 @@ const ONESIGNAL_REST_API_KEY = Deno.env.get("ONESIGNAL_REST_API_KEY")!;
  */
 export type PushScreen = "/home" | "/train" | "/ai_coach" | "/profile" | "/profile/reports" | "/profile/recap";
 
+/** A place on that screen. The app's half is `kPushSpots`: a new one goes into both; an app that does not know it opens the screen. */
+export type PushSpot = "log_weight" | "ai_report" | "subscription";
+
 export interface PushNotificationParams {
   /** Supabase user UUID (mapped to OneSignal external_id). */
   userId: string;
@@ -25,6 +28,10 @@ export interface PushNotificationParams {
   message: string;
   /** The screen a tap opens. */
   screen?: PushScreen;
+  /** The place on it the message is about. */
+  spot?: PushSpot;
+  /** The rank a promotion is about: the app celebrates it first. */
+  rank?: string;
   /** Give up waiting for the answer after this long (it then reads `unknown`); absent = wait. */
   timeoutMs?: number;
 }
@@ -54,6 +61,8 @@ export async function sendPushNotificationDetailed({
   title,
   message,
   screen,
+  spot,
+  rank,
   timeoutMs,
 }: PushNotificationParams): Promise<PushResult> {
   if (!ONESIGNAL_APP_ID || !ONESIGNAL_REST_API_KEY) {
@@ -71,7 +80,13 @@ export async function sendPushNotificationDetailed({
     };
 
     if (screen) {
-      payload.data = { screen };
+      payload.data = {
+        screen,
+        ...(spot ? { spot } : {}),
+        ...(rank ? { rank } : {}),
+        // The app shows the message in the chat of this user, so the coach never opens without what it said.
+        ...(screen === "/ai_coach" ? { chat_for: userId } : {}),
+      };
     }
 
     const response = await fetch(

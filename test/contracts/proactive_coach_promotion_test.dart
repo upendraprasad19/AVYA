@@ -273,30 +273,13 @@ void main() {
       }
     });
 
-    test('sends OneSignal push with deep_link to /ai-coach', () {
-      expect(
-        src.contains('onesignal.com/api/v1/notifications'),
-        isTrue,
-        reason: 'must POST to OneSignal notifications endpoint.',
-      );
-      expect(
-        src.contains('include_external_user_ids'),
-        isTrue,
-        reason: 'must target the specific user_id via '
-            'include_external_user_ids (set by client on sign-in).',
-      );
-      expect(
-        src.contains('deep_link'),
-        isTrue,
-        reason: 'push payload must include deep_link so tapping the '
-            'notification opens AI Coach.',
-      );
-      expect(
-        src.contains('/ai-coach'),
-        isTrue,
-        reason: 'deep_link target must be /ai-coach where the '
-            'proactive message will be visible.',
-      );
+    // What the push carries: `index_test.ts` (sendPromotionPush) and
+    // `_shared/send_notification_test.ts`.
+    test('the push goes through the shared sender, which the app can read', () {
+      expect(src, contains('sendPush: sendPromotionPush'));
+      expect(src, contains('screen: "/ai_coach"'));
+      expect(src, isNot(contains('onesignal.com')));
+      expect(src, isNot(contains('deep_link')));
     });
 
     test('emits success + failure telemetry op types', () {

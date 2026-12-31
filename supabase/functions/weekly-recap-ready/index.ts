@@ -89,6 +89,7 @@ async function processUser(
       title: "Sunday Brief",
       message: recapMessage(firstName, currentWeek, holdMap.get(userId) ?? null),
       screen: "/profile/reports",
+      spot: "ai_report",
     });
 
     if (ok) {

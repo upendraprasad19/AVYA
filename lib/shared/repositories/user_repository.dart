@@ -1031,6 +1031,17 @@ class UserRepository {
     await _hive.userBox.delete(_pendingPromotionKey);
   }
 
+  static const String _celebratedRankKey = 'celebrated_rank_code';
+
+  /// The highest rank celebrated on this phone. A tap on the promotion's
+  /// notification can come before the phone's own rank check stamps the same
+  /// rank, or after its celebration: a rank is celebrated once.
+  String? getCelebratedRankCode() =>
+      _hive.userBox.get(_celebratedRankKey) as String?;
+
+  Future<void> setCelebratedRankCode(String rankCode) =>
+      _hive.userBox.put(_celebratedRankKey, rankCode);
+
   /// Updates individual progress fields without overwriting others.
   ///
   /// Bug 2026-05-22 (Theme F-NEW, diagnose ec4d27) — pre-fix, this method

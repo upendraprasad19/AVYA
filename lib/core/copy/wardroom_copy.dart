@@ -374,6 +374,10 @@ class WardroomCopy {
   static const coachWorkoutNotCounted =
       "Saved. Not a planned workout day, so it doesn't count as a workout.";
 
+  /// Under the coach's line about a promotion; the second is also what is asked.
+  static const nextRankEyebrow = 'NEXT RANK';
+  static const nextRankAsk = 'What do I need for the next rank?';
+
   /// The completion tile's body (rank-neutral).
   static const coachCompletionPromptBody =
       'Log more exercises, or complete the workout?';

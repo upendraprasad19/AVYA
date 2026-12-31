@@ -34,7 +34,7 @@ function baseTables() {
   };
 }
 
-interface Seen { pushes: string[]; messages: Record<string, string>; ends: Array<{ status: string; opts: any }>; created: number }
+interface Seen { pushes: string[]; messages: Record<string, string>; spots: Record<string, string>; ends: Array<{ status: string; opts: any }>; created: number }
 
 interface DepOpts {
   scheduleFailed?: boolean;
@@ -69,10 +69,11 @@ function depsFor(
         (o.vetoFailAllCalls ?? []).includes(vetoCall++) ? asks.map((a) => a.userId) : o.vetoFailed ? ["u1"] : [],
       ),
     })) as any,
-    sendPushNotification: (async (p: { userId: string; message: string }) => {
+    sendPushNotification: (async (p: { userId: string; message: string; spot?: string }) => {
       if ((o.pushFails ?? []).includes(p.userId)) return false;
       seen.pushes.push(p.userId);
       seen.messages[p.userId] = p.message;
+      if (p.spot) seen.spots[p.userId] = p.spot;
       return true;
     }) as any,
     loadScheduleDays: (() => { throw new Error("nobody is due for the early message in these tests"); }) as any,
@@ -84,7 +85,7 @@ function depsFor(
 }
 
 async function run(body: string | null, fake: ReturnType<typeof makeFake>, days?: Record<string, ScheduleDayRow>, o: DepOpts = {}) {
-  const seen: Seen = { pushes: [], messages: {}, ends: [], created: 0 };
+  const seen: Seen = { pushes: [], messages: {}, spots: {}, ends: [], created: 0 };
   const res = await withFetchStub((urls) =>
     withCronSecret(async () => {
       const req = new Request("https://example.test/fn", {
@@ -348,6 +349,8 @@ Deno.test("Monday deliver: folded into the morning push, alone when the morning 
     E: MONDAY_REMINDER_TEXT,
     G: `Morning G. ${MONDAY_REMINDER_TEXT}`,
   });
+  // Sent alone it is about the weight; folded in, the message is about the day.
+  assertEquals(r.seen.spots, { B: "log_weight", E: "log_weight" });
   // One push per user at most.
   assertEquals([...r.seen.pushes].sort(), ["A", "B", "C", "E", "G"]);
   assertEquals(marks(fake), {

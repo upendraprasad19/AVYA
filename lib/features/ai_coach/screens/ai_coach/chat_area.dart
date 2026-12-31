@@ -102,7 +102,7 @@ extension _ChatArea on _AiCoachScreenState {
               message.retryUserMessage!.isNotEmpty &&
               message.coachKey != null;
 
-          return Padding(
+          final bubble = Padding(
             padding: const EdgeInsets.only(bottom: 10),
             // AS6b-1b: with the suggestion's card under it, when it points to it.
             child: CoachReplySuggestion(
@@ -161,6 +161,16 @@ extension _ChatArea on _AiCoachScreenState {
                     _savingCoachMediaKeys.contains(message.coachKey),
               ),
             ),
+          );
+          // Until the user says something: then he has his next step.
+          final rank = message.promotionRank;
+          if (rank == null || row.index != messages.length - 1) return bubble;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              bubble,
+              PromotionNextStep(rank: rank, onAsk: _sendMessage),
+            ],
           );
         }
 

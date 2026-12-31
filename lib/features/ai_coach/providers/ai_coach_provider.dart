@@ -136,6 +136,9 @@ class ChatMessage {
   /// tile's `created_at` against it.
   final DateTime? turnAt;
 
+  /// The rank a tapped promotion told of: the next step stands under it.
+  final String? promotionRank;
+
   const ChatMessage({
     required this.text,
     required this.isUser,
@@ -156,6 +159,7 @@ class ChatMessage {
     this.toolIntents = const [],
     this.replyKey,
     this.turnAt,
+    this.promotionRank,
   });
 
   /// Unit 8 — returns a copy with media-consent fields overridden. Used by
@@ -232,7 +236,7 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
       if (key.toString() == 'coaching_notes') continue;
       final interaction = Map<String, dynamic>.from(raw);
       // Unit 1 (coach-completion-tap-card) — kind-tagged action rows
-      // (currently only 'completion_prompt') are NOT ordinary user/AI turns.
+      // ('completion_prompt', 'push_note') are NOT ordinary user/AI turns.
       // They carry no user_message / ai_response and MUST NOT be rendered as
       // a chat bubble. A collapsed 'completion_prompt' row is still an entry
       // so it can sort into place — but it's rendered by the dedicated branch
@@ -265,8 +269,37 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
 
     entries.sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
+    // A restore brings the row of a promotion whose push stands here as a note
+    // already. The note is drawn: it has the next step under it. Only of a
+    // promotion: other lines of the coach may say the same on another day.
+    final noted = {
+      for (final e in entries)
+        if (e.data['kind'] == CoachInteractionRepository.pushNoteKind &&
+            e.data['rank'] != null)
+          e.data['text'],
+    };
+
     for (final entry in entries) {
       final interaction = entry.data;
+
+      // A tapped notification, as the coach's own line. Not a turn: no key
+      // for Retry, no cards.
+      if (interaction['kind'] == CoachInteractionRepository.pushNoteKind) {
+        final text = interaction['text'];
+        if (text is String) {
+          messages.add(ChatMessage(
+            text: text,
+            isUser: false,
+            timestamp: DateTime.tryParse(entry.createdAt) ?? DateTime.now(),
+            promotionRank: interaction['rank'] as String?,
+          ));
+        }
+        continue;
+      }
+      if ('${interaction['user_message'] ?? ''}'.isEmpty &&
+          noted.contains(interaction['ai_response'])) {
+        continue;
+      }
 
       // Unit 1 (coach-completion-tap-card) — an UNRESOLVED completion-prompt
       // row (resolved rows were already filtered out above) renders as a

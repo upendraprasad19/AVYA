@@ -18,6 +18,7 @@ abstract final class Spot {
   static const bodyFat = 'body_fat_percent';
   static const aiReport = 'ai_report';
   static const weightTrend = 'weight_trend';
+  static const subscription = 'subscription';
 }
 
 /// The spot the last tap asked for, until the screen that has it takes it.

@@ -23,6 +23,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart'
     show isRefusedAnswer;
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/core/utils/pg_text.dart' show cutText;
 import '../models/tool_intent_ref.dart';
 import '../services/coach_memory_service.dart';
 
@@ -99,6 +100,42 @@ class CoachInteractionRepository {
     });
     return id;
   }
+
+  static const String pushNotePrefix = 'push_note_';
+  static const String pushNoteKind = 'push_note';
+
+  /// One turn of the history the server takes (`capCoachHistory`).
+  static const int _turnLimit = 2000;
+
+  /// What a tapped notification said, as the coach's own line in the chat. On
+  /// this phone only (never pushed: no `coach_` key, and a `kind`). The words
+  /// are under `text`, so nothing that reads turns counts it as one. A second
+  /// tap on the same notification changes nothing.
+  /// [rank]: of a promotion, for the next step under it.
+  Future<void> addPushNote(
+      {required String id, required String text, String? rank}) async {
+    final box = _hive.coachBox;
+    final key = '$pushNotePrefix$id';
+    if (box.containsKey(key)) return;
+    await box.put(key, {
+      'kind': pushNoteKind,
+      'text': cutText(text, _turnLimit),
+      'rank': ?rank,
+      'created_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  /// The notes the chat still shows, oldest first.
+  List<Map<String, dynamic>> _pushNotes(DateTime? clearedAt) => [
+        for (final raw in _hive.coachBox.values)
+          if (raw is Map &&
+              raw['kind'] == pushNoteKind &&
+              raw['text'] is String &&
+              raw['created_at'] is String &&
+              !CoachChatClear.isHiddenByClear(raw, clearedAt))
+            Map<String, dynamic>.from(raw),
+      ]..sort((a, b) => (a['created_at'] as String)
+          .compareTo(b['created_at'] as String));
 
   /// 60-second client-side dedup window for [saveUserMessagePending].
   /// APK Test #16.1 / Agent B (closes-diagnose: a17bc3).
@@ -473,11 +510,54 @@ class CoachInteractionRepository {
         rows.length > limit ? rows.sublist(rows.length - limit) : rows;
 
     final out = <Map<String, dynamic>>[];
-    for (final row in recent) {
+    final notes = _pushNotes(clearedAt);
+    for (var i = 0; i < recent.length; i++) {
+      final row = recent[i];
+      final next = i + 1 < recent.length
+          ? recent[i + 1]['created_at'] as String
+          : null;
       out.add({'role': 'user', 'text': (row['user_message'] as String).trim()});
-      out.add({'role': 'model', 'text': (row['ai_response'] as String).trim()});
+      out.add({
+        'role': 'model',
+        'text': _withNotes((row['ai_response'] as String).trim(), [
+          for (final n in notes)
+            if ((n['created_at'] as String)
+                        .compareTo(row['created_at'] as String) >=
+                    0 &&
+                (next == null ||
+                    (n['created_at'] as String).compareTo(next) < 0))
+              n['text'] as String,
+        ]),
+      });
+    }
+    // Only a chat with nothing in it gets a user turn made up for the note (the
+    // server drops a list that opens with the coach). Behind an exchange it
+    // would stand between "chest pain" and "it is still bad": the server's
+    // emergency rules read the user's last turns.
+    if (recent.isEmpty && notes.isNotEmpty) {
+      out
+        ..add({'role': 'user', 'text': '(I opened your notification.)'})
+        ..add({
+          'role': 'model',
+          'text': _withNotes('', [for (final n in notes) n['text'] as String]),
+        });
     }
     return out;
+  }
+
+  /// [reply] with [notes] after it. In one turn's room the newest note comes
+  /// first, whole, then those before it, then what fits of the reply.
+  static String _withNotes(String reply, List<String> notes) {
+    if (notes.isEmpty) return reply;
+    var said = notes.last;
+    for (final older in notes.reversed.skip(1)) {
+      if (older.length + 2 + said.length > _turnLimit) break;
+      said = '$older\n\n$said';
+    }
+    final room = _turnLimit - said.length - 2;
+    return room <= 0 || reply.isEmpty
+        ? said
+        : '${cutText(reply, room)}\n\n$said';
   }
 
   /// Gets the latest coaching insight from coaching_notes or last AI response.

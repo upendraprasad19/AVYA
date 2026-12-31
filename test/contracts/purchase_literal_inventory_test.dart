@@ -32,6 +32,8 @@ const Map<String, int> kExpected = {
   'lib/core/copy/purchase_copy.dart': 18,
   'lib/core/copy/referral_copy.dart': 4,
   'lib/core/copy/wardroom_copy.dart': 5,
+  // push-lands: the name of a place a push opens, never drawn (section 5.2).
+  'lib/core/router/landing.dart': 1,
   'lib/core/services/auth_session_bootstrapper.dart': 1,
   'lib/core/services/badge_service.dart': 1,
   'lib/core/services/play_billing_service.dart': 3,
