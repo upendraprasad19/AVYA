@@ -524,6 +524,36 @@ double? _avg(Iterable<double> xs) {
   return (avg: _avg(xs), n: xs.length);
 }
 
+/// [averageOf] calories or protein beside the average of the targets that were
+/// in force on the SAME days (OI-793): a target can change inside [days]. Days
+/// without one are in neither number, unless no counting day has one: then
+/// [target] is null and [avg] is [averageOf]'s.
+({double? avg, double? target, int n}) averageWithTarget(
+  List<JudgedDay> days,
+  NutritionMetric m,
+  String todayKey,
+) {
+  assert(m == NutritionMetric.calories || m == NutritionMetric.protein);
+  final counted = [
+    for (final j in days)
+      if (j.target != null && countsFor(j, m, todayKey)) j,
+  ];
+  if (counted.isEmpty) {
+    final (:avg, :n) = averageOf(days, m, todayKey);
+    return (avg: avg, target: null, n: n);
+  }
+  return (
+    avg: averageOf(counted, m, todayKey).avg,
+    target: _avg([
+      for (final j in counted)
+        m == NutritionMetric.calories
+            ? j.target!.calories
+            : j.target!.protein,
+    ]),
+    n: counted.length,
+  );
+}
+
 // ── Weekly buckets (IST Monday weeks, complete days only) ────────
 
 class WeekBucket {
@@ -684,6 +714,9 @@ bool isWeekendDayKey(String dayKey) {
 }
 
 typedef SplitAverage = ({double? a, int aDays, double? b, int bDays});
+
+/// A split is shown with at least this many days on BOTH sides.
+const int kPatternMinDays = 3;
 
 /// a = weekdays, b = weekend; average calories over complete days.
 SplitAverage weekdayWeekend(List<JudgedDay> days) {

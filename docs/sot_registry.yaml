@@ -23119,6 +23119,8 @@ concepts:
       - test/profile/progress_review_view_test.dart
       - test/contracts/progress_review_app_behavioral_test.dart
       - supabase/functions/progress-review/requests_test.ts
+      - supabase/functions/progress-review/sections_test.ts
+      - test/profile/progress_review_sections_test.dart
       - supabase/functions/_shared/review_safety_test.ts
     description: |
       AS6c (OI-300; plan docs/plans/athlete-state-as6c-progress-review-server.md). The stored Progress Reviews: one for
@@ -23136,6 +23138,10 @@ concepts:
       AS6e-2a (docs/plans/athlete-state-as6e2a-review-comparison.md): a stored review may hold `since` (what changed from
       an older one, since.ts sinceOf) and `wording: other`; the ask `list` gives all stored ones, after the same safety
       check; own off switch DISABLE_REVIEW_COMPARISON (env).
+      OI-793 (docs/plans/progress-review-six-sections.md): a stored review may hold `sections`, six of them, from the lines
+      the app sends beside its findings (lib/features/profile/services/progress_review_sections.dart -> sections.ts; both
+      read _shared/testdata/progress_review_sections.json). A line that cannot be right is left out alone; a reduced review
+      keeps an allow list; own off switch DISABLE_REVIEW_SECTIONS (env).
       test/sql/progress_reviews_local.sh proves the quota, the access and two sessions at once in docker.
     writers:
       - file: supabase/functions/progress-review/index.ts

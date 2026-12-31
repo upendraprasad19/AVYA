@@ -265,7 +265,7 @@ Deno.test("a bad body: 400 with a closed code, nothing read or stored", async ()
       [{ contract_version: 2 }, "unsupported_version"],
       [{ contract_version: 1, findings: [LIFT], safety_flags: [] }, "bad_request"],
       [body({ findings: [{ code: "Secret", values: {} }] }), "bad_finding"],
-      [`${JSON.stringify(body())}${" ".repeat(10_000)}`, "bad_request"],
+      [`${JSON.stringify(body())}${" ".repeat(20_000)}`, "bad_request"],
     ] as [unknown, string][]
   ) {
     const w = world();
@@ -345,13 +345,13 @@ Deno.test("a second finding of a group, or a fourth lift: returned and not store
   }
 });
 
-Deno.test("the size of the body: 10,000 characters, and a huge one is not read", async () => {
+Deno.test("the size of the body: 20,000 characters, and a huge one is not read", async () => {
   const json = JSON.stringify(body());
   const at = (n: number) => json + " ".repeat(n - json.length);
-  assertEquals((await call(world(), at(10_000))).status, 200);
-  assertEquals((await call(world(), at(10_001))).status, 400);
+  assertEquals((await call(world(), at(20_000))).status, 200);
+  assertEquals((await call(world(), at(20_001))).status, 400);
   let read = false;
-  const req = new Request("http://x", { method: "POST", headers: { Authorization: "Bearer t", "Content-Length": "40001" }, body: json });
+  const req = new Request("http://x", { method: "POST", headers: { Authorization: "Bearer t", "Content-Length": "80001" }, body: json });
   req.text = () => (read = true, Promise.resolve(json));
   const res = await handle(req, { client: world().client, log: () => {} });
   assertEquals([res.status, read], [400, false]);
@@ -677,4 +677,86 @@ Deno.test("the answers the app's test reads are the ones given here", async () =
   } else {
     assertEquals(file.answers, given);
   }
+});
+
+const SECTIONS = [
+  { code: "food_kcal", values: { kcal: 2010, full_days: 21 } },
+  { code: "train_done", values: { done: 19, planned: 24, weeks: 8 } },
+];
+async function withoutSections<T>(run: () => Promise<T>): Promise<T> {
+  Deno.env.set("DISABLE_REVIEW_SECTIONS", "true");
+  try {
+    return await run();
+  } finally {
+    Deno.env.delete("DISABLE_REVIEW_SECTIONS");
+  }
+}
+// deno-lint-ignore no-explicit-any
+const idsOf = (review: any) => review.sections?.map((s: { id: string }) => s.id);
+
+Deno.test("sections: stored with the review and read back; an app that sends none gets a review without them", async () => {
+  const w = world();
+  const r = await call(w, body({ sections: SECTIONS }));
+  assertEquals([r.status, r.json.stored, idsOf(r.json.review)], [200, true, ["training", "strength", "muscles", "body", "food", "next"]]);
+  // deno-lint-ignore no-explicit-any
+  assertEquals(idsOf((w.rows[0] as any).review), idsOf(r.json.review));
+  assertEquals((await call(w, body({ ask: "status", findings: [] }))).json.review, r.json.review);
+  const old = await call(world(), body());
+  assertEquals("sections" in old.json.review, false);
+  const { sections: _, ...same } = r.json.review;
+  assertEquals(same, old.json.review);
+});
+
+Deno.test("sections: one that cannot be right costs itself, never the review", async () => {
+  for (const sections of [[{ code: "food_kcal", values: { kcal: -1 } }, SECTIONS[1]], [{ code: "later", values: {} }], null, "x", {}, Array(41).fill(SECTIONS[1])]) {
+    const w = world();
+    const r = await call(w, body({ sections }));
+    assertEquals([r.status, r.json.stored, w.rows.length], [200, true, 1], JSON.stringify(sections)?.slice(0, 40));
+  }
+});
+
+Deno.test("sections: a flag of the phone or of the server alone, and a stored review with sections, show no body or food", async () => {
+  const sections = [...SECTIONS, { code: "body_fat", values: { percent: 22.5, day: "2026-12-03", source: "tape" } }];
+  const w = world();
+  await call(w, body({ sections }));
+  const flagged = { safety: () => Promise.resolve("flagged" as const) };
+  for (
+    const r of [
+      await call(world(), body({ sections, safety_flags: ["minor"] })),
+      await call(world(), body({ sections }), flagged),
+      await call(w, body({ sections }), flagged),
+    ]
+  ) {
+    assertEquals([r.json.stored, idsOf(r.json.review)], [false, ["training", "strength", "muscles", "next"]]);
+    assert(!/22\.5|2010|"food|"body/.test(JSON.stringify(r.json)));
+  }
+  for (const ask of ["status", "list"]) {
+    assertEquals((await call(w, body({ ask, findings: [] }), flagged)).json, { status: "state", reduced: true });
+  }
+});
+
+Deno.test("sections: beside a question that only looks they are ignored", async () => {
+  for (const ask of ["status", "list"]) assertEquals((await call(world(), body({ ask, findings: [], sections: SECTIONS }))).status, 200);
+});
+
+Deno.test("sections switched off: accepted, not written, and not sent from a stored one", async () => {
+  const w = world();
+  await call(w, body({ sections: SECTIONS }));
+  await withoutSections(async () => {
+    assertEquals("sections" in (await call(w, body({ ask: "status", findings: [] }))).json.review, false);
+    assertEquals("sections" in (await call(w, body({ ask: "list", findings: [] }))).json.reviews[0], false);
+    const off = world();
+    const r = await call(off, body({ sections: SECTIONS }));
+    assertEquals([r.status, r.json.stored], [200, true]);
+    assert(!JSON.stringify(off.rows).includes("sections"));
+  });
+  assert((await call(w, body({ ask: "status", findings: [] }))).json.review.sections);
+});
+
+Deno.test("sections: the log holds counts, no value and no name", async () => {
+  const sections = [...SECTIONS, { code: "strength_lift", values: { lift: "Secret Curl", from: { kg: 61.7, reps: 8 }, to: { kg: 66.7, reps: 8 } } }, { code: "x" }];
+  const r = await call(world(), body({ sections }));
+  const text = JSON.stringify(r.log);
+  assert(text.includes('section_lines\\":3') && text.includes('dropped_sections\\":1'), text);
+  assert(!/Secret|2010|66\.7/.test(text));
 });

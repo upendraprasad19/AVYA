@@ -5,7 +5,7 @@ class ProgressReviewCopy {
   ProgressReviewCopy._();
 
   static const String title = 'Progress Review';
-  static const String rowSubtitle = 'Your last four weeks, written up';
+  static const String rowSubtitle = 'Your last eight weeks, written up';
 
   // ── Home's notice ──
   static const String newsTitle = 'PROGRESS REVIEW';
@@ -47,6 +47,11 @@ class ProgressReviewCopy {
   static String freeLine(int ready, int all) =>
       'This is your one free review. $ready of $all parts are ready today; what '
       'is not ready is left out.';
+  static String freeSections(int have, int all) => have == 0
+      ? 'Below the summary come sections about training, strength, muscles, '
+          'body and food. None of them has enough data yet.'
+      : 'Below the summary, $have of $all sections about training, strength, '
+          'muscles, body and food have data today.';
   static String freeOpens(int days) =>
       'For $days days it also opens the diet plan suggestions of PRO, when your '
       'food log supports one.';
@@ -83,6 +88,38 @@ class ProgressReviewCopy {
   static const String watchouts = 'WHAT TO WATCH';
   static const String notes = 'ALSO NOTED';
   static const String next = 'NEXT FOUR WEEKS';
+
+  // ── The six sections under it (their sentences are the server's) ──
+  static const Map<String, String> sections = {
+    'training': 'TRAINING',
+    'strength': 'STRENGTH',
+    'muscles': 'MUSCLE BALANCE',
+    'body': 'BODY',
+    'food': 'FOOD',
+    'next': 'WHAT TO DO NEXT',
+  };
+  static const String musclesHelp =
+      'Sets a week: what you logged, beside what your plan had. All logged sets '
+      'count.';
+  static String musclesOf(int done, int planned) => '$done of $planned';
+  static String musclesSpoken(String group, int done, int planned) =>
+      '$group: $done of $planned planned sets a week';
+  static const String photoGone = 'This photo is not on this phone any more.';
+  static const String photoFailed = 'This photo could not be loaded.';
+  static String photoOf(String day) => 'Your photo of $day';
+  static String weeks(int n) => n == 1 ? 'week' : '$n weeks';
+  static const List<String> weekdays = [
+    'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', //
+    'Sunday',
+  ];
+  static String kcal(String n) => '$n kcal';
+  static String grams(int n) => '$n g';
+  static String percent(String n) => '$n%';
+  static const Map<String, String> bodyFatFrom = {
+    'photo': 'from a photo',
+    'tape': 'from the tape',
+    'typed': 'entered by you',
+  };
   static const String notSaved =
       'Part of this review was left out, so it was not saved.';
   static const String freeDone =

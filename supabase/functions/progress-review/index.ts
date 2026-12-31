@@ -4,6 +4,7 @@
  * Triggers: the app, when the user opens the review's screen or asks for a review, or when Home asks whether one can
  * be written (at most once for each start of the app and day, and only when the phone finds enough parts; AS6e).
  * Input:  { contract_version, ask, for_user, findings: [{code, values}], safety_flags: [] }   (contract.ts)
+ *         and `sections: [{code, values}]` from an app that knows the six sections (sections.ts, OI-793)
  * Output: { status: "ready", stored, review } | { status: "insufficient_data", reduced? } | { status: "disabled" }
  *     or, asked for the `status`: { status: "state", reduced: true } |
  *         { status: "state", reduced: false, period: "free_lifetime" | "pro_YYYY-MM", done, review }: `review` = the
@@ -38,12 +39,16 @@ import { weighIns } from "../_shared/weight_change.ts";
 import { TREND_WINDOW_DAYS } from "../_shared/weight_trend.ts";
 import { composeReview } from "./compose.ts";
 import { type Finding, onlyLooks, parseRequest } from "./contract.ts";
+import { parseSections, type SectionLine, withSections } from "./sections.ts";
 import { sinceOf, type StoredReview } from "./since.ts";
 
-const MAX_BODY_CHARS = 10_000;
+const MAX_BODY_CHARS = 20_000;
 
 /** A comparison with an earlier review, every second review in other words, and the list of the stored ones (AS6e-2a). */
 const besideEarlierOn = () => Deno.env.get("DISABLE_REVIEW_COMPARISON") !== "true";
+
+/** The six sections under a review (OI-793). Off: none is written, and none of a stored one is sent. */
+const sectionsOn = () => Deno.env.get("DISABLE_REVIEW_SECTIONS") !== "true";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -134,6 +139,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     facts.ask = parsed.ask;
     facts.findings = parsed.findings.length;
     facts.dropped = parsed.dropped;
+    // Its own count: one of `dropped` keeps a review from being stored, a lost line of a section does not.
+    const sent = onlyLooks(parsed.ask) || !sectionsOn()
+      ? { lines: null, dropped: 0 }
+      : parseSections((body as Record<string, unknown>).sections, today);
+    facts.section_lines = sent.lines?.length ?? null;
+    facts.dropped_sections = sent.dropped;
 
     // Safety comes before the stored review: a stored one can talk about goal, weight and food.
     let safe = parsed.flags.length === 0;
@@ -152,7 +163,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!safe) {
       return onlyLooks(parsed.ask)
         ? answer(200, { status: "state", reduced: true }, "state")
-        : unstored(parsed.findings, true, answer);
+        : unstored(parsed.findings, sent.lines, true, answer);
     }
 
     if (parsed.ask === "list") {
@@ -185,7 +196,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return answer(200, { status: "ready", stored: true, review: stored, ...(more ? { several: true } : {}) }, "already_stored");
     }
 
-    if (Object.values(parsed.dropped).some((n) => n > 0)) return unstored(parsed.findings, false, answer);
+    if (Object.values(parsed.dropped).some((n) => n > 0)) return unstored(parsed.findings, sent.lines, false, answer);
     let review = composeReview(parsed.findings, { reduced: false });
     if (!review) return answer(200, { status: "insufficient_data" }, "insufficient_data");
     // The one review for life is spent only with a yes, whatever the phone believed the user's plan to be.
@@ -203,6 +214,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       several = earlier.length > 0;
       facts.since = since?.lines.length ?? 0;
     }
+
+    review = withSections(review, sent.lines);
+    if (sent.lines && !review.sections) facts.sections_too_large = true;
 
     const { error: writeError } = await deps.client
       .from("progress_reviews")
@@ -224,22 +238,23 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
 function unstored(
   findings: Finding[],
+  sections: SectionLine[] | null,
   reduced: boolean,
   answer: (status: number, body: Record<string, unknown>, outcome: string) => Response,
 ): Response {
   const review = composeReview(findings, { reduced });
   return review
-    ? answer(200, { status: "ready", stored: false, review }, "not_stored")
+    ? answer(200, { status: "ready", stored: false, review: withSections(review, sections) }, "not_stored")
     : answer(200, { status: "insufficient_data", ...(reduced ? { reduced: true } : {}) }, "insufficient_data");
 }
 
 type Row = StoredReview & { id: string; period_key: string };
 
-/** With the comparison switched off a stored one is not sent either: nobody can correct a stored review. */
+/** With the comparison or the sections switched off the stored ones are not sent either: nobody can correct a stored review. */
 function asSent(row: Row): Record<string, unknown> {
-  const { since, ...review } = row.review ?? {};
+  const { since, sections, ...review } = row.review ?? {};
   return {
-    ...review, ...(besideEarlierOn() ? { since } : {}),
+    ...review, ...(besideEarlierOn() ? { since } : {}), ...(sectionsOn() ? { sections } : {}),
     id: row.id, period_key: row.period_key, created_at: row.created_at,
   };
 }

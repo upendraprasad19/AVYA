@@ -22,7 +22,20 @@ class ProgressReviewRepository {
   /// a 503 the function itself wrote: the database is slow then. A request for a
   /// review is sent once: it can have been written all the same, so the app asks
   /// where the user stands first.
+  ///
+  /// The one exception: a server from before the six sections (OI-793), as after
+  /// a roll back, refuses the whole request for their key, before it reads or
+  /// writes anything. It is asked once more without them.
   Future<ReviewAnswer> send(Map<String, Object> request) async {
+    final answer = await _sendOnce(request);
+    if (answer case ReviewNone(problem: ReviewProblem.refused, code: 'bad_request')
+        when request.containsKey('sections')) {
+      return _sendOnce({...request}..remove('sections'));
+    }
+    return answer;
+  }
+
+  Future<ReviewAnswer> _sendOnce(Map<String, Object> request) async {
     final writes = ReviewAsk.values
         .any((ask) => ask.writes && ask.wire == request['ask']);
     ReviewAnswer answer;

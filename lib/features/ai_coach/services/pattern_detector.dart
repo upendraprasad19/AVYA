@@ -408,10 +408,11 @@ class PatternDetector {
     'Sunday',
   ];
 
-  /// Pure core of [_dayOfWeekPattern]. [recentFromIstDate] is the oldest IST
-  /// date inside the last 14 walked days (condition 4).
-  @visibleForTesting
-  static CoachingInsight? dayOfWeekInsight(DayOfWeekStats stats,
+  /// The weekday (1 = Monday) that is singled out by the four conditions of
+  /// [_dayOfWeekPattern], or null. [recentFromIstDate] is the oldest IST date
+  /// inside the last 14 walked days (condition 4). The Progress Review names the
+  /// same day (OI-793).
+  static int? singledOutWeekday(DayOfWeekStats stats,
       {required String recentFromIstDate}) {
     final byWeek = <String, List<EligibleScheduleDay>>{};
     for (final d in stats.days) {
@@ -453,6 +454,14 @@ class PatternDetector {
       final pRate = p.completed / p.eligible;
       if (misses > pMisses || (misses == pMisses && rate < pRate)) pick = w;
     }
+    return pick;
+  }
+
+  /// Pure core of [_dayOfWeekPattern].
+  @visibleForTesting
+  static CoachingInsight? dayOfWeekInsight(DayOfWeekStats stats,
+      {required String recentFromIstDate}) {
+    final pick = singledOutWeekday(stats, recentFromIstDate: recentFromIstDate);
     if (pick == null) return null;
 
     final c = stats.byIsoWeekday[pick]!;

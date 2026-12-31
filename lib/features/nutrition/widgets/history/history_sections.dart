@@ -553,7 +553,6 @@ class HistoryTopFoods extends StatelessWidget {
 
 /// Each row needs at least [kPatternMinDays] days on BOTH sides; the meal-slot
 /// row at least [kPatternMinDays] complete days. Hidden when no row shows.
-const int kPatternMinDays = 3;
 
 class HistoryPatterns extends StatelessWidget {
   const HistoryPatterns({

@@ -197,7 +197,8 @@ List<ReviewFinding> _liftFindings(
   for (final (:name, :progress) in lifts) {
     final early = progress.early, late = progress.late;
     if (early == null || late == null) continue;
-    final from = _set(early), to = _set(late), lift = _liftName(name);
+    final from = reviewSetOf(early), to = reviewSetOf(late);
+    final lift = reviewLiftName(name);
     if (from == null || to == null || lift.isEmpty) continue;
     if (!names.add(lift.toLowerCase())) continue;
     out.add((
@@ -214,7 +215,7 @@ List<ReviewFinding> _liftFindings(
 }
 
 /// Null for a set the server refuses (its `clean`): a weight typed wrong.
-Map<String, Object>? _set(BestSet s) {
+Map<String, Object>? reviewSetOf(BestSet s) {
   if (!s.weight.isFinite) return null;
   final kg = _twoDecimals(s.weight);
   if (kg <= 0 || kg > 500 || s.reps < 0 || s.reps > 1000) return null;
@@ -224,7 +225,7 @@ Map<String, Object>? _set(BestSet s) {
 /// [name] as the server keeps it: without braces, line breaks and characters
 /// that are not to be seen, at most 60 long (`sanitizeIdentifier`,
 /// supabase/functions/_shared/sanitize_for_prompt.ts).
-String _liftName(String name) {
+String reviewLiftName(String name) {
   final seen = name
       .replaceAll('\u0000', '') // the last expression misses it beside 'र'
       .replaceAll(RegExp(r'[{}\r\n\u0085\u2028\u2029]'), ' ')
@@ -311,9 +312,11 @@ List<ReviewFinding> findingsWhenReduced(ReviewMaterial m) => [
 
 /// The body of the request. [owner]: the account the facts are from; the server
 /// refuses it with another account's token.
+/// [sections]: the lines of the six sections (OI-793), only beside a request that
+/// can write a review; null = none are sent.
 Map<String, Object> reviewRequest(
         ReviewAsk ask, String owner, List<ReviewFinding> findings,
-        List<String> flags) =>
+        List<String> flags, {List<ReviewFinding>? sections}) =>
     {
       'contract_version': 1,
       'ask': ask.wire,
@@ -322,4 +325,8 @@ Map<String, Object> reviewRequest(
         for (final f in findings) {'code': f.code, 'values': f.values},
       ],
       'safety_flags': flags,
+      if (ask.writes && sections != null)
+        'sections': [
+          for (final l in sections) {'code': l.code, 'values': l.values},
+        ],
     };

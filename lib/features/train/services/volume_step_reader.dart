@@ -19,8 +19,7 @@ import 'volume_step.dart';
 
 /// The groups an exercise counts for: those the weekly budget sizes it for. A
 /// squat or a lunge is not counted for the glutes, the quieter of the budget's
-/// two credits.
-@visibleForTesting
+/// two credits. Also the Progress Review's muscle section (`muscle_week_sets.dart`).
 Set<String> budgetGroupsOf(Map<String, dynamic>? row) {
   if (row == null) return const {};
   if (const {'timed', 'cardio', 'distance'}.contains(row['logging_type'])) {

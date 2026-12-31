@@ -20,6 +20,12 @@ typedef ReviewLine = ({String code, String text, Map<String, Object?> values});
 /// What is different now from the review written on [day] (AS6e-2a).
 typedef ReviewSince = ({String day, List<ReviewLine> lines});
 
+/// A line of a section; [why]: the reason of a step, with the same values.
+typedef ReviewSectionText = ({ReviewLine line, String? why});
+
+/// One of the six sections under a review (OI-793), by the server's name.
+typedef ReviewSection = ({String id, List<ReviewSectionText> lines});
+
 /// A review as the server wrote it.
 class ReviewDoc {
   const ReviewDoc({
@@ -29,6 +35,7 @@ class ReviewDoc {
     required this.notes,
     required this.next,
     this.since,
+    this.sections = const [],
     this.periodKey,
     this.createdAt,
   });
@@ -37,6 +44,9 @@ class ReviewDoc {
   final bool reduced;
   final List<ReviewLine> wins, watchouts, notes, next;
   final ReviewSince? since;
+
+  /// None for a review from before they were there.
+  final List<ReviewSection> sections;
 
   /// Null for a review that was not stored, and for a period this app does not
   /// know.
@@ -82,11 +92,42 @@ class ReviewDoc {
       notes: notes,
       next: next,
       since: _sinceOf(raw['since']),
+      sections: _sectionsOf(raw['sections']),
       periodKey:
           period is String && _period.hasMatch(period) ? period : null,
       createdAt: at is String ? DateTime.tryParse(at) : null,
     );
   }
+
+  /// What cannot be read is left out: the review is still one without it.
+  static List<ReviewSection> _sectionsOf(Object? raw) => [
+        if (raw is List)
+          for (final s in raw)
+            if (s case {'id': final String id, 'lines': final List<Object?> of})
+              (
+                id: id,
+                lines: [
+                  for (final l in of)
+                    if (l
+                        case {
+                          'code': final String code,
+                          'text': final String text,
+                          'values': final Map<Object?, Object?> values,
+                        })
+                      (
+                        line: (
+                          code: code,
+                          text: text,
+                          values: values.cast<String, Object?>()
+                        ),
+                        why: switch (l) {
+                          {'why': final String why} => why,
+                          _ => null,
+                        },
+                      ),
+                ],
+              ),
+      ];
 
   /// Null for what this app cannot read: the review is still one without it.
   static ReviewSince? _sinceOf(Object? raw) {

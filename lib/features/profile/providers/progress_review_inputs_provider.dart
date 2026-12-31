@@ -6,22 +6,38 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/health_read_service.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
+import 'package:icanbefitter/core/services/workout_read_service.dart';
+import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/weight_change.dart';
+import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show weightHistoryProvider;
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
 import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart'
-    show loggingConsistency;
+    show JudgedDay, loggingConsistency;
 import 'package:icanbefitter/features/nutrition/services/nutrition_history_views.dart'
     show proteinShortFact, recentDays;
+import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
+import 'package:icanbefitter/features/train/services/muscle_week_sets.dart';
+import 'package:icanbefitter/features/train/services/training_days_mover.dart';
+import 'package:icanbefitter/features/train/services/volume_step_accepts.dart'
+    show volumeStepKeyOf;
+import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/lift_progress_reader.dart';
 
 import '../services/captains_log.dart';
 import '../services/progress_review_findings.dart';
+import '../services/progress_review_sections.dart';
+import 'body_measurements_provider.dart';
 import 'captains_log_provider.dart';
 import 'goal_forecast_provider.dart';
 import 'own_logs_back.dart';
+import 'photo_timeline_provider.dart';
 import 'profile_provider.dart' show userProfileProvider;
+import 'proposals_provider.dart' show proposalsProvider;
 
 sealed class ReviewInputs {
   const ReviewInputs();
@@ -44,6 +60,7 @@ class ReviewInputsRead extends ReviewInputs {
     required this.flags,
     required this.profileGap,
     required this.partFailed,
+    this.sections = const [],
   });
 
   /// Whose facts these are: a request must not carry them for anybody else.
@@ -61,6 +78,9 @@ class ReviewInputsRead extends ReviewInputs {
   /// An entry of the log that a review looks at could not be read: a review with
   /// a hole would be the one for life.
   final bool partFailed;
+
+  /// The lines of the six sections (OI-793).
+  final List<ReviewSectionLine> sections;
 }
 
 const _looksAt = {
@@ -81,17 +101,25 @@ final progressReviewInputsProvider = Provider.autoDispose<ReviewInputs>((ref) {
     final profile = ref.watch(userProfileProvider);
     final ins = weighIns(
         [for (final e in ref.watch(weightHistoryProvider)) (e.date, e.weight)]);
+    final recent = recentDays(food.days, food.todayKey);
+    final material = reviewMaterial(
+      log: log,
+      goal: goal,
+      ins: ins,
+      logging:
+          loggingConsistency([for (final j in food.days) j.day], food.todayKey),
+      protein: proteinShortFact(recent),
+      todayKey: food.todayKey,
+    );
     return ReviewInputsRead(
       owner: HiveUserSession.currentOwnerFullId!, // of the boxes just read
-      material: reviewMaterial(
-        log: log,
-        goal: goal,
-        ins: ins,
-        logging:
-            loggingConsistency([for (final j in food.days) j.day], food.todayKey),
-        protein: proteinShortFact(recentDays(food.days, food.todayKey)),
-        todayKey: food.todayKey,
-      ),
+      material: material,
+      sections: _sections(ref,
+          profile: profile,
+          ins: ins,
+          recent: recent,
+          logsWell: material.findings.any((f) => f.code == 'logging_good'),
+          todayKey: food.todayKey),
       flags: reviewFlags(
           profile: profile, ins: ins, days: food.days, todayKey: food.todayKey),
       profileGap: _missing(profile['date_of_birth']) ||
@@ -109,5 +137,55 @@ final progressReviewInputsProvider = Provider.autoDispose<ReviewInputs>((ref) {
     return const ReviewInputsFailed();
   }
 });
+
+/// Throws where a box cannot be read: the inputs are then `failed`. A review
+/// with a hole would be the one for life.
+List<ReviewSectionLine> _sections(
+  Ref ref, {
+  required Map<dynamic, dynamic> profile,
+  required List<(String, double)> ins,
+  required List<JudgedDay> recent,
+  required bool logsWell,
+  required String todayKey,
+}) {
+  final repo = WorkoutRepository.instance;
+  final box = HiveService.instance.workoutBox;
+  final stats = repo.getDayOfWeekCompletionStats(weeks: kReviewWalkDays ~/ 7);
+  final tape = ref.watch(bodyMeasurementsProvider);
+  if (!tape.loaded) throw StateError('the tape measurements');
+  final asked = {for (final p in ref.watch(proposalsProvider)) p.key};
+  final gender = profile['gender'];
+  return [
+    ...trainingLines(
+        stats,
+        PatternDetector.singledOutWeekday(stats,
+            recentFromIstDate: dayKeyOf(parseDayKey(todayKey)!
+                .subtract(const Duration(days: 14)))),
+        todayKey),
+    ...strengthLines(liftsProgress(box, todayKey), repo.loadAllExercisePRs(),
+        isCompound: ExerciseRepository.instance.isCompoundByExactName),
+    ...muscleLines(
+        muscleWeekSetsOf(
+          todayKey: todayKey,
+          dueDays: [for (final d in stats.days) d.istDate],
+          rowOf: TrainingDaysMover.rowOf,
+          logs: WorkoutReadService.exlogRows(box),
+          groupsOf: libraryGroupsOf,
+        ),
+        (group) => asked.contains(volumeStepKeyOf(group))),
+    ...bodyLines(
+      ins: ins,
+      profile: profile,
+      first: HealthReadService.firstBySiteOf(tape.entries),
+      latest: tape.latest,
+      photos: ref.watch(photoTimelineProvider),
+      todayKey: todayKey,
+    ),
+    ...foodLines(recent,
+        logsWell: logsWell,
+        gender: gender is String ? gender : null,
+        todayKey: todayKey),
+  ];
+}
 
 bool _missing(Object? v) => v == null || v == '' || v == 0;

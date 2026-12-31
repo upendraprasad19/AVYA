@@ -11,6 +11,7 @@ import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.
 import '../repositories/progress_review_repository.dart';
 import '../services/progress_review_answer.dart';
 import '../services/progress_review_findings.dart';
+import '../services/progress_review_sections.dart';
 import '../services/progress_review_view.dart';
 import 'card_rights_provider.dart';
 import 'progress_review_inputs_provider.dart';
@@ -76,7 +77,9 @@ class ProgressReviewNotifier extends Notifier<ReviewState> {
         inputs.flags.isEmpty
             ? inputs.material.findings
             : findingsWhenReduced(inputs.material),
-        inputs.flags);
+        inputs.flags,
+        sections: sectionsToSend(inputs.sections,
+            reduced: inputs.flags.isNotEmpty));
     if (answer != null) {
       unawaited(ErrorTelemetry.logEvent('progress_review_asked',
           message: _outcome(answer)));
@@ -86,7 +89,8 @@ class ProgressReviewNotifier extends Notifier<ReviewState> {
 
   /// Null when somebody else is signed in by the time the answer is there.
   Future<ReviewAnswer?> _send(
-      ReviewAsk ask, List<ReviewFinding> findings, List<String> flags) async {
+      ReviewAsk ask, List<ReviewFinding> findings, List<String> flags,
+      {List<ReviewFinding>? sections}) async {
     final was = state;
     state = (
       owner: was.owner,
@@ -98,7 +102,8 @@ class ProgressReviewNotifier extends Notifier<ReviewState> {
     );
     final answer = await ref
         .read(progressReviewRepositoryProvider)
-        .send(reviewRequest(ask, was.owner!, findings, flags));
+        .send(reviewRequest(ask, was.owner!, findings, flags,
+            sections: sections));
     if (!_isStill(was)) {
       // The same sign-in, its boxes closed for a moment: it is asked anew.
       if (ref.mounted && identical(state.run, was.run)) _set();
