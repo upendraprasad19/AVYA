@@ -118,6 +118,16 @@ void main() {
     for (final below in ['PAGE', 'DIALOG', 'SHEET']) {
       expect(tappable(find.text(below)), findsNothing, reason: below);
     }
+    // Not even where the screen itself takes no touch.
+    expect(
+        tester
+            .widget<AbsorbPointer>(find
+                .descendant(
+                    of: find.byType(MustUpdateGate),
+                    matching: find.byType(AbsorbPointer))
+                .first)
+            .absorbing,
+        isTrue);
     expect(tester.getSize(find.byType(MustUpdateScreen)),
         tester.getSize(find.byType(MaterialApp)));
 

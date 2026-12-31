@@ -30,7 +30,7 @@ want() { # $1 name, $2 expected text, $3 actual
 }
 as() { pg -c "SET ROLE $1; $2"; }
 
-want 'applies' '' "$(pg < "$FSQL")"
+pg < "$FSQL" || { echo 'the SQL file failed to apply'; exit 2; }
 want 'two rows, everything open' 'android|0|0;android_test|0|0' \
   "$(pg -c "select string_agg(platform||'|'||min_supported_build||'|'||latest_published_build, ';' order by platform) from public.app_version_policy")"
 want 'a floor above what is out is refused' 'app_version_policy_floor_is_out' \
@@ -39,7 +39,7 @@ want 'a negative floor is refused' 'app_version_policy_floor_is_out' \
   "$(pg -c "update public.app_version_policy set min_supported_build = -1 where platform = 'android'")"
 want 'another platform is refused' 'app_version_policy_platform_check' \
   "$(pg -c "insert into public.app_version_policy (platform) values ('web')")"
-pg -c "update public.app_version_policy set latest_published_build = 60, min_supported_build = 60 where platform = 'android'"
+pg -c "update public.app_version_policy set latest_published_build = 60, min_supported_build = 60 where platform = 'android'" || { echo 'FAIL one step for both numbers'; FAILS=$((FAILS + 1)); }
 pg < "$FSQL" || { echo 'FAIL second run'; FAILS=$((FAILS + 1)); }
 for r in anon authenticated; do
   want "$r reads, and a second run kept the floor" '60' \

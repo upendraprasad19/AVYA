@@ -77,10 +77,9 @@ class _MustUpdateGateState extends ConsumerState<MustUpdateGate>
         !ref.read(activeWorkoutProvider.notifier).isPaused;
   }
 
-  void _appeared() {
+  void _appeared(Duration _) {
     // The keyboard of a field below would stay up.
-    WidgetsBinding.instance.addPostFrameCallback(
-        (_) => FocusManager.instance.primaryFocus?.unfocus());
+    FocusManager.instance.primaryFocus?.unfocus();
     if (_reported) return;
     _reported = true;
     unawaited(ErrorTelemetry.logEvent('version_floor_shown',
@@ -90,7 +89,9 @@ class _MustUpdateGateState extends ConsumerState<MustUpdateGate>
   @override
   Widget build(BuildContext context) {
     final show = _floor.tooOld && !_workoutRuns();
-    if (show && !_shown) _appeared();
+    if (show && !_shown) {
+      WidgetsBinding.instance.addPostFrameCallback(_appeared);
+    }
     _shown = show;
     // The app is always the first child of the same tree, so it is not built
     // anew when the screen comes or goes.

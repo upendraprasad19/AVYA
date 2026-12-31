@@ -12,6 +12,8 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/version_floor.dart';
 
 class _Server implements HttpClientAdapter {
+  _Server([this.status = 200]);
+  final int status;
   RequestOptions? asked;
   @override
   Future<ResponseBody> fetch(RequestOptions options,
@@ -21,7 +23,7 @@ class _Server implements HttpClientAdapter {
         jsonEncode([
           {'min_supported_build': 60}
         ]),
-        200,
+        status,
         headers: {
           Headers.contentTypeHeader: ['application/json'],
         });
@@ -81,19 +83,23 @@ void main() {
   });
 
   test('only one well-formed row is an answer', () {
-    expect(floorFrom([{'min_supported_build': 7}]), 7);
+    expect(floorFrom(200, [{'min_supported_build': 7}]), 7);
     for (final junk in <Object?>[
       null,
       '',
-      <Object>[],
       {'min_supported_build': 7},
       [{'min_supported_build': '7'}],
       [{'min_supported_build': null}],
       [{'min_supported_build': -1}],
       [{'min_supported_build': 7}, {'min_supported_build': 8}],
     ]) {
-      expect(floorFrom(junk), isNull, reason: '$junk');
+      expect(floorFrom(200, junk), isNull, reason: '$junk');
     }
+  });
+
+  test('a rule that is gone shuts nobody out', () {
+    expect(floorFrom(200, <Object>[]), 0);
+    expect(floorFrom(404, {'code': 'PGRST205'}), 0);
   });
 
   test('the own build is the number after the plus', () {
@@ -190,5 +196,16 @@ void main() {
     final names = server.asked!.headers.keys.map((k) => k.toLowerCase());
     expect(names, contains('apikey'));
     expect(names, isNot(contains('authorization')));
+  });
+
+  test('a table that is gone is an answer, a server in trouble is none',
+      () async {
+    Future<int?> from(int status) => readVersionFloor(
+        dio: Dio(BaseOptions(baseUrl: 'https://x.test'))
+          ..httpClientAdapter = _Server(status));
+    expect(await from(404), 0);
+    for (final trouble in [401, 500, 503]) {
+      await expectLater(from(trouble), throwsA(isA<DioException>()));
+    }
   });
 }

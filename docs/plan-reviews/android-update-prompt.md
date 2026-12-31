@@ -6,6 +6,8 @@ blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/b0ed48b40-review.md
 ---
 
 # Plan-review record: the must-update screen

@@ -25,25 +25,35 @@ int? buildNumberOf(String version) {
   return plus < 0 ? null : int.tryParse(version.substring(plus + 1));
 }
 
-/// The floor in the server's answer (one row), or null.
-int? floorFrom(Object? body) {
+/// The floor in the server's answer (one row), or null for what is no answer.
+/// No row, and no table, ARE answers: nobody is shut out by a rule that is gone.
+int? floorFrom(int? status, Object? body) {
+  if (status == 404 || (body is List && body.isEmpty)) return 0;
   final row = body is List && body.length == 1 ? body.single : null;
   final floor = row is Map ? row['min_supported_build'] : null;
   return floor is int && floor >= 0 ? floor : null;
 }
 
+final Dio _dio = Dio(BaseOptions(
+  connectTimeout: VersionFloor.timeLimit,
+  receiveTimeout: VersionFloor.timeLimit,
+));
+
 /// With the public key and without the user's session: an expired one would be
 /// refused, and the start of Supabase may hang.
 Future<int?> readVersionFloor({Dio? dio}) async {
-  final answer = await (dio ?? Dio()).get<Object?>(
+  final answer = await (dio ?? _dio).get<Object?>(
     '${AppConstants.supabaseUrl}/rest/v1/app_version_policy',
     queryParameters: {
       'select': 'min_supported_build',
       'platform': 'eq.$kVersionFloorRow',
     },
-    options: Options(headers: {'apikey': AppConstants.supabaseAnonKey}),
+    options: Options(
+      headers: {'apikey': AppConstants.supabaseAnonKey},
+      validateStatus: (s) => s == 200 || s == 404,
+    ),
   );
-  return floorFrom(answer.data);
+  return floorFrom(answer.statusCode, answer.data);
 }
 
 class VersionFloor extends ChangeNotifier {
@@ -106,7 +116,7 @@ class VersionFloor extends ChangeNotifier {
       _tooOld = tooOld;
       notifyListeners();
     } catch (_) {
-      // Offline, or the table is not there.
+      // Offline.
     } finally {
       _restUntil = clock().add(rest);
       _asking = false;
