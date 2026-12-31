@@ -72,6 +72,6 @@ findings:
     verification: 'diagnoses c71d4e, e92b06, 5af83c; the dead tap itself was not reproduced in a real browser, three faults around it were'
   - id: O5
     title: 'Progress Review is too short'
-    terminal_state: upstream_blocked
-    blocker: 'Founder decision 2026-12-31: its own project after this release (OI-793)'
-    reopen_when: 'the web check fixes are live'
+    terminal_state: closed_in_commit
+    commit: 797b13be9e521fcda47fab3b70bd3b468bff1b99
+    verification: 'OI-793: six sections, tried in a browser with five kinds of user; the server is progress-review v6'

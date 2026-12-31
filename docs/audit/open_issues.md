@@ -7858,17 +7858,6 @@ The fix of OI-782 stops the loss; it does not bring back what was lost. Plan wit
 - **Fix**: keep the time of the send in a column or row of its own (the free recap does: the kind `recap` in `workout_reminder_sends`) and compare with that, for every caller of `shouldSendProactive`; a test with a chat between two sends. `re-engagement` no longer asks it (2026-12-30, `check_in.ts` `ranBefore`: one run a day).
 - **Tier**: M
 
-## OI-793 — Progress Review: six new sections (training, strength, muscle balance, body, food, what to do next), decided 2026-12-31
-
-- **Status**: OPEN
-- **Blocked on**: nothing: started 2026-12-31 on branch `progress-review-six`, its own project with its own web build
-- **Verified**: 2026-12-31, the founder's decision in chat (web check, observation O5)
-- **Identified**: 2026-12-31 · filed via mint_oi.sh from branch `web-check-fixes`
-- **What happens**: the Progress Review is short. Decided: the review of today stays on top as the summary; under it six sections of our own fixed sentences, no AI: training, strength, muscle balance, body, food, what to do next.
-- **Rules**: an empty section says what is missing; a safety flag hides weight, goal and food; one free ever, then PRO each month, as today.
-- **Fix**: plan, two reviews, build; the server part needs the founder's own yes to deploy.
-- **Tier**: L (Edge Function)
-
 ## OI-794 — The live chat tests no longer reach the model: their shared free account is past its 4 weeks of AI
 
 - **Status**: OPEN
