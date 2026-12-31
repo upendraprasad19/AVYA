@@ -85,8 +85,13 @@ void main() {
             [PurchaseMode mode = PurchaseMode.razorpay]) =>
         proLossWords(i, mode);
 
-    test('bought or granted', () {
-      for (final plan in ['yearly', 'monthly', 'dev_grant']) {
+    test('given, not bought: the end alone', () {
+      expect(said(pro('dev_grant', date: until)),
+          (title: 'Your PRO ends today', body: 'It would run until 14 Sep 2027.'));
+    });
+
+    test('bought', () {
+      for (final plan in ['yearly', 'monthly']) {
         expect(said(pro(plan, date: until)), (
           title: 'Your PRO ends today',
           body: 'It would run until 14 Sep 2027. We cancel it when we delete your '
@@ -110,6 +115,18 @@ void main() {
         title: 'Your free PRO days end today',
         body: 'They would run until 14 Sep 2027.'
       ));
+    });
+
+    test('bought during the free days, not confirmed yet', () {
+      expect(
+          said(SubscriptionInfoData(
+                  isPro: true,
+                  plan: kReferralTrialPlan,
+                  isVerifying: true,
+                  expiresAt: until))!
+              .body,
+          'They would run until 14 Sep 2027. Your payment is still being '
+          'confirmed. Write to support before you delete.');
     });
 
     test('without a date the sentence with it is left out', () {

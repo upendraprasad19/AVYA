@@ -93,6 +93,35 @@ void main() {
     expect(taps, ['alerts', 'delete']);
   });
 
+  testWidgets('a workout finished while the section stood open is counted on '
+      'the page', (tester) async {
+    var workouts = 64;
+    int? onThePage;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        leavingFactsProvider.overrideWith((ref) =>
+            (rankName: null, workouts: workouts, weeks: null)),
+        leavingBodyTalkProvider.overrideWithValue(false),
+      ],
+      child: MaterialApp(
+        home: Scaffold(
+          body: Consumer(
+            builder: (context, ref, _) => LeavingSection(
+              onNotifications: () {},
+              onDelete: () =>
+                  onThePage = ref.read(leavingFactsProvider).workouts,
+            ),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('Leaving the service?'));
+    await tester.pumpAndSettle();
+    workouts = 65;
+    await tester.tap(find.text('Delete account').last);
+    expect(onThePage, 65);
+  });
+
   testWidgets('large text on a narrow phone: nothing overflows',
       (tester) async {
     useLargeTextPhone(tester, textScale: 2.0);

@@ -73,7 +73,12 @@ class _Farewell extends ConsumerWidget {
             title: WardroomCopy.leavingDelete,
             subtitle: WardroomCopy.leavingDeleteHint,
             color: AppColors.bad,
-            onTap: onDelete,
+            onTap: () {
+              // This section keeps the facts alive while a workout is finished
+              // on another tab: the page must name today's record.
+              ref.invalidate(leavingFactsProvider);
+              onDelete();
+            },
           ),
         ],
       ),

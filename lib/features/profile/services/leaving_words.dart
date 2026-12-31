@@ -1,6 +1,7 @@
 // What the app says to somebody who leaves (docs/plans/leaving-the-service.md).
 
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
+import 'package:icanbefitter/core/constants/subscription_plans.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/services/rank_ladder_data.dart';
@@ -66,7 +67,7 @@ const kMonthNames = [
 ];
 
 /// What a deletion ends of PRO; null where there is none. It never says "paid":
-/// a granted plan was not. No store is named in a build that sells nothing
+/// a granted plan was not, and hears nothing of a refund. No store is named in a build that sells nothing
 /// through it.
 ({String title, String body})? proLossWords(
     SubscriptionInfoData info, PurchaseMode mode) {
@@ -80,13 +81,22 @@ const kMonthNames = [
   }
   final date = proUntilText(info);
   final (title, rest) = info.isReferralTrial
-      ? (PurchaseCopy.deleteEndsFreePro, '')
+      ? (
+          PurchaseCopy.deleteEndsFreePro,
+          // Bought during the free days, and not confirmed yet.
+          info.isVerifying ? PurchaseCopy.deletePaymentPending : ''
+        )
       : info.isPlayStore
           ? (
               PurchaseCopy.deleteEndsPro,
               mode.showsPlayBilling ? PurchaseCopy.deletePlayRefund : ''
             )
-          : (PurchaseCopy.deleteEndsPro, PurchaseCopy.deleteNoRefund);
+          : (
+              PurchaseCopy.deleteEndsPro,
+              kBoughtPlans.contains(info.plan)
+                  ? PurchaseCopy.deleteNoRefund
+                  : ''
+            );
   return (
     title: title,
     body: [

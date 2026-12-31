@@ -34,10 +34,11 @@ Execution mode: inline, one worktree (`coach-calm-chat`). Tier: M for the app (f
 5. **Delete page, step 1.** "This is permanent." "You will erase": workouts and weeks, each line only when known and above 0; then "Your profile, meals, workouts, weight history, photos and <Rank> rank." (without a known rank: "and your rank") and "You are signed out on every device." The PRO box, a pure function `proLossWords(SubscriptionInfoData, PurchaseMode)`; it never says "paid", because a granted plan is not:
    | State | Words |
    |---|---|
-   | PRO, not Play, not referral | "Your PRO ends today" / "It would run until <date>. We cancel it when we delete your account, without a refund. To ask for one, write to support first." |
+   | PRO in a plan that is sold (`kBoughtPlans`), not Play | "Your PRO ends today" / "It would run until <date>. We cancel it when we delete your account, without a refund. To ask for one, write to support first." |
    | Play row, `showsPlayBilling` | "Your PRO ends today" / "It would run until <date>. Google Play decides about refunds." The cancel-first card stays above it |
    | Play row, another purchase mode | "Your PRO ends today" / "It would run until <date>." (no store named) |
-   | referral days | "Your free PRO days end today" / "They would run until <date>." |
+   | PRO under any other name (given) | "Your PRO ends today" / "It would run until <date>." |
+   | referral days (with a payment not confirmed: its sentence too) | "Your free PRO days end today" / "They would run until <date>." |
    | not PRO, `isVerifying` (a PRO row wins while a renewal is confirmed) | "Your new PRO ends too" / "Your payment is still being confirmed. Write to support before you delete." |
    | free, lapsed | no box |
    No date: the sentence with the date is left out. The date is `displayExpiresAt ?? expiresAt` as the IST day, one helper with the subscription card. The words live in `PurchaseCopy`.
