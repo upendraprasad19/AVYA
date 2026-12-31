@@ -48,6 +48,7 @@ void main() {
     StatefulShellBranch tab(RouteBase r) => StatefulShellBranch(
         navigatorKey: appTabNavigatorKeys[i++], routes: [r]);
     router = GoRouter(initialLocation: start, routes: [
+      at('/over'),
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => PushTapOpener(shell: shell, child: shell),
         branches: [
@@ -231,17 +232,59 @@ void main() {
           (tester) async {
         await tester.runAsync(() async {
           await open(tester, '/home');
-          for (final data in [
+          for (final (i, data) in [
             {...promoted, 'chat_for': 'other'},
+            {'screen': '/ai_coach', 'rank': 'SD1'},
             {...promoted, 'rank': 'SD2'},
             {...promoted, 'rank': 'XX'},
             {...promoted, 'rank': 3},
-          ]) {
-            PushTap.instance.tapped(data, id: 'n1', text: 'words');
+          ].indexed) {
+            PushTap.instance.tapped(data, id: 'n$i', text: 'words $i');
             await frames(tester);
             expect(celebration, findsNothing, reason: '$data');
             expect(here(), '/ai-coach');
+            expect(said(tester).contains('words $i'), i > 1, reason: '$data');
           }
+        });
+      });
+
+      testWidgets('below one that was celebrated is not celebrated any more',
+          (tester) async {
+        await tester.runAsync(() async {
+          await UserRepository.instance.setCelebratedRankCode('LS');
+          await open(tester, '/home');
+          PushTap.instance.tapped(promoted, id: 'n1', text: 'words');
+          await frames(tester);
+          expect(celebration, findsNothing);
+          expect(UserRepository.instance.getCelebratedRankCode(), 'LS');
+          PushTap.instance
+              .tapped({...promoted, 'rank': 'PO'}, id: 'n2', text: 'words');
+          await frames(tester);
+          expect(celebration, findsOneWidget);
+        });
+      });
+
+      testWidgets('is celebrated without an id or words too', (tester) async {
+        await tester.runAsync(() async {
+          await open(tester, '/home');
+          PushTap.instance.tapped(promoted);
+          await frames(tester);
+          expect(celebration, findsOneWidget);
+          expect(HiveService.instance.coachBox.keys, isEmpty);
+        });
+      });
+
+      testWidgets('stays when the tap takes a page over the tabs away',
+          (tester) async {
+        await tester.runAsync(() async {
+          await open(tester, '/home');
+          unawaited(router.push('/over'));
+          await frames(tester);
+          expect(find.text('/over'), findsOneWidget);
+          PushTap.instance.tapped(promoted, id: 'n1', text: 'words');
+          await frames(tester);
+          expect(find.text('/over', skipOffstage: false), findsNothing);
+          expect(celebration, findsOneWidget);
         });
       });
 

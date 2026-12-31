@@ -270,10 +270,12 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
     entries.sort((a, b) => a.createdAt.compareTo(b.createdAt));
 
     // A restore brings the row of a promotion whose push stands here as a note
-    // already. The note is drawn: it has the next step under it.
+    // already. The note is drawn: it has the next step under it. Only of a
+    // promotion: other lines of the coach may say the same on another day.
     final noted = {
       for (final e in entries)
-        if (e.data['kind'] == CoachInteractionRepository.pushNoteKind)
+        if (e.data['kind'] == CoachInteractionRepository.pushNoteKind &&
+            e.data['rank'] != null)
           e.data['text'],
     };
 

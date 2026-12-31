@@ -42,11 +42,14 @@ const Map<String, String> kPushSpots = {
 const _logWeight = 'log_weight';
 
 /// What a tapped push asks for. [note]: its words, for the chat of [chatFor].
+/// [rank]: of a promotion; it is celebrated with or without words.
 typedef PushTarget = ({
   int tab,
   String path,
   String? spot,
-  ({String id, String text, String chatFor, String? rank})? note,
+  String? chatFor,
+  String? rank,
+  ({String id, String text})? note,
 });
 
 /// The screen of the last tapped push, until the tabs take it. They exist only
@@ -75,20 +78,15 @@ class PushTap extends ChangeNotifier {
     if (to == null) return;
     final spot = data!['spot'];
     final chatFor = data['chat_for'];
+    final rank = data['rank'];
     _screen = (
       tab: to.tab,
       path: to.path,
       spot: spot is String && kPushSpots[spot] == data['screen'] ? spot : null,
-      note: chatFor is String &&
-              id != null &&
-              id.isNotEmpty &&
-              (text ?? '').trim().isNotEmpty
-          ? (
-              id: id,
-              text: text!,
-              chatFor: chatFor,
-              rank: data['rank'] is String ? data['rank'] as String : null,
-            )
+      chatFor: chatFor is String ? chatFor : null,
+      rank: rank is String ? rank : null,
+      note: id != null && id.isNotEmpty && (text ?? '').trim().isNotEmpty
+          ? (id: id, text: text!)
           : null,
     );
     _at = now();
@@ -139,13 +137,13 @@ class _PushTapOpenerState extends ConsumerState<PushTapOpener> {
         ref.read(freeAiStateProvider) == FreeAiState.ended) {
       final home = kPushScreens['/home']!;
       _go(home.tab, home.path);
-      _celebrate(to.note);
+      _celebrate(to);
       return;
     }
-    if (to.path == '/ai-coach') _note(to.note);
+    if (to.path == '/ai-coach') _note(to);
     final formOpen = PushTap.typing > 0;
     _go(to.tab, to.path);
-    _celebrate(to.note);
+    _celebrate(to);
     // With a form open the tab is as it was left, not at the screen.
     final spot = to.spot;
     if (spot == null || formOpen) return;
@@ -168,11 +166,12 @@ class _PushTapOpenerState extends ConsumerState<PushTapOpener> {
 
   /// The push, as the coach's own message in the chat of whom it was for. The
   /// owner is asked and the row put in one step: nobody can sign in between.
-  void _note(({String id, String text, String chatFor, String? rank})? note) {
-    if (note == null || !_isMine(note.chatFor)) return;
+  void _note(PushTarget to) {
+    final note = to.note;
+    if (note == null || !_isMine(to.chatFor)) return;
     try {
       CoachInteractionRepository.instance
-          .addPushNote(id: note.id, text: note.text, rank: note.rank)
+          .addPushNote(id: note.id, text: note.text, rank: to.rank)
           .catchError(_noteFailed);
       ref.read(chatHistoryProvider.notifier).refreshFromHive();
     } catch (e, s) {
@@ -180,16 +179,20 @@ class _PushTapOpenerState extends ConsumerState<PushTapOpener> {
     }
   }
 
-  static bool _isMine(String user) => HiveUserSession.currentOwnerFullId == user;
+  static bool _isMine(String? user) =>
+      user != null && HiveUserSession.currentOwnerFullId == user;
 
   /// A promotion is celebrated first: over the coach, who stands there when it
-  /// is closed.
-  void _celebrate(
-      ({String id, String text, String chatFor, String? rank})? note) {
-    final rank = note?.rank;
-    if (rank == null || !_isMine(note!.chatFor)) return;
-    PendingPromotionGate.celebrate(
-        Navigator.of(context, rootNavigator: true), rank);
+  /// is closed. One frame after the navigation: a page over the tabs that it
+  /// takes away would take the celebration along.
+  void _celebrate(PushTarget to) {
+    final rank = to.rank;
+    if (rank == null) return;
+    _afterFrame(() {
+      if (!mounted || !_isMine(to.chatFor)) return;
+      PendingPromotionGate.celebrate(
+          Navigator.of(context, rootNavigator: true), rank);
+    });
   }
 
   static void _noteFailed(Object e, StackTrace s) => unawaited(

@@ -70,10 +70,13 @@ void main() {
     expect(texts(), [_ask, 'Still happening?']);
   });
 
-  test('a restored row with the same words is not said twice', () async {
+  test('a restored promotion with the same words is not said twice; another line may be', () async {
     await exchange('restored', '', 'Well earned.', channel: 'in_app');
-    await repo.addPushNote(id: 'n1', text: 'Well earned.');
+    await repo.addPushNote(id: 'n1', text: 'Well earned.', rank: 'SD1');
     expect(texts(), ['Well earned.']);
+    await exchange('other', '', 'Just checking in.', channel: 'in_app');
+    await repo.addPushNote(id: 'n2', text: 'Just checking in.');
+    expect(texts().where((t) => t == 'Just checking in.'), hasLength(2));
   });
 
   test('clearing the chat hides a note; a hidden row does not hide a new one', () async {
@@ -122,6 +125,23 @@ void main() {
       // Older than what is kept: gone with it.
       expect([for (final t in repo.recentHistoryExchanges(limit: 1)) t['text']],
           ['b', 'B']);
+    });
+
+    test('two notes in a row are both told, the newest whole', () async {
+      await repo.addPushNote(id: 'n1', text: _ask);
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      await repo.addPushNote(id: 'n2', text: 'Still happening?');
+      expect(repo.recentHistoryExchanges().last['text'],
+          '$_ask\n\nStill happening?');
+      await exchange('coach_1', 'a', 'A');
+      expect(repo.recentHistoryExchanges().last['text'],
+          'A\n\n$_ask\n\nStill happening?');
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final long = 'y' * 1990;
+      await repo.addPushNote(id: 'n3', text: long);
+      expect(repo.recentHistoryExchanges().last['text'], endsWith(long));
+      expect((repo.recentHistoryExchanges().last['text'] as String).length,
+          lessThanOrEqualTo(2000));
     });
 
     test('a long reply gives way, the note stays whole', () async {

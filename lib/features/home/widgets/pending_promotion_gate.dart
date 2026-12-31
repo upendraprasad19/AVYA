@@ -42,14 +42,19 @@ class PendingPromotionGate extends StatefulWidget {
     }
   }
 
-  /// A stamp of a rank that was celebrated already is only cleared.
+  /// A stamp of a rank that was celebrated already, or of one below it, is only
+  /// cleared.
   static PendingPromotionAction _actionFor(String? code) {
     final action = pendingPromotionAction(code);
     return action == PendingPromotionAction.clearAndCelebrate &&
-            UserRepository.instance.getCelebratedRankCode() == code
+            _rung(UserRepository.instance.getCelebratedRankCode()) >=
+                _rung(code)
         ? PendingPromotionAction.clearOnly
         : action;
   }
+
+  static int _rung(String? code) =>
+      kRankLadder.indexWhere((e) => e.code == code);
 
   /// Opens the celebration of [rankCode] over everything, once per rank: by
   /// Home's stamp, or by a tap on the promotion's notification.
@@ -59,7 +64,9 @@ class PendingPromotionGate extends StatefulWidget {
         _actionFor(rankCode) != PendingPromotionAction.clearAndCelebrate) {
       return;
     }
-    unawaited(UserRepository.instance.setCelebratedRankCode(rankCode));
+    unawaited(UserRepository.instance.setCelebratedRankCode(rankCode).catchError(
+        (Object e, StackTrace s) => ErrorTelemetry.recordNonFatal(e, s,
+            reason: 'celebrated_rank_save')));
     unawaited(ErrorTelemetry.logEvent('rank_promotion_celebration_shown',
         message: 'rank_code=$rankCode'));
     _opening = true;

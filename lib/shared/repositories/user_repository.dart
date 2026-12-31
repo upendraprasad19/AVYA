@@ -1033,7 +1033,7 @@ class UserRepository {
 
   static const String _celebratedRankKey = 'celebrated_rank_code';
 
-  /// The rank last celebrated on this phone. A tap on the promotion's
+  /// The highest rank celebrated on this phone. A tap on the promotion's
   /// notification can come before the phone's own rank check stamps the same
   /// rank, or after its celebration: a rank is celebrated once.
   String? getCelebratedRankCode() =>

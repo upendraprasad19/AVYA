@@ -537,17 +537,27 @@ class CoachInteractionRepository {
     if (recent.isEmpty && notes.isNotEmpty) {
       out
         ..add({'role': 'user', 'text': '(I opened your notification.)'})
-        ..add({'role': 'model', 'text': notes.last['text'] as String});
+        ..add({
+          'role': 'model',
+          'text': _withNotes('', [for (final n in notes) n['text'] as String]),
+        });
     }
     return out;
   }
 
-  /// [reply] with the newest of [notes] after it, whole: the reply gives way.
+  /// [reply] with [notes] after it. In one turn's room the newest note comes
+  /// first, whole, then those before it, then what fits of the reply.
   static String _withNotes(String reply, List<String> notes) {
     if (notes.isEmpty) return reply;
-    final note = notes.last;
-    final room = _turnLimit - note.length - 2;
-    return room <= 0 ? note : '${cutText(reply, room)}\n\n$note';
+    var said = notes.last;
+    for (final older in notes.reversed.skip(1)) {
+      if (older.length + 2 + said.length > _turnLimit) break;
+      said = '$older\n\n$said';
+    }
+    final room = _turnLimit - said.length - 2;
+    return room <= 0 || reply.isEmpty
+        ? said
+        : '${cutText(reply, room)}\n\n$said';
   }
 
   /// Gets the latest coaching insight from coaching_notes or last AI response.
