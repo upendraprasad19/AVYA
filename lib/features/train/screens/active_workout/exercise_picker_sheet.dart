@@ -238,7 +238,7 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
   Widget _row(
       Map<String, dynamic> ex, bool Function(String name) isTakenName) {
     final name = ex['name'] as String? ?? 'Unknown';
-    final category = ex['category'] as String? ?? '';
+    final category = plainWord(ex['category']);
     final muscles =
         (ex['primary_muscles'] as List?)?.join(', ') ?? '';
     final loggingType =

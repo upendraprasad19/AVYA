@@ -12,7 +12,7 @@ paths:
 
 - `delete_account_screen.dart` — DPDP §17 hard-delete.
 - `services/account_deletion.dart` — the course of it, from the server's answer to a cleared device, and the sentence for each case (OI-753, `c753b1`). An answer that says nothing about the account (a dropped line, the time limit, a 401) is no failure yet: the sign-in service is asked, and `user_not_found` means it went through (OI-431). Only `auth_delete_failed` says that the account is still there; every other 500 says nothing. Once the account is gone every step on the device runs whatever became of the one before, the push, shop and crash-report identities first. The screen only hands in the steps. Test `test/features/profile/account_deletion_test.dart`.
-- `submissions_screen.dart` — user-contributed exercise / food submissions.
+- `submissions_screen.dart` — user-contributed exercise / food submissions. The line of an exercise under review is `customExerciseReviewSubtitle` (plain words, `lib/core/utils/exercise_words.dart`, O19).
 
 ## Single-source-of-truth contracts
 

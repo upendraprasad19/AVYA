@@ -40,6 +40,31 @@ Map<String, dynamic> _lib(String id, String name, String category,
       'equipment_needed': <String>[gear],
     };
 
+Widget _sheet({
+  String category = 'Legs',
+  Set<String> taken = const {},
+  String tier = 'full_gym',
+  ValueChanged<SwapExerciseData>? onSelect,
+  double scale = 1,
+}) =>
+    MaterialApp(
+    builder: (context, child) => MediaQuery(
+      data: MediaQuery.of(context)
+          .copyWith(textScaler: TextScaler.linear(scale)),
+      child: child!,
+    ),
+    home: Scaffold(
+      body: ExerciseSwapSheet(
+        key: UniqueKey(),
+        currentExerciseName: _current,
+        category: category,
+        capability: EquipmentVocab.effectiveItems(tier, const [], const []),
+        takenNames: taken,
+        onSelect: onSelect ?? (_) {},
+      ),
+    ),
+  );
+
 Future<void> _pump(
   WidgetTester tester, {
   String category = 'Legs',
@@ -73,23 +98,12 @@ Future<void> _pump(
   addTearDown(tester.view.resetPhysicalSize);
   addTearDown(tester.view.resetDevicePixelRatio);
 
-  await tester.pumpWidget(MaterialApp(
-    builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context)
-          .copyWith(textScaler: TextScaler.linear(scale)),
-      child: child!,
-    ),
-    home: Scaffold(
-      body: ExerciseSwapSheet(
-        key: UniqueKey(),
-        currentExerciseName: _current,
-        category: category,
-        capability: EquipmentVocab.effectiveItems(tier, const [], const []),
-        takenNames: taken,
-        onSelect: onSelect ?? (_) {},
-      ),
-    ),
-  ));
+  await tester.pumpWidget(_sheet(
+      category: category,
+      taken: taken,
+      tier: tier,
+      onSelect: onSelect,
+      scale: scale));
   await tester.pump();
 }
 
@@ -181,6 +195,34 @@ void main() {
     expect(picked, isNull);
   });
 
+  testWidgets('a row tells its category and type in plain words (O19)',
+      (tester) async {
+    await _pump(tester);
+    expect(find.text('Legs · Weight + reps'), findsOneWidget);
+    expect(find.text('Custom · Push · Weight + reps'), findsOneWidget);
+    await tester.runAsync(() async {
+      await HiveService.instance.exerciseBox.put('C5', {
+        ..._lib('C5', 'Chip Carry Test', 'full_body'),
+        'logging_type': 'distance',
+        'difficulty_level': 'intermediate',
+      });
+      await HiveService.instance.customBox.put('custom_exercise_bare', {
+        'type': 'exercise',
+        'id': 'custom_exercise_bare',
+        'name': 'Chip Bare Test',
+        'logging_type': 'bodyweight_reps',
+      });
+    });
+    await tester.pumpWidget(_sheet());
+    await tester.pump();
+    await _search(tester, 'chip');
+    expect(find.text('Full body · Distance + weight · Intermediate'),
+        findsOneWidget);
+    expect(find.text('Custom · Reps only'), findsOneWidget,
+        reason: 'no category: no empty place');
+    expect(find.textContaining('_'), findsNothing);
+  });
+
   testWidgets('no match anywhere says so', (tester) async {
     await _pump(tester);
     await _search(tester, 'zzz');
@@ -221,10 +263,18 @@ void main() {
     });
     final overflows = await collectOverflows(() async {
       await _pump(tester, size: const Size(320, 3000), scale: 2);
+      await tester.runAsync(() => HiveService.instance.exerciseBox.put('C5', {
+            ..._lib('C5', 'Chip Row Two', 'full_body'),
+            'logging_type': 'distance',
+            'difficulty_level': 'intermediate',
+          }));
+      await tester.pumpWidget(_sheet(scale: 2));
       await _search(tester, 'chip row');
     });
     expect(overflows, isEmpty);
     expectWhole(tester, find.text(_others));
     expectWhole(tester, find.text(_row));
+    expect(find.text('Full body · Distance + weight · Intermediate'),
+        findsOneWidget);
   });
 }

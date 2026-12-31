@@ -69,6 +69,19 @@ Map<String, dynamic> workout(String date, String name) => {
       'exercises': <Map<String, dynamic>>[],
     };
 
+ToolIntent createIntent() => ToolIntent(
+      id: 'i9',
+      type: 'create_custom_exercise',
+      payload: {
+        'name': 'Bottle Curl',
+        'category': 'pull',
+        'equipment': 'full_gym',
+      },
+      confirmationClass: ConfirmationClass.reviewable,
+      previewSummary: 'Create custom exercise: Bottle Curl (pull, full_gym)',
+      createdAt: DateTime(2026, 9, 24),
+    );
+
 ToolIntent swapIntent() => ToolIntent(
       id: 'i1',
       type: 'swap_workout_days',
@@ -122,6 +135,20 @@ void main() {
     expect(find.textContaining('Pull + Core FRI'), findsOneWidget);
     expect(find.textContaining('Legs + Core SAT'), findsOneWidget);
     expect(find.textContaining('swaps this week'), findsOneWidget);
+    await tester.runAsync(tearDownHive);
+  });
+
+  testWidgets('a new exercise is told in plain words (O19)', (tester) async {
+    await tester.runAsync(setUpHive);
+    await tester.pumpWidget(ProviderScope(
+      overrides: [subscriptionInfoProvider.overrideWith(() => _Sub())],
+      child: MaterialApp(
+        home: Scaffold(body: ToolConfirmCard(intent: createIntent())),
+      ),
+    ));
+    await tester.pump();
+    expect(find.text('Bottle Curl\nPull · Full Gym'), findsOneWidget);
+    expect(find.textContaining('_'), findsNothing);
     await tester.runAsync(tearDownHive);
   });
 

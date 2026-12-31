@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
+import 'package:icanbefitter/core/utils/exercise_words.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/repositories/picker_rows.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
@@ -352,8 +353,11 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
                   ),
                   ...filteredCustom.map((ex) => _SwapItem(
                         name: ex['name'] as String? ?? 'Custom Exercise',
-                        detail:
-                            'Custom · ${ex['category'] ?? ''} · ${ex['logging_type'] ?? 'weight_reps'}',
+                        detail: joinWords([
+                          'Custom',
+                          plainWord(ex['category']),
+                          loggingTypeWord(ex['logging_type'] ?? 'weight_reps'),
+                        ]),
                         isCustom: true,
                         taken: _isTaken(ex),
                         onSelect: () => widget.onSelect(SwapExerciseData(
@@ -426,14 +430,11 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
         )),
       );
 
-  String _buildDetail(Map<String, dynamic> ex) {
-    final category = ex['category'] as String? ?? '';
-    final loggingType = ex['logging_type'] as String? ?? 'weight_reps';
-    final difficulty = ex['difficulty_level'] as String? ?? '';
-    final parts = <String>[category, loggingType];
-    if (difficulty.isNotEmpty) parts.add(difficulty);
-    return parts.join(' · ');
-  }
+  String _buildDetail(Map<String, dynamic> ex) => joinWords([
+        plainWord(ex['category']),
+        loggingTypeWord(ex['logging_type'] ?? 'weight_reps'),
+        plainWord(ex['difficulty_level']),
+      ]);
 }
 
 class _SwapItem extends StatelessWidget {

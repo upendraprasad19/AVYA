@@ -153,6 +153,24 @@ void main() {
       expect(_inSheet(find.text(_row)), findsNothing);
     });
 
+    testWidgets('a row and its card use plain words (O19)', (tester) async {
+      await _pump(tester, const [], library: [
+        {
+          'id': 'E9',
+          'name': 'Sled Test',
+          'category': 'full_body',
+          'logging_type': 'bodyweight_reps',
+        },
+      ]);
+      await _openSearch(tester);
+      expect(_inSheet(find.text('Full body · Reps only')), findsOneWidget);
+      await tester.tap(_inSheet(find.text('Sled Test')));
+      await _settle(tester);
+      expect(find.text('FULL BODY'), findsOneWidget);
+      expect(find.text('REPS ONLY'), findsOneWidget);
+      expect(find.textContaining('_'), findsNothing);
+    });
+
     testWidgets('a new name adds to the template', (tester) async {
       await _pump(tester, [
         {'exercise_name': _bench, 'sets': 3, 'reps': '8'},

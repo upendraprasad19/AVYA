@@ -25,6 +25,7 @@ import 'diff_preview/swap_target_label.dart';
 import '../../train/providers/day_swap_provider.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/count_label.dart';
+import 'package:icanbefitter/core/utils/exercise_words.dart';
 
 /// Inline confirmation card for an AI coach tool intent.
 ///
@@ -343,9 +344,7 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
     }
     if (intent.type == 'create_custom_exercise') {
       final name = intent.payload['name']?.toString() ?? '';
-      final category = intent.payload['category']?.toString() ?? '';
-      final equipment = intent.payload['equipment']?.toString() ?? '';
-      return '$name\n$category \u00b7 $equipment';
+      return '$name\n${newExerciseWords(intent.payload)}';
     }
     if (intent.type == 'log_meal_by_text') {
       final foodName = intent.payload['food_name']?.toString() ?? 'Meal';
