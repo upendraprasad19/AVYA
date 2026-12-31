@@ -13,6 +13,7 @@ import 'package:icanbefitter/core/services/workout_read_service.dart';
 import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/weight_change.dart';
 import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
+import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show weightHistoryProvider;
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart';
@@ -106,6 +107,7 @@ const _looksAt = {
 
 /// Watched by the screen alone, so nothing of it is worked out all day.
 final progressReviewInputsProvider = Provider.autoDispose<ReviewInputs>((ref) {
+  ref.watch(authUserIdTokenProvider); // c4055a: rebuilt on a change of account
   if (!ownLogsAreBack(ref)) return const ReviewInputsWaiting();
   try {
     final log = ref.watch(captainsLogProvider);

@@ -161,6 +161,8 @@ void main() {
         // The rules of two cards: the import of the count they share.
         'lib/features/train/services/volume_step.dart',
         'lib/features/train/services/session_length.dart',
+        // OI-793: the sets of a log, by the same count.
+        'lib/features/train/services/muscle_week_sets.dart',
       };
       final allowed = {
         _rule, _writer, _train, sync, reader, steps, length, begin, //
