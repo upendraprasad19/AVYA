@@ -4,8 +4,11 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/router/landing.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/screens/edit_profile_screen.dart';
 import 'package:icanbefitter/shared/widgets/landing_anchor.dart';
 
@@ -36,7 +39,7 @@ void main() {
 
     // The real form says it is open, and whether something on it is unsaved.
     expect(openProfileForms, hasLength(1));
-    expect(openProfileForms.single.unsaved(), isFalse);
+    expect(openProfileForms.single.worthKeeping(), isFalse);
 
     inView(Spot.bodyFat);
     for (final spot in [
@@ -57,7 +60,15 @@ void main() {
 
     await tester.enterText(find.byType(EditableText).first, 'Somebody Else');
     await tester.pumpAndSettle();
-    expect(openProfileForms.single.unsaved(), isTrue);
+    expect(openProfileForms.single.worthKeeping(), isTrue);
+
+    // The profile changes elsewhere: the form's other fields are now old.
+    await tester.runAsync(() => HiveService.instance.userBox.put('profile',
+        <String, dynamic>{...kPlanOnlyState.profile, 'city': 'Elsewhere'}));
+    ProviderScope.containerOf(tester.element(find.byType(EditProfileScreen)))
+        .invalidate(userProfileProvider);
+    await rig.settle(tester);
+    expect(openProfileForms.single.worthKeeping(), isFalse);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();

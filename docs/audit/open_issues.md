@@ -7867,3 +7867,13 @@ The fix of OI-782 stops the loss; it does not bring back what was lost. Plan wit
 - **What happens**: T15, T18 and T19 of `test/edge_functions/ai_proxy_test.dart` send one chat each with the shared free account. Since the end of the free AI is on (2026-12-30) they check that answer and never see one of the model, so a broken live chat would not turn them red. The tests of the function's own code are not affected.
 - **Fix**: give the test account PRO for a long time (one row, no code), and let the three tests refuse `FREE_AI_ENDED` for it.
 - **Tier**: S
+
+## OI-795 — Edit Profile SAVE writes the values read when the form opened over newer ones
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: never (read from code)
+- **Identified**: 2026-12-31 · filed via mint_oi.sh from branch `tap-lands` · delta check of its code review
+- **What happens**: Edit Profile reads the profile once in `initState`, and `_save` writes most fields back from the form. A form left open on a tab while the profile changes elsewhere (the session length card, "No gym", a sore part, a coach goal change) writes the old values back on SAVE. Only name and body fat follow the stored profile, and an untouched weight is skipped. Not new: a form left on a tab always did this. `tap-lands` brings such a form back only while the profile has not moved since it opened.
+- **Fix**: SAVE writes only the fields the user changed (compare each with what the form held when it opened), or the form re-reads the untouched fields when the profile changes. A test with a change elsewhere between open and SAVE.
+- **Tier**: M

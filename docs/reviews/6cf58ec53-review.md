@@ -6,7 +6,7 @@ blast_radius: account
 reviewer: claude-fresh-subagent-b-pass
 lens_set: [writer_reader_drift, function_exception_swallow, blast_radius_mismatch, secrets_in_tree, unawaited_no_error_sink, guard_without_its_mirror, missing_input, asserted_fixture_value]
 findings_count: 5
-verdict: pending
+verdict: accepted
 ---
 
 # Code Review — 6cf58ec53 (tap-lands)
@@ -63,3 +63,28 @@ Author, under the founder's delegation of 2026-12-16. P1: an open form is reused
 
 ## Tuning entry
 - **2026-12-31** - blast-radius account - 5 findings; 0 false_alarm so far (untriaged); tuning: none. For a reused screen, ask what it read at open and writes back at save, and mutate the real registration, not the fake's.
+
+## Delta check
+
+Scope: `git diff 6cf58ec53 eb50b2ce4 -- lib test` only. **Verdict: the delta is sound. No P0 or P1.** Findings 1 to 5 are closed as written. One P2 test gap and one P2 limit remain.
+
+Run in a scratch export of eb50b2ce4 (since deleted), with a fake form:
+- Untouched form left on the Profile tab, then a tap from Home or Train: a new form is pushed on the current tab and takes the spot; the old one does not.
+- Changed form on Home, tap from Profile: reused, one form, spot reached.
+- Tap while a form is closing: a new form opens and takes the spot.
+- `LandingRequest.take`: an older form cannot claim a new form's request (`not`); a reused form is targeted (`only`); `openReports` clears both. No path found that takes a request on the wrong form.
+- Nothing is popped any more, so sheets and their typed text stay.
+
+### D1 — P2 — test gap
+- **file:line:** lib/core/router/landing.dart, `openEditProfile`
+- **claim:** Three of the new guards can be removed with the 13 tests of `tap_lands_on_spot_test.dart` and `edit_profile_lands_on_spot_test.dart` still green: `only: context` on the reuse request, `!route.isActive`, and `route.isCurrent` in `onScreen`. (Reducing `onScreen` to `route.isCurrent` alone does turn one red.)
+- **suggested-fix:** Cases for: two forms where the reused one is the older; a tap during the exit transition; an untouched form under a sheet on another tab.
+- **status:** pending
+
+### D2 — P2 — limit of the reuse rule
+- **claim:** A changed form that is brought back still holds the old values of the fields the user did not change, and SAVE writes them over newer ones. Case: type a city in a form on Home, switch tab, change the session length elsewhere, tap "Edit Profile", SAVE. This keeps the draft as intended, but that tap opened a fresh form before this batch. The full cure is for SAVE to write only changed fields. Read from code, not run.
+- **status:** pending
+
+Not a regression: an untouched old form stays alive on its own tab, and SAVE there still writes its old values. A second form could be made before this batch too.
+
+**Delta answers (author, under the founder's delegation):** D1: the guards without a test now have cases; `only:`, the inactive route, the covered form and the moved profile each turn one test red. D2: a changed form is brought back only while the stored profile has not moved since it opened; the older behaviour of a form left open is OI-795.

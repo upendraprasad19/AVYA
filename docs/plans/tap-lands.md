@@ -46,4 +46,4 @@ Promotion push sends `screen`; Monday weigh-in, weekly report and plan expiry pu
 
 **Found in the browser:** a pushed form has no address, so the browser's Back did not close it. From `/profile` itself the opener uses `go` as those rows did before; from elsewhere it pushes as before.
 
-**After the code review (replaces design 1's opener):** an open form is reused only when it has unsaved changes or is on screen (an untouched one holds old values its SAVE would write back); nothing above a form is closed; a request names the one form that may take it, or the older ones that may not; one call per frame.
+**After the code review (replaces design 1's opener):** an open form is reused only when it is on screen, or has unsaved changes and the stored profile has not moved since it opened (an untouched one holds old values its SAVE would write back); nothing above a form is closed; a request names the one form that may take it, or the older ones that may not; one call per frame.

@@ -67,16 +67,17 @@ class LandingRequest extends ChangeNotifier {
 }
 
 /// The profile forms that are open, on any tab. A form adds itself, with the
-/// answer to "is something on it not saved".
-final List<({BuildContext context, bool Function() unsaved})> openProfileForms =
+/// answer to "is it worth coming back to": something on it is not saved and the
+/// stored profile has not moved since it opened.
+final List<({BuildContext context, bool Function() worthKeeping})> openProfileForms =
     [];
 
 bool _opening = false;
 
-/// The one way into the profile form. A form left open with unsaved changes is
-/// shown again as it was left, and so is the one on screen. An untouched form
-/// elsewhere is not: it still holds the values of when it opened, and its SAVE
-/// would write them over newer ones.
+/// The one way into the profile form. A form worth keeping is shown again as it
+/// was left, and so is the one on screen. Any other form left elsewhere is not
+/// brought back: it holds the values of when it opened, and its SAVE would write
+/// them over newer ones.
 Future<void> openEditProfile(GoRouter router, [String? spot]) {
   // Two taps in one frame make one form.
   if (_opening) return Future<void>.value();
@@ -94,7 +95,7 @@ Future<void> openEditProfile(GoRouter router, [String? spot]) {
     final shell = StatefulNavigationShell.maybeOf(context);
     if (tab < 0 || shell == null) continue;
     final onScreen = shell.currentIndex == tab && route.isCurrent;
-    if (!onScreen && !form.unsaved()) continue;
+    if (!onScreen && !form.worthKeeping()) continue;
     // Nothing above it is closed: a sheet there may hold typed text.
     shell.goBranch(tab);
     _afterFrame(() {

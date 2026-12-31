@@ -466,7 +466,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     // Last: a throw above leaves no dispose to take it back.
     PushTap.typing++;
     openProfileForms
-        .add((context: context, unsaved: () => _hasUnsavedChanges));
+        .add((context: context, worthKeeping: () => _hasUnsavedChanges && !_profileMovedOn));
   }
 
   /// What the form opened with; a tap on the Profile tab asks when it differs.
@@ -487,6 +487,14 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
       ].join('|');
 
   static String _anyOrder(List<String> picked) => ([...picked]..sort()).join(',');
+
+  /// The stored profile is no longer the one this form opened with, so its
+  /// untouched fields are out of date.
+  bool get _profileMovedOn {
+    final now = ref.read(userProfileProvider);
+    return now.length != _profileAtOpen.length ||
+        now.keys.any((k) => '${now[k]}' != '${_profileAtOpen[k]}');
+  }
 
   bool get _hasUnsavedChanges =>
       _nameController.text != _seededName ||

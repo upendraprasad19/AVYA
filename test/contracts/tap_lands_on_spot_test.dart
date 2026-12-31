@@ -27,7 +27,7 @@ class _FormState extends State<_Form> {
     super.initState();
     _Form.made++;
     openProfileForms
-        .add((context: context, unsaved: () => _typed.text.isNotEmpty));
+        .add((context: context, worthKeeping: () => _typed.text.isNotEmpty));
   }
 
   @override
@@ -214,6 +214,92 @@ void main() {
     unawaited(openEditProfile(router, Spot.bodyFat));
     await tester.pumpAndSettle();
     expect(_Form.made, 2);
+    landed(tester);
+  });
+
+  testWidgets('an untouched form under a sheet on another tab is not brought '
+      'back', (tester) async {
+    final router = await boot(tester);
+    unawaited(openEditProfile(router));
+    await tester.pumpAndSettle();
+    unawaited(showModalBottomSheet<void>(
+        context: openProfileForms.single.context,
+        builder: (_) => const Text('SHEET')));
+    await tester.pumpAndSettle();
+    router.go('/nutrition');
+    await tester.pumpAndSettle();
+    unawaited(openEditProfile(router, Spot.bodyFat));
+    await tester.pumpAndSettle();
+    expect(_Form.made, 2);
+    landed(tester);
+  });
+
+  testWidgets('of two forms the older one with something typed is shown, and '
+      'it alone takes the request', (tester) async {
+    final router = await boot(tester);
+    unawaited(openEditProfile(router));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('typed')), 'kept');
+    router.go('/nutrition');
+    await tester.pumpAndSettle();
+    unawaited(router.push<void>('/profile/edit'));
+    await tester.pumpAndSettle();
+    expect(openProfileForms, hasLength(2));
+    router.go('/train');
+    await tester.pumpAndSettle();
+
+    unawaited(openEditProfile(router, Spot.bodyFat));
+    await tester.pumpAndSettle();
+    expect(find.text('kept'), findsOneWidget);
+    landed(tester);
+  });
+
+  testWidgets('of two forms the newer one with something typed takes the '
+      'request, not the older one', (tester) async {
+    final router = await boot(tester);
+    unawaited(openEditProfile(router));
+    await tester.pumpAndSettle();
+    router.go('/nutrition');
+    await tester.pumpAndSettle();
+    unawaited(router.push<void>('/profile/edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('typed')), 'newer');
+    router.go('/train');
+    await tester.pumpAndSettle();
+
+    unawaited(openEditProfile(router, Spot.bodyFat));
+    await tester.pumpAndSettle();
+    expect(find.text('newer'), findsOneWidget);
+    landed(tester);
+  });
+
+  testWidgets('an untouched form under another page is not on screen',
+      (tester) async {
+    final router = await boot(tester);
+    unawaited(openEditProfile(router));
+    await tester.pumpAndSettle();
+    unawaited(Navigator.of(openProfileForms.single.context).push(
+        MaterialPageRoute<void>(
+            builder: (_) => const Scaffold(body: Text('ABOVE')))));
+    await tester.pumpAndSettle();
+    unawaited(openEditProfile(router, Spot.bodyFat));
+    await tester.pumpAndSettle();
+    expect(_Form.made, 2);
+    landed(tester);
+  });
+
+  testWidgets('a form on its way out is not come back to', (tester) async {
+    final router = await boot(tester);
+    router.go('/profile');
+    await tester.pumpAndSettle();
+    unawaited(openEditProfile(router));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('typed')), 'leaving');
+    router.pop();
+    await tester.pump();
+    unawaited(openEditProfile(router, Spot.bodyFat));
+    await tester.pumpAndSettle();
+    expect(find.text('leaving'), findsNothing);
     landed(tester);
   });
 
