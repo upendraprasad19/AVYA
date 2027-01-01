@@ -1,23 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
-import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import '../providers/ai_coach_provider.dart';
+import '../services/coach_ask.dart';
 import '../services/coach_meal_log.dart';
 import '../services/conversational_log_handler.dart';
+import 'coach_ask_bubble.dart';
 import 'coach_meal_items_view.dart';
 
-/// Inline confirmation card for an AI-detected log action.
-///
-/// Wardroom styling: sharp 2-px accent outline card with Mono-caps
-/// CONFIRM / SKIP slabs and a semantic strip keyed to the log type.
-/// Appears below the last AI message bubble in the chat list.
-/// Water, weight, sleep and measurement cards auto-confirm after 5 seconds
-/// with a countdown indicator. A FOOD card (OI-348 Landing 3b, founder P5)
-/// shows one row per food and waits for CONFIRM, with no countdown, for at
+/// The coach's message about something the user said he ate, drank, weighed or
+/// slept, at the end of the chat: what it would log, and "Aye ..." / "Not now".
+/// Water, weight, sleep and measurement log by themselves after 5 seconds, and
+/// say so. A FOOD card (OI-348 Landing 3b, founder P5)
+/// shows one row per food and waits for the yes, with no countdown, for at
 /// most an hour ([PendingLogAction.foodCardTtl]); the kill switch
 /// `disable_coach_meal_items_card` restores the old 5 s food card.
 class LogConfirmCard extends ConsumerStatefulWidget {
@@ -50,6 +47,9 @@ class LogConfirmCardState extends ConsumerState<LogConfirmCard>
     _countdownController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 5),
+      // The seconds are a promise, not a movement: a phone set to "reduce
+      // motion" would end them after a quarter of one.
+      animationBehavior: AnimationBehavior.preserve,
     );
     _waitsForTap = widget.action.type == LogActionType.food &&
         coachMealItemsCardEnabled();
@@ -119,251 +119,89 @@ class LogConfirmCardState extends ConsumerState<LogConfirmCard>
     ref.read(pendingLogActionsProvider.notifier).removeSettled();
   }
 
-  Color get _typeColor {
-    switch (widget.action.type) {
-      case LogActionType.water:
-        return AppColors.info;
-      case LogActionType.weight:
-        return AppColors.warn;
-      case LogActionType.food:
-        return AppColors.ok;
-      case LogActionType.sleep:
-        return AppColors.info;
-      case LogActionType.measurement:
-        return AppColors.proGold;
-    }
-  }
-
-  IconData get _typeIcon {
-    switch (widget.action.type) {
-      case LogActionType.water:
-        return Icons.water_drop_outlined;
-      case LogActionType.weight:
-        return Icons.monitor_weight_outlined;
-      case LogActionType.food:
-        return Icons.restaurant_outlined;
-      case LogActionType.sleep:
-        return Icons.bedtime_outlined;
-      case LogActionType.measurement:
-        return Icons.straighten_outlined;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    final isLogged = widget.action.isLogged;
-    if (_waitsForTap && !isLogged) return _buildFoodCard();
+    final action = widget.action;
+    if (action.isLogged) {
+      return CoachQuietLine(
+        text: '${action.displayText} · logged',
+        icon: Icons.check_circle,
+        color: AppColors.ok,
+      );
+    }
+    if (action.isDismissed) return const SizedBox.shrink();
+    if (_waitsForTap) return _buildFoodCard();
 
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 300),
-      opacity: widget.action.isDismissed ? 0.0 : 1.0,
-      child: Container(
-        margin: const EdgeInsets.only(top: 6, bottom: 4, left: 4, right: 48),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.accent, width: 2),
-        ),
-        child: Row(
-          children: [
-            // Left color strip keyed to log type
-            Container(
-              width: 3,
-              height: 36,
-              decoration: BoxDecoration(
-                color: _typeColor,
-                borderRadius: BorderRadius.circular(AppRadius.sharp),
-              ),
-            ),
-            const SizedBox(width: 10),
-
-            // Type icon
-            Icon(_typeIcon, size: 18, color: _typeColor),
-            const SizedBox(width: 10),
-
-            // Label
-            Expanded(
-              child: isLogged
-                  ? Text(
-                      'LOGGED',
-                      style: AppTypography.mono.copyWith(
-                        color: AppColors.ok,
-                        letterSpacing: 1.6,
-                      ),
-                    )
-                  : Text(
-                      widget.action.displayText,
-                      style: AppTypography.bodySm.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-            ),
-
-            if (isLogged)
-              const Icon(Icons.check_circle, size: 18, color: AppColors.ok)
-            else ...[
-              // Countdown progress
-              SizedBox(
-                width: 20,
-                height: 20,
-                child: AnimatedBuilder(
-                  animation: _countdownController,
-                  builder: (_, _) {
-                    return CircularProgressIndicator(
-                      value: 1.0 - _countdownController.value,
-                      strokeWidth: 2,
-                      backgroundColor: AppColors.line2,
-                      valueColor: AlwaysStoppedAnimation(_typeColor),
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(width: 10),
-
-              // CONFIRM slab — sharp 2-px accent
-              GestureDetector(
-                onTap: _isExecuting ? null : _execute,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    color: AppColors.accent,
-                    borderRadius: BorderRadius.circular(AppRadius.sharp),
-                  ),
-                  child: Text(
-                    'CONFIRM',
-                    style: AppTypography.monoXs.copyWith(
-                      color: AppColors.bgDeep,
-                      letterSpacing: 1.6,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-
-              // SKIP button — Mono caps
-              GestureDetector(
-                onTap: _dismiss,
-                child: Text(
-                  'SKIP',
-                  style: AppTypography.monoXs.copyWith(
-                    color: AppColors.textDim,
-                    letterSpacing: 1.6,
-                  ),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
+    // It saves by itself, so it asks nothing: it says when.
+    return AnimatedBuilder(
+      animation: _countdownController,
+      builder: (context, _) {
+        final running = _countdownController.isAnimating;
+        final left = (5 * (1 - _countdownController.value)).ceil();
+        return CoachAskBubble(
+          question: _isExecuting
+              ? 'Logging it now.'
+              : running
+                  ? 'Logging this in $left s.'
+                  : coachAskOf('log_set').question,
+          yes: running || _isExecuting
+              ? 'Aye, log it now'
+              : coachAskOf('log_set').yes,
+          busy: _isExecuting,
+          onYes: _execute,
+          onNo: _dismiss,
+          child: Text(action.displayText, style: coachAskText),
+        );
+      },
     );
   }
 
-  /// OI-348 Landing 3b: the food card waits for CONFIRM and shows one row per
-  /// food, the slot and the total `logMeal` will store. A Column (header,
-  /// rows, actions), not today's single Row, so the rows get the card's full
-  /// width.
+  /// OI-348 Landing 3b: the food card waits for a yes and shows one row per
+  /// food, the slot and the total `logMeal` will store.
   Widget _buildFoodCard() {
     final data = widget.action.data;
+    // B-pass F1: an expired card keeps its no, so it can always be cleared
+    // from the chat; only the yes goes.
+    if (widget.action.isStaleFood(nowWall())) {
+      return CoachBubbleFrame(
+        key: const Key('coach_food_card'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(widget.action.displayText, style: coachAskText),
+            const SizedBox(height: 8),
+            Text(kCoachTooOldLine,
+                style: coachAskText.copyWith(color: AppColors.textDim)),
+            const SizedBox(height: 10),
+            CoachAskButton(
+              key: const Key('coach_food_card_skip'),
+              label: kCoachNo,
+              onTap: _dismiss,
+            ),
+          ],
+        ),
+      );
+    }
     final items = coachItemsFromTag(data) ?? const [];
     final totals = NutritionWriteService.mealTotals(items);
     final slot =
         resolveCoachMealSlot(coachMealTypeOf(data), widget.action.createdAt);
-    final stale = widget.action.isStaleFood(nowWall());
-    return AnimatedOpacity(
-      duration: const Duration(milliseconds: 300),
-      opacity: widget.action.isDismissed ? 0.0 : 1.0,
-      child: Container(
-        key: const Key('coach_food_card'),
-        margin: const EdgeInsets.only(top: 6, bottom: 4, left: 4, right: 16),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(
-              color: stale ? AppColors.line2 : AppColors.accent, width: 2),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 3,
-                  height: 18,
-                  decoration: BoxDecoration(
-                    color: _typeColor,
-                    borderRadius: BorderRadius.circular(AppRadius.sharp),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Icon(_typeIcon, size: 18, color: _typeColor),
-                const SizedBox(width: 10),
-                Text(
-                  stale ? 'EXPIRED: MEAL' : 'MEAL',
-                  style: AppTypography.mono.copyWith(
-                    color: stale ? AppColors.textDim : AppColors.textPrimary,
-                    letterSpacing: 1.6,
-                  ),
-                ),
-              ],
-            ),
-            if (!stale) ...[
-              const SizedBox(height: 8),
-              CoachMealItemsView(
-                items: items,
-                totalKcal: totals.kcal,
-                totalProtein: totals.protein,
-                slot: slot[0].toUpperCase() + slot.substring(1),
-              ),
-            ],
-            const SizedBox(height: 10),
-            // B-pass F1: an expired card keeps SKIP, so it can always be
-            // cleared from the chat; only CONFIRM goes.
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                if (!stale) ...[
-                  GestureDetector(
-                    key: const Key('coach_food_card_confirm'),
-                    onTap: _isExecuting ? null : _execute,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 7),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent,
-                        borderRadius: BorderRadius.circular(AppRadius.sharp),
-                      ),
-                      child: Text(
-                        'CONFIRM',
-                        style: AppTypography.monoXs.copyWith(
-                          color: AppColors.bgDeep,
-                          letterSpacing: 1.6,
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                GestureDetector(
-                  key: const Key('coach_food_card_skip'),
-                  onTap: _dismiss,
-                  child: Text(
-                    'SKIP',
-                    style: AppTypography.monoXs.copyWith(
-                      color: AppColors.textDim,
-                      letterSpacing: 1.6,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+    final ask = coachAskOf('log_meal_by_text');
+    return CoachAskBubble(
+      key: const Key('coach_food_card'),
+      question: ask.question,
+      yes: ask.yes,
+      busy: _isExecuting,
+      onYes: _execute,
+      onNo: _dismiss,
+      yesKey: const Key('coach_food_card_confirm'),
+      noKey: const Key('coach_food_card_skip'),
+      child: CoachMealItemsView(
+        items: items,
+        totalKcal: totals.kcal,
+        totalProtein: totals.protein,
+        slot: slot[0].toUpperCase() + slot.substring(1),
       ),
     );
   }

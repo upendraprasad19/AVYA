@@ -24,6 +24,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
+import 'package:icanbefitter/features/ai_coach/services/coach_ask.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/tool_confirm_card.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 
@@ -152,12 +153,12 @@ void main() {
     await tester.runAsync(tearDownHive);
   });
 
-  testWidgets('shows Apply / Dismiss and the SWAP DAYS header', (tester) async {
+  testWidgets('asks with its two answers', (tester) async {
     await tester.runAsync(setUpHive);
     await pump(tester);
-    expect(find.text('APPLY'), findsOneWidget);
-    expect(find.text('DISMISS'), findsOneWidget);
-    expect(find.text('SWAP DAYS'), findsOneWidget);
+    expect(find.text('Swap them?'), findsOneWidget);
+    expect(find.text('Aye, swap them'), findsOneWidget);
+    expect(find.text('Not now'), findsOneWidget);
     await tester.runAsync(tearDownHive);
   });
 
@@ -200,7 +201,7 @@ void main() {
   });
 
   testWidgets(
-      'large text on a 320-wide phone: the coach card title stays inside the card (scale 1.3)',
+      'large text on a 320-wide phone: the coach question stays inside its bubble (scale 1.3)',
       (tester) async {
     useLargeTextPhone(tester, textScale: 1.3);
     final intent = ToolIntent(
@@ -219,12 +220,16 @@ void main() {
       ));
       await tester.pump();
     });
-    final mine = reportsIn(reports, ['tool_confirm_card.dart']);
+    final mine = reportsIn(
+        reports, ['tool_confirm_card.dart', 'coach_ask_bubble.dart']);
     expect(mine, isEmpty, reason: mine.join('\n'));
-    final title = find.text('SCHEDULE TEMPLATE');
-    expect(title, findsOneWidget, reason: 'the title is still there');
+    final title = find.text('Put Upper A on Monday');
+    expect(title, findsOneWidget, reason: 'what it would do is still there');
     expect(tester.getBottomRight(title).dx, lessThanOrEqualTo(320 - 16));
-    expect(find.text('APPLY'), findsOneWidget);
-    expect(tester.getBottomRight(find.text('APPLY')).dx, lessThanOrEqualTo(320));
+    for (final answer in [coachAskOf('schedule_template').yes, 'Not now']) {
+      expect(find.text(answer), findsOneWidget);
+      expect(tester.getBottomRight(find.text(answer)).dx,
+          lessThanOrEqualTo(320 - 16));
+    }
   });
 }

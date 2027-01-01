@@ -22,6 +22,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/services/conversational_log_handler.dart';
+import 'package:icanbefitter/features/ai_coach/widgets/coach_ask_bubble.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/workout_log_confirm_card.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 
@@ -114,10 +115,10 @@ void main() {
     // Two exercises would be written: CONFIRM is enabled.
     expect(
         tester
-            .widget<GestureDetector>(find
+            .widget<CoachAskButton>(find
                 .ancestor(
-                    of: find.text('CONFIRM \u00B7 LOG WORKOUT'),
-                    matching: find.byType(GestureDetector))
+                    of: find.text('Aye, log it'),
+                    matching: find.byType(CoachAskButton))
                 .first)
             .onTap,
         isNotNull);
@@ -204,10 +205,10 @@ void main() {
         findsOneWidget);
     expect(find.textContaining('Reps must be ≤ 60 per set. Typo?'),
         findsOneWidget);
-    final confirm = tester.widget<GestureDetector>(find
+    final confirm = tester.widget<CoachAskButton>(find
         .ancestor(
-            of: find.text('CONFIRM \u00B7 LOG WORKOUT'),
-            matching: find.byType(GestureDetector))
+            of: find.text('Aye, log it'),
+            matching: find.byType(CoachAskButton))
         .first);
     expect(confirm.onTap, isNull);
     expect(find.text(WardroomCopy.coachDraftNoSets), findsNothing);
@@ -239,10 +240,10 @@ void main() {
     expect(find.textContaining('361min'), findsNothing);
     expect(
         tester
-            .widget<GestureDetector>(find
+            .widget<CoachAskButton>(find
                 .ancestor(
-                    of: find.text('CONFIRM \u00B7 LOG WORKOUT'),
-                    matching: find.byType(GestureDetector))
+                    of: find.text('Aye, log it'),
+                    matching: find.byType(CoachAskButton))
                 .first)
             .onTap,
         isNull);

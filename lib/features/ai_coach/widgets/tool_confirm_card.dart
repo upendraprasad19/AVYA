@@ -18,24 +18,21 @@ import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
 import '../services/coach_exercise_name.dart';
 import '../services/coach_meal_log.dart';
-import '../services/executed_message.dart';
+import '../services/coach_ask.dart';
 import '../services/log_set_day.dart';
+import 'coach_ask_bubble.dart';
 import 'coach_meal_items_view.dart';
 import 'diff_preview/swap_target_label.dart';
+import 'intent_terminal_pill.dart';
 import '../../train/providers/day_swap_provider.dart';
-import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/core/utils/exercise_words.dart';
 
-/// Inline confirmation card for an AI coach tool intent.
-///
-/// Handles BOTH `trivial` and `reviewable` confirmation classes via the
-/// intent's [ConfirmationClass]; both wait for APPLY (the trivial-class 5 s
-/// countdown was removed in B-4; coach-log-truth corrected this comment). Destructive intents use [ToolConfirmSheet] instead.
-///
-/// Borrows visual style from [LogConfirmCard] but operates on
-/// [pendingToolIntentsProvider] + [ToolDispatcher] rather than the legacy
-/// `<ICBF_LOG>` action pipeline.
+/// A question of the coach in the chat, for a typed tool intent: what it would
+/// do, and "Aye ..." / "Not now". Both the `trivial` and the `reviewable` class
+/// wait for the tap. `destructive` intents show the whole change first, in
+/// [ToolConfirmSheet]. Once answered it is one quiet line
+/// ([IntentTerminalPill]).
 class ToolConfirmCard extends ConsumerStatefulWidget {
   final ToolIntent intent;
 
@@ -48,8 +45,7 @@ class ToolConfirmCard extends ConsumerStatefulWidget {
 class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
   // B-4 (APK Test #6): auto-confirm timer removed. Spec §5.3 requires
   // explicit Apply/Dismiss on every confirmation class — no tap-anywhere,
-  // no countdown auto-fire. Both `trivial` and `reviewable` flows now
-  // demand a deliberate APPLY tap.
+  // no countdown auto-fire.
   bool _executing = false;
 
   @override
@@ -72,17 +68,8 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
     }
   }
 
-  void _skip() {
-    // Persist Hive marker so a hot restart (or chat thread filter) sees
-    // the dismissal even if PendingToolIntentsNotifier state is lost.
-    try {
-      HiveService.instance.coachBox.put(
-        dismissedMarkerKey(widget.intent.id),
-        DateTime.now().toIso8601String(),
-      );
-    } catch (_) {/* never block on telemetry */}
-    ref.read(pendingToolIntentsProvider.notifier).reject(widget.intent.id);
-  }
+  void _skip() =>
+      ref.read(pendingToolIntentsProvider.notifier).reject(widget.intent.id);
 
   Future<void> _retry() async {
     if (_executing) return;
@@ -103,190 +90,54 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
   Widget build(BuildContext context) {
     final intent = widget.intent;
 
-    if (intent.status == ToolIntentStatus.executed) {
-      return _buildExecutedState();
+    if (IntentTerminalPill.shows(intent.status)) {
+      return IntentTerminalPill(intent: intent);
     }
-    if (intent.status == ToolIntentStatus.rejected) {
-      return _buildRejectedState();
-    }
-    if (intent.status == ToolIntentStatus.expired) {
-      return _buildRejectedState(label: 'Expired');
-    }
-    if (intent.status == ToolIntentStatus.failed) {
-      return _buildFailedState();
-    }
+    if (intent.status == ToolIntentStatus.failed) return _buildFailedState();
 
-    // pending | confirming | executing
-    // B-4: countdown removed; both classes need explicit APPLY.
-    final summary = _buildSummary(intent);
+    // pending | confirming | executing. B-4: both classes wait for a tap.
+    final ask = coachAskOf(intent.type);
+    return CoachAskBubble(
+      question: ask.question,
+      yes: ask.yes,
+      busy: _executing,
+      onYes: _confirm,
+      onNo: _skip,
+      child: intent.type == 'log_meal_by_text' && coachMealItemsCardEnabled()
+          ? _buildMealItems(intent)
+          : Text(_buildSummary(intent), style: coachAskText),
+    );
+  }
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border:
-            Border.all(color: AppColors.accent.withValues(alpha: 0.4), width: 1.5),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(_iconForType(intent.type), color: AppColors.accent, size: 20),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  _titleForType(intent.type),
-                  style: AppTypography.bodyM.copyWith(fontWeight: FontWeight.w800, color: AppColors.accent, letterSpacing: 0.5),
+  Widget _buildFailedState() => CoachBubbleFrame(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(top: 2),
+                  child: Icon(Icons.error_outline,
+                      color: AppColors.bad, size: 18),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          if (intent.type == 'log_meal_by_text' && coachMealItemsCardEnabled())
-            _buildMealItems(intent)
-          else
-            Text(
-              summary,
-              style: AppTypography.titleS.copyWith(color: AppColors.textPrimary),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(widget.intent.errorMessage ?? 'Failed',
+                      style: coachAskText),
+                ),
+              ],
             ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(
-                child: ElevatedButton(
-                  onPressed: _executing ? null : _confirm,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accent,
-                    foregroundColor: Colors.black,
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  child: _executing
-                      ? const SizedBox(
-                          height: 16,
-                          width: 16,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.black,
-                          ),
-                        )
-                      : Text(
-                          'APPLY',
-                          style: AppTypography.body.copyWith(fontWeight: FontWeight.w800, letterSpacing: 0.6),
-                        ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _executing ? null : _skip,
-                  style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppColors.border),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                  ),
-                  child: Text(
-                    'DISMISS',
-                    style: AppTypography.body.copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary, letterSpacing: 0.6),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildExecutedState() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.green.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.green.withValues(alpha: 0.4)),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.check_circle, color: AppColors.green, size: 18),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              widget.intent.executedLine ??
-                  executedMessageFor(widget.intent, null),
-              style: AppTypography.bodyM.copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
+            const SizedBox(height: 10),
+            CoachAskButton(
+              label: 'Retry',
+              busy: _executing,
+              onTap: _executing ? null : _retry,
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRejectedState({String label = 'Skipped'}) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.input,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        '$label: ${_titleForType(widget.intent.type)}',
-        style: AppTypography.body.copyWith(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textSecondary),
-      ),
-    );
-  }
-
-  Widget _buildFailedState() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: AppColors.red.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.red.withValues(alpha: 0.4)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.error_outline, color: AppColors.red, size: 18),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  widget.intent.errorMessage ?? 'Failed',
-                  style: AppTypography.bodyM.copyWith(fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton(
-              onPressed: _executing ? null : _retry,
-              child: _executing
-                  ? const SizedBox(
-                      height: 14,
-                      width: 14,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: AppColors.accent,
-                      ),
-                    )
-                  : Text(
-                      'Retry',
-                      style: AppTypography.body.copyWith(fontWeight: FontWeight.w800, color: AppColors.accent),
-                    ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+          ],
+        ),
+      );
 
   /// OI-348 Landing 3b (founder P5): the meal card shows each parsed food and
   /// the total the dispatcher will store (the same override parse and the
@@ -402,72 +253,6 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
   final Map<String, String?> _names = {};
   String? _resolveExerciseName(String id) =>
       _names.putIfAbsent(id, () => coachExerciseNameForId(id));
-
-  String _titleForType(String type) {
-    switch (type) {
-      case 'swap_exercise':
-        return 'SWAP EXERCISE';
-      case 'log_set':
-        return 'LOG SET';
-      case 'shorten_workout':
-        return 'SHORTEN WORKOUT';
-      case 'create_custom_exercise':
-        return 'NEW EXERCISE';
-      case 'modify_workout_for_injury':
-        return 'INJURY MODIFY';
-      case 'reschedule_week':
-        return 'RESCHEDULE WEEK';
-      case 'swap_workout_days':
-        return 'SWAP DAYS';
-      case 'generate_hotel_workout':
-        return 'HOTEL WORKOUT';
-      case 'regenerate_plan_block':
-        return 'NEW PLAN';
-      case 'switch_goal':
-        return 'SWITCH GOAL';
-      case 'create_custom_template':
-        return 'NEW TEMPLATE';
-      case 'schedule_template':
-        return 'SCHEDULE TEMPLATE';
-      case 'log_meal_by_text':
-        return 'LOG MEAL';
-      default:
-        return type.toUpperCase().replaceAll('_', ' ');
-    }
-  }
-
-  IconData _iconForType(String type) {
-    switch (type) {
-      case 'swap_exercise':
-        return Icons.swap_horiz;
-      case 'log_set':
-        return Icons.fitness_center;
-      case 'shorten_workout':
-        return Icons.timer;
-      case 'create_custom_exercise':
-        return Icons.add_circle_outline;
-      case 'modify_workout_for_injury':
-        return Icons.healing;
-      case 'reschedule_week':
-        return Icons.calendar_view_week;
-      case 'swap_workout_days':
-        return Icons.swap_horiz_rounded;
-      case 'generate_hotel_workout':
-        return Icons.luggage;
-      case 'regenerate_plan_block':
-        return Icons.refresh;
-      case 'switch_goal':
-        return Icons.flag;
-      case 'create_custom_template':
-        return Icons.list_alt;
-      case 'schedule_template':
-        return Icons.event;
-      case 'log_meal_by_text':
-        return Icons.restaurant_menu;
-      default:
-        return Icons.bolt;
-    }
-  }
 }
 
 /// The line a `log_set` card shows, built from the PAYLOAD the dispatcher

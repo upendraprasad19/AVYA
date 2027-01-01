@@ -15,7 +15,9 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 import '../copy/workout_draft_copy.dart';
 import '../providers/ai_coach_provider.dart';
+import '../services/coach_ask.dart';
 import '../services/conversational_log_handler.dart';
+import 'coach_ask_bubble.dart';
 
 /// What the chat workout card shows (docs/plans/train-coach-log-refresh.md,
 /// B'): the draft's [DraftCardStatus], with a running submit on top.
@@ -68,9 +70,9 @@ const Duration kHeldCardTapGuard = Duration(milliseconds: 500);
 
 /// Editable confirmation card for a multi-turn workout log.
 ///
-/// Wardroom styling: sharp 2-px accent outline card with Fraunces h3
-/// workout name, Mono-caps exercise summary rows, and sharp 2-px accent
-/// CONFIRM / DISCARD slabs. Does NOT auto-confirm — workout data is too
+/// The coach's own bubble with the exercises, "Aye, log it" and "Discard"
+/// (never "Not now": it throws away sets the user may have edited). Does NOT
+/// auto-confirm — workout data is too
 /// important to auto-submit. Its saved / partial / held states live in
 /// [workoutDraftProvider], so they survive the card's own rebuilds; the slot
 /// keys it by draft id.
@@ -181,14 +183,7 @@ class _WorkoutLogConfirmCardState
         (formatSkipped(draft.skippedNames), AppColors.textDim),
     ];
 
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.accent, width: 2),
-      ),
+    return CoachBubbleFrame(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -255,52 +250,19 @@ class _WorkoutLogConfirmCardState
   Widget _actionRow(WorkoutDraft draft, bool stacked,
       {required bool submitting, required bool canLog}) {
     final confirmEnabled = !submitting && canLog;
-    final confirm = Semantics(
-      button: true,
-      enabled: confirmEnabled,
-      label: submitting
+    final confirm = CoachAskButton(
+      label: coachAskOf('log_set').yes,
+      semanticsLabel: submitting
           ? WardroomCopy.coachWorkoutSavingSemantics
           : WardroomCopy.coachWorkoutConfirmSemantics,
+      filled: true,
+      busy: submitting,
       onTap: confirmEnabled ? _submit : null,
-      excludeSemantics: true,
-      child: GestureDetector(
-        onTap: confirmEnabled ? _submit : null,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 13),
-          decoration: BoxDecoration(
-            color: confirmEnabled
-                ? AppColors.accent
-                : AppColors.accent.withValues(alpha: 0.5),
-            borderRadius: BorderRadius.circular(AppRadius.sharp),
-          ),
-          child: Center(
-            child: submitting
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: AppColors.bgDeep,
-                    ),
-                  )
-                : Text(
-                    'CONFIRM · LOG WORKOUT',
-                    textAlign: TextAlign.center,
-                    style: AppTypography.mono.copyWith(
-                      color: AppColors.bgDeep,
-                      letterSpacing: 1.8,
-                    ),
-                  ),
-          ),
-        ),
-      ),
     );
-    final discardTap = submitting ? null : () => _onDiscard(draft);
-    final discard = _textButton(
-      label: 'DISCARD',
+    final discard = CoachAskButton(
+      label: kCoachDiscard,
       semanticsLabel: WardroomCopy.coachWorkoutDiscardSemantics,
-      onTap: discardTap,
-      color: AppColors.textDim,
+      onTap: submitting ? null : () => _onDiscard(draft),
     );
     if (stacked) {
       return Column(
@@ -317,7 +279,7 @@ class _WorkoutLogConfirmCardState
     );
   }
 
-  /// DISCARD after a save asks first. DISCARD takes the left (or top) slot in
+  /// DISCARD after a save asks first. Discard takes the left (or top) slot in
   /// the danger look and KEEP the right (or bottom) one. The question line
   /// above pushes this row down, so the second tap of a quick double tap on
   /// the old DISCARD lands on that inert line, never on "Discard the rest"
@@ -325,37 +287,16 @@ class _WorkoutLogConfirmCardState
   Widget _discardConfirmRow(WorkoutDraft draft, bool stacked) {
     final notifier = ref.read(workoutDraftProvider.notifier);
     final line = formatDiscardRest(draft.savedNames);
-    final discard = Semantics(
-      button: true,
-      enabled: true,
-      label: WardroomCopy.coachWorkoutDiscardRestSemantics,
+    final discard = CoachAskButton(
+      label: kCoachDiscard,
+      semanticsLabel: WardroomCopy.coachWorkoutDiscardRestSemantics,
+      color: AppColors.bad,
       onTap: notifier.discard,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: notifier.discard,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            border: Border.all(color: AppColors.bad),
-            borderRadius: BorderRadius.circular(AppRadius.sharp),
-          ),
-          child: Text(
-            'DISCARD',
-            style: AppTypography.mono.copyWith(
-              color: AppColors.bad,
-              letterSpacing: 1.6,
-            ),
-          ),
-        ),
-      ),
     );
-    final keep = _textButton(
+    final keep = CoachAskButton(
       label: WardroomCopy.coachWorkoutKeepLabel,
       semanticsLabel: WardroomCopy.coachWorkoutKeepSemantics,
       onTap: () => setState(() => _confirmingDiscard = false),
-      color: AppColors.textDim,
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -384,41 +325,6 @@ class _WorkoutLogConfirmCardState
             ],
           ),
       ],
-    );
-  }
-
-  Widget _textButton({
-    required String label,
-    required String semanticsLabel,
-    required VoidCallback? onTap,
-    required Color color,
-  }) {
-    return Semantics(
-      button: true,
-      enabled: onTap != null,
-      label: semanticsLabel,
-      onTap: onTap,
-      excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            child: Center(
-              widthFactor: 1,
-              child: Text(
-                label,
-                style: AppTypography.mono.copyWith(
-                  color: color,
-                  letterSpacing: 1.6,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

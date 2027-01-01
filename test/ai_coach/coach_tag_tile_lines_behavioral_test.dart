@@ -38,6 +38,7 @@ import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
 import 'package:icanbefitter/features/ai_coach/repositories/coach_interaction_repository.dart';
+import 'package:icanbefitter/features/ai_coach/services/coach_ask.dart';
 import 'package:icanbefitter/features/ai_coach/services/coach_tag_live.dart';
 import 'package:icanbefitter/features/ai_coach/services/queued_line_settlement.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
@@ -242,7 +243,8 @@ void main() {
         expect(card.replyKey, key, reason: 'the card is linked to its reply');
         expect(c.read(coachTagExpectedProvider), isEmpty,
             reason: 'the finally removed the expected key');
-        expect(shown(c, m), m.text, reason: 'card open: kept as written');
+        expect(shown(c, m), coachButtonWords(m.text),
+            reason: 'card open: kept, with the buttons\' names of now');
 
         final n = c.read(pendingLogActionsProvider.notifier);
         end == 'logged' ? n.markLogged(card.id) : n.dismiss(card.id);
@@ -273,7 +275,7 @@ void main() {
           AiChatResponse(
               reply: _confirm, modelUsed: 't', tokensUsed: 0, actions: [_water()]));
       expect(seen, isNotEmpty);
-      expect(seen.first, 'expected=true cards=0 text=$_confirm',
+      expect(seen.first, 'expected=true cards=0 text=${coachButtonWords(_confirm)}',
           reason: 'never worded closed between the bubble and its card');
       expect(c.read(coachTagExpectedProvider), isEmpty);
     });
@@ -347,7 +349,7 @@ void main() {
       expect(reply(c).replyKey, key);
       expect(c.read(pendingLogActionsProvider).single.replyKey, key);
       expect(c.read(coachTagExpectedProvider), isEmpty);
-      expect(shown(c, reply(c)), _skip);
+      expect(shown(c, reply(c)), coachButtonWords(_skip));
     });
 
     test('the auth re-send that fails after its bubble', () async {
@@ -407,12 +409,12 @@ void main() {
       final n = c.read(workoutDraftProvider.notifier);
       var d = c.read(workoutDraftProvider)!;
       expect(d.replyKey, key);
-      expect(shown(c, reply(c)), _confirm);
+      expect(shown(c, reply(c)), coachButtonWords(_confirm));
       expect(n.beginSubmit(d.id, DateTime.now()), isNotNull);
       d = c.read(workoutDraftProvider)!;
       expect(d.isSubmitting, isTrue);
       expect(d.replyKey, key, reason: 'copyWith keeps the key');
-      expect(shown(c, reply(c)), _confirm, reason: 'still live mid-submit');
+      expect(shown(c, reply(c)), coachButtonWords(_confirm), reason: 'still live mid-submit');
     });
 
     test('a held draft keeps its own reply live; the first reply stays live too',
@@ -534,7 +536,7 @@ void main() {
           reason: 'the food tag is suppressed: the typed card covers it');
       expect(c.read(coachTagCoveredProvider), {key});
       final m = reply(c);
-      expect(shown(c, m), _confirm, reason: 'the typed card is live');
+      expect(shown(c, m), coachButtonWords(_confirm), reason: 'the typed card is live');
       c.read(pendingToolIntentsProvider.notifier).retractPending(['i1']);
       expect(shown(c, m), kQueuedSettledNoCard);
     });
@@ -552,7 +554,7 @@ void main() {
               toolIntents: [mealCard()]));
       expect(c.read(coachTagCoveredProvider), isEmpty);
       final m = reply(c);
-      expect(shown(c, m), m.text);
+      expect(shown(c, m), coachButtonWords(m.text));
       final card = c.read(pendingLogActionsProvider).single;
       c.read(pendingLogActionsProvider.notifier).markLogged(card.id);
       expect(shown(c, m), 'Water too. $kQueuedSettledNoCard',
@@ -816,7 +818,7 @@ void main() {
       expect(shown(c, m, clock: later),
           '$kQueuedSettledNoCard $kQueuedSettledNoTile $kQueuedSettledNoCard');
       await HiveService.instance.configBox.put(kDisableQueuedLineSettleKey, true);
-      expect(shown(c, m, clock: later), m.text);
+      expect(shown(c, m, clock: later), coachButtonWords(m.text));
     });
   });
 }

@@ -22,6 +22,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/services/conversational_log_handler.dart';
+import 'package:icanbefitter/features/ai_coach/widgets/coach_ask_bubble.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/workout_log_confirm_card.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 
@@ -157,16 +158,16 @@ void main() {
       expect(find.text(WardroomCopy.coachDraftNoSets), findsOneWidget);
 
       // CONFIRM is disabled on the card itself, not only by the submit's guard.
-      final confirm = tester.widget<GestureDetector>(find
+      final confirm = tester.widget<CoachAskButton>(find
           .ancestor(
-              of: find.text('CONFIRM \u00B7 LOG WORKOUT'),
-              matching: find.byType(GestureDetector))
+              of: find.text('Aye, log it'),
+              matching: find.byType(CoachAskButton))
           .first);
       expect(confirm.onTap, isNull);
 
       // Tapping CONFIRM does nothing (onTap is null).
       await tester.runAsync(() async {
-        await tester.tap(find.text('CONFIRM · LOG WORKOUT'));
+        await tester.tap(find.text('Aye, log it'));
         await Future<void>.delayed(const Duration(milliseconds: 100));
       });
       await tester.pump();

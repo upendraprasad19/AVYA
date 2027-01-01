@@ -1,28 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/typography.dart';
 
 import '../models/tool_intent.dart';
+import '../services/coach_ask.dart';
+import '../services/executed_message.dart';
+import 'coach_ask_bubble.dart';
 
 // The pill's lifetime lives with the intent model (the provider's sweep reads
 // it too); re-exported so the widget's importers keep one import.
 export '../models/tool_intent.dart' show kPartialPillVisibleFor;
 
-/// The small pill a destructive coach intent collapses to once it is settled:
-/// `Applied: <preview>`, `Dismissed: <preview>`, `Expired: <preview>`.
+/// The quiet line a coach question leaves once it is settled: what was done,
+/// "Left as it was." or "Too old now. Ask me again.". One widget for every
+/// typed card, destructive or not.
 ///
 /// b3d5f8: an executed intent whose action left part of its offer undone
-/// carries [ToolIntent.outcomeLabel] / [ToolIntent.outcomeNote]; the pill then
-/// reads `Applied in part: <what was left out>` in the warning colour, on up
-/// to two lines. It is the only standing record of a partial result (the six
-/// list-applying coach tools are all destructive and never render the inline
-/// card).
+/// carries [ToolIntent.outcomeLabel] / [ToolIntent.outcomeNote]; the line then
+/// reads `Applied in part: <what was left out>` in the warning colour. It is
+/// the only standing record of a partial result.
 class IntentTerminalPill extends StatelessWidget {
   const IntentTerminalPill({super.key, required this.intent});
 
   final ToolIntent intent;
 
-  /// The statuses this pill renders. Anything else is still a live tile.
+  /// The statuses this line renders. Anything else is still a live question.
   static bool shows(ToolIntentStatus status) =>
       status == ToolIntentStatus.executed ||
       status == ToolIntentStatus.rejected ||
@@ -32,71 +33,33 @@ class IntentTerminalPill extends StatelessWidget {
   static bool isPartial(ToolIntent intent) =>
       intent.status == ToolIntentStatus.executed && intent.outcomeNote != null;
 
-  /// The pill's label.
-  static String labelFor(ToolIntent intent) {
+  static String lineFor(ToolIntent intent) {
     switch (intent.status) {
       case ToolIntentStatus.rejected:
-        return 'Dismissed';
+        return kCoachLeftLine;
       case ToolIntentStatus.expired:
-        return 'Expired';
+        return kCoachTooOldLine;
       default:
         return isPartial(intent)
-            ? (intent.outcomeLabel ?? 'Applied in part')
-            : 'Applied';
+            ? '${intent.outcomeLabel ?? 'Applied in part'}: '
+                '${intent.outcomeNote}'
+            : intent.executedLine ?? executedMessageFor(intent, null);
     }
   }
 
-  /// The text after the label: what was left out, or the preview summary.
-  static String textFor(ToolIntent intent) =>
-      isPartial(intent) ? intent.outcomeNote! : intent.previewSummary;
-
-  /// The pill's colour.
   static Color colorFor(ToolIntent intent) {
     if (intent.status != ToolIntentStatus.executed) return AppColors.textDim;
     return isPartial(intent) ? AppColors.warn : AppColors.ok;
   }
 
-  static IconData _iconFor(ToolIntent intent) {
-    switch (intent.status) {
-      case ToolIntentStatus.rejected:
-        return Icons.cancel_outlined;
-      case ToolIntentStatus.expired:
-        return Icons.schedule;
-      default:
-        return isPartial(intent) ? Icons.error_outline : Icons.check_circle;
-    }
-  }
-
   @override
-  Widget build(BuildContext context) {
-    final color = colorFor(intent);
-    final partial = isPartial(intent);
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-            color.withValues(alpha: 0.08), AppColors.card),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
-      ),
-      child: Row(
-        crossAxisAlignment:
-            partial ? CrossAxisAlignment.start : CrossAxisAlignment.center,
-        children: [
-          Icon(_iconFor(intent), color: color, size: 16),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '${labelFor(intent)}: ${textFor(intent)}',
-              maxLines: partial ? 2 : 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTypography.bodySm.copyWith(
-                  fontWeight: FontWeight.w600, color: AppColors.textPrimary),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => CoachQuietLine(
+        text: lineFor(intent),
+        icon: intent.status != ToolIntentStatus.executed
+            ? null
+            : isPartial(intent)
+                ? Icons.error_outline
+                : Icons.check_circle,
+        color: colorFor(intent),
+      );
 }

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:icanbefitter/core/services/coach_card_outcome_outbox.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 
@@ -160,6 +161,20 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
   void reject(String intentId) {
     final intent = _findById(intentId);
     final declines = intent != null && intent.isActionable;
+    // The marker outlives this list, so after a restart the coach's sentence
+    // reads "Dismissed." from whichever door the no came. Not for a card that
+    // is running: the chat hides a marked one, and its failure with it.
+    if (intent != null &&
+        (intent.status == ToolIntentStatus.pending ||
+            intent.status == ToolIntentStatus.confirming ||
+            intent.status == ToolIntentStatus.failed)) {
+      try {
+        unawaited(HiveService.instance.coachBox
+            .put(dismissedMarkerKey(intent.id),
+                DateTime.now().toUtc().toIso8601String())
+            .catchError((Object _) {}));
+      } catch (_) {/* the no itself never waits for a store */}
+    }
     _updateStatus(intentId, ToolIntentStatus.rejected);
     if (declines) {
       final owner = HiveUserSession.currentOwnerFullId;

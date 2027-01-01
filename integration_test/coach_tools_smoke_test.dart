@@ -7,7 +7,7 @@ void main() {
     //  1. Boot the app with overridden ai-proxy returning canned tool_intents
     //  2. Send a message that triggers swap_exercise
     //  3. Verify ToolConfirmCard appears with "Squat → Goblet Squat"
-    //  4. Tap Confirm
+    //  4. Tap "Aye, swap it"
     //  5. Verify Hive schedule entry updated
     //  6. Verify all 6 providers invalidated
     //
