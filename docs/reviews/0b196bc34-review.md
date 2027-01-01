@@ -72,6 +72,8 @@ Held against `commit -a`, `commit <path>`, `add -N`, a linked worktree, renames,
 | in a sentence approves | 1 | an approval needs a kind, a number and a reason on one line; kinds add up |
 | plus not needed | 1 | an approval needs a kind, a number and a reason on one line; kinds add up |
 
+After that run CI was red: the variable was read inside a text, where the scan of `spawn_env_manifest_test.dart` does not look. It is read on its own line now; "variable honoured in CI" and "variable ignored here" were broken again, one test red each.
+
 ## Tuning entry
 
 - **2027-01-02** - blast-radius platform - 11 findings; 0 false_alarm; tuning: a way past a gate is itself reviewed (what else does it let through?); when a switch is flipped, ask which test reads the real value; for a commit gate, ask whether it judges the index or the disk.

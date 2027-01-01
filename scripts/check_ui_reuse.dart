@@ -62,10 +62,10 @@ String? _pushStart() {
 }
 
 /// The approvals that count here (see the top of this file).
-List<Approval> _approvals(bool ci, String base) => approvalsIn([
-      _git(['log', '--format=%B', '$base..HEAD']) ?? '',
-      if (!ci) 'reuse-gate-approved: ${Platform.environment['REUSE_GATE_APPROVED'] ?? ''}',
-    ].join('\n'));
+List<Approval> _approvals(bool ci, String base) {
+  final here = ci ? '' : Platform.environment['REUSE_GATE_APPROVED'] ?? '';
+  return approvalsIn('${_git(['log', '--format=%B', '$base..HEAD']) ?? ''}\nreuse-gate-approved: $here');
+}
 
 /// Every `lib/**.dart` of [commit], read from `git archive` (a tar). Null when it cannot be read.
 Map<String, String>? _sourcesAt(String commit) {
