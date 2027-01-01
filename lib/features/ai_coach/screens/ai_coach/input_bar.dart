@@ -471,8 +471,9 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
           transitionBuilder: (child, anim) =>
               FadeTransition(opacity: anim, child: child),
           child: hasText || !micAvailable
-              ? _slot(Semantics(
+              ? KeyedSubtree(
                   key: const ValueKey('coach_send'),
+                  child: _slot(Semantics(
                   button: true,
                   enabled: hasText && !isSending && !isLimitReached,
                   label: SpeechInputCopy.semanticsSend,
@@ -495,7 +496,7 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
                           color: AppColors.bg, size: 20),
                     ),
                   ),
-                ))
+                )))
               : const SizedBox.shrink(),
         ),
       ],

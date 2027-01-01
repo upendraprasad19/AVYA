@@ -11,7 +11,7 @@ part of 'screen.dart';
 
 extension _MediaPicker on _AiCoachScreenState {
 
-  /// The paperclip in the composer. F12 · routes to the media picker; a free
+  /// Photo behind the composer's +. Routes to the media picker; a free
   /// user sees the paywall (photo attach is PRO).
   void _onTapAttach(bool isPro) {
     if (!isPro) {
@@ -146,7 +146,6 @@ extension _MediaPicker on _AiCoachScreenState {
 
   /// Pick an image from camera or gallery, compress it, upload, and send.
   Future<void> _pickImage(ImageSource source) async {
-    if (_isUploadingMedia) return; // one photo at a time
     // audit-2026-05-16 F8.1 / E.8 — `featurePhotoAnalysis` is documented as
     // a PRO feature in docs/architecture/business-rules.md, but pre-fix had ZERO client-side gate
     // callsites — free users could silently upload photos to chat (server-
@@ -168,6 +167,8 @@ extension _MediaPicker on _AiCoachScreenState {
 
   /// PRO-only image picker body (extracted from _pickImage for gate routing).
   Future<void> _doPickImage(ImageSource source) async {
+    if (_photoUnderWay) return; // one photo at a time
+    _photoUnderWay = true;
     try {
       // On web, camera is not available
       if (kIsWeb && source == ImageSource.camera) {
@@ -328,6 +329,7 @@ extension _MediaPicker on _AiCoachScreenState {
         );
       }
     } finally {
+      _photoUnderWay = false;
       if (mounted) {
         setState(() => _isUploadingMedia = false);
       }

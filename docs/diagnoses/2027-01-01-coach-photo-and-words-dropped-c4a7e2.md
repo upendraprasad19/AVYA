@@ -9,8 +9,8 @@ symptom: |
 concept: coach_interactions
 sot_registry_entry: coach_interactions
 writers:
-  - { file: lib/features/ai_coach/screens/ai_coach/media_picker.dart, method_or_widget: "_doPickImage", line: 170 }
-  - { file: lib/features/ai_coach/screens/ai_coach/screen.dart, method_or_widget: "_doSend", line: 299 }
+  - { file: lib/features/ai_coach/screens/ai_coach/media_picker.dart, method_or_widget: "_doPickImage", line: 169 }
+  - { file: lib/features/ai_coach/screens/ai_coach/screen.dart, method_or_widget: "_doSend", line: 304 }
 readers:
   - { file: lib/features/ai_coach/providers/ai_coach_provider.dart, method_or_widget: "SendMessageNotifier.sendWithMedia", line: 828 }
 hive_key_prefix: coach_
@@ -33,7 +33,7 @@ proposed_fix: |
 regression_test_planned: |
   test/ai_coach/coach_look_test.dart
 mutation_proof: |
-  Each broken once, 2027-01-01: the flag guard in `_doSend` taken out (1 test red), the field cleared always (1 red), `stillHere` not asked first (1 red).
+  Each broken once, 2027-01-01: the flag guard in `_doSend` taken out (1 test red), the field cleared always (1 red), `stillHere` not asked first (1 red). In `test/ai_coach/coach_photo_waits_test.dart`, the whole path over a loopback Storage: the screen's upload flag, the one in `_doSend`, the account check, the one-photo rule and the wait, each 1 red.
 impact_analysis: |
   A photo ready during a reply is sent after it. After three minutes, or on another account, it is not sent.
 touched_layers_checked:

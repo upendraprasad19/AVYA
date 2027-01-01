@@ -37,8 +37,10 @@ class CoachBackdrop extends StatelessWidget {
     return ExcludeSemantics(
       child: LayoutBuilder(
         builder: (context, box) {
-          final pixels = (box.maxWidth * MediaQuery.devicePixelRatioOf(context))
-              .round();
+          final pixels = // In steps, so a window being resized does not decode each width.
+              (box.maxWidth * MediaQuery.devicePixelRatioOf(context) / 64)
+                  .ceil() *
+              64;
           Widget image(String asset, {int? cacheWidth}) => Image.asset(
             asset,
             width: box.maxWidth,
@@ -101,9 +103,7 @@ class CoachBackdrop extends StatelessWidget {
                           ),
                         ),
                       ),
-                      DecoratedBox(
-                        decoration: BoxDecoration(gradient: veil),
-                      ),
+                      DecoratedBox(decoration: BoxDecoration(gradient: veil)),
                     ],
                   ),
                 ),

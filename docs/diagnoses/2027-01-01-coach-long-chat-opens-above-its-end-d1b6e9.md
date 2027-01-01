@@ -9,10 +9,10 @@ symptom: |
 concept: coach_interactions
 sot_registry_entry: coach_interactions
 writers:
-  - { file: lib/features/ai_coach/screens/ai_coach/screen.dart, method_or_widget: "_jumpToBottom", line: 263 }
-  - { file: lib/features/ai_coach/screens/ai_coach/screen.dart, method_or_widget: "_scrollToBottom", line: 238 }
+  - { file: lib/features/ai_coach/screens/ai_coach/screen.dart, method_or_widget: "_jumpToBottom", line: 267 }
+  - { file: lib/features/ai_coach/screens/ai_coach/screen.dart, method_or_widget: "_scrollToBottom", line: 242 }
 readers:
-  - { file: lib/features/ai_coach/screens/ai_coach/chat_area.dart, method_or_widget: "_buildChatArea (ListView.builder)", line: 60 }
+  - { file: lib/features/ai_coach/screens/ai_coach/chat_area.dart, method_or_widget: "_buildChatArea (ListView.builder)", line: 54 }
 hive_key_prefix: coach_
 hive_key_formula: "coach_<ms>"
 sync_methods: []

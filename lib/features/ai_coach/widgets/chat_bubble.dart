@@ -122,7 +122,9 @@ class ChatBubble extends StatelessWidget {
       bg = userFill;
       borderColor = AppColors.accent.withValues(alpha: 0.28);
     } else if (isError) {
-      bg = AppColors.bad.withValues(alpha: 0.12);
+      // Opaque: the picture behind it has bright water.
+      bg = Color.alphaBlend(
+          AppColors.bad.withValues(alpha: 0.12), AppColors.bg);
       borderColor = AppColors.bad.withValues(alpha: 0.35);
     } else {
       bg = AppColors.cardTop;
@@ -302,8 +304,8 @@ class ChatBubble extends StatelessWidget {
         // user message; the provider reuses the same coachBox row so history
         // doesn't duplicate.
         if (isError && onRetry != null) ...[
-          const SizedBox(height: 10),
-          GestureDetector(
+          const SizedBox(height: 2),
+          _TapTarget(
             onTap: onRetry,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -340,7 +342,12 @@ class ChatBubble extends StatelessWidget {
         // The time, when it does not stand beside the last line.
         if (timestamp != null && !timeBesideText) ...[
           const SizedBox(height: 6),
-          Text(timestamp!, style: _timeStyle),
+          Align(
+            alignment: Alignment.centerRight,
+            // A photo alone keeps the bubble at its own width.
+            widthFactor: hasMore ? null : 1,
+            child: Text(timestamp!, style: _timeStyle),
+          ),
         ],
       ],
     );
@@ -464,7 +471,10 @@ class ChatBubble extends StatelessWidget {
       ),
     );
     if (onMediaRetry == null) return tile;
-    return GestureDetector(onTap: onMediaRetry, child: tile);
+    return Semantics(
+      button: true,
+      child: GestureDetector(onTap: onMediaRetry, child: tile),
+    );
   }
 
   /// Unit 8 (coach-media-consent, OI-25) — "Save this photo?" consent chip.
@@ -476,7 +486,7 @@ class ChatBubble extends StatelessWidget {
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        GestureDetector(
+        _TapTarget(
           onTap: isSavingMedia ? null : onSaveMedia,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -518,7 +528,7 @@ class ChatBubble extends StatelessWidget {
             ),
           ),
         ),
-        GestureDetector(
+        _TapTarget(
           onTap: isSavingMedia ? null : onDeclineMedia,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
@@ -569,6 +579,29 @@ class ChatBubble extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A small drawn button with room for a finger round it, told as a button to a
+/// screen reader.
+class _TapTarget extends StatelessWidget {
+  const _TapTarget({required this.onTap, required this.child});
+
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        enabled: onTap != null,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(widthFactor: 1, heightFactor: 1, child: child),
+          ),
+        ),
+      );
 }
 
 /// The words with the time at the lower right: beside the last line when there

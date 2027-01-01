@@ -6,14 +6,17 @@ library;
 
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/screens/ai_coach/screen.dart';
@@ -202,6 +205,28 @@ void main() {
       expect(scroll.maxScrollExtent - scroll.pixels, lessThan(1));
       expect(find.textContaining('A longer answer'), findsWidgets);
 
+      // A new line eases the list down from far above. Its first end is a
+      // guess, so jumps follow: a finger that takes the list over then keeps it.
+      scroll.jumpTo(0);
+      await rig.settle(tester);
+      c.read(chatHistoryProvider.notifier).addMessage(ChatMessage(
+          text: 'A new line. ' * 20, isUser: false, timestamp: DateTime.now()));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(scroll.isScrollingNotifier.value, isTrue);
+      for (var i = 0; i < 40 && scroll.isScrollingNotifier.value; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      final finger = await tester.startGesture(const Offset(200, 400));
+      await finger.moveBy(const Offset(0, 40));
+      await finger.moveBy(const Offset(0, 160));
+      for (var i = 0; i < 15; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(scroll.maxScrollExtent - scroll.pixels, greaterThan(50));
+      await finger.up();
+      await rig.settle(tester);
+
       // Large system text on a small phone.
       tester.view.physicalSize = const Size(320, 568);
       for (final scale in [1.3, 2.0]) {
@@ -255,6 +280,51 @@ void main() {
     });
   });
 
+  testWidgets('the orders fit a small phone with large text, no word broken',
+      (tester) async {
+    // Measured in the app's own fonts: the test font is twice as wide.
+    await tester.runAsync(() async {
+      for (final (family, file) in [
+        (AppTypography.dmSans, 'DMSans'),
+        (AppTypography.fraunces, 'Fraunces'),
+        (AppTypography.jetBrainsMono, 'JetBrainsMono'),
+      ]) {
+        final loader = FontLoader(family);
+        for (final f in Directory('assets/fonts')
+            .listSync()
+            .whereType<File>()
+            .where((f) => f.path.contains('$file-'))) {
+          loader.addFont(f.readAsBytes().then(ByteData.sublistView));
+        }
+        await loader.load();
+      }
+    });
+    for (final scale in [1.0, 1.3, 2.0]) {
+      useLargeTextPhone(tester, textScale: scale, height: 1400);
+      final over = await collectOverflows(() async {
+        await tester.pumpWidget(MaterialApp(
+            key: UniqueKey(),
+            home: Scaffold(
+                body: CompassToolsSheet(onSelect: (_, _) {}, isPro: false))));
+      });
+      expect(over, isEmpty);
+      for (final e in find.byType(RichText).evaluate()) {
+        final text = e.widget as RichText;
+        final box = e.renderObject! as RenderBox;
+        for (final word in text.text.toPlainText().split(' ')) {
+          final tp = TextPainter(
+              text: TextSpan(text: word, style: text.text.style),
+              textScaler: text.textScaler,
+              textDirection: TextDirection.ltr)
+            ..layout();
+          expect(tp.width, lessThanOrEqualTo(box.size.width + 0.5),
+              reason: '"$word" at $scale');
+          tp.dispose();
+        }
+      }
+    }
+  });
+
   group('the bubble', () {
     Future<void> pump(WidgetTester tester, String text, {bool isUser = true}) =>
         tester.pumpWidget(MaterialApp(
@@ -301,6 +371,29 @@ void main() {
           tp.dispose();
         }
       }
+    });
+
+    testWidgets('a failed answer: an opaque ground, the time at the right, a '
+        'button a finger can hit', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ChatBubble(
+              text: 'no answer',
+              isUser: false,
+              isError: true,
+              timestamp: '19:42',
+              onRetry: () {}),
+        ),
+      ));
+      final box = tester
+          .widgetList<Container>(find.byType(Container))
+          .firstWhere((c) => c.decoration is BoxDecoration);
+      expect((box.decoration! as BoxDecoration).color!.a, 1);
+      expect(tester.getRect(find.text('19:42')).left,
+          greaterThan(tester.getRect(find.text('RETRY')).right));
+      final button = find.ancestor(
+          of: find.text('RETRY'), matching: find.byType(GestureDetector));
+      expect(tester.getSize(button.first).height, greaterThanOrEqualTo(44));
     });
 
     test('everything on a bubble is readable', () {

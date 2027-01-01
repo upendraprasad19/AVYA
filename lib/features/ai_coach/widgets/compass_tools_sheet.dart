@@ -149,20 +149,30 @@ class CompassToolsSheet extends StatelessWidget {
                   children: [
                     Text(title, style: AppTypography.h3),
                     const SizedBox(height: 16),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        for (final (icon, cmd) in _main)
-                          Expanded(
-                            child: _MainButton(
-                              icon: icon,
-                              cmd: cmd,
-                              proTag:
-                                  cmd.action == CompassAction.photo && !isPro,
-                              onTap: () => select(cmd),
-                            ),
-                          ),
-                      ],
+                    // Four beside each other; with large text two and two,
+                    // so no word breaks.
+                    LayoutBuilder(
+                      builder: (context, box) {
+                        final large =
+                            MediaQuery.textScalerOf(context).scale(13) > 17;
+                        return Wrap(
+                          runSpacing: 10,
+                          children: [
+                            for (final (icon, cmd) in _main)
+                              SizedBox(
+                                width: box.maxWidth / (large ? 2 : 4),
+                                child: _MainButton(
+                                  icon: icon,
+                                  cmd: cmd,
+                                  proTag:
+                                      cmd.action == CompassAction.photo &&
+                                      !isPro,
+                                  onTap: () => select(cmd),
+                                ),
+                              ),
+                          ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 16),
                     Container(height: 1, color: AppColors.line2),

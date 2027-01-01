@@ -99,7 +99,9 @@ extension _ChatArea on _AiCoachScreenState {
           // Bug #19 — Wire Retry button on failed AI bubbles. The provider
           // will reuse the same coachBox row (via existingCoachKey) so
           // history doesn't duplicate on retry.
-          final canRetry = message.isError &&
+          // Not while a turn is under way: it would do nothing.
+          final canRetry = !isSending &&
+              message.isError &&
               !message.isUser &&
               message.retryUserMessage != null &&
               message.retryUserMessage!.isNotEmpty &&
@@ -140,7 +142,6 @@ extension _ChatArea on _AiCoachScreenState {
                     : null,
                 onRetry: canRetry
                     ? () {
-                        if (_isUploadingMedia) return; // its turn is next
                         if (!aiOpenOrOffer(context, ref)) return;
                         ref.read(sendMessageProvider.notifier).send(
                               message.retryUserMessage!,
@@ -168,7 +169,9 @@ extension _ChatArea on _AiCoachScreenState {
           );
           // Until the user says something: then he has his next step.
           final rank = message.promotionRank;
-          final asksNext = rank != null && row.index == messages.length - 1;
+          final asksNext = rank != null &&
+              !isSending &&
+              row.index == messages.length - 1;
           final day = _dayLabelAt(messages, row.index);
           if (!asksNext && day == null) return bubble;
           return Column(

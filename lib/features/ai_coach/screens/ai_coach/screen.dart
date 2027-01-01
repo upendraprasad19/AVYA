@@ -162,6 +162,10 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   final _imagePicker = ImagePicker();
   bool _isUploadingMedia = false;
 
+  /// From the tap on a source until the photo is sent or given up: the system
+  /// picker takes one request at a time.
+  bool _photoUnderWay = false;
+
   /// True while the thread is longer than its room: the picture behind it goes
   /// soft then ([CoachBackdrop]).
   final _threadIsLong = ValueNotifier<bool>(false);
@@ -264,6 +268,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
       final position = _scrollController.position;
+      if (position.isScrollingNotifier.value) return; // a finger has it
       if (tries == 0 || position.maxScrollExtent - position.pixels < 1) return;
       _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
       _jumpToBottom(tries - 1);
@@ -356,7 +361,8 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   @override
   Widget build(BuildContext context) {
     final messages = ref.watch(chatHistoryProvider);
-    final isSending = ref.watch(sendMessageProvider);
+    // A photo on its way is a turn too: nothing else can be sent meanwhile.
+    final isSending = ref.watch(sendMessageProvider) || _isUploadingMedia;
     final messageCount = ref.watch(messageLimitProvider);
     // Watch the provider so this screen rebuilds the instant a Razorpay
     // success invalidates subscriptionInfoProvider. The direct
@@ -438,7 +444,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
                         CoachComposer(
                           controller: _messageController,
                           focusNode: _inputFocusNode,
-                          isSending: isSending || _isUploadingMedia,
+                          isSending: isSending,
                           messageCount: messageCount,
                           isPro: isPro,
                           onSend: _sendMessage,
