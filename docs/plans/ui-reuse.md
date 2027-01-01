@@ -1,6 +1,6 @@
 # Plan: reuse what exists (UI pieces and the rule)
 
-Status: approved by the founder 2027-01-01, with the second pass. Reviews: round 1 (3 P1), round 2 (1 P1), round 3 on PR 1a and 1b (no P0 or P1; 3 P2, all on 1b, answered below). PR 1a is built first. PR 1b gets its next round on the draft diff. Each later PR branch at account tier or above gets its own record in `docs/plan-reviews/`.
+Status: approved by the founder 2027-01-01, with the second pass. Reviews: round 1 (3 P1), round 2 (1 P1), round 3 on PR 1a and 1b (no P0 or P1; 3 P2, all on 1b, answered below). PR 1a is in main (PR 777). PR 1b gets its next round on the draft diff. Each later PR branch at account tier or above gets its own record in `docs/plan-reviews/`.
 Execution mode: inline, one worktree per PR, in the order below.
 Inventory: `docs/audit/2027_01_01_ui_reuse_inventory.md`. A closure ledger `docs/audit/ui_reuse.closure.yaml` is written with the last PR, when every row is terminal (Gate 40 runs on each commit).
 
@@ -94,7 +94,7 @@ List<Raise> raised(Counts now, Counts base);       // kinds whose TOTAL rose, wi
   - monthList `'Jan', 'Feb'` and weekdayList `'Mon', 'Tue'`, also over a line break, with only comments blanked (a second mode of `blankStringsAndComments`);
   - unusedFile: not reachable from `lib/main*.dart` by import, export, part or conditional import. Judged only in CI, on the PR as a whole: a local commit may add a file before its first use, and locally the total is printed without a verdict.
   - A reader who wants to dodge it (an alias, a tear-off) can; it catches habit, and the reviewer catches the rest.
-- Expected first totals: message 133, sheet 78, dialog 28 (27 `showDialog` and the saving dialog of `unsent_before_sign_out.dart:27`), handle 11, cardCopy 22 (the inventory's 21 and `promotion_next_step.dart:37`, which writes `6`), goldButton 21 (3 of the inventory's 24 have a shadow too), monthList 36, weekdayList 14, unusedFile 28. Any other number is explained in the PR.
+- Expected first totals: message 133, sheet 78, dialog 28 (27 `showDialog` and the saving dialog of `unsent_before_sign_out.dart:27`), handle 11, cardCopy 22 (the inventory's 21 and `promotion_next_step.dart:37`, which writes `6`), goldButton 21 (3 of the inventory's 24 have a shadow too), monthList 35, weekdayList 13 (36 and 14 with `date_utils.dart`, the shared file, which is not counted), unusedFile 28. The first run gave exactly these. Any other number is explained in the PR.
 - Ledger entry (`mutation_proven`), `GATE_INDEX.md` rebuilt, `docs/blast_radius.yaml` rows for the two scripts. Tests: the pure part on small sources; the command in a temporary git repository for each base rule, the unreadable base, and a merge under way where main raised or lowered a number; `GITHUB_ACTIONS` is set or removed explicitly in every spawn.
 - Breaks to run: each kind dropped, an owner path widened to its folder, totals compared per file, each base rule swapped, SKIP in CI, the conditional import not followed, unusedFile judged nowhere.
 
@@ -139,7 +139,7 @@ Tier by `blast_radius_from_diff.dart` on the real diff, Hermes if it says catast
 
 ## Left alone on purpose
 
-Copies in sync, the schedule reader, the tool dispatcher and the plan engine: a merge there can lose data or change a plan to save a few dozen lines. Each is an OI, filed with PR 1b, and a ledger row `verified_clean` for this batch: looked at, and kept as it is with this reason. `diet_plan_catalog.dart` and `equipment_vocab.dart` look alike but are data.
+Copies in sync, the schedule reader, the tool dispatcher and the plan engine: a merge there can lose data or change a plan to save a few dozen lines. OI-796, filed with PR 1b, and a ledger row `verified_clean` for this batch: looked at, and kept as it is with this reason. `diet_plan_catalog.dart` and `equipment_vocab.dart` look alike but are data.
 
 ## Tests
 

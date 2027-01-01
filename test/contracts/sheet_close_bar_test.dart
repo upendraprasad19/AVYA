@@ -67,7 +67,8 @@ const _bodies = <(String, String)>[
       'class _CoachSwapSheetState'),
 ];
 
-/// Every opener: what its `showModalBottomSheet(...)` call contains, and how
+/// Every opener: what its `showModalBottomSheet(...)` or
+/// `showWardSheet(...)` call contains, and how
 /// many calls in lib/ contain it.
 const _openers = <(String, int)>[
   ('BodyMeasurementsSheet(onBodyFatApplied', 1),
@@ -136,10 +137,14 @@ String _body(String file, String marker) {
 List<(String, String)> _sheetCalls() {
   final calls = <(String, String)>[];
   for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
-    if (!f.path.endsWith('.dart')) continue;
+    if (!f.path.endsWith('.dart') ||
+        f.path.replaceAll(r'\', '/') ==
+            'lib/shared/widgets/wardroom/ward_sheet.dart') {
+      continue;
+    }
     final s = f.readAsStringSync();
     for (final m
-        in RegExp(r'showModalBottomSheet(<\(\{[^}]*\}\)>|<[^(]*)?\(').allMatches(s)) {
+        in RegExp(r'\bshow(?:ModalBottom|Ward)Sheet(<\(\{[^}]*\}\)>|<[^(]*)?\(').allMatches(s)) {
       final lineStart = s.lastIndexOf('\n', m.start) + 1;
       if (s.substring(lineStart, m.start).contains('//')) continue;
       calls.add((f.path, s.substring(m.start, _close(s, m.end - 1) + 1)));
@@ -259,8 +264,13 @@ void main() {
       expect(found.length, count,
           reason: 'openers of $needle: ${found.map((f) => f.$1).toList()}');
       for (final (file, call) in found) {
-        expect(call, contains('isScrollControlled: true'), reason: '$file $needle');
-        expect(call, contains('useSafeArea: true'), reason: '$file $needle');
+        if (call.startsWith('showWardSheet')) {
+          // Tall, below the status bar, unless it says otherwise.
+          expect(call, isNot(contains('tall:')), reason: '$file $needle');
+        } else {
+          expect(call, contains('isScrollControlled: true'), reason: '$file $needle');
+          expect(call, contains('useSafeArea: true'), reason: '$file $needle');
+        }
         // A page inside the tabs reads the keyboard height as 0; a second
         // padding on top of the sheet's own lifts it twice.
         final pads = _openerPads[needle];

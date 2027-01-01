@@ -22,6 +22,10 @@ Search here first. A new shared piece adds its line in the same commit.
 | A button | `WardButton` |
 | The PRO or FREE pill of the account | `ProPillButton` (`lib/shared/widgets/`) |
 | A chip, a toggle, a choice row | `WardChip`, `WardToggle`, `WardUnitToggle`, `WardRadioRow` |
+| A short message at the bottom | `messenger.showSnackBar(wardMessage('Saved.'))`; `tone: bad` when it failed |
+| To open a bottom sheet | `showWardSheet` (`tall: false` for a short list of choices), its inside a `SheetFrame` |
+| A yes-or-no question | `wardConfirm`; null means put away without an answer |
+| Any other dialog | `WardDialog` in `showWardDialog` |
 | The inside of a bottom sheet: handle, close button, scrolling | `SheetFrame`; only the bar `SheetTopBar`; in a sliver list `SheetBarHeader` (`lib/shared/widgets/sheet_top_bar.dart`) |
 | Only a drag handle | `SheetHandle` (`sheet_handle.dart`) |
 | Fixed rows that can outgrow a small phone | `ScrollWhenShort` (`sheet_top_bar.dart`) |
@@ -36,6 +40,8 @@ Search here first. A new shared piece adds its line in the same commit.
 | A date chosen on three wheels | `ScrollDatePicker` (`lib/shared/widgets/scroll_date_picker.dart`) |
 
 Everything else: the primitives table below.
+
+`scripts/check_ui_reuse.dart` stops a commit that adds a raw `SnackBar(`, `showModalBottomSheet(`, `showDialog(`, a hand-drawn handle, a copy of the card or gold-button decoration, or an own list of month or weekday names: a total may not be higher than on `main`. When the shared piece cannot do what a screen needs, extend the shared piece in the same PR; its own file is not counted.
 
 ## Colors — Wardroom palette (post-PR R reconciliation)
 
@@ -104,9 +110,9 @@ Radius:    pill 100 / card-L 22 / card-M 16 / card-S 14 / row 12
 - **Streak badge:** `accentSoft` bg, `accent` w900 text, `accent`-20% border
 - **Progress bar:** `input` track, `accent` fill, height 6, radius 3
 
-## Wardroom primitives (39 exports)
+## Wardroom primitives (43 export lines)
 
-Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 40 export lines (recounted 2026-12-27 with `grep -c '^export'`). Counts ≥ primitives when a file ships a primitive + a variant or helper (e.g. `ward_ring.dart` exports both `WardRing` and `WardMultiRing`). Grouped by role:
+Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 43 export lines (recounted 2027-01-02 with `grep -c '^export'`). Counts ≥ primitives when a file ships a primitive + a variant or helper (e.g. `ward_ring.dart` exports both `WardRing` and `WardMultiRing`). Grouped by role:
 
 | Primitive | File | Purpose |
 |-----------|------|---------|
@@ -124,6 +130,9 @@ Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 40 export lines (recount
 | WardInsightQuote | ward_insight_quote.dart | Gradient card with gold quote watermark + `InsightSegment` list |
 | WardDashedBorder | ward_dashed_border.dart | `CustomPaint.foregroundPainter` for "empty / add new" affordances — empty meal slots, "+ Create custom exercise" rows, "Request deep analysis" CTAs. Mirrors handoff `borderStyle: 'dashed'` (1px `accent`-44 / radCard). |
 | WardRailBox | ward_rail_box.dart | Rounded box, 1 px line, a thicker rail in another colour on the left (at-risk and expiry banners, an error line, an important notification). Never a `BoxDecoration` with a radius and a border of two colours: Flutter refuses to paint it (7a20c5; a scan in `ward_rail_box_test.dart` fails on one written in place; a border held in a variable it does not see). |
+| wardMessage | ward_message.dart | The bar at the bottom (`SnackBar`): three tones, always leaves by itself |
+| showWardSheet | ward_sheet.dart | Opens a bottom sheet on `card`, `page` or `clear`; tall ones stay below the status bar |
+| WardDialog / showWardDialog / wardConfirm | ward_dialog.dart | Dialog frame, its opener, and the yes-or-no question |
 | **Action** | | |
 | WardButton | ward_button.dart | 4 variants — `primary` (solid gold), `outline` (1px gold), `ghost` (1px `line2`), `danger` (red-tinted). Fraunces w600 uppercase, +2.5 letter-spacing, sharp 2px corners. The label is one line and shrinks when it does not fit (4d7b13). |
 | WardChip | ward_chip.dart | 6 `WardChipTone` — neutral / gold / ok / warn / bad / filled (gold-on-navy for the single most-important chip on a screen). A status word shrinks to the room it has; a chip that holds a sentence or a name passes `wraps: true` and takes a second line (`7b2e5d`) |

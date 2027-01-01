@@ -1,0 +1,211 @@
+@Timeout(Duration(minutes: 4))
+library;
+
+// The reuse gate as a process, in a git repository of its own: which code it compares with, and what
+// it answers. Its `warnOnly` switch is set in the copy, so these hold before and after it is flipped.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/script_closure_fixture.dart';
+import '../helpers/spawn.dart';
+
+const _raw = 'void f(c, b) => showDialog(context: c, builder: b);\n';
+
+void main() {
+  late String repoRoot, repo, tools;
+  late Directory tmp;
+  var n = 0;
+
+  String git(List<String> args) {
+    final r = runSpawn('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args],
+        why: 'ui_reuse fixture: git ${args.join(' ')}',
+        workingDirectory: repo, stdoutEncoding: utf8, stderrEncoding: utf8);
+    expect(r.exitCode, 0, reason: 'git $args\n${r.stdout}\n${r.stderr}');
+    return (r.stdout as String).trim();
+  }
+
+  void file(String path, String text) => File('$repo/lib/$path')
+    ..createSync(recursive: true)
+    ..writeAsStringSync(text);
+
+  String commit(String message) {
+    git(['add', '-A']);
+    git(['commit', '-q', '--allow-empty', '-m', message]);
+    return git(['rev-parse', 'HEAD']);
+  }
+
+  /// What `git fetch` leaves behind.
+  void origin(String commit) => git(['update-ref', 'refs/remotes/origin/main', commit]);
+
+  String script({required bool warnOnly}) {
+    final to = '$tools/${warnOnly ? 'warn' : 'block'}';
+    if (!Directory(to).existsSync()) { // file-only: the folder of a copied script
+      Directory(to).createSync(recursive: true);
+      copyScriptClosure(repoRoot, to, ['scripts/check_ui_reuse.dart']);
+      final f = File('$to/scripts/check_ui_reuse.dart');
+      final s = f.readAsStringSync();
+      final flag = RegExp(r'const warnOnly = (true|false);');
+      expect(flag.allMatches(s), hasLength(1));
+      f.writeAsStringSync(s.replaceFirst(flag, 'const warnOnly = $warnOnly;'));
+    }
+    return '$to/scripts/check_ui_reuse.dart';
+  }
+
+  ({int exitCode, String out}) gate({bool ci = false, String? before, bool warnOnly = false}) {
+    final r = runSpawn(dartBin(), [script(warnOnly: warnOnly)],
+        why: 'the reuse gate',
+        workingDirectory: repo,
+        extraEnv: {if (ci) 'GITHUB_ACTIONS': 'true', if (before != null) 'PUSH_BEFORE': before},
+        allowControl: const {'GITHUB_ACTIONS', 'PUSH_BEFORE'},
+        stdoutEncoding: utf8,
+        stderrEncoding: utf8);
+    return (exitCode: r.exitCode, out: '${r.stdout}\n${r.stderr}');
+  }
+
+  void passes(({int exitCode, String out}) r) {
+    expect(r.exitCode, 0, reason: r.out);
+    expect(r.out, contains('PASS'), reason: r.out);
+  }
+
+  void refuses(({int exitCode, String out}) r, String what) {
+    expect(r.exitCode, 1, reason: r.out);
+    expect(r.out, contains(what), reason: r.out);
+  }
+
+  setUpAll(() {
+    repoRoot = Directory.current.path;
+    tmp = Directory.systemTemp.createTempSync('ui_reuse_');
+    tools = '${tmp.path}/tools';
+  });
+  tearDownAll(() {
+    try {
+      tmp.deleteSync(recursive: true);
+    } on FileSystemException {
+      // deliberately ignored: cleanup must not mask the real failure
+    }
+  });
+
+  /// main with two raw dialogs, both reachable, and a branch on it.
+  setUp(() {
+    repo = '${tmp.path}/r${n++}';
+    Directory(repo).createSync(recursive: true);
+    git(['init', '-q', '-b', 'main', '.']);
+    file('main.dart', "import 'a.dart';\nimport 'b.dart';\n");
+    file('a.dart', _raw);
+    file('b.dart', _raw);
+    origin(commit('start'));
+    git(['checkout', '-q', '-b', 'work']);
+  });
+
+  test('local: one more is refused, and the answer names the file and the shared piece', () {
+    passes(gate());
+    file('a.dart', '$_raw$_raw');
+    final r = gate();
+    refuses(r, 'raw dialog: 2 -> 3');
+    expect(r.out, allOf(contains('+1  lib/a.dart'), contains('wardConfirm')));
+    commit('it is the same once committed');
+    refuses(gate(), 'raw dialog: 2 -> 3');
+  });
+
+  test('local: a moved one passes and is named, a removed one passes', () {
+    File('$repo/lib/b.dart').writeAsStringSync('');
+    file('c.dart', _raw);
+    final r = gate();
+    passes(r);
+    expect(r.out, contains('NOTE: raw dialog, same total, other place: lib/c.dart'));
+    File('$repo/lib/c.dart').deleteSync();
+    passes(gate());
+  });
+
+  test('local, main coming in: the branch answers for its own rise only', () {
+    git(['checkout', '-q', 'main']);
+    file('b.dart', '$_raw$_raw'); // main rose while the gate only warned
+    origin(commit('main rose'));
+    git(['checkout', '-q', 'work']);
+    file('main.dart', "import 'a.dart';\nimport 'b.dart';\n\n");
+    commit('work');
+    git(['merge', '-q', '--no-commit', '--no-ff', 'main']);
+    passes(gate());
+    file('a.dart', '$_raw$_raw');
+    refuses(gate(), 'raw dialog: 3 -> 4');
+  });
+
+  test('local, main coming in lower: it does not hide the branch\'s rise', () {
+    git(['checkout', '-q', 'main']);
+    file('b.dart', '');
+    origin(commit('main fell'));
+    git(['checkout', '-q', 'work']);
+    file('a.dart', '$_raw$_raw');
+    commit('work rose');
+    git(['merge', '-q', '--no-commit', '--no-ff', 'main']);
+    refuses(gate(), 'raw dialog: 1 -> 2');
+  });
+
+  test('CI, a merge commit: compared with main, whatever origin/main says', () {
+    final start = git(['rev-parse', 'HEAD']);
+    file('a.dart', '$_raw$_raw');
+    commit('work rose');
+    git(['checkout', '-q', 'main']);
+    git(['merge', '-q', '--no-ff', '-m', 'PR', 'work']);
+    origin(git(['rev-parse', 'HEAD']));
+    refuses(gate(ci: true), 'raw dialog: 2 -> 3');
+    git(['reset', '-q', '--hard', start]);
+    git(['checkout', '-q', '-B', 'work2']);
+    file('a.dart', '');
+    commit('work fell');
+    git(['checkout', '-q', 'main']);
+    git(['merge', '-q', '--no-ff', '-m', 'PR', 'work2']);
+    passes(gate(ci: true));
+  });
+
+  test('CI, commits pushed straight to main: compared with where the push began', () {
+    final start = git(['rev-parse', 'HEAD']);
+    file('a.dart', '$_raw$_raw');
+    commit('rose');
+    final tip = commit('and one more commit');
+    origin(tip);
+    refuses(gate(ci: true, before: start), 'raw dialog: 2 -> 3');
+    passes(gate(ci: true)); // nobody says where it began: the parent
+    final lost = gate(ci: true, before: 'a' * 40);
+    refuses(lost, 'could not be read');
+  });
+
+  test('an unused file is refused in CI and only counted here', () {
+    file('dead.dart', '');
+    commit('a file nobody uses');
+    final here = gate();
+    passes(here);
+    expect(here.out, contains('unusedFile 1'));
+    git(['checkout', '-q', 'main']);
+    git(['merge', '-q', '--no-ff', '-m', 'PR', 'work']);
+    refuses(gate(ci: true), 'file the app cannot reach: 0 -> 1');
+  });
+
+  test('nothing to compare with: skipped here, refused in CI', () {
+    git(['update-ref', '-d', 'refs/remotes/origin/main']);
+    final here = gate();
+    expect(here.exitCode, 0, reason: here.out);
+    expect(here.out, contains('SKIP'));
+    git(['checkout', '-q', '--orphan', 'alone']);
+    commit('no parent');
+    refuses(gate(ci: true), 'could not be read');
+  });
+
+  test('a tree without lib/main.dart is refused, never passed', () {
+    File('$repo/lib/main.dart').deleteSync();
+    refuses(gate(), 'no lib/main*.dart');
+  });
+
+  test('while it only warns: the same words, as a GitHub warning, and exit 0', () {
+    file('a.dart', '$_raw$_raw');
+    commit('rose');
+    git(['checkout', '-q', 'main']);
+    git(['merge', '-q', '--no-ff', '-m', 'PR', 'work']);
+    final r = gate(ci: true, warnOnly: true);
+    expect(r.exitCode, 0, reason: r.out);
+    expect(r.out, contains('::warning::[ui-reuse] raw dialog: 2 -> 3'));
+  });
+}

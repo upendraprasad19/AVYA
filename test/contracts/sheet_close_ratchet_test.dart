@@ -4,7 +4,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Per file, one entry per `showModalBottomSheet` call, in file order:
+/// Per file, one entry per `showModalBottomSheet` or `showWardSheet` call, in
+/// file order:
 /// `own` = the sheet draws its own close, cancel or "not now";
 /// `menu` = a short list of choices, a tap outside leaves it;
 /// `asks` = a question a tap outside also answers, so no close button;
@@ -179,13 +180,28 @@ String _body(String file, String marker) {
   return s.substring(at, _close(s, brace));
 }
 
+/// The shared opener itself; its sheets are classed where they are opened.
+bool _isOpener(String path) =>
+    path.replaceAll(r'\', '/') == 'lib/shared/widgets/wardroom/ward_sheet.dart';
+
+/// Whether an opener may grow past 9/16 of the screen: said in the call, and
+/// for `showWardSheet` said only to refuse it.
+bool _isTall(String call) {
+  if (!call.startsWith('showWardSheet')) {
+    return call.contains('isScrollControlled: true');
+  }
+  final said = RegExp(r'\btall:\s*([^,)]+)').firstMatch(call)?.group(1)?.trim();
+  expect(said, anyOf(isNull, 'false', 'true'),
+      reason: 'write tall: as true or false, so this list can read it:\n$call');
+  return said != 'false';
+}
+
 Map<String, List<String>> _calls() {
   final found = <String, List<String>>{};
   for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
-    if (!f.path.endsWith('.dart')) continue;
+    if (!f.path.endsWith('.dart') || _isOpener(f.path)) continue;
     final s = f.readAsStringSync();
-    expect(s, isNot(contains('showWardSheet(')), reason: f.path);
-    for (final m in RegExp(r'showModalBottomSheet(<\(\{[^}]*\}\)>|<[^(]*)?\(')
+    for (final m in RegExp(r'\bshow(?:ModalBottom|Ward)Sheet(<\(\{[^}]*\}\)>|<[^(]*)?\(')
         .allMatches(s)) {
       final lineStart = s.lastIndexOf('\n', m.start) + 1;
       if (s.substring(lineStart, m.start).contains('//')) continue;
@@ -256,7 +272,7 @@ void main() {
     expect({
       for (final e in _calls().entries)
         for (var i = 0; i < e.value.length; i++)
-          if (!e.value[i].contains('isScrollControlled: true')) '${e.key}#$i',
+          if (!_isTall(e.value[i])) '${e.key}#$i',
     }, capped);
   });
 
@@ -275,6 +291,7 @@ void main() {
   });
 
   test('a sheet that can fill the screen starts below the status bar', () {
+    // showWardSheet does it for every tall sheet: ward_sheet_test.dart.
     for (final e in _calls().entries) {
       for (final call in e.value) {
         if (call.contains('isScrollControlled: true')) {
