@@ -304,6 +304,8 @@ closes_diagnoses: [<bug-ids>]
 | `forbidden_patterns_checked` | list | yes | Each: `{pattern: <regex>, absent: <bool>}`. Always `absent: true`. |
 | `proposed_fix` | string | yes | 2–3 sentences. No code. E.g., "Rename `sets_completed` → `set_number` in all 4 readers. Add contract test." |
 | `regression_test_planned` | list | yes | Test paths to write/update. Empty list `[]` if existing test covers. |
+| `blast_radius` | enum | yes, docs since 2026-05-28 | `feature`, `account`, `platform` or `catastrophic`. |
+| `existing_code_checked` | string | yes, docs since 2027-01-02 | What was searched, what is reused, why anything new is needed (CLAUDE.md §4.4 rule 26). |
 | `prior_diagnoses` | list | optional | Bug IDs (hex(6)) that led to this diagnosis. Used for tracing related bugs. |
 | `closes_diagnoses` | list | optional | Bug IDs that this fix closes. For retrospective linking. |
 

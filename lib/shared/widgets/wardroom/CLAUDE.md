@@ -19,7 +19,8 @@ Search here first. A new shared piece adds its line in the same commit.
 |---|---|
 | A card | `WardCard` (standard, hero, inset), never a `BoxDecoration` with the card colours |
 | A box with a coloured rail (warning, expiry) | `WardRailBox` |
-| A button | `WardButton`; the small PRO one `ProPillButton` |
+| A button | `WardButton` |
+| The PRO or FREE pill of the account | `ProPillButton` (`lib/shared/widgets/`) |
 | A chip, a toggle, a choice row | `WardChip`, `WardToggle`, `WardUnitToggle`, `WardRadioRow` |
 | The inside of a bottom sheet: handle, close button, scrolling | `SheetFrame`; only the bar `SheetTopBar`; in a sliver list `SheetBarHeader` (`lib/shared/widgets/sheet_top_bar.dart`) |
 | Only a drag handle | `SheetHandle` (`sheet_handle.dart`) |
@@ -31,7 +32,8 @@ Search here first. A new shared piece adds its line in the same commit.
 | A notice or a question on Home | `HomeNoticeCard`, `HomeQuestionBox` (`lib/features/home/widgets/`) |
 | The paywall | `PaywallSheet`, the only one |
 | The header of a sign-in screen | `AuthHeader` (`lib/features/auth/widgets/`) |
-| A date picker that fits the web page | `responsive_picker_builder.dart`, `scroll_date_picker.dart` |
+| Flutter's date or time picker, so that it fits a web page | `builder: responsivePickerBuilder` (`lib/shared/widgets/responsive_picker_builder.dart`) |
+| A date chosen on three wheels | `ScrollDatePicker` (`lib/shared/widgets/scroll_date_picker.dart`) |
 
 Everything else: the primitives table below.
 

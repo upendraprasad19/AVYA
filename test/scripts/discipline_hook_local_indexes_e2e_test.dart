@@ -40,7 +40,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../scripts/build_local_indexes.dart' show runLocalIndexes;
-import '../../scripts/discipline_hook.dart' show formatHooksNotReinstalledWarning, formatLocalIndexesNudge, localIndexesNudge;
+import '../../scripts/discipline_hook.dart' show asksToBuild, formatHooksNotReinstalledWarning, formatLocalIndexesNudge, localIndexesNudge;
 import '../../scripts/local_indexes_lib.dart';
 import '../helpers/dart_source_slice.dart';
 import '../helpers/script_closure_fixture.dart';
@@ -248,6 +248,21 @@ void main() {
       final ctx = contexts(
           await run(w, '{"hook_event_name":"PreToolUse","tool_name":"Skill"}'));
       expect(ctx.single, contains('REUSE BEFORE YOU WRITE'));
+    });
+
+    test('which prompts ask to build', () {
+      for (final p in [
+        'add a card for sleep', 'please create a new sheet', 'show an error in a new snackbar',
+        'make a toast for it', 'I want another chip there', 'build me a picker', 'we need a text field',
+      ]) {
+        expect(asksToBuild(p), isTrue, reason: p);
+      }
+      for (final p in [
+        'make sure the button is gold', 'build the apk and check the screen',
+        'any new messages from the coach?', 'what is the new rule 26?', 'open the card list',
+      ]) {
+        expect(asksToBuild(p), isFalse, reason: p);
+      }
     });
 
     test('"add" without a thing to build stays silent', () async {

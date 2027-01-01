@@ -69,14 +69,21 @@ void main() {
           'existing_code_checked: searched the sheets, reuses SheetFrame, nothing new\n',
           'existing_code_checked: |\n  searched the sheets\n',
           'existing_code_checked:\n  - searched the sheets\n',
+          'existing_code_checked:\n- searched the sheets\n',
+          'existing_code_checked: |\n\n  searched the sheets\n',
+          'existing_code_checked: |2\n  searched the sheets\n',
+          'existing_code_checked: | # why\n  searched the sheets\n',
         ]) {
           expect(doc('2027-01-02', v).error, isNull, reason: v);
         }
       });
 
-      test('the bare field is not an answer', () {
-        for (final v in ['existing_code_checked:\n', 'existing_code_checked: |\n']) {
-          expect(doc('2027-01-02', v).isValid, isFalse, reason: v);
+      test('a field that says nothing is not an answer', () {
+        for (final v in const [
+          '', ' |', ' ""', " ''", ' null', ' ~', ' []', ' -', ' # nothing', '\n  # nothing',
+          ' |\n  <what was searched, what is reused>',
+        ]) {
+          expect(doc('2027-01-02', 'existing_code_checked:$v\n').isValid, isFalse, reason: v);
         }
       });
     });

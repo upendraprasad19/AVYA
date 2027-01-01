@@ -126,6 +126,10 @@ work, invoke this skill, then return to the fix once the doc validates.
     - Example: `[test/contracts/my_concept_contract_test.dart]`.
     - If updating existing test, cite the path + what assertion changes.
     - Re-ask if empty.
+    - **Then `existing_code_checked`** (CLAUDE.md §4.4 rule 26): grep for a widget,
+      helper, service or rule that already does what the fix needs. Write what was
+      searched, what is reused or extended, and why anything new is needed
+      ("nothing new" is a full answer).
 
 18. **Generate slug + write the doc**:
     - Generate `<slug>` from symptom: kebab-case, ≤30 chars.

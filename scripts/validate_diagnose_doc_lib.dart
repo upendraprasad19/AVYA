@@ -35,6 +35,26 @@ const placeholderPatterns = <String>[
   'TBD', 'TODO', '<...>', '???', 'tbd', 'todo',
 ];
 
+/// True when [field] says something: a word on its line or in the lines that belong to it (indented,
+/// blank or list lines). Quotes, brackets, a dash, `null`, `~`, a comment or the template's own
+/// `<...>` text are no answer. Line by line, so a long line cannot make it slow.
+bool _isAnswered(String frontmatter, String field) {
+  final lines = frontmatter.split('\n');
+  final at = lines.indexWhere((l) => l.startsWith('$field:'));
+  if (at < 0) return false;
+  final own = [
+    lines[at].substring(field.length + 1),
+    ...lines.skip(at + 1).takeWhile((l) => l.trim().isEmpty || RegExp(r'^(\s|- )').hasMatch(l)),
+  ];
+  return own.any((line) {
+    final said = line
+        .replaceFirst(RegExp(r'(^|\s)#.*$'), '')
+        .replaceAll(RegExp(r'<[^<>]*>'), '')
+        .trim();
+    return said != 'null' && RegExp(r'[A-Za-z]').hasMatch(said);
+  });
+}
+
 /// Result of validating a diagnose-doc.
 class ValidationResult {
   final bool isValid;
@@ -81,8 +101,7 @@ ValidationResult validateDiagnoseDoc(
     final docDate = dateMatch.group(1)!;
     for (final MapEntry(key: field, value: since) in _newRequiredFieldsSince.entries) {
       if (docDate.compareTo(since) < 0) continue;
-      // An empty field is a missing one: a value on the line, or an indented one below it.
-      if (!RegExp('^$field:[ \\t]*(?:[^\\s|>]|[|>]?[-+]?[ \\t]*\\n[ \\t]+\\S)', multiLine: true).hasMatch(fm)) {
+      if (!_isAnswered(fm, field)) {
         return ValidationResult.fail('missing required field (new since $since): $field');
       }
     }

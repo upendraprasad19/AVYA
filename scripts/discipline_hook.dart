@@ -52,14 +52,18 @@ final RegExp _trigger = RegExp(
   caseSensitive: false,
 );
 
-// A request to BUILD something (rule 26). Both halves are needed: "add" alone is in half of all
-// prompts.
+// A request to BUILD something (rule 26): a verb or "new", an article, and a thing we have shared
+// pieces for. The verb alone is in half of all prompts.
 final RegExp _buildTrigger = RegExp(
-  r'\b(add|build|create|implement|design|make|new)\b[^.?!\n]{0,40}'
-  r'\b(screen|page|tab|card|sheet|dialog|pop-?up|widget|button|banner|section|message|'
-  r'feature|helper|service|rule)s?\b',
+  r'\b(?:(?:add|build|create|implement|design|make|need|want)\s+(?:(?:me|us)\s+)?(?:an?|another|new|some)|'
+  r'(?:an?|another)\s+new)\b[^.?!\n]{0,40}'
+  r'\b(?:screen|page|tab|card|sheet|dialog|modal|pop-?up|widget|button|banner|section|message|'
+  r'snack-?bar|toast|chip|field|input|picker|tile|row|list|icon|feature|helper|service|rule)s?\b',
   caseSensitive: false,
 );
+
+/// Public for its test.
+bool asksToBuild(String prompt) => _buildTrigger.hasMatch(prompt);
 
 const String _reuseLine = 'REUSE BEFORE YOU WRITE (§4.4 rule 26): search for an existing widget, helper, '
     'service or rule first; reuse or extend it, new only if none fits. UI: the catalogue in '
@@ -162,7 +166,7 @@ void main() async {
           final indexNudge = localIndexesNudge();
           if (indexNudge.isNotEmpty) parts.add(indexNudge);
           _emit('UserPromptSubmit', parts.join('\n\n'));
-        } else if (_buildTrigger.hasMatch(prompt)) {
+        } else if (asksToBuild(prompt)) {
           _emit('UserPromptSubmit', _reuseLine); // the hot-set already carries it
         }
         break;
