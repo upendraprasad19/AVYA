@@ -836,7 +836,7 @@ void main() {
         File('$repo/docs/plan-reviews/bump-rec.md').writeAsStringSync('---\n'
             'branch: bump-rec\n'
             'review_rounds: 2\n'
-            'ground_truth_verified: true\n'
+            'ground_truth_verified: true\nexisting_code_checked: true\n'
             'verdict: converged\n'
             'bpass: accepted\n'
             'bpass_review: docs/reviews/bump-rec-bpass.md\n'
@@ -1224,6 +1224,7 @@ void main() {
 branch: prose
 review_rounds: 2
 ground_truth_verified: true
+existing_code_checked: true
 bpass: accepted
 bpass_review: docs/reviews/probe.md
 ---

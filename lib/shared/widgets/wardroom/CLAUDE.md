@@ -11,6 +11,32 @@ status: active
 > This file is auto-loaded by Claude Code when working under `lib/shared/widgets/wardroom/`.
 > Root CLAUDE.md (../../../../CLAUDE.md) contains process invariants and a pointer index.
 
+## Need, and what to use (root rule 26)
+
+Search here first. A new shared piece adds its line in the same commit.
+
+| Need | Use |
+|---|---|
+| A card | `WardCard` (standard, hero, inset), never a `BoxDecoration` with the card colours |
+| A box with a coloured rail (warning, expiry) | `WardRailBox` |
+| A button | `WardButton` |
+| The PRO or FREE pill of the account | `ProPillButton` (`lib/shared/widgets/`) |
+| A chip, a toggle, a choice row | `WardChip`, `WardToggle`, `WardUnitToggle`, `WardRadioRow` |
+| The inside of a bottom sheet: handle, close button, scrolling | `SheetFrame`; only the bar `SheetTopBar`; in a sliver list `SheetBarHeader` (`lib/shared/widgets/sheet_top_bar.dart`) |
+| Only a drag handle | `SheetHandle` (`sheet_handle.dart`) |
+| Fixed rows that can outgrow a small phone | `ScrollWhenShort` (`sheet_top_bar.dart`) |
+| A number field | `WardNumberInput` |
+| A label and a value, two texts at the ends of a line | `WardKvRow`, `WardTwoEnds` |
+| A big number, a stat, a bar, a ring, a sparkline | `WardBigNumber`, `WardStatTile`, `WardBar`, `WardRing`, `WardSpark` |
+| Nothing to show, an error with retry, loading | `EmptyState`, `ErrorState`, `LoadingSkeleton`, `ScreenLoadingSkeleton` (`lib/shared/widgets/`) |
+| A notice or a question on Home | `HomeNoticeCard`, `HomeQuestionBox` (`lib/features/home/widgets/`) |
+| The paywall | `PaywallSheet`, the only one |
+| The header of a sign-in screen | `AuthHeader` (`lib/features/auth/widgets/`) |
+| Flutter's date or time picker, so that it fits a web page | `builder: responsivePickerBuilder` (`lib/shared/widgets/responsive_picker_builder.dart`) |
+| A date chosen on three wheels | `ScrollDatePicker` (`lib/shared/widgets/scroll_date_picker.dart`) |
+
+Everything else: the primitives table below.
+
 ## Colors — Wardroom palette (post-PR R reconciliation)
 
 ```dart

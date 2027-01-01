@@ -20,9 +20,12 @@ const requiredFields = <String>[
 /// Pre-existing docs are grandfathered — they don't need these fields and
 /// won't fail validation if absent.
 const _blastRadiusEnforcementDate = '2026-05-28';
-const _newRequiredFieldsSince = <String>[
-  'blast_radius',
-];
+
+/// Field -> the first doc date (inclusive) that must carry it.
+const _newRequiredFieldsSince = <String, String>{
+  'blast_radius': _blastRadiusEnforcementDate,
+  'existing_code_checked': '2027-01-02', // CLAUDE.md §4.4 rule 26
+};
 
 const _validBlastRadius = <String>[
   'feature', 'account', 'platform', 'catastrophic',
@@ -31,6 +34,26 @@ const _validBlastRadius = <String>[
 const placeholderPatterns = <String>[
   'TBD', 'TODO', '<...>', '???', 'tbd', 'todo',
 ];
+
+/// True when [field] says something: a word on its line or in the lines that belong to it (indented,
+/// blank or list lines). Quotes, brackets, a dash, `null`, `~`, a comment or the template's own
+/// `<...>` text are no answer. Line by line, so a long line cannot make it slow.
+bool _isAnswered(String frontmatter, String field) {
+  final lines = frontmatter.split('\n');
+  final at = lines.indexWhere((l) => l.startsWith('$field:'));
+  if (at < 0) return false;
+  final own = [
+    lines[at].substring(field.length + 1),
+    ...lines.skip(at + 1).takeWhile((l) => l.trim().isEmpty || RegExp(r'^(\s|- )').hasMatch(l)),
+  ];
+  return own.any((line) {
+    final said = line
+        .replaceFirst(RegExp(r'(^|\s)#.*$'), '')
+        .replaceAll(RegExp(r'<[^<>]*>'), '')
+        .trim();
+    return said != 'null' && RegExp(r'[A-Za-z]').hasMatch(said);
+  });
+}
 
 /// Result of validating a diagnose-doc.
 class ValidationResult {
@@ -76,14 +99,13 @@ ValidationResult validateDiagnoseDoc(
       RegExp(r'^date:\s*(\d{4}-\d{2}-\d{2})', multiLine: true).firstMatch(fm);
   if (dateMatch != null) {
     final docDate = dateMatch.group(1)!;
-    if (docDate.compareTo(_blastRadiusEnforcementDate) >= 0) {
-      for (final field in _newRequiredFieldsSince) {
-        if (!RegExp('^$field:', multiLine: true).hasMatch(fm)) {
-          return ValidationResult.fail(
-            'missing required field (new since $_blastRadiusEnforcementDate): $field',
-          );
-        }
+    for (final MapEntry(key: field, value: since) in _newRequiredFieldsSince.entries) {
+      if (docDate.compareTo(since) < 0) continue;
+      if (!_isAnswered(fm, field)) {
+        return ValidationResult.fail('missing required field (new since $since): $field');
       }
+    }
+    if (docDate.compareTo(_blastRadiusEnforcementDate) >= 0) {
       // Cross-validate blast_radius value if present.
       final brMatch = RegExp(
         r'^blast_radius:\s*([a-z]+)',

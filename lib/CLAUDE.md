@@ -35,6 +35,7 @@ These apply EVERY interaction inside `lib/`:
 5. **WardSet primitives + DM Sans + Wardroom palette only.** No raw `setState`-driven colors, no system fonts. Palette source-of-truth: `lib/shared/widgets/wardroom/CLAUDE.md`.
 6. **All screens handle loading / error / empty.** No bare `CircularProgressIndicator` without a skeleton design.
 7. **Relative imports within a feature, `package:` for `shared/` + `core/`.**
+8. **Look before you build (root rule 26).** Which shared piece to use for a need: the catalogue "Need, and what to use" in `lib/shared/widgets/wardroom/CLAUDE.md`. Read it before any new widget; that file does not load by itself outside its folder.
 
 ## Single-source-of-truth contracts
 

@@ -46,5 +46,46 @@ void main() {
       expect(result.isValid, isFalse);
       expect(result.error, contains('does not resolve'));
     });
+
+    group('existing_code_checked (CLAUDE.md rule 26)', () {
+      final sample = File('test/scripts/fixtures/valid_diagnose.md').readAsStringSync();
+      ValidationResult doc(String date, [String field = '']) => validateDiagnoseDoc(
+          sample
+              .replaceFirst('date: 2026-05-12', 'date: $date\nblast_radius: feature')
+              .replaceFirst('proposed_fix:', '${field}proposed_fix:'));
+
+      test('a doc of the first day without it is refused, by name', () {
+        final r = doc('2027-01-02');
+        expect(r.isValid, isFalse);
+        expect(r.error, contains('existing_code_checked'));
+      });
+
+      test('a doc of the day before is not asked for it', () {
+        expect(doc('2027-01-01').error, isNull);
+      });
+
+      test('a value on the line, a block and a list are all an answer', () {
+        for (final v in [
+          'existing_code_checked: searched the sheets, reuses SheetFrame, nothing new\n',
+          'existing_code_checked: |\n  searched the sheets\n',
+          'existing_code_checked:\n  - searched the sheets\n',
+          'existing_code_checked:\n- searched the sheets\n',
+          'existing_code_checked: |\n\n  searched the sheets\n',
+          'existing_code_checked: |2\n  searched the sheets\n',
+          'existing_code_checked: | # why\n  searched the sheets\n',
+        ]) {
+          expect(doc('2027-01-02', v).error, isNull, reason: v);
+        }
+      });
+
+      test('a field that says nothing is not an answer', () {
+        for (final v in const [
+          '', ' |', ' ""', " ''", ' null', ' ~', ' []', ' -', ' # nothing', '\n  # nothing',
+          ' |\n  <what was searched, what is reused>',
+        ]) {
+          expect(doc('2027-01-02', 'existing_code_checked:$v\n').isValid, isFalse, reason: v);
+        }
+      });
+    });
   });
 }

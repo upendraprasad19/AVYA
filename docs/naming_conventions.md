@@ -1093,7 +1093,7 @@ The one helper that escapes model- or user-supplied text before it goes into a P
 ## 10. Cross-references
 
 - **`docs/architecture/sync.md`** + **`docs/sot_registry.yaml`** — Source of Truth rules (NON-NEGOTIABLE), Hive field-name contract, sync fan-out contract, restore-completeness.
-- **`CLAUDE.md` §4.4** — the 25 coding rules (Hive-first, Riverpod-only, gate() for all PRO features, etc.). NOTE: root §6 is MULTI-TIER COVERAGE, not the coding rules.
+- **`CLAUDE.md` §4.4** — the 26 coding rules (Hive-first, Riverpod-only, gate() for all PRO features, etc.). NOTE: root §6 is MULTI-TIER COVERAGE, not the coding rules.
 - **`lib/shared/widgets/wardroom/CLAUDE.md`** — Wardroom palette / typography / spacing tokens.
 - **`docs/sot_registry.yaml`** — Machine-readable registry of every concept with multiple readers (consumed by automated audit tooling).
 - **`lib/core/utils/ist_date.dart`** — Date helpers. All date keys + cloud `date` columns + counter resets MUST go through `istDateStr(...)`. See feedback memory `feedback_use_ist_throughout.md`.

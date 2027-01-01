@@ -287,7 +287,7 @@ void main() {
         .writeAsStringSync('---\nverdict: $verdict\n---\n# review\n');
     File('$repo/docs/plan-reviews/$slug.md').writeAsStringSync(
         '---\nbranch: $branch\nblast_radius: platform\nreview_rounds: 2\n'
-        'ground_truth_verified: true\nverdict: converged\nbpass: accepted\n'
+        'ground_truth_verified: true\nexisting_code_checked: true\nverdict: converged\nbpass: accepted\n'
         'bpass_review: docs/reviews/$slug-review.md\n---\n# record\n');
     _run('git', ['add', '-A'], repo);
     _run('git', ['commit', '-qm', 'review artifacts for $branch'], repo);
@@ -340,7 +340,7 @@ void main() {
     Directory('$primary/docs/plan-reviews').createSync(recursive: true);
     File('$primary/docs/plan-reviews/$branch.md').writeAsStringSync(
         '---\nbranch: $branch\nblast_radius: platform\nreview_rounds: 2\n'
-        'ground_truth_verified: true\nverdict: converged\nbpass: accepted\n'
+        'ground_truth_verified: true\nexisting_code_checked: true\nverdict: converged\nbpass: accepted\n'
         '---\n# record with no bpass_review: line\n');
     _run('git', ['add', '-A'], primary);
     _run('git', ['commit', '-qm', 'record without bpass_review'], primary);
@@ -359,7 +359,7 @@ void main() {
     Directory('$primary/docs/plan-reviews').createSync(recursive: true);
     File('$primary/docs/plan-reviews/$branch.md').writeAsStringSync(
         '---\nbranch: $branch\nblast_radius: platform\nreview_rounds: 2\n'
-        'ground_truth_verified: true\nverdict: converged\nbpass: accepted\n'
+        'ground_truth_verified: true\nexisting_code_checked: true\nverdict: converged\nbpass: accepted\n'
         'bpass_review: docs/reviews/never-committed-review.md\n---\n# record\n');
     _run('git', ['add', '-A'], primary);
     _run('git', ['commit', '-qm', 'record with dangling bpass_review'], primary);
