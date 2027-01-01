@@ -12,7 +12,7 @@
 //
 // For every >=account branch landing in the pushed range, require
 // docs/plan-reviews/<branch>.md with:
-//   review_rounds: >= 2 · ground_truth_verified: true · verdict: converged
+//   review_rounds: >= 2 · ground_truth_verified: true · existing_code_checked: true · verdict: converged
 //   bpass: accepted        (>= platform — subsumes the old catastrophic-only
 //                           code-review gate; P1.C "lower threshold to account")
 //   hermes: accepted       (catastrophic only)
@@ -747,6 +747,10 @@ String? _validateRecord(String recordPath, String rawBranch, String branch,
   }
   if (field('ground_truth_verified') != 'true') {
     return '$short: $recordPath: ground_truth_verified must be true.';
+  }
+  if (field('existing_code_checked') != 'true') {
+    return '$short: $recordPath: existing_code_checked must be true: a reviewer confirmed the '
+        'plan\'s "Existing code checked" section (CLAUDE.md §4.4 rule 26).';
   }
   if (field('verdict') != 'converged') {
     return '$short: $recordPath: verdict must be "converged" (got "${field('verdict')}").';

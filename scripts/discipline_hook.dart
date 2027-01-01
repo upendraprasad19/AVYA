@@ -5,7 +5,7 @@
 //
 // One script, three hook events (branched on `hook_event_name` from stdin):
 //   • UserPromptSubmit  → bug/fix/observation-shaped prompt → inject the hot-set
-//                         (the 7 highest-recurrence rules) + a TodoWrite nudge.
+//                         (the 8 highest-recurrence rules) + a TodoWrite nudge.
 //   • PreToolUse(Skill) → about to fire a skill → inject "load discipline first"
 //                         (§4.12 discipline-before-skill). Registered with
 //                         matcher "Skill" in settings.json.
@@ -52,7 +52,20 @@ final RegExp _trigger = RegExp(
   caseSensitive: false,
 );
 
-// The hot-set: the 7 highest-recurrence prose-only invariants, condensed. Kept
+// A request to BUILD something (rule 26). Both halves are needed: "add" alone is in half of all
+// prompts.
+final RegExp _buildTrigger = RegExp(
+  r'\b(add|build|create|implement|design|make|new)\b[^.?!\n]{0,40}'
+  r'\b(screen|page|tab|card|sheet|dialog|pop-?up|widget|button|banner|section|message|'
+  r'feature|helper|service|rule)s?\b',
+  caseSensitive: false,
+);
+
+const String _reuseLine = 'REUSE BEFORE YOU WRITE (§4.4 rule 26): search for an existing widget, helper, '
+    'service or rule first; reuse or extend it, new only if none fits. UI: the catalogue in '
+    'lib/shared/widgets/wardroom/CLAUDE.md. Write what you searched in "Existing code checked".';
+
+// The hot-set: the 8 highest-recurrence prose-only invariants, condensed. Kept
 // deliberately short — a bloated injection rebuilds the dilution the audit found.
 const String _hotSet = '''
 ⚠️ DISCIPLINE HOT-SET (harness-injected — this reads like a bug/fix/observation).
@@ -71,6 +84,7 @@ Apply these BEFORE touching code; instantiate them as TodoWrite items now:
    asked (§4.3).
 7. BEFORE any Skill call, load + apply §4 (and the Wardroom brand soul for copy) — never fire a
    skill blind (§4.12).
+8. $_reuseLine
 Verify numeric claims from subagents/memory against the actual file before relying on them.''';
 
 // Discipline-before-skill reminder (§4.12), injected when a Skill is about to run.
@@ -81,7 +95,8 @@ Load + apply the governing invariants FIRST — never fire a skill blind (§4.12
 - the Wardroom brand soul (lib/shared/widgets/wardroom/CLAUDE.md) for ANY copy/UI/mockup work;
 - the observation → bug-history → writer/reader workflow (§4.1/§4.1.5) if this is a fix/debug skill.
 If this is /code-review or /hermes-pass: confirm the blast-radius and that the ×2 plan-review
-already happened (§4.12). If /build-apk: from main only, explicit approval given (§4.3).''';
+already happened (§4.12). If /build-apk: from main only, explicit approval given (§4.3).
+$_reuseLine''';
 
 // Post-compaction re-injection: discipline must survive the summarization.
 const String _compactReinject = '''
@@ -147,6 +162,8 @@ void main() async {
           final indexNudge = localIndexesNudge();
           if (indexNudge.isNotEmpty) parts.add(indexNudge);
           _emit('UserPromptSubmit', parts.join('\n\n'));
+        } else if (_buildTrigger.hasMatch(prompt)) {
+          _emit('UserPromptSubmit', _reuseLine); // the hot-set already carries it
         }
         break;
     }

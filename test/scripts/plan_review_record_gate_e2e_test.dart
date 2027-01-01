@@ -134,6 +134,7 @@ void main() {
       String? recordBranchField,
       String touchPath = 'pubspec.yaml',
       bool withBpass = true,
+      bool withReuseCheck = true,
       bool withHermes = false,
       List<String> extraTouch = const [],
       void Function()? afterReview,
@@ -169,7 +170,7 @@ branch: ${recordBranchField ?? branchName}
 blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
-verdict: converged
+${withReuseCheck ? 'existing_code_checked: true\n' : ''}verdict: converged
 ${withBpass ? 'bpass: accepted\nbpass_review: docs/reviews/probe.md\n' : ''}${withHermes ? 'hermes: accepted\nhermes_report: docs/audit/probe-hermes.md\n' : ''}---
 ''');
       Directory('$repo/docs/reviews').createSync(recursive: true);
@@ -220,6 +221,14 @@ ${withBpass ? 'bpass: accepted\nbpass_review: docs/reviews/probe.md\n' : ''}${wi
         withRecord: false);
     expect(code, 1,
         reason: 'relaxing the subject regex must not weaken the requirement');
+  });
+
+  test('a record whose reviewer did not confirm "Existing code checked" FAILS, by name', () {
+    final code = mergeAndRunGate('no-reuse-check',
+        "Merge branch 'no-reuse-check' - probe",
+        withReuseCheck: false);
+    expect(code, 1, reason: lastGateOut);
+    expect(lastGateOut, contains('existing_code_checked must be true'));
   });
 
   test('REGRESSION P1-2: a crafted "\' of x\'" suffix cannot bypass the gate',
@@ -492,6 +501,7 @@ branch: $branchName
 blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
+existing_code_checked: true
 verdict: converged
 bpass: accepted
 bpass_review: docs/reviews/probe-$slug.md

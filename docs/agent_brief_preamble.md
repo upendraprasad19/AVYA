@@ -72,6 +72,12 @@ is lost. Break a copy of your own, or hand the coordinator a list of breaks
 (`name`, `file`, exact `from`, `to`, and the test files that should turn red);
 `scripts/remote_mutants.sh` runs them on GitHub.
 
+REUSE BEFORE YOU WRITE (CLAUDE.md §4.4 rule 26). Before proposing any widget, helper,
+service or rule, search for an existing one and name it by `file:line`; propose a new
+one only with the reason none fits. UI pieces: the catalogue in
+`lib/shared/widgets/wardroom/CLAUDE.md`. A plan reviewer checks the plan's "Existing
+code checked" section by searching, not by reading it.
+
 See `docs/discipline.md` for the canonical 12-question explanation and
 3 worked examples (Test #8 receipt fields, Test #12.7 completed_at race,
 Test #12.9 telemetry blackout).

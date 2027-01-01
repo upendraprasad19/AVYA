@@ -25,6 +25,7 @@ branch: feature
 blast_radius: platform
 review_rounds: 2
 ground_truth_verified: true
+existing_code_checked: true
 verdict: converged
 bpass: accepted
 bpass_review: docs/reviews/probe.md

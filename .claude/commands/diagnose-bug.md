@@ -143,6 +143,7 @@ bug_id: <6-char hex>
 date: <YYYY-MM-DD>
 batch: <version code or test batch name, e.g. "APK Test #13">
 status: open
+blast_radius: <feature | account | platform | catastrophic>
 symptom: |
   <Q1 answer>
 concept: <Q2 answer>
@@ -180,6 +181,8 @@ cross_account_guard: <true | false | n/a>
 forbidden_patterns_checked: |
   pattern_1: absent
   pattern_2: absent
+existing_code_checked: |
+  <what was searched, what is reused or extended, why anything new is needed>
 proposed_fix: |
   <Q13 answer — prose description>
 regression_test_planned: |

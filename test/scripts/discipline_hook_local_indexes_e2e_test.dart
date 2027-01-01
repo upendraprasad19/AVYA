@@ -225,6 +225,39 @@ void main() {
       expect((await run(w, _plainPrompt)).trim(), isEmpty);
     });
 
+    test('a request to build something -> the reuse line alone', () async {
+      final w = fixture();
+      final ctx = contexts(await run(w,
+          '{"hook_event_name":"UserPromptSubmit","prompt":"please add a small card for the sleep score"}'));
+      expect(ctx, hasLength(1));
+      expect(ctx.single, startsWith('REUSE BEFORE YOU WRITE'));
+      expect(ctx.single, isNot(contains('HOT-SET')));
+    });
+
+    test('a prompt that is both gets the line once, inside the hot-set', () async {
+      final w = fixture();
+      final ctx = contexts(await run(w,
+          '{"hook_event_name":"UserPromptSubmit","prompt":"fix the crash and add a new sheet"}'));
+      expect(ctx, hasLength(1));
+      expect(ctx.single, contains('DISCIPLINE HOT-SET'));
+      expect(count(ctx.single, 'REUSE BEFORE YOU WRITE'), 1);
+    });
+
+    test('a skill is reminded too', () async {
+      final w = fixture();
+      final ctx = contexts(
+          await run(w, '{"hook_event_name":"PreToolUse","tool_name":"Skill"}'));
+      expect(ctx.single, contains('REUSE BEFORE YOU WRITE'));
+    });
+
+    test('"add" without a thing to build stays silent', () async {
+      final w = fixture();
+      expect(
+          (await run(w, '{"hook_event_name":"UserPromptSubmit","prompt":"add the two numbers for me"}'))
+              .trim(),
+          isEmpty);
+    });
+
     test('the hooks warning is SessionStart only: a bug prompt never carries it', () async {
       final w = fixture(hooks: _Hooks.a0Only);
       expect(await run(w, _bugPrompt), isNot(contains(_hooksWarn)));
