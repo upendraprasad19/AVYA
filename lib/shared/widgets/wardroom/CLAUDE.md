@@ -41,7 +41,7 @@ Search here first. A new shared piece adds its line in the same commit.
 
 Everything else: the primitives table below.
 
-`scripts/check_ui_reuse.dart` (a warning until PR 1c of `docs/plans/ui-reuse.md`, then a stop) finds a commit that adds a raw `SnackBar(`, `showModalBottomSheet(`, `showDialog(`, a hand-drawn handle, a copy of the card or gold-button decoration, or an own list of month or weekday names: a total may not be higher than on `main`. When the shared piece cannot do what a screen needs, extend the shared piece in the same PR; its own file is not counted.
+`scripts/check_ui_reuse.dart` stops a commit that adds a raw `SnackBar(`, `showModalBottomSheet(`, `showDialog(`, a hand-drawn handle, a copy of the card or gold-button decoration, or an own list of month or weekday names: a total may not be higher than on `main`. When the shared piece cannot do what a screen needs, extend the shared piece in the same PR; its own file is not counted.
 
 ## Colors — Wardroom palette (post-PR R reconciliation)
 

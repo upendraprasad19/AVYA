@@ -5,7 +5,7 @@
 // weekday lists, or files nothing uses, than the code it starts from. There is no stored number to
 // keep: the baseline is `main` itself, so a total can only go down.
 //
-// While `warnOnly` is true it says all this as a warning and passes.
+// With `warnOnly` true it would say all this as a warning and pass.
 //
 // What to use instead: the catalogue in lib/shared/widgets/wardroom/CLAUDE.md. When the shared piece
 // cannot do what a screen needs, extend the shared piece in the same PR (its file is not counted).
@@ -21,8 +21,8 @@ import 'dart:io';
 
 import 'ui_reuse_lib.dart';
 
-/// True for the first day on main; PR 1c of the plan sets it to false and nothing else.
-const warnOnly = true;
+/// It only warned for its first day on main (from 2027-01-02); since PR 1c it stops the commit.
+const warnOnly = false;
 
 const _tag = '[ui-reuse]';
 
