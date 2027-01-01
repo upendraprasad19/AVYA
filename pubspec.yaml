@@ -42,7 +42,7 @@ dependencies:
   dio: ^5.9.2
   razorpay_flutter: ^1.4.5
   fl_chart: ^1.2.0
-  cached_network_image: ^3.4.1
+  cached_network_image: ^4.0.7
   health: ^13.3.1
   uuid: ^4.0.0
   image_picker: ^1.2.4
