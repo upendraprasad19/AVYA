@@ -7306,6 +7306,7 @@ unreadable box hides known names); the remaining fix is a server-side canonical 
   - One coordinator owns both parts; the floor wins when both apply. Copy is Wardroom voice, founder approves it. iOS later (iTunes lookup + `url_launcher`), not in this OI.
   - Tier: L (new table, startup path). Plan reviewed twice before code, code review before merge, the migration apply needs the founder's explicit go, the migration number from `scripts/mint_migration.sh`.
 - **Done when**: a tester on an older Play build sees the soft prompt at most once a day, a build below `min_supported_build` sees the blocking screen and Update opens the Play update flow, an unreachable policy opens the app normally, each with a regression test mutated once; the founder confirms both on a Play-installed device.
+- **Progress**: 2027-01-01 · split in two. The floor (part 2) is built on branch `android-update-prompt` (plan `docs/plans/android-update-prompt.md`, table `app_version_policy` live by migration 241, at 0; no `latest_build`, but `latest_published_build` as a guard; the button opens Play instead of the immediate flow). Google's pop-up (part 1) is next: `docs/plans/play-update-prompt.md`. Open besides: the founder's look on a phone.
 
 ## OI-667 — A coach-applied injury note (body part, severity, date) in local coach_memory is overwritten by the next snapshot mirror
 

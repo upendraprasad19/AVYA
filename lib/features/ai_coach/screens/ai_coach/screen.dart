@@ -17,6 +17,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/date_utils.dart' show chatClockLabel;
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/copy/speech_input_copy.dart';
+import 'package:icanbefitter/core/router/unsaved_work.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/core/services/speech_input_controller.dart';
@@ -371,62 +372,65 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
 
     return Scaffold(
       backgroundColor: AppColors.bg,
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: kAppBodyMaxWidth),
-            child: Column(
-              children: [
-                // Plan D D-8 — AI Coach uses _buildCompactHeader as its
-                // letterhead (THE BRIDGE · 24/7 eyebrow + Aye Captain
-                // Fraunces title). No unified WardTabHeader.
-                _buildCompactHeader(isPro),
+      body: UnsavedWork(
+        isUnsaved: () => _isUploadingMedia || _composerListening,
+        child: SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kAppBodyMaxWidth),
+              child: Column(
+                children: [
+                  // Plan D D-8 — AI Coach uses _buildCompactHeader as its
+                  // letterhead (THE BRIDGE · 24/7 eyebrow + Aye Captain
+                  // Fraunces title). No unified WardTabHeader.
+                  _buildCompactHeader(isPro),
 
-                // F11 · Test #9 — status strip + message count + trial
-                // countdown all consolidated INTO _buildCompactHeader. The
-                // header now owns its own meta (counter glued under UPGRADE).
+                  // F11 · Test #9 — status strip + message count + trial
+                  // countdown all consolidated INTO _buildCompactHeader. The
+                  // header now owns its own meta (counter glued under UPGRADE).
 
-                // ── Chat Area ──
-                Expanded(
-                  child: _buildChatArea(messages, isSending),
-                ),
-
-                // ── Quick Prompts (only when chat is empty/welcome only) ──
-                if (!ended && !isSending && messages.length <= 1)
-                  _buildQuickPrompts(),
-
-                // ── Body-measurements chip (L2b Landing C, E4; flag-gated, owns its checks) ──
-                if (!ended)
-                  MeasurementChipSlot(
-                    inputFocusNode: _inputFocusNode,
-                    isSending: isSending || _composerListening,
-                    onShown: (height) =>
-                        keepBottomAfterChip(_scrollController, height),
+                  // ── Chat Area ──
+                  Expanded(
+                    child: _buildChatArea(messages, isSending),
                   ),
 
-                // ── Composer: field, mic / send morph, inline message counter ──
-                if (ended)
-                  const CoachEndedBar()
-                else
-                  CoachComposer(
-                    controller: _messageController,
-                    focusNode: _inputFocusNode,
-                    isSending: isSending,
-                    messageCount: messageCount,
-                    isPro: isPro,
-                    onSend: _sendMessage,
-                    onAttach: () => _onTapAttach(isPro),
-                    onListeningChanged: (listening) {
-                      if (mounted && listening != _composerListening) {
-                        setState(() => _composerListening = listening);
-                      }
-                    },
-                    // OI-348 Landing 3e: the composer grows to six lines; a chat
-                    // at its bottom stays there (the chip's rule).
-                    onHeightGrew: (delta) =>
-                        keepBottomAfterChip(_scrollController, delta),
-                  ),
-              ],
+                  // ── Quick Prompts (only when chat is empty/welcome only) ──
+                  if (!ended && !isSending && messages.length <= 1)
+                    _buildQuickPrompts(),
+
+                  // ── Body-measurements chip (L2b Landing C, E4; flag-gated, owns its checks) ──
+                  if (!ended)
+                    MeasurementChipSlot(
+                      inputFocusNode: _inputFocusNode,
+                      isSending: isSending || _composerListening,
+                      onShown: (height) =>
+                          keepBottomAfterChip(_scrollController, height),
+                    ),
+
+                  // ── Composer: field, mic / send morph, inline message counter ──
+                  if (ended)
+                    const CoachEndedBar()
+                  else
+                    CoachComposer(
+                      controller: _messageController,
+                      focusNode: _inputFocusNode,
+                      isSending: isSending,
+                      messageCount: messageCount,
+                      isPro: isPro,
+                      onSend: _sendMessage,
+                      onAttach: () => _onTapAttach(isPro),
+                      onListeningChanged: (listening) {
+                        if (mounted && listening != _composerListening) {
+                          setState(() => _composerListening = listening);
+                        }
+                      },
+                      // OI-348 Landing 3e: the composer grows to six lines; a chat
+                      // at its bottom stays there (the chip's rule).
+                      onHeightGrew: (delta) =>
+                          keepBottomAfterChip(_scrollController, delta),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

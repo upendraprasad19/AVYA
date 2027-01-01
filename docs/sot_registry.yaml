@@ -5778,7 +5778,7 @@ concepts:
         semantic: flag-check
         fields_read: [onboarding_completed]
       - file: lib/core/router/app_router.dart
-        line_range: 794-912
+        line_range: 801-919
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -8946,7 +8946,7 @@ concepts:
           (restoring_screen.dart:113-114, started in parallel with resolveDestination and not awaited before it; this read sync_service.dart:454, a doc comment, until 2026-09-28) is a race.
           Kill-switch disable_local_onboarded_evidence.
       - file: lib/core/router/app_router.dart
-        line_range: 794-912
+        line_range: 801-919
         method: _authRedirect (onboarding gate)
         semantic: flag-check
         fields_read: [onboarding_completed]
@@ -10047,7 +10047,7 @@ concepts:
         fields_read: [kind, resolved_at, date, planned_count, logged_count, created_at]
         notes: ChatHistoryNotifier.build renders the re-shown tile; its fresh UTC created_at sorts it under the reply that asked for it.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart
-        line_range: 96-137
+        line_range: 97-138
         method: filterVisibleIntents
         semantic: flag-check
         fields_read: [type]
@@ -17729,12 +17729,12 @@ concepts:
         notes: same shift as applyRestoreCeiling directly above, both times; all three re-derived +3 by the Hermes sync_epoch_seen doc comment (2026-09-28), then +1 (with _safeRestoreOp) by the plan_engine_flags import the merge-review F4 fix added (a3e7d9).
     readers:
       - file: lib/core/router/app_router.dart
-        line_range: 946-957
+        line_range: 953-964
         method: postSessionRedirect
         semantic: branch-order-is-the-fix
         notes: signOutInProgress MUST be tested BEFORE the onboarding read. Shifted +8 by profile-share-grow-order (the `photos` GoRoute inserted above, in the Profile branch) — repointed per the parity gate's minimum-fix convention.
       - file: lib/core/router/app_router.dart
-        line_range: 794-912
+        line_range: 801-919
         method: _authRedirect
         semantic: delegates-to-pure-fn
         notes: range re-pointed to the whole method by the OI-545 B-pass (it had drifted into the GoRoute table above it).
@@ -18235,7 +18235,7 @@ concepts:
         method: reloadUrlFor
         semantic: keeps-the-address-only-while-a-confirmation-link-still-carries-its-token
       - file: lib/core/router/app_router.dart
-        line_range: 152-172
+        line_range: 154-174
         method: "/confirm GoRoute pageBuilder"
         semantic: falls-back-to-pendingConfirmTokenHash-when-query-params-empty
     hive:
@@ -23875,6 +23875,26 @@ concepts:
         notes: Called by RatingAskGate on Home, two seconds after Home is in front, never while a promotion is due.
     forbidden_legacy_patterns:
       - "a question or a button before InAppReview.requestReview (Google's in-app review guide)"
+  - concept: version_floor
+    domain: auth
+    behavioral_test_path: test/widgets/must_update_gate_test.dart
+    description: |
+      The oldest Android build our servers still work with (docs/plans/android-update-prompt.md). public.app_version_policy
+      holds it, written only by SQL as docs/operations/VERSION_FLOOR.md says; the phone keeps no copy.
+    writers:
+      - file: lib/core/services/version_floor.dart
+        line_range: 104-124
+        method: check
+        notes: Compares the server's number with the own build, in memory only. No answer changes nothing.
+    reader_manifest_complete: true
+    readers:
+      - file: lib/shared/widgets/must_update_gate.dart
+        line_range: 88-109
+        method: build
+        semantic: gating
+        fields_read: [min_supported_build]
+        notes: Lies over the whole app; waits for a running workout.
+
   - concept: free_ai_window
     domain: subscription
     behavioral_test_path: test/contracts/free_ai_window_behavioral_test.dart
@@ -24285,7 +24305,7 @@ concepts:
         method: body (MeasurementsCardFrame(child: _buildBody()))
         notes: L2b Landing C, E3. One line; the frame owns the flag and the height cap, so a flag-OFF screen returns its own body instance.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart
-        line_range: 392-399
+        line_range: 395-402
         method: MeasurementChipSlot (the mount line in build)
         notes: L2b Landing C, E4. Between the quick prompts and the input bar, with no condition of its own; the slot owns its flag, prompt, focus and sending checks and is given no send callback; onShown scrolls a chat that was at its bottom back to its bottom (keepBottomAfterChip).
     readers:
