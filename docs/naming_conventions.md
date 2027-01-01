@@ -210,7 +210,7 @@ Phase-B / pgvector / video-render / promo-codes used a date-stamped style (`YYYY
 
 - **Provider variables: `camelCase + Provider` suffix.** Examples: `subscriptionInfoProvider`, `streakFreezeProvider`, `todayWorkoutProvider`, `aiInsightProvider`.
 - **Notifier classes: `<Concept>Notifier`.** Examples: `ChatHistoryNotifier`, `WeightHistoryNotifier`, `OnboardingNotifier`.
-- **State data classes: `<Concept>Data`.** Examples: `SubscriptionInfoData`, `ActiveWorkoutData`, `RestTimerData`, `CalendarDayData`.
+- **State data classes: `<Concept>Data`.** Examples: `SubscriptionInfoData`, `ActiveWorkoutData`, `CalendarDayData`.
   - Departure (L2b Landing B): `BodyMeasurementsState` (`lib/features/profile/providers/body_measurements_provider.dart`) is named `...State`, on the `ExpiryBannerState` precedent, because it deliberately has NO value equality (Riverpod 3 filters notifications with `==`, so an `==` over its summary would stop a rollover refresh reaching `measurementPromptProvider`).
 - One provider per concept. Providers consumed by ≥2 widgets get a name short enough to type comfortably (`streakProvider`, not `currentLifetimeStreakDayCountProvider`).
 - Do not suffix the Notifier with `Provider` (the variable holds the Provider; the class is the Notifier).

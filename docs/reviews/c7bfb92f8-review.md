@@ -14,7 +14,7 @@ Verdict of the seat: converges; no P0, P1 or P2. Its own scan from the three ent
 
 1. **P3, docs.** `docs/naming_conventions.md` told `pr_series` apart from a widget that is gone. **Fixed:** the clause is out.
 2. **P3, tests.** F26 now reads the Home card, which never had either string. **Fixed:** the test says so. Broken twice ("~340 kcal" and "PUSH DAY" as code in the Home card): one test red each time. The same text in a comment reddens nothing, because the test strips comments.
-3. **P3, dead code from before this PR.** The rest timer's provider and its one `ref.watch`: nothing starts it. Goes in PR 3 (`ui-reuse-dates`), which already moves the lines and registry ranges of that file.
+3. **P3, dead code from before this PR.** The rest timer's provider and its one `ref.watch`: nothing starts it. **Fixed:** both are out (88 lines), and the registry ranges below them follow.
 
 The seat did not trace every widget to what replaced it. Done afterwards with `git log -G "<Class>("`: no call was ever found for `MacroBar`, `WaterTracker`, `StatCard`, `DayCard`, `ExerciseSparkline`, `AnimatedCounter` and the menu item; the others lost their last caller between March and May 2026 in a redesign, and `FoodItemTile` in `0ed6722a6`, which deleted its only parent `MealSection` on purpose.
 

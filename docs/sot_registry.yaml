@@ -6382,7 +6382,7 @@ concepts:
       so partial-failure recovery is row-level instead of template-level.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3691-3704
+        line_range: 3604-3617
         method: TemplatesNotifier.saveTemplate (one template; a coach split's
           days land via WorkoutRepository.createTemplate, entry below)
       - file: lib/features/train/screens/template_builder_screen.dart
@@ -6439,7 +6439,7 @@ concepts:
         semantic: pass-through
         fields_read: [exercise_name, prescribed_sets, prescribed_reps, logging_type, held rows]
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3666-3689
+        line_range: 3579-3602
         method: TemplatesNotifier.build
         semantic: pass-through
         fields_read: [type, name, exercises, assigned_days, exercise_count, last_used_at, created_at, updated_at]
