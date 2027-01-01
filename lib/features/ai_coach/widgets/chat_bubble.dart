@@ -1,17 +1,19 @@
+import 'dart:math' as math;
+
 import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/text_room.dart' show kAppBodyMaxWidth;
 
 /// Wardroom chat bubble.
 ///
-/// Sharp corners — 6-px card-radius overall, 2-px tail on the side that
-/// points at the sender. AI bubbles sit on [AppColors.card] with a hairline
-/// [AppColors.line2] border. User bubbles use Campaign Gold ([AppColors.accent])
-/// with black text — they read as "your orders, sent." Error bubbles swap to
-/// the warm [AppColors.bad] family with a matching subtle tint.
+/// Corners 6, and 2 at the top on the sender's side. The coach speaks on
+/// [AppColors.cardTop]; the user on darkened Campaign Gold ([userFill]) with
+/// the same parchment ink. Error bubbles swap to the warm [AppColors.bad]
+/// family with a matching subtle tint. The time stands in the lower right.
 ///
 /// Body copy stays DM Sans (paragraph family). Timestamps switch to JB Mono
 /// (Wardroom uppercase cadence). Rich-text markers map to semantic Wardroom
@@ -117,13 +119,15 @@ class ChatBubble extends StatelessWidget {
     final Color bg;
     final Color borderColor;
     if (isUser) {
-      bg = AppColors.accent;
-      borderColor = AppColors.accent;
+      bg = userFill;
+      borderColor = AppColors.accent.withValues(alpha: 0.28);
     } else if (isError) {
-      bg = AppColors.bad.withValues(alpha: 0.12);
+      // Opaque: the picture behind it has bright water.
+      bg = Color.alphaBlend(
+          AppColors.bad.withValues(alpha: 0.12), AppColors.bg);
       borderColor = AppColors.bad.withValues(alpha: 0.35);
     } else {
-      bg = AppColors.card;
+      bg = AppColors.cardTop;
       borderColor = AppColors.line2;
     }
 
@@ -131,17 +135,19 @@ class ChatBubble extends StatelessWidget {
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         constraints: BoxConstraints(
-          maxWidth: MediaQuery.of(context).size.width * 0.88,
+          maxWidth:
+              math.min(MediaQuery.sizeOf(context).width, kAppBodyMaxWidth) *
+                  0.86,
         ),
-        padding: const EdgeInsets.all(11),
+        padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
         decoration: BoxDecoration(
           color: bg,
           borderRadius: isUser
               ? const BorderRadius.only(
                   topLeft: soft,
-                  topRight: soft,
+                  topRight: tail,
                   bottomLeft: soft,
-                  bottomRight: tail,
+                  bottomRight: soft,
                 )
               : const BorderRadius.only(
                   topLeft: tail,
@@ -151,23 +157,30 @@ class ChatBubble extends StatelessWidget {
                 ),
           border: Border.all(color: borderColor, width: 1),
         ),
-        child: isLoading ? _buildLoadingDots() : _buildContent(),
+        child: isLoading ? _buildWaiting() : _buildContent(),
       ),
     );
   }
 
-  Widget _buildLoadingDots() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        _dot(0),
-        const SizedBox(width: 4),
-        _dot(1),
-        const SizedBox(width: 4),
-        _dot(2),
-      ],
-    );
-  }
+  /// The user's own fill: Campaign Gold, darkened so a long chat stays calm
+  /// and the words on it are the same parchment as everywhere.
+  static final Color userFill = Color.alphaBlend(
+      AppColors.accent.withValues(alpha: 0.34), AppColors.bg);
+
+  /// The ink of everything that stands on [userFill] or on the coach's fill:
+  /// one place, so no part of a bubble is left black on dark.
+  static const Color _ink = AppColors.textPrimary;
+  static const Color _dimInk = AppColors.textDim;
+
+  /// While the coach works the compass in the header turns; the bubble says it
+  /// in words, for a screen reader too.
+  Widget _buildWaiting() => Semantics(
+        liveRegion: true,
+        child: Text(
+          'Plotting a course…',
+          style: AppTypography.body.copyWith(color: _dimInk),
+        ),
+      );
 
   Widget _buildContent() {
     // Bug 2026-05-16 photo-analysis-500 — explicit failure state:
@@ -185,7 +198,14 @@ class ChatBubble extends StatelessWidget {
     final bool showFailedSlot =
         mediaFailed || (isPhotoMessage && !hasMediaUrl);
 
-    return Column(
+    final bool hasMore = (bulletItems?.isNotEmpty ?? false) ||
+        subText != null ||
+        (isError && onRetry != null);
+    final bool timeBesideText = timestamp != null && !hasMore && text.isNotEmpty;
+    // As wide as its widest line, so the time can stand at the right of it.
+    final bool hugs = hasMore && !showFailedSlot && !hasMediaUrl;
+
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Image thumbnail (if media attached)
@@ -249,7 +269,11 @@ class ChatBubble extends StatelessWidget {
         ],
 
         // Main message text
-        if (text.isNotEmpty) _buildRichText(text),
+        if (text.isNotEmpty)
+          timeBesideText
+              ? _TextWithTime(
+                  span: _richSpan(text), time: timestamp!, timeStyle: _timeStyle)
+              : Text.rich(_richSpan(text)),
 
         // Bullet list
         if (bulletItems != null && bulletItems!.isNotEmpty) ...[
@@ -261,9 +285,9 @@ class ChatBubble extends StatelessWidget {
                   children: [
                     Text(
                       '\u2022 ',
-                      style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w700, color: isUser ? Colors.black : AppColors.accent, height: 1.8),
+                      style: AppTypography.bodySm.copyWith(fontSize: 15, fontWeight: FontWeight.w700, color: isUser ? _ink : AppColors.accent, height: 1.5),
                     ),
-                    Expanded(child: _buildRichText(item, height: 1.8)),
+                    Expanded(child: Text.rich(_richSpan(item, height: 1.5))),
                   ],
                 ),
               )),
@@ -274,9 +298,7 @@ class ChatBubble extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             subText!,
-            style: AppTypography.body.copyWith(fontSize: 11, fontWeight: FontWeight.w400, fontStyle: FontStyle.italic, color: isUser
-                  ? Colors.black.withValues(alpha: 0.7)
-                  : AppColors.textMute),
+            style: AppTypography.body.copyWith(fontSize: 13, fontWeight: FontWeight.w400, fontStyle: FontStyle.italic, color: _dimInk),
           ),
         ],
 
@@ -284,8 +306,8 @@ class ChatBubble extends StatelessWidget {
         // user message; the provider reuses the same coachBox row so history
         // doesn't duplicate.
         if (isError && onRetry != null) ...[
-          const SizedBox(height: 10),
-          GestureDetector(
+          const SizedBox(height: 2),
+          _TapTarget(
             onTap: onRetry,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -319,31 +341,30 @@ class ChatBubble extends StatelessWidget {
           ),
         ],
 
-        // Timestamp — JB Mono caps, Wardroom telegraph cadence.
-        if (timestamp != null) ...[
+        // The time, when it does not stand beside the last line.
+        if (timestamp != null && !timeBesideText) ...[
           const SizedBox(height: 6),
-          Text(
-            timestamp!.toUpperCase(),
-            style: AppTypography.monoXs.copyWith(
-              fontSize: 8,
-              letterSpacing: 1.4,
-              color: isUser
-                  ? Colors.black.withValues(alpha: 0.55)
-                  : AppColors.textMute,
-            ),
+          Align(
+            alignment: Alignment.centerRight,
+            widthFactor: hugs ? null : 1,
+            child: Text(timestamp!, style: _timeStyle),
           ),
         ],
       ],
     );
+    return hugs ? IntrinsicWidth(child: column) : column;
   }
 
+  static final TextStyle _timeStyle = AppTypography.mono.copyWith(
+      letterSpacing: 0, fontWeight: FontWeight.w500, color: _dimInk);
+
   /// Parses simple markup for highlighted text:
-  ///   **text** → cyan highlight
+  ///   **text** → gold highlight
   ///   !!text!! → orange warning
   ///   ++text++ → green positive
-  Widget _buildRichText(String content, {double height = 1.65}) {
-    final defaultColor = isUser ? Colors.black : AppColors.textPrimary;
-    final defaultStyle = AppTypography.bodySm.copyWith(color: defaultColor, height: height);
+  TextSpan _richSpan(String content, {double height = 1.42}) {
+    final defaultStyle =
+        AppTypography.body.copyWith(fontSize: 15, color: _ink, height: height);
 
     // Simple regex for **bold/cyan**, !!warning/orange!!, ++positive/green++
     final pattern = RegExp(r'\*\*(.*?)\*\*|!!(.*?)!!|\+\+(.*?)\+\+');
@@ -364,7 +385,7 @@ class ChatBubble extends StatelessWidget {
         spans.add(TextSpan(
           text: match.group(1),
           style: defaultStyle.copyWith(
-            color: isUser ? Colors.black : AppColors.accent,
+            color: isUser ? _ink : AppColors.accent,
             fontWeight: FontWeight.w700,
           ),
         ));
@@ -373,7 +394,7 @@ class ChatBubble extends StatelessWidget {
         spans.add(TextSpan(
           text: match.group(2),
           style: defaultStyle.copyWith(
-            color: isUser ? Colors.black : AppColors.warn,
+            color: isUser ? _ink : AppColors.warn,
             fontWeight: FontWeight.w700,
           ),
         ));
@@ -382,7 +403,7 @@ class ChatBubble extends StatelessWidget {
         spans.add(TextSpan(
           text: match.group(3),
           style: defaultStyle.copyWith(
-            color: isUser ? Colors.black : AppColors.ok,
+            color: isUser ? _ink : AppColors.ok,
             fontWeight: FontWeight.w700,
           ),
         ));
@@ -399,33 +420,7 @@ class ChatBubble extends StatelessWidget {
       ));
     }
 
-    if (spans.isEmpty) {
-      return Text(content, style: defaultStyle);
-    }
-
-    return RichText(text: TextSpan(children: spans));
-  }
-
-  Widget _dot(int index) {
-    // On user bubble (gold bg) use black dots; on AI bubble use gold dots.
-    final dotColor = isUser ? Colors.black : AppColors.accent;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0.3, end: 1.0),
-      duration: Duration(milliseconds: 600 + index * 200),
-      builder: (context, value, child) {
-        return Opacity(
-          opacity: value,
-          child: Container(
-            width: 7,
-            height: 7,
-            decoration: BoxDecoration(
-              color: dotColor,
-              shape: BoxShape.circle,
-            ),
-          ),
-        );
-      },
-    );
+    return TextSpan(children: spans);
   }
 
   /// Bug 2026-05-16 photo-analysis-500 — replaces the broken-image icon
@@ -478,31 +473,30 @@ class ChatBubble extends StatelessWidget {
       ),
     );
     if (onMediaRetry == null) return tile;
-    return GestureDetector(onTap: onMediaRetry, child: tile);
+    return Semantics(
+      button: true,
+      child: GestureDetector(onTap: onMediaRetry, child: tile),
+    );
   }
 
   /// Unit 8 (coach-media-consent, OI-25) — "Save this photo?" consent chip.
-  /// Only ever rendered on a USER bubble (gold [AppColors.accent] fill), so
-  /// — unlike the Retry chip (an AI-bubble-only affordance, styled for the
-  /// dark card background) — this uses black-on-gold, matching how the
-  /// bullet list / subtext / timestamp above all switch to black when
-  /// `isUser`. Two tap targets: Save (filled) and No thanks (outline only,
-  /// lower visual weight — declining is the lower-emphasis action).
+  /// Only ever rendered on a USER bubble. Two tap targets: Save (framed) and
+  /// No thanks (words only: declining is the quieter action).
   Widget _buildMediaConsentChip() {
     return Wrap(
       spacing: 8,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        GestureDetector(
+        _TapTarget(
           onTap: isSavingMedia ? null : onSaveMedia,
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: Colors.black.withValues(alpha: isSavingMedia ? 0.06 : 0.12),
+              color: AppColors.accent.withValues(alpha: isSavingMedia ? 0.08 : 0.2),
               borderRadius: BorderRadius.circular(AppRadius.sharp),
               border: Border.all(
-                color: Colors.black.withValues(alpha: isSavingMedia ? 0.3 : 0.55),
+                color: AppColors.accent.withValues(alpha: isSavingMedia ? 0.3 : 0.6),
                 width: 1,
               ),
             ),
@@ -515,20 +509,20 @@ class ChatBubble extends StatelessWidget {
                     height: 13,
                     child: CircularProgressIndicator(
                       strokeWidth: 1.6,
-                      color: Colors.black54,
+                      color: _dimInk,
                     ),
                   )
                 else
                   const Icon(
                     Icons.bookmark_add_outlined,
                     size: 13,
-                    color: Colors.black,
+                    color: _ink,
                   ),
                 const SizedBox(width: 6),
                 Text(
                   isSavingMedia ? 'SAVING…' : 'SAVE PHOTO',
                   style: AppTypography.monoXs.copyWith(
-                    color: isSavingMedia ? Colors.black54 : Colors.black,
+                    color: isSavingMedia ? _dimInk : _ink,
                     letterSpacing: 2.0,
                   ),
                 ),
@@ -536,14 +530,14 @@ class ChatBubble extends StatelessWidget {
             ),
           ),
         ),
-        GestureDetector(
+        _TapTarget(
           onTap: isSavingMedia ? null : onDeclineMedia,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
             child: Text(
               'NO THANKS',
               style: AppTypography.monoXs.copyWith(
-                color: Colors.black.withValues(alpha: isSavingMedia ? 0.3 : 0.55),
+                color: _dimInk.withValues(alpha: isSavingMedia ? 0.5 : 1),
                 letterSpacing: 2.0,
               ),
             ),
@@ -565,13 +559,13 @@ class ChatBubble extends StatelessWidget {
         Icon(
           Icons.check_circle_outline,
           size: 13,
-          color: Colors.black.withValues(alpha: 0.55),
+          color: _dimInk,
         ),
         const SizedBox(width: 5),
         Text(
           'SAVED FOR LATER',
           style: AppTypography.monoXs.copyWith(
-            color: Colors.black.withValues(alpha: 0.55),
+            color: _dimInk,
             letterSpacing: 1.4,
           ),
         ),
@@ -585,6 +579,87 @@ class ChatBubble extends StatelessWidget {
       MaterialPageRoute(
         builder: (_) => ViewOnlyRoute(child: _FullScreenImageViewer(imageUrl: imageUrl)),
       ),
+    );
+  }
+}
+
+/// A small drawn button with room for a finger round it, told as a button to a
+/// screen reader.
+class _TapTarget extends StatelessWidget {
+  const _TapTarget({required this.onTap, required this.child});
+
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        enabled: onTap != null,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Center(widthFactor: 1, heightFactor: 1, child: child),
+          ),
+        ),
+      );
+}
+
+/// The words with the time at the lower right: beside the last line when there
+/// is room, else on a line of its own.
+class _TextWithTime extends StatelessWidget {
+  const _TextWithTime({
+    required this.span,
+    required this.time,
+    required this.timeStyle,
+  });
+
+  final TextSpan span;
+  final String time;
+  final TextStyle timeStyle;
+
+  static const double _gap = 10;
+
+  @override
+  Widget build(BuildContext context) {
+    final base = DefaultTextStyle.of(context).style;
+    final scaler = MediaQuery.textScalerOf(context);
+    final direction = Directionality.of(context);
+    TextPainter measure(TextSpan s, double width) =>
+        TextPainter(text: s, textScaler: scaler, textDirection: direction)
+          ..layout(maxWidth: width);
+    return LayoutBuilder(
+      builder: (context, box) {
+        // Measured exactly as `Text` lays it out.
+        final words =
+            measure(TextSpan(style: base, children: [span]), box.maxWidth);
+        final clock = measure(
+            TextSpan(text: time, style: base.merge(timeStyle)), box.maxWidth);
+        final lines = words.computeLineMetrics();
+        final longest = lines.fold(0.0, (w, l) => math.max(w, l.width));
+        final last = lines.isEmpty ? 0.0 : lines.last.width;
+        final needed = last + _gap + clock.width;
+        final beside = needed <= box.maxWidth;
+        final width =
+            math.min(box.maxWidth, math.max(longest, beside ? needed : clock.width).ceilToDouble() + 1);
+        final under = beside ? 0.0 : clock.height + 2;
+        words.dispose();
+        clock.dispose();
+        return SizedBox(
+          width: width,
+          child: Stack(
+            children: [
+              Padding(
+                padding: EdgeInsets.only(bottom: under),
+                child: Text.rich(span),
+              ),
+              Positioned(
+                  right: 0, bottom: 0, child: Text(time, style: timeStyle)),
+            ],
+          ),
+        );
+      },
     );
   }
 }

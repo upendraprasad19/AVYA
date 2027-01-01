@@ -225,7 +225,6 @@ void main() {
         'lib/features/ai_coach/screens/ai_coach/input_bar.dart',
         'lib/features/ai_coach/screens/ai_coach/compact_header.dart',
         'lib/features/ai_coach/screens/ai_coach/screen.dart',
-        'lib/features/ai_coach/screens/ai_coach/status_pill.dart',
       ]) {
         expect(File(path).readAsStringSync().contains('feature: $label'), isTrue,
             reason: '$path no longer passes the coach-limit label (the sheet would fall '
@@ -242,7 +241,6 @@ void main() {
         'lib/features/ai_coach/screens/ai_coach/input_bar.dart',
         'lib/features/ai_coach/screens/ai_coach/compact_header.dart',
         'lib/features/ai_coach/screens/ai_coach/screen.dart',
-        'lib/features/ai_coach/screens/ai_coach/status_pill.dart',
       ]) {
         final src = File(path).readAsStringSync();
         // Strip comments: the internal gate id `featureAiCoachUnlimited` is not copy.

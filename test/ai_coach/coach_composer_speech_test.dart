@@ -249,11 +249,11 @@ void main() {
         reason: 'Stop is live while listening',
       );
       expect(
-        find.byIcon(Icons.explore_outlined),
+        find.byIcon(Icons.add),
         findsNothing,
-        reason: 'compass and attach are hidden while recording',
+        reason: '+ and the mic are hidden while recording',
       );
-      expect(find.byIcon(Icons.attach_file), findsNothing);
+      expect(find.byIcon(Icons.mic), findsNothing);
       expect(rig.listening, <bool>[true]);
     });
 
@@ -490,7 +490,7 @@ void main() {
   });
 
   group('OI-348 Landing 3e: the field grows to six lines', () {
-    testWidgets('T3: after Stop, three lines show; the keyboard keeps done', (
+    testWidgets('T3: after Stop, all lines show; the keyboard keeps done', (
       tester,
     ) async {
       await _phoneSurface(tester);
@@ -503,12 +503,16 @@ void main() {
       rig.engine.emitResult('hi');
       await tester.pump();
       final line = tester.getSize(_live).height;
-      final words = await _speakLines(tester, rig, line, 3);
+      // The field is a little wider than the live words: four spoken lines
+      // are at least three typed ones.
+      final words = await _speakLines(tester, rig, line, 4);
       await tester.tap(find.byIcon(Icons.stop));
       await tester.pump(const Duration(milliseconds: 10));
       await tester.pump(const Duration(milliseconds: 10));
       expect(rig.controller.text, words);
-      expect(_editable(tester).size.height, closeTo(3 * line, 1.0));
+      expect(_editable(tester).size.height, greaterThan(2.9 * line));
+      expect(_fieldScroll(tester).position.maxScrollExtent, 0,
+          reason: 'every line shows');
       expect(_bubbleHeight(tester), greaterThan(48.5));
       expect(rig.focusNode.hasFocus, isTrue);
       final config = _lastClientConfig(tester);
@@ -600,11 +604,11 @@ void main() {
       await _phoneSurface(tester);
       final rig = _Rig();
       await rig.pump(tester);
-      final attach = find.ancestor(
-        of: find.byIcon(Icons.attach_file),
+      final mic = find.ancestor(
+        of: find.byIcon(Icons.mic),
         matching: find.byType(IconButton),
       );
-      expect(tester.getSize(attach).height, closeTo(46, 0.01));
+      expect(tester.getSize(mic).height, closeTo(46, 0.01));
     });
 
     testWidgets('T4d: at the limit the WHOLE 46 dp field box opens the paywall (seat B F5)', (
@@ -631,14 +635,14 @@ void main() {
       await _phoneSurface(tester);
       final rig = _Rig();
       await rig.pump(tester);
-      final attachLeft = tester
+      final micLeft = tester
           .getRect(find.ancestor(
-            of: find.byIcon(Icons.attach_file),
+            of: find.byIcon(Icons.mic),
             matching: find.byType(IconButton),
           ))
           .left;
-      final y = tester.getCenter(find.byIcon(Icons.explore_outlined)).dy;
-      await tester.tapAt(Offset(attachLeft - 4, y));
+      final y = tester.getCenter(find.byIcon(Icons.add)).dy;
+      await tester.tapAt(Offset(micLeft - 4, y));
       await tester.pump();
       expect(rig.focusNode.hasFocus, isTrue);
     });
@@ -661,11 +665,11 @@ void main() {
       await rig.pump(tester);
       rig.controller.text = 'hi';
       await _settleMorph(tester);
-      final compass = tester.getCenter(find.byIcon(Icons.explore_outlined)).dy;
+      final plus = tester.getCenter(find.byIcon(Icons.add)).dy;
       expect(
         tester.getCenter(find.byType(EditableText)).dy,
-        closeTo(compass, 1.0),
-        reason: 'idle field vs compass',
+        closeTo(plus, 1.0),
+        reason: 'idle field vs +',
       );
       rig.controller.clear();
       await _settleMorph(tester);

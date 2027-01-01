@@ -33,14 +33,12 @@ const _generalOnly = <String, Map<String, String>>{
   },
   'lib/features/ai_coach': {
     'screens/ai_coach/quick_prompts.dart': 'no topic rule names it',
-    'screens/ai_coach/status_pill.dart': 'its rule is ADR-0022 (no purchase wording without a purchase mode)',
     'screens/ai_coach/welcome_view.dart': 'no topic rule names it',
     'services/induction_service.dart': 'the onboarding commitment, no topic rule names it',
     'widgets/coach_deep_analysis_card.dart': 'no topic rule names it',
     'widgets/coach_insight_section.dart': 'no topic rule names it',
     'widgets/coach_patterns_card.dart': 'no topic rule names it',
     'widgets/coach_suggested_actions.dart': 'no topic rule names it',
-    'widgets/compass_tools_sheet.dart': 'only opens the forms; the forms load their topics',
     'widgets/context_chip.dart': 'looks only',
   },
   'lib/features/home': {

@@ -65,7 +65,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tap send — should be a no-op.
-    final sendBtn = find.byIcon(Icons.send);
+    final sendBtn = find.byIcon(Icons.arrow_upward);
     if (sendBtn.evaluate().isNotEmpty) {
       await tester.tap(sendBtn.first);
       await tester.pump(const Duration(milliseconds: 300));
@@ -104,7 +104,7 @@ void main() {
         reason: 'App must handle 5 000-char message without crash');
 
     // Tap send (provider will truncate or reject, but must not crash).
-    final sendBtn = find.byIcon(Icons.send);
+    final sendBtn = find.byIcon(Icons.arrow_upward);
     if (sendBtn.evaluate().isNotEmpty) {
       await tester.tap(sendBtn.first);
       await tester.pump(const Duration(milliseconds: 500));

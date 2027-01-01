@@ -11,7 +11,7 @@ part of 'screen.dart';
 
 extension _MediaPicker on _AiCoachScreenState {
 
-  /// The paperclip in the composer. F12 · routes to the media picker; a free
+  /// Photo behind the composer's +. Routes to the media picker; a free
   /// user sees the paywall (photo attach is PRO).
   void _onTapAttach(bool isPro) {
     if (!isPro) {
@@ -167,6 +167,8 @@ extension _MediaPicker on _AiCoachScreenState {
 
   /// PRO-only image picker body (extracted from _pickImage for gate routing).
   Future<void> _doPickImage(ImageSource source) async {
+    if (_photoUnderWay) return; // one photo at a time
+    _photoUnderWay = true;
     try {
       // On web, camera is not available
       if (kIsWeb && source == ImageSource.camera) {
@@ -195,10 +197,8 @@ extension _MediaPicker on _AiCoachScreenState {
 
       if (pickedFile == null) return;
 
-      setState(() {
-        _isUploadingMedia = true;
-        _uploadProgress = 0.0;
-      });
+      if (!mounted) return;
+      setState(() => _isUploadingMedia = true);
 
       // Read the file bytes
       final Uint8List imageBytes = await pickedFile.readAsBytes();
@@ -227,8 +227,6 @@ extension _MediaPicker on _AiCoachScreenState {
         }
       }
 
-      setState(() => _uploadProgress = 0.3);
-
       // Upload to Supabase Storage
       final supabase = SupabaseService.instance;
       final userId = supabase.currentUser?.id;
@@ -251,8 +249,6 @@ extension _MediaPicker on _AiCoachScreenState {
             onTimeout: () => throw Exception(
                 'Upload timed out. Please check your connection and try again.'),
           );
-
-      setState(() => _uploadProgress = 0.7);
 
       // Bug t1m5b0 (APK Test #16.2) — `chat-media` is a PRIVATE bucket
       // (storage.buckets.public = false, confirmed 2026-05-18). The
@@ -277,16 +273,34 @@ extension _MediaPicker on _AiCoachScreenState {
           .from('chat-media')
           .createSignedUrl(storagePath, 600);
 
-      setState(() => _uploadProgress = 1.0);
-
       // Track last media request in coachBox (rate limit: max once per 7 days)
       final coachBox = HiveService.instance.coachBox;
       await coachBox.put(
           'last_media_request_at', DateTime.now().toIso8601String());
 
-      // Send the message with media URL
+      // c4a7e2: a reply may be under way (the PHOTO FAILED tile opens the
+      // picker at any time), and `sendWithMedia` then returns without a word.
+      // The photo waits for its turn. From here to the send there is no
+      // `await`, so no other turn can come between.
+      final turn = await waitForCoachTurn(
+        busy: () => ref.read(sendMessageProvider),
+        stillHere: () =>
+            mounted && SupabaseService.instance.currentUser?.id == userId,
+      );
+      if (!mounted || turn == CoachTurn.gone) return;
+      if (turn == CoachTurn.tooLong) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Photo not sent. The coach is still answering. Please send it again.',
+              style: AppTypography.body.copyWith(color: AppColors.bad),
+            ),
+            backgroundColor: AppColors.card,
+          ),
+        );
+        return;
+      }
       final messageText = _messageController.text.trim();
-      _messageController.clear();
 
       unawaited(ref.read(sendMessageProvider.notifier).sendWithMedia(
             messageText,
@@ -296,6 +310,7 @@ extension _MediaPicker on _AiCoachScreenState {
             // path, stable beyond publicUrl's 600s signed-URL TTL.
             mediaStoragePath: storagePath,
           ));
+      _messageController.clear();
       _scrollToBottom();
     } catch (e) {
       final errStr = e.toString();
@@ -314,11 +329,9 @@ extension _MediaPicker on _AiCoachScreenState {
         );
       }
     } finally {
+      _photoUnderWay = false;
       if (mounted) {
-        setState(() {
-          _isUploadingMedia = false;
-          _uploadProgress = 0.0;
-        });
+        setState(() => _isUploadingMedia = false);
       }
     }
   }
@@ -344,5 +357,29 @@ extension _MediaPicker on _AiCoachScreenState {
       debugPrint('[AiCoachScreen._compressImage] $e');
       return null;
     }
+  }
+}
+
+/// What [waitForCoachTurn] found.
+enum CoachTurn { free, gone, tooLong }
+
+/// Waits until no coach turn is under way ([busy]), so a photo that is ready
+/// is sent after it instead of being dropped (c4a7e2). [CoachTurn.gone] when
+/// the screen was closed or the account changed meanwhile ([stillHere]):
+/// nothing may be sent then. The turn itself ends within two minutes
+/// (`CoachCallBudget`); [limit] is only a backstop.
+Future<CoachTurn> waitForCoachTurn({
+  required bool Function() busy,
+  required bool Function() stillHere,
+  Duration step = const Duration(milliseconds: 150),
+  Duration limit = const Duration(minutes: 3),
+}) async {
+  var waited = Duration.zero;
+  while (true) {
+    if (!stillHere()) return CoachTurn.gone;
+    if (!busy()) return CoachTurn.free;
+    if (waited >= limit) return CoachTurn.tooLong;
+    await Future<void>.delayed(step);
+    waited += step;
   }
 }

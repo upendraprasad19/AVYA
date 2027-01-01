@@ -10,10 +10,15 @@ paths:
   - "screens/ai_coach/chat_area.dart"
   - "screens/ai_coach/compact_header.dart"
   - "screens/ai_coach/input_bar.dart"
+  - "screens/ai_coach/media_picker.dart"
   - "screens/ai_coach/screen.dart"
   - "widgets/chat_bubble.dart"
   - "widgets/promotion_next_step.dart"
-  - "widgets/typing_indicator.dart"
+  - "widgets/coach_backdrop.dart"
+  - "widgets/coach_compass.dart"
+  - "widgets/coach_pro_tag.dart"
+  - "widgets/compass_tools_sheet.dart"
+  - "providers/coach_service_days_provider.dart"
 ---
 
 # Chat thread, daily limit, history, clearing, the mic
@@ -23,6 +28,9 @@ paths:
 - **Chat daily limit (Part B, migration 153, 2026-10-01):** free 7/day, PRO 20/day, both server-enforced by `trg_chat_app_rate_limit` on the `model_used='pending'` reservation row only. Numbers: `AppConstants.freeAiMessagesPerDay` / `proAiMessagesPerDay` (parity-pinned to `_shared/ai_limits.ts` and the trigger literals by `test/contracts/ai_message_limit_parity_test.dart`). The 429 body carries `tier` + `limit`; `CoachReplies.chatRateLimitedFromError` words it (free: cap + 'PRO adds dedicated coaching and higher limits'; PRO: no upsell, resets midnight IST, never 'unlimited'). A transport-failed turn is refunded server-side (`refund_quota`, 3/IST day) and the 200 body says `refunded: true` (`AiChatResponse.refunded`, stored on the coachBox row): the send + retry paths tick the local tally UNLESS `refunded`, `sendWithMedia` never ticks it (media goes through ai-media-proxy, no chat unit), and `getTodayUserMessageCount` skips `failed` rows, `mode: media` rows and hard-failure rows the server refunded; a content-blocked apology (not refunded) still counts. There is NO PRO message counter in the UI. **Paywall label:** the coach-limit paywall's `feature` label is `Higher daily AI coach limit` (was `Unlimited AI Coach`; the analytics series split once at that build, see d7a1f5). **Funnel label:** PRO media rows keep `ai_coach_interactions.channel='app'` with a real model label, so a dashboard counting `channel='app'` rows over-counts PRO chat; the `usage_counters` `chat_app` key is the chat truth. Pin: `test/contracts/chat_limit_part_b_client_test.dart`.
 
 - **The free weeks of AI are over** (`docs/plans/2026-12-30-free-ai-screens.md`; the date: `free_ai_window` in `docs/sot_registry.yaml`): `freeAiStateProvider` says `open`, `endsSoon` (from Wednesday of week 4) or `ended`; `open` for PRO and while the server's switch is off. **Every door of the AI asks `aiOpenOrOffer(context, ref)` first**, before a camera, a mic, a counter or a call: an ended user gets the PRO sheet. In the coach tab `CoachEndedBar` stands in place of the composer, the prompt chips and the measurement chip; the thread stays. A server answer with `code: FREE_AI_ENDED` (`AiChatResponse.freeAiEnded`, or `noteFreeAiEnded(e, owner)` first in a food door's catch) tells the phone through `FreeAiWindow.serverSaidEnded`. Tests `test/contracts/free_ai_screens_behavioral_test.dart`, `test/ai_coach/free_ai_coach_screen_test.dart`.
+
+- **The look (founder 2027-01-01, `docs/plans/coach-look.md`).** `CoachBackdrop` (a night sea, still, as high as the WINDOW so the keyboard never moves it) stands behind header, thread and text box; it goes soft when the thread is longer than its room. **Anything new that stands straight on the picture takes its own ground (`CoachGround`)**, else it is not readable where the moon shines. `CoachCompass` in the header moves ALWAYS (so `pumpAndSettle` on this tab never settles: switch animations off in the test, `MediaQueryData(disableAnimations: true)`), faster while a reply or an upload is under way. One box holds `+ | field | mic`, and the send arrow when there is text; the + opens `CompassToolsSheet` ("Give an order": photo, log, swap, all commands; each label once). A free account's door to PRO is in the menu and, for the last three messages of the day, over the text box. Every ink inside a user bubble comes from `_ink` / `_dimInk` of `ChatBubble`. Test `test/ai_coach/coach_look_test.dart`.
+- **Nothing typed or picked is dropped (`c4a7e2`).** `send` / `sendWithMedia` return without a word while a turn holds `sendMessageProvider`. One can type during a reply, so a caller asks the flag BEFORE it clears the field (`_doSend`); a photo on its way counts as a turn for the whole screen (`isSending` in `build`), and a photo that is ready waits for its turn (`waitForCoachTurn`), with no `await` between that answer and the send. `_doSend` clears the field only when the words sent are the field's own.
 
 ## Single-source-of-truth contracts
 
@@ -38,6 +46,7 @@ paths:
 
 | Pitfall | How to avoid | Source |
 |---|---|---|
+| A long chat opens above its newest message (`d1b6e9`) | The list builds only what is in view, so `maxScrollExtent` is a guess until the end is laid out: one jump stops short. `_jumpToBottom` jumps again until the guess holds; `_scrollToBottom` ends with it, unless a finger took the list over. | `test/ai_coach/coach_look_test.dart` |
 | Mic stops after 2-3 seconds | `pauseFor: 5s`, `listenFor: 60s`, `ListenMode.dictation`, `partialResults: true`: built by `speechListenOptions` in `speech_input_service.dart`, the ONE call site (web has no Dart pause timer; the service applies it on the session's own `listening` status). | (relocated 2026-05-18 — see docs/diagnoses/INDEX.md, a local build: CLAUDE.md §4.1.5) |
 | Chat 3× duplicates after weak network | 60s client-side dedup + `ai-proxy` placeholder dedup + 3-strike circuit breaker (APK Test #16.1 / Theme B). Don't disable any of the three layers. | `feedback_observability_silent_drop.md` |
 | A chat refresh wipes the loading dots while a reply is pending (3e7b41) | `refreshFromHive` keeps every in-memory `isLoading` bubble LAST and drops only that turn's pending "didn't finish" bubble (matched by `coachKey`). Every loading bubble carries the turn's `coachKey`; a path that refreshes while starting a send adds its loading bubble FIRST. `send` / `sendWithMedia` claim the in-flight flag before their first await (thin wrappers, `finally` releases it), so two taps in one frame never run two sends. A new loading-bubble site or send entry follows the same rules, and whatever makes an open chat read Hive again calls `refreshFromHive`, never `ref.invalidate(chatHistoryProvider)`: the listener for a restore that ended did (`6f1d28`). | `test/contracts/coach_chat_refresh_during_send_test.dart`, `test/features/ai_coach/coach_chat_restore_invalidation_test.dart` |

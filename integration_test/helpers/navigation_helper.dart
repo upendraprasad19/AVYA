@@ -28,6 +28,10 @@ Future<void> navigateToProfile(WidgetTester tester) =>
 
 /// Coach tab may be labelled "Coach", "AI", or "AI Coach".
 Future<void> navigateToAiCoach(WidgetTester tester) async {
+  // The compass in the coach's header never stops, so nothing would settle.
+  tester.platformDispatcher.accessibilityFeaturesTestValue =
+      const FakeAccessibilityFeatures(disableAnimations: true);
+  addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
   for (final label in ['Coach', 'AI']) {
     final tab = find.textContaining(label, findRichText: true);
     if (tab.evaluate().isNotEmpty) {

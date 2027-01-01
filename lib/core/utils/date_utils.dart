@@ -62,3 +62,24 @@ String chatClockLabel(DateTime t) {
   return '${local.hour.toString().padLeft(2, '0')}:'
       '${local.minute.toString().padLeft(2, '0')}';
 }
+
+/// The day over the first chat message of a day: "Today", "Yesterday", else
+/// "Mon 28 Dec" (with the year when it is another one). On this device's own
+/// clock, like [chatClockLabel] beside it.
+String chatDayLabel(DateTime t, {required DateTime now}) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  final d = t.toLocal();
+  final n = now.toLocal();
+  // Counted in UTC midnights, so a 23 or 25 hour day is still one day.
+  final ago = DateTime.utc(n.year, n.month, n.day)
+      .difference(DateTime.utc(d.year, d.month, d.day))
+      .inDays;
+  if (ago == 0) return 'Today';
+  if (ago == 1) return 'Yesterday';
+  final year = d.year == n.year ? '' : ' ${d.year}';
+  return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}$year';
+}

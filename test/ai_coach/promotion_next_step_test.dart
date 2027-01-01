@@ -112,6 +112,7 @@ void main() {
       _view = _next('LS');
       await read();
       await tester.ensureVisible(ask());
+      await tester.pump(); // the list lays out at its new place
       await tester.tap(ask());
       await rig.settle(tester);
       expect(_asked, [WardroomCopy.nextRankAsk]);

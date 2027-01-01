@@ -223,11 +223,11 @@ void main() {
         RegExp(r"\(showsUpgradeAffordance\(\)\s*\? 'Daily limit reached — Go PRO'\s*: PurchaseCopy\.dailyLimitReached\)"),
       ],
       'lib/features/ai_coach/screens/ai_coach/compact_header.dart': [
-        RegExp(r"if \(!isPro && showsUpgradeAffordance\(\)\)\s*PopupMenuItem\(\s*value: 'upgrade',"),
+        RegExp(r"if \(!isPro && showsUpgradeAffordance\(\)\)\s*item\('upgrade', Icons\.star, 'Upgrade to PRO',"),
+        RegExp(r"else if \(!isPro\)\s*item\('upgrade', Icons\.info_outline, PurchaseCopy\.seeWhatProIncludes,"),
       ],
-      'lib/features/ai_coach/screens/ai_coach/status_pill.dart': [
-        RegExp(r"showsUpgradeAffordance\(\) \? 'UPGRADE' : PurchaseCopy\.proInfo"),
-        RegExp(r"if \(showsUpgradeAffordance\(\)\) \.\.\.const \[\s*Icon\(Icons\.arrow_upward"),
+      'lib/features/ai_coach/widgets/compass_tools_sheet.dart': [
+        RegExp(r"CoachProTag\(width: 36, quiet: !showsUpgradeAffordance\(\)\)"),
       ],
       'lib/features/profile/widgets/weekly_report_card.dart': [
         RegExp(r"showsUpgradeAffordance\(\)\s*\? 'Upgrade for weekly reports'\s*: PurchaseCopy\.weeklyReportsLocked"),

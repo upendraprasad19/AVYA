@@ -36,6 +36,9 @@ class CoachComposer extends ConsumerStatefulWidget {
 
   /// The SAME node `MeasurementChipSlot` gets: the chip hides while it has focus.
   final FocusNode focusNode;
+
+  /// A reply is under way or a photo is uploading: one can go on typing, and
+  /// nothing is sent until it is over.
   final bool isSending;
   final int messageCount;
   final bool isPro;
@@ -217,7 +220,7 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
 
   void _maybeSendText() {
     final text = widget.controller.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || widget.isSending) return;
     // Reuse the screen's gated send path (handles trial + daily cap + paywall).
     widget.onSend(text);
   }
@@ -248,17 +251,64 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
           final busy = _speech.isBusy;
           return _HeightReporter(
             onGrew: widget.onHeightGrew,
-            child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-            decoration: const BoxDecoration(
-              color: AppColors.bg,
-              border: Border(top: BorderSide(color: AppColors.line2)),
-            ),
+            child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 6, 10, 12),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                // F12 · Rounded bubble, 48dp for one line — field + paperclip +
-                // morph button. It grows with the field / live words up to
+                // Only the last messages of a free day are counted out loud.
+                if (isWarning) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: CoachGround(
+                      radius: AppRadius.sharp,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        child: Wrap(
+                          alignment: WrapAlignment.center,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 5),
+                              child: Text(
+                                messagesLeftToday(
+                                    AppConstants.freeAiMessagesPerDay -
+                                        widget.messageCount),
+                                style:
+                                    AppTypography.body.copyWith(fontSize: 13),
+                              ),
+                            ),
+                            // FC8: the tappable GO PRO link stays AT the limit
+                            // too. ADR-0022: no link in a binary that sells
+                            // nothing.
+                            if (showsUpgradeAffordance()) ...[
+                              GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => showPaywallSheet(context,
+                                    feature: 'Higher daily AI coach limit'),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 4, vertical: 6),
+                                  child: Text(
+                                    'GO PRO',
+                                    style: AppTypography.mono.copyWith(
+                                      color: AppColors.accent,
+                                      letterSpacing: 1.2,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                // F12 · Rounded bubble, 48dp for one line — +, field, mic and send
+                // in one box. It grows with the field / live words up to
                 // kDictationFieldMaxLines lines (OI-348 Landing 3e). One line is
                 // a _kRowHeight row + the 1dp border top and bottom.
                 Container(
@@ -266,10 +316,13 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
                   constraints: const BoxConstraints(minHeight: 48),
                   decoration: BoxDecoration(
                     color: busy
-                        ? AppColors.bad.withValues(alpha: 0.08)
+                        ? Color.alphaBlend(
+                            AppColors.bad.withValues(alpha: 0.08), AppColors.bg)
                         : AppColors.input,
                     border: Border.all(
-                      color: busy ? AppColors.bad : AppColors.border,
+                      color: busy
+                          ? AppColors.bad
+                          : AppColors.accent.withValues(alpha: 0.27),
                     ),
                     borderRadius: BorderRadius.circular(24),
                   ),
@@ -277,45 +330,6 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
                   child: busy ? _buildListeningBar() : _buildIdleRow(isLimitReached),
                 ),
 
-                // The header counts every message; the field speaks up only for
-                // the last ones of a free day.
-                if (isWarning) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        '${widget.messageCount}/${AppConstants.freeAiMessagesPerDay} TODAY',
-                        style: AppTypography.monoXs.copyWith(
-                          color: isWarning
-                              ? AppColors.warn
-                              : AppColors.textMute,
-                          letterSpacing: 1.4,
-                        ),
-                      ),
-                      // FC8: keep the tappable GO PRO link visible AT the limit too
-                      // (isLimitReached implies isWarning). Was `isWarning && !isLimitReached`,
-                      // which HID the only reachable paywall CTA at the exact upgrade moment.
-                      if (isWarning) ...[
-                        // ADR-0022: no link in a binary that sells nothing.
-                        if (showsUpgradeAffordance()) ...[
-                          const SizedBox(width: 6),
-                          GestureDetector(
-                            onTap: () => showPaywallSheet(context,
-                                feature: 'Higher daily AI coach limit'),
-                            child: Text(
-                              'GO PRO',
-                              style: AppTypography.monoXs.copyWith(
-                                color: AppColors.proGold,
-                                letterSpacing: 1.4,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ],
-                  ),
-                ],
               ],
             ),
           ),
@@ -339,7 +353,7 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
     final composerField = TextField(
       controller: widget.controller,
       focusNode: widget.focusNode,
-      enabled: !isLimitReached && !isSending,
+      enabled: !isLimitReached,
       minLines: 1,
       maxLines: kDictationFieldMaxLines,
       keyboardType: TextInputType.text,
@@ -354,7 +368,7 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
             ? (showsUpgradeAffordance()
                 ? 'Daily limit reached — Go PRO'
                 : PurchaseCopy.dailyLimitReached)
-            : 'Ask your coach…',
+            : 'Message',
         hintStyle: AppTypography.body.copyWith(
           fontSize: 14,
           color: isLimitReached ? AppColors.proGold : AppColors.textDim,
@@ -364,6 +378,8 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
       ).bare,
       style: AppTypography.body.copyWith(fontSize: 14),
       onSubmitted: (_) => _maybeSendText(),
+      // While a reply is under way Enter sends nothing and keeps the keyboard.
+      onEditingComplete: isSending ? () {} : null,
     );
     // One line stays centred against the button slots; a taller field grows
     // upward and the buttons sit on its last line (the Row aligns to `end`).
@@ -378,23 +394,24 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        // Test #10 obs 5 — compass-rose button left of input.
-        // Tap → segregated bottom sheet with 4 family groups.
-        // Selecting a command prefills the composer; user edits
-        // before sending.
+        // One + for everything the coach can do: photo, log, swap, orders.
         _slot(IconButton(
-          icon: const Icon(
-            Icons.explore_outlined,
-            color: AppColors.accent,
-            size: 20,
+          icon: Icon(
+            Icons.add,
+            color: AppColors.accent.withValues(alpha: isSending ? 0.4 : 1),
+            size: 24,
           ),
-          tooltip: 'Compass · tools',
+          tooltip: CompassToolsSheet.title,
           onPressed: isSending
               ? null
               : () => CompassToolsSheet.show(
                     context,
+                    isPro: widget.isPro,
                     onSelect: (prefill, action) {
                       switch (action) {
+                        case CompassAction.photo:
+                          widget.onAttach();
+                          break;
                         case CompassAction.logWorkout:
                           showLogWorkoutSheet(context, ref);
                           break;
@@ -416,7 +433,7 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
                     },
                   ),
           padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+          constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
         )),
         Expanded(
           // FC8: at the daily limit the composer TextField is disabled;
@@ -432,61 +449,56 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
                 )
               : fieldBox,
         ),
-        _slot(IconButton(
-          icon: const Icon(Icons.attach_file,
-              color: AppColors.accent, size: 20),
-          onPressed: isSending ? null : widget.onAttach,
-          padding: EdgeInsets.zero,
-          constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-        )),
-        // With text already in the field, the mic is a small button BESIDE the
-        // send arrow: dictating again appends.
-        if (hasText && micAvailable)
+        // The mic stays inside the box; dictating onto typed words appends.
+        if (micAvailable)
           _slot(Semantics(
             button: true,
             enabled: canMic,
             label: SpeechInputCopy.semanticsStart,
             child: IconButton(
-              icon: const Icon(Icons.mic, color: AppColors.accent, size: 20),
+              icon: Icon(Icons.mic,
+                  color: AppColors.accent.withValues(alpha: canMic ? 1 : 0.4),
+                  size: 22),
               tooltip: SpeechInputCopy.tapToSpeak,
               onPressed: canMic ? _onMicTap : null,
               padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              constraints: const BoxConstraints(minWidth: 40, minHeight: 36),
             ),
           )),
-        // The morph: mic (empty field) <-> send arrow (text), 200 ms.
-        _slot(GestureDetector(
-          onTap: () {
-            if (isSending || isLimitReached) return;
-            if (hasText) {
-              _maybeSendText();
-            } else if (canMic) {
-              _onMicTap();
-            }
-          },
-          child: AnimatedSwitcher(
-            duration: const Duration(milliseconds: 200),
-            transitionBuilder: (child, anim) =>
-                FadeTransition(opacity: anim, child: child),
-            child: Container(
-              key: ValueKey(hasText
-                  ? 'send'
-                  : (micAvailable ? 'mic' : 'send-idle')),
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: AppColors.accent
-                    .withValues(alpha: (!hasText && !micAvailable) ? 0.35 : 1),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                hasText || !micAvailable ? Icons.arrow_upward : Icons.mic,
-                color: AppColors.bg,
-                size: 18,
-              ),
-            ),
-          ),
-        )),
+        // The send arrow joins when there is something to send (200 ms).
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 200),
+          transitionBuilder: (child, anim) =>
+              FadeTransition(opacity: anim, child: child),
+          child: hasText || !micAvailable
+              ? KeyedSubtree(
+                  key: const ValueKey('coach_send'),
+                  child: _slot(Semantics(
+                  button: true,
+                  enabled: hasText && !isSending && !isLimitReached,
+                  label: SpeechInputCopy.semanticsSend,
+                  child: GestureDetector(
+                    onTap: () {
+                      if (isLimitReached) return;
+                      _maybeSendText();
+                    },
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: AppColors.accent.withValues(
+                            alpha: hasText && !isSending && !isLimitReached
+                                ? 1
+                                : 0.35),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(Icons.arrow_upward,
+                          color: AppColors.bg, size: 20),
+                    ),
+                  ),
+                )))
+              : const SizedBox.shrink(),
+        ),
       ],
     );
   }
@@ -702,3 +714,10 @@ class _RenderHeightReporter extends RenderProxyBox {
     });
   }
 }
+
+/// What a free account reads over the text box for its last messages.
+String messagesLeftToday(int left) => switch (left) {
+      <= 0 => 'No messages left today',
+      1 => '1 message left today',
+      _ => '$left messages left today',
+    };

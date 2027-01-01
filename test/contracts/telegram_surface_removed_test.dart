@@ -214,7 +214,7 @@ void main() {
           .widgetList<PopupMenuItem<String>>(find.byType(PopupMenuItem<String>))
           .map((i) => i.value)
           .toList();
-      expect(values, ['clear', 'upgrade']);
+      expect(values, ['upgrade', 'clear']);
       expect(find.text('Clear conversation'), findsOneWidget);
       expect(find.text('Upgrade to PRO'), findsOneWidget);
       final hits = _visibleStrings(tester)

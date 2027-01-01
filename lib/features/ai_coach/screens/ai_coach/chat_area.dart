@@ -51,9 +51,12 @@ extension _ChatArea on _AiCoachScreenState {
       hasWorkoutDraft: hasWorkoutDraft,
     );
 
-    return ListView.builder(
+    final list = ListView.builder(
       controller: _scrollController,
-      padding: const EdgeInsets.all(AppSpacing.screenPadding),
+      // A short thread sits at the bottom, over the text box. Under this
+      // bounded height only the rows in view are built, as before.
+      shrinkWrap: true,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       itemCount: rows.length,
       itemBuilder: (context, index) {
         final row = rows[index];
@@ -96,7 +99,9 @@ extension _ChatArea on _AiCoachScreenState {
           // Bug #19 — Wire Retry button on failed AI bubbles. The provider
           // will reuse the same coachBox row (via existingCoachKey) so
           // history doesn't duplicate on retry.
-          final canRetry = message.isError &&
+          // Not while a turn is under way: it would do nothing.
+          final canRetry = !isSending &&
+              message.isError &&
               !message.isUser &&
               message.retryUserMessage != null &&
               message.retryUserMessage!.isNotEmpty &&
@@ -164,12 +169,17 @@ extension _ChatArea on _AiCoachScreenState {
           );
           // Until the user says something: then he has his next step.
           final rank = message.promotionRank;
-          if (rank == null || row.index != messages.length - 1) return bubble;
+          final asksNext = rank != null &&
+              !isSending &&
+              row.index == messages.length - 1;
+          final day = _dayLabelAt(messages, row.index);
+          if (!asksNext && day == null) return bubble;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              if (day != null) CoachDayLabel(day),
               bubble,
-              PromotionNextStep(rank: rank, onAsk: _sendMessage),
+              if (asksNext) PromotionNextStep(rank: rank, onAsk: _sendMessage),
             ],
           );
         }
@@ -178,6 +188,24 @@ extension _ChatArea on _AiCoachScreenState {
         return const SizedBox.shrink();
       },
     );
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) {
+        if (n.depth == 0 && n.metrics.axis == Axis.vertical && mounted) {
+          _threadIsLong.value = n.metrics.maxScrollExtent > 0;
+        }
+        return false;
+      },
+      child: Align(alignment: Alignment.bottomCenter, child: list),
+    );
+  }
+
+  /// The day over a message that is the first of its day, else null. On the
+  /// device's own clock, like the time in the bubble.
+  String? _dayLabelAt(List<ChatMessage> messages, int index) {
+    final label = chatDayLabel(messages[index].timestamp, now: nowWall());
+    if (index == 0) return label;
+    final before = chatDayLabel(messages[index - 1].timestamp, now: nowWall());
+    return label == before ? null : label;
   }
 
   // Unit 8 (coach-media-consent, OI-25) — consent-chip handlers.
@@ -276,4 +304,29 @@ extension _ChatArea on _AiCoachScreenState {
       }
     }
   }
+}
+
+/// "Today" over the first message of a day, on its own ground over the picture.
+class CoachDayLabel extends StatelessWidget {
+  const CoachDayLabel(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Center(
+          child: CoachGround(
+            radius: AppRadius.sharp,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              child: Text(
+                label,
+                style: AppTypography.body.copyWith(
+                    fontSize: 12, height: 1.2, color: AppColors.textDim),
+              ),
+            ),
+          ),
+        ),
+      );
 }

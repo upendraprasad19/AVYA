@@ -43,12 +43,9 @@ class CoachMediaRepository {
   /// copy exists) — in practice this branch fires only for a PRO user who
   /// downgrades in the narrow window between uploading a photo (photo
   /// attach is PRO-gated at every LIVE entry point — `media_picker.dart`'s
-  /// `_onTapAttach` (what the real input-bar attach button calls) and
+  /// `_onTapAttach` (what Photo behind the composer's + calls) and
   /// `media_picker.dart`'s own `SubscriptionService.gate` call in
-  /// `_pickImage`; `attach_button.dart` is an older attach-button build
-  /// that is `// ignore: unused_element` dead code, not a live gate, per
-  /// its own comment — B-pass finding 2026-07-30, this doc previously
-  /// miscited it as one of the live gates — so a free user can never
+  /// `_pickImage` — so a free user can never
   /// originate one of these photos) and tapping Save on it; this is a
   /// real, if rare, path, not dead code. PRO users (the common case) keep
   /// both — the

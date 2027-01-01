@@ -50,9 +50,8 @@ const Map<String, int> kExpected = {
   'lib/features/ai_coach/models/coach_memory.dart': 2,
   'lib/features/ai_coach/providers/ai_coach_provider.dart': 4,
   'lib/features/ai_coach/repositories/ai_coach_repository.dart': 1,
-  'lib/features/ai_coach/screens/ai_coach/compact_header.dart': 3,
+  'lib/features/ai_coach/screens/ai_coach/compact_header.dart': 4,
   'lib/features/ai_coach/screens/ai_coach/input_bar.dart': 2,
-  'lib/features/ai_coach/screens/ai_coach/status_pill.dart': 1,
   // OI-538 Landing 3b: + the `purchase_mode` key (data the coach reads;
   // classified in section 5.2).
   'lib/features/ai_coach/services/ai_snapshot_builder.dart': 4,

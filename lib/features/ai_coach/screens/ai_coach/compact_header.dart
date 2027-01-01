@@ -1,169 +1,139 @@
 part of 'screen.dart';
 
 extension _CompactHeader on _AiCoachScreenState {
-
-  // ────────────────────────────────────────────────────────────────
-  // COMPACT HEADER — single row replaces old header + channel + reasoning
-  // ────────────────────────────────────────────────────────────────
-
+  /// One row over the picture (founder 2027-01-01): the moving compass, the
+  /// name with the Captain's four bars, the days of service with the PRO tag
+  /// under the bars, and the menu. The upgrade door of a free account is in
+  /// the menu and, near the daily limit, over the text box.
   Widget _buildCompactHeader(bool isPro) {
-    // F11 · Test #9 — Coach header restructured to 2 rows + counter
-    // glued under UPGRADE pill. Captain-cap SVG replaces the "AI" text avatar.
-    final messageCount = ref.watch(messageLimitProvider);
-    final cap = AppConstants.freeAiMessagesPerDay;
     // OI-479 — "Clear conversation" is disabled while a reply is in flight
     // (text `send` and `sendWithMedia` both hold this flag).
     final isSending = ref.watch(sendMessageProvider);
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(18, 14, 14, 12),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: AppColors.accent.withValues(alpha: 0.33),
-            width: 1,
-          ),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      child: Row(
         children: [
-          // ROW 1 — eyebrow alone, full width
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const AnchorGlyph(size: 10),
-              const SizedBox(width: 8),
-              Text(
-                'THE BRIDGE · 24/7',
-                style: AppTypography.monoXs.copyWith(
-                  color: AppColors.accent,
-                  letterSpacing: 2.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ],
+          CoachCompass(thinking: isSending || _isUploadingMedia),
+          const SizedBox(width: 12),
+          Expanded(
+            child: CoachNameBlock(
+              isPro: isPro,
+              serviceDays: ref.watch(coachServiceDaysProvider)(),
+            ),
           ),
-          const SizedBox(height: 6),
-          // ROW 2 — avatar + 26sp italic title + UPGRADE column (with counter under)
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              // Captain-cap avatar
-              Stack(
-                children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: AppColors.accentSoft,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: AppColors.accent, width: 1.5),
-                    ),
-                    child: Center(
-                      child: SvgPicture.asset(
-                        'assets/coach/captain_cap.svg',
-                        width: 22,
-                        height: 22,
-                        colorFilter: const ColorFilter.mode(
-                          AppColors.accent,
-                          BlendMode.srcIn,
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    bottom: 0,
-                    right: 0,
-                    child: Container(
-                      width: 9,
-                      height: 9,
-                      decoration: BoxDecoration(
-                        color: AppColors.ok,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: AppColors.header, width: 1.5),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                // Obs 2 sweep (2026-06-02) — uniform shrink-to-fit across all
-                // tab headers so the title never clips on the narrowest phones.
+          PopupMenuButton<String>(
+            icon: const Icon(
+              Icons.more_vert,
+              color: AppColors.textPrimary,
+              size: 22,
+            ),
+            color: AppColors.cardHi,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              side: const BorderSide(color: AppColors.line),
+            ),
+            onSelected: (value) {
+              switch (value) {
+                case 'clear':
+                  unawaited(confirmClearCoachConversation(context, ref));
+                  break;
+                case 'upgrade':
+                  showPaywallSheet(context,
+                      feature: 'Higher daily AI coach limit');
+                  break;
+              }
+            },
+            itemBuilder: (context) =>
+                coachHeaderMenuItems(isPro: isPro, isSending: isSending),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Aye Captain" and "Day N of service", with the Captain's bars and the PRO
+/// tag in ONE column beside them: the same left and right edge, so the tag
+/// never seems to cross the rank. Shrinks as a whole when it has no room.
+class CoachNameBlock extends StatelessWidget {
+  const CoachNameBlock({
+    super.key,
+    required this.isPro,
+    required this.serviceDays,
+  });
+
+  final bool isPro;
+
+  /// Null or 0: nothing tells the days yet, so the line says nothing.
+  final int? serviceDays;
+
+  static const double _badgeWidth = 36;
+  static const List<Shadow> _shadow = [
+    Shadow(color: AppColors.inkShadow, blurRadius: 6, offset: Offset(0, 1)),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final days = serviceDays ?? 0;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Table(
+        defaultColumnWidth: const IntrinsicColumnWidth(),
+        defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+        children: [
+          TableRow(children: [
+            Text(
+              'Aye Captain',
+              maxLines: 1,
+              softWrap: false,
+              style: AppTypography.h3
+                  .copyWith(fontSize: 18, height: 1.2, shadows: _shadow),
+            ),
+            const Padding(
+              padding: EdgeInsets.only(left: 13),
+              child: SizedBox(
+                key: ValueKey('coach_rank_bars'),
+                width: _badgeWidth,
+                height: 15,
+                // The app's own Captain insignia, cut to its four bars.
                 child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Aye Captain',
-                    style: AppTypography.h3.copyWith(
-                      fontSize: 26,
-                      height: 1.0,
-                      fontStyle: FontStyle.italic,
+                  fit: BoxFit.fill,
+                  child: ClipRect(
+                    child: Align(
+                      widthFactor: 0.7,
+                      heightFactor: 0.52,
+                      child: WardRankInsignia(rankCode: 'Capt', size: 48),
                     ),
-                    maxLines: 1,
-                    softWrap: false,
                   ),
                 ),
               ),
-              // Trailing column — UPGRADE pill on top + counter glued below
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      _buildStatusPill(isPro),
-                      const SizedBox(width: 4),
-                      PopupMenuButton<String>(
-                        icon: const Icon(
-                          Icons.more_vert,
-                          color: AppColors.textDim,
-                          size: 20,
-                        ),
-                        color: AppColors.card,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(AppRadius.card),
-                          side: const BorderSide(color: AppColors.line2),
-                        ),
-                        onSelected: (value) {
-                          switch (value) {
-                            case 'clear':
-                              unawaited(
-                                  confirmClearCoachConversation(context, ref));
-                              break;
-                            case 'upgrade':
-                              showPaywallSheet(context,
-                                  feature: 'Higher daily AI coach limit');
-                              break;
-                          }
-                        },
-                        itemBuilder: (context) =>
-                            coachHeaderMenuItems(isPro: isPro, isSending: isSending),
-                      ),
-                    ],
+            ),
+          ]),
+          if (days > 0 || isPro)
+            TableRow(children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  days > 0 ? 'Day $days of service' : '',
+                  maxLines: 1,
+                  softWrap: false,
+                  style: AppTypography.body.copyWith(
+                    fontSize: 12.5,
+                    height: 1.2,
+                    color: AppColors.textPrimary.withValues(alpha: 0.9),
+                    shadows: _shadow,
                   ),
-                  // Counter glued directly under UPGRADE, no spacing
-                  if (!isPro &&
-                      ref.watch(freeAiStateProvider) != FreeAiState.ended)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 2, right: 30),
-                      child: Text(
-                        '$messageCount / $cap MSGS TODAY',
-                        style: AppTypography.monoXs.copyWith(
-                          fontSize: 9,
-                          color: AppColors.textMute,
-                          letterSpacing: 1.2,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                ],
+                ),
               ),
-            ],
-          ),
+              Padding(
+                padding: const EdgeInsets.only(left: 13, top: 4),
+                child: isPro
+                    ? const CoachProTag(width: _badgeWidth, height: 17)
+                    : const SizedBox(width: _badgeWidth),
+              ),
+            ]),
         ],
       ),
     );
@@ -241,10 +211,11 @@ Future<void> confirmClearCoachConversation(
 
 /// The AI Coach overflow menu (OI-466). A top-level function, not a member of
 /// the `_CompactHeader` extension, so a test can pump the exact entries the
-/// real header offers: it needs no `ref` and no `context`. The menu holds
-/// `Clear conversation` and, on a free account, `Upgrade to PRO`. The coach
-/// lives in the app only, so there is no channel switch in this menu
-/// (OI-466, OI-683).
+/// real header offers: it needs no `ref` and no `context`. The menu holds, on
+/// a free account, the door to PRO, and `Clear conversation`. The coach lives
+/// in the app only, so there is no channel switch in this menu (OI-466,
+/// OI-683). A build that sells nothing (ADR-0022) keeps the door as plain
+/// information, without gold.
 ///
 /// OI-479: `Clear conversation` is disabled while [isSending] (a reply is in
 /// flight); it opens a confirmation dialog in the header's handler.
@@ -252,39 +223,35 @@ List<PopupMenuEntry<String>> coachHeaderMenuItems({
   required bool isPro,
   bool isSending = false,
 }) {
-  return [
-    PopupMenuItem(
-      value: 'clear',
-      enabled: !isSending,
-      child: Row(
-        children: [
-          const Icon(Icons.delete_outline, size: 16, color: AppColors.textDim),
-          const SizedBox(width: 10),
-          Text(
-            'Clear conversation',
-            style: AppTypography.body.copyWith(
-              color: AppColors.textPrimary,
-            ),
-          ),
-        ],
-      ),
-    ),
-    if (!isPro && showsUpgradeAffordance())
+  PopupMenuItem<String> item(String value, IconData icon, String label,
+          {required Color ink, bool enabled = true, bool strong = false}) =>
       PopupMenuItem(
-        value: 'upgrade',
+        value: value,
+        enabled: enabled,
         child: Row(
           children: [
-            const Icon(Icons.star, size: 16, color: AppColors.proGold),
-            const SizedBox(width: 10),
-            Text(
-              'Upgrade to PRO',
-              style: AppTypography.body.copyWith(
-                color: AppColors.proGold,
-                fontWeight: FontWeight.w700,
+            Icon(icon, size: 18, color: strong ? ink : AppColors.textDim),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                label,
+                style: AppTypography.body.copyWith(
+                  color: ink,
+                  fontWeight: strong ? FontWeight.w700 : null,
+                ),
               ),
             ),
           ],
         ),
-      ),
+      );
+  return [
+    if (!isPro && showsUpgradeAffordance())
+      item('upgrade', Icons.star, 'Upgrade to PRO',
+          ink: AppColors.accent, strong: true)
+    else if (!isPro)
+      item('upgrade', Icons.info_outline, PurchaseCopy.seeWhatProIncludes,
+          ink: AppColors.textPrimary),
+    item('clear', Icons.delete_outline, 'Clear conversation',
+        ink: AppColors.textPrimary, enabled: !isSending),
   ];
 }

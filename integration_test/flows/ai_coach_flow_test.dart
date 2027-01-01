@@ -16,7 +16,7 @@ import '../helpers/test_data_helper.dart';
 ///
 /// Tests:
 ///  T1 – Chat UI renders with input field and welcome message
-///  T2 – Trial info banner is visible for a new free user
+///  T2 – A free user sees no running message count
 ///  T3 – Empty message: send button stays disabled
 ///  T4 – Typing a message enables the send button
 ///  T5 – Sending a message shows a loading state or the message in chat
@@ -66,23 +66,20 @@ void main() {
 
   // ── T2 ──────────────────────────────────────────────────────────
 
-  testWidgets('T2: Daily message counter visible for free user', (tester) async {
+  testWidgets('T2: a free user sees no running message count', (tester) async {
     await tester.pumpWidget(const ProviderScope(child: ICanBeFitterApp()));
     await tester.pumpAndSettle(const Duration(seconds: 3));
 
     await signInWithTestUser(tester);
 
-    // Set up: free user. Trial removed 2026-06-07 (F1) — the AI coach
-    // shows a flat daily message counter (N/10 TODAY), no trial banner.
     TestDataHelper.setFreeUser();
 
     await navigateToAiCoach(tester);
 
-    // The header / input bar should show the daily message counter.
-    final hasCounter = anyTextVisible(
-        ['TODAY', 'MSGS', '/10', '/ 10', 'free', 'Free', 'UPGRADE']);
-    expect(hasCounter, isTrue,
-        reason: 'Free user should see the daily message counter in AI Coach');
+    // No running count (2027-01-01): the header says who speaks, and the
+    // messages left show over the text box only for the last three.
+    expect(anyTextVisible(['Aye Captain']), isTrue);
+    expect(anyTextVisible(['left today']), isFalse);
   });
 
   // ── T3 ──────────────────────────────────────────────────────────
@@ -103,7 +100,7 @@ void main() {
     }
 
     // Tap the send icon if visible — it should NOT send (no new bubble added).
-    final sendButton = find.byIcon(Icons.send);
+    final sendButton = find.byIcon(Icons.arrow_upward);
     if (sendButton.evaluate().isNotEmpty) {
       await tester.tap(sendButton.first);
       await tester.pumpAndSettle(const Duration(milliseconds: 500));
@@ -128,7 +125,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Send button should be visible and tappable.
-      final sendButton = find.byIcon(Icons.send);
+      final sendButton = find.byIcon(Icons.arrow_upward);
       expect(sendButton.evaluate().isNotEmpty, isTrue,
           reason: 'Send icon should be visible when message field has text');
     }
@@ -152,7 +149,7 @@ void main() {
     await tester.enterText(inputField.first, 'What is a good protein source?');
     await tester.pumpAndSettle();
 
-    final sendButton = find.byIcon(Icons.send);
+    final sendButton = find.byIcon(Icons.arrow_upward);
     if (sendButton.evaluate().isEmpty) return;
 
     await tester.tap(sendButton.first);
@@ -191,7 +188,7 @@ void main() {
     await tester.enterText(inputField.first, 'One more message please');
     await tester.pumpAndSettle();
 
-    final sendButton = find.byIcon(Icons.send);
+    final sendButton = find.byIcon(Icons.arrow_upward);
     if (sendButton.evaluate().isNotEmpty) {
       await tester.tap(sendButton.first);
       await tester.pumpAndSettle(const Duration(seconds: 2));
@@ -228,7 +225,7 @@ void main() {
     await tester.enterText(inputField.first, 'Hello coach');
     await tester.pumpAndSettle();
 
-    final sendButton = find.byIcon(Icons.send);
+    final sendButton = find.byIcon(Icons.arrow_upward);
     if (sendButton.evaluate().isNotEmpty) {
       await tester.tap(sendButton.first);
       await tester.pump(const Duration(milliseconds: 500));
@@ -306,7 +303,7 @@ void main() {
     await tester.enterText(inputField.first, 'Do deep analysis');
     await tester.pumpAndSettle();
 
-    final sendButton = find.byIcon(Icons.send);
+    final sendButton = find.byIcon(Icons.arrow_upward);
     if (sendButton.evaluate().isNotEmpty) {
       await tester.tap(sendButton.first);
       await tester.pumpAndSettle(const Duration(seconds: 2));

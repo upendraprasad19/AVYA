@@ -9590,7 +9590,7 @@ concepts:
           (entries.sort), so the prompt row's stamp must be UTC with Z
           (diagnose f3d704; ordering test runs under two host zones).
       - file: lib/features/ai_coach/screens/ai_coach/chat_area.dart
-        line_range: 51-66
+        line_range: 79-95
         method: _buildChatArea completion-prompt branch
         semantic: display-only
         fields_read: [kind, planned, logged]
@@ -10047,7 +10047,7 @@ concepts:
         fields_read: [kind, resolved_at, date, planned_count, logged_count, created_at]
         notes: ChatHistoryNotifier.build renders the re-shown tile; its fresh UTC created_at sorts it under the reply that asked for it.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart
-        line_range: 97-138
+        line_range: 99-140
         method: filterVisibleIntents
         semantic: flag-check
         fields_read: [type]
@@ -24305,7 +24305,7 @@ concepts:
         method: body (MeasurementsCardFrame(child: _buildBody()))
         notes: L2b Landing C, E3. One line; the frame owns the flag and the height cap, so a flag-OFF screen returns its own body instance.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart
-        line_range: 395-402
+        line_range: 436-443
         method: MeasurementChipSlot (the mount line in build)
         notes: L2b Landing C, E4. Between the quick prompts and the input bar, with no condition of its own; the slot owns its flag, prompt, focus and sending checks and is given no send callback; onShown scrolls a chat that was at its bottom back to its bottom (keepBottomAfterChip).
     readers:
@@ -24315,7 +24315,7 @@ concepts:
         semantic: render
         notes: Reads measurementsEnabledProvider first, then measurementPromptProvider.
       - file: lib/features/ai_coach/widgets/measurement_chip_slot.dart
-        line_range: 38-186
+        line_range: 40-191
         method: MeasurementChipSlot
         semantic: render
         notes: Reads measurementsEnabledProvider first, then measurementPromptProvider; the composer's FocusNode through a ListenableBuilder; reports its first frame through onShown (keepBottomAfterChip is the host's handler).
@@ -26041,7 +26041,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/screens/ai_coach/input_bar.dart
-        line_range: 170-214
+        line_range: 173-217
         method: CoachComposer (_onSpeechEnd - commit / send / tooShort / discard)
         semantic: per-session
         fields_read: [transcript, reason, failure, empty]
