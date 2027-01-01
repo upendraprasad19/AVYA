@@ -1,5 +1,3 @@
-import 'package:icanbefitter/core/utils/date_utils.dart';
-
 // lib/core/copy/weight_callout_copy.dart
 //
 // The words of the Weekly Report weight card's Maintain lines (OI-518): how far the
@@ -17,6 +15,9 @@ import 'package:icanbefitter/core/utils/date_utils.dart';
 /// forecast's `reached` kind print this ONE constant. It lives here, not in
 /// `goal_forecast.dart`, because only `goal_forecast_view.dart` may import the
 /// forecast (the import scan of `athlete_state_registry_test.dart`).
+
+import 'package:icanbefitter/core/utils/date_utils.dart';
+
 const String kGoalReachedSentence = "You've reached your goal weight!";
 
 class WeightCalloutCopy {

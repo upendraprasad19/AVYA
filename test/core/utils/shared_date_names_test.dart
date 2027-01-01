@@ -1,5 +1,5 @@
 // The one list of short month names and the one of weekday names (UI reuse,
-// docs/plans/ui-reuse.md PR 3). 48 places used to write their own copy; they
+// docs/plans/ui-reuse.md PR 3). 46 places used to write their own copy and
 // now read these, so a wrong word or order here is wrong on every screen.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';

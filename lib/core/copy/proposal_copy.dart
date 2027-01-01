@@ -1,9 +1,10 @@
-import 'package:icanbefitter/core/utils/date_utils.dart';
-
 // AS3a: the words of the proposal card. Plan
 // docs/plans/athlete-state-as3a-proposals.md, D4. Plain values in, text out;
 // nothing from lib/features. The button and reason words are founder decision
 // 17's; the founder confirmed the rest on the page "Captain's Log Switch-On".
+
+import 'package:icanbefitter/core/utils/date_utils.dart';
+
 class ProposalCopy {
   ProposalCopy._();
 

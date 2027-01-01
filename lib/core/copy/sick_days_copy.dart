@@ -1,6 +1,6 @@
-import 'package:icanbefitter/core/utils/date_utils.dart';
-
 // The words of sick days (first month 3b, agreed by the founder 2026-12-28).
+
+import 'package:icanbefitter/core/utils/date_utils.dart';
 
 abstract final class SickDaysCopy {
   static const noTraining = 'Then no training for now.';

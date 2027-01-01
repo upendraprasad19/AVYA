@@ -113,7 +113,7 @@ The list is checked again with `git grep` including dot folders before the delet
 
 ## PR 3: month and weekday names
 
-35 and 13 files read two shared lists from `date_utils.dart`, which holds one of each already (8 and 1 of them write the list over several lines). Only identical lists; every screen keeps its own format. Before and after outputs of each touched formatter are compared in tests.
+35 and 13 files read two shared lists from `date_utils.dart`, which holds one of each already (8 and 1 of them write the list over several lines). Only identical lists; every screen keeps its own format. 46 of the 48 moved: the paywall's waits for PR 7 and one file went with PR 2. Each list and each index was compared by script before and after; the tests hold the two lists and four formatters that use them.
 
 ## PR 4: moves without a visible change
 

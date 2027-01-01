@@ -1,9 +1,10 @@
-import 'package:icanbefitter/core/utils/date_utils.dart';
-
 // AS2b1 (OI-299): the words of the Captain's Log. Plan
 // docs/plans/athlete-state-as2b-captains-log-screen.md, D9 (psychology pass
 // there). Plain values in, text out; nothing from lib/features. Every line
 // states what the rule behind it counts, with its window.
+
+import 'package:icanbefitter/core/utils/date_utils.dart';
+
 class CaptainsLogCopy {
   CaptainsLogCopy._();
 

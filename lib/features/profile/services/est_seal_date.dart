@@ -12,7 +12,6 @@ library;
 
 import 'package:icanbefitter/core/utils/date_utils.dart';
 
-
 String estSealDate({
   required DateTime? expiresAt,
   required String? plan,
