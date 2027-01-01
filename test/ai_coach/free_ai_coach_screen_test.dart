@@ -100,7 +100,6 @@ void main() {
         expect(find.byType(PaywallSheet), findsNothing);
       }
 
-      expect(find.textContaining('MSGS TODAY'), findsOneWidget);
       expect(find.byType(CoachComposer), findsOneWidget);
       expect(find.byType(PromptChip), findsWidgets);
       expect(find.byType(MeasurementChipSlot), findsOneWidget);
@@ -109,7 +108,7 @@ void main() {
       await endAt(DateTime.utc(2020));
       expect(find.byType(CoachComposer), findsNothing);
       expect(find.byType(TextField), findsNothing);
-      expect(find.textContaining('MSGS TODAY'), findsNothing);
+      expect(find.textContaining('left today'), findsNothing);
       expect(find.byType(PromptChip), findsNothing);
       expect(find.byType(MeasurementChipSlot), findsNothing);
       expect(find.text(PurchaseCopy.freeAiEndedChat), findsOneWidget);

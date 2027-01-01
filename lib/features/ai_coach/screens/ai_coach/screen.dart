@@ -7,14 +7,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/features/train/services/coach_day_completion.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
-import 'package:icanbefitter/core/utils/date_utils.dart' show chatClockLabel;
+import 'package:icanbefitter/core/utils/date_utils.dart' show chatClockLabel, chatDayLabel;
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/copy/speech_input_copy.dart';
 import 'package:icanbefitter/core/router/unsaved_work.dart';
@@ -31,15 +30,20 @@ import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
+import 'package:icanbefitter/core/utils/ist_date.dart' show nowWall;
 import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../providers/ai_coach_provider.dart';
+import '../../providers/coach_service_days_provider.dart';
 import '../../providers/free_ai_provider.dart';
 import '../../repositories/ai_coach_repository.dart';
 import '../../repositories/coach_media_repository.dart';
 import '../../widgets/chat_bubble.dart';
+import '../../widgets/coach_backdrop.dart';
+import '../../widgets/coach_compass.dart';
 import '../../widgets/coach_ended_bar.dart';
+import '../../widgets/coach_pro_tag.dart';
 import '../../widgets/coach_reply_suggestion.dart';
 import '../../widgets/intent_terminal_pill.dart';
 import '../../widgets/completion_prompt_card.dart';
@@ -74,13 +78,11 @@ import '../../widgets/diff_preview/switch_goal_diff.dart';
 
 
 part 'compact_header.dart';
-part 'status_pill.dart';
 part 'chat_area.dart';
 part 'destructive_intent.dart';
 part 'welcome_view.dart';
 part 'quick_prompts.dart';
 part 'input_bar.dart';
-part 'attach_button.dart';
 part 'media_picker.dart';
 
 class AiCoachScreen extends ConsumerStatefulWidget {
@@ -159,7 +161,10 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   // Media attachment state
   final _imagePicker = ImagePicker();
   bool _isUploadingMedia = false;
-  double _uploadProgress = 0.0;
+
+  /// True while the thread is longer than its room: the picture behind it goes
+  /// soft then ([CoachBackdrop]).
+  final _threadIsLong = ValueNotifier<bool>(false);
 
   // Unit 8 (coach-media-consent, OI-25) — in-flight guard against a rapid
   // double-tap firing two concurrent Storage.copy calls for the same
@@ -226,32 +231,42 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     _messageController.dispose();
     _scrollController.dispose();
     _inputFocusNode.dispose();
+    _threadIsLong.dispose();
     super.dispose();
   }
 
   void _scrollToBottom() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOut,
-        );
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!_scrollController.hasClients) return;
+      final end = _scrollController.position.maxScrollExtent;
+      await _scrollController.animateTo(
+        end,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+      // Only when it arrived: a finger that took the list over keeps it.
+      if (mounted &&
+          _scrollController.hasClients &&
+          (_scrollController.offset - end).abs() < 1) {
+        _jumpToBottom();
       }
     });
   }
 
-  /// APK Test #15 / Bug E — instant (no animation) jump to the bottom.
-  /// `_scrollToBottom`'s 300 ms animation is fine for "new message
-  /// arrived, ease into view" but wrong here — nothing is on screen yet
-  /// to ease from, because this is the first paint. `jumpTo` removes the
-  /// visible scroll-from-top animation that would otherwise flash.
-  /// One call site: the one-shot first-paint gate in build() below.
-  void _jumpToBottom() {
+  /// APK Test #15 / Bug E — instant (no animation) jump to the bottom, for the
+  /// first paint: nothing is on screen yet to ease from.
+  ///
+  /// d1b6e9: the list builds only what is in view, so its length is a guess
+  /// until its end is laid out, and one jump on a long thread stopped short of
+  /// the newest message. Each jump makes the guess better: again until it
+  /// holds ([tries] is a backstop).
+  void _jumpToBottom([int tries = 12]) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
-        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
-      }
+      if (!mounted || !_scrollController.hasClients) return;
+      final position = _scrollController.position;
+      if (tries == 0 || position.maxScrollExtent - position.pixels < 1) return;
+      _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
+      _jumpToBottom(tries - 1);
     });
   }
 
@@ -278,10 +293,16 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     _doSend(text);
   }
 
+  /// c4a7e2: a Retry, a photo turn or an upload holds no local flag, and `send`
+  /// would drop the text without a word: so it stays in the field until the
+  /// turn is over. A chip sends its own words: a draft is not its to clear.
   void _doSend(String text) {
     if (_localSending) return; // Block rapid double-taps synchronously
+    if (ref.read(sendMessageProvider) || _isUploadingMedia) return;
     setState(() => _localSending = true);
-    _messageController.clear();
+    if (_messageController.text.trim() == text.trim()) {
+      _messageController.clear();
+    }
     ref.read(sendMessageProvider.notifier).send(text).whenComplete(() {
       if (mounted) setState(() => _localSending = false);
     });
@@ -374,63 +395,68 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
       backgroundColor: AppColors.bg,
       body: UnsavedWork(
         isUnsaved: () => _isUploadingMedia || _composerListening,
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: kAppBodyMaxWidth),
-              child: Column(
-                children: [
-                  // Plan D D-8 — AI Coach uses _buildCompactHeader as its
-                  // letterhead (THE BRIDGE · 24/7 eyebrow + Aye Captain
-                  // Fraunces title). No unified WardTabHeader.
-                  _buildCompactHeader(isPro),
-
-                  // F11 · Test #9 — status strip + message count + trial
-                  // countdown all consolidated INTO _buildCompactHeader. The
-                  // header now owns its own meta (counter glued under UPGRADE).
-
-                  // ── Chat Area ──
-                  Expanded(
-                    child: _buildChatArea(messages, isSending),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kAppBodyMaxWidth),
+            child: Stack(
+              children: [
+                // The picture reaches under the status bar.
+                Positioned.fill(
+                  child: ValueListenableBuilder<bool>(
+                    valueListenable: _threadIsLong,
+                    builder: (_, long, _) => CoachBackdrop(soft: long),
                   ),
+                ),
+                SafeArea(
+                  child: Column(
+                    children: [
+                      // The coach's own letterhead (no unified WardTabHeader).
+                      _buildCompactHeader(isPro),
 
-                  // ── Quick Prompts (only when chat is empty/welcome only) ──
-                  if (!ended && !isSending && messages.length <= 1)
-                    _buildQuickPrompts(),
+                      // ── Chat Area ──
+                      Expanded(
+                        child: _buildChatArea(messages, isSending),
+                      ),
 
-                  // ── Body-measurements chip (L2b Landing C, E4; flag-gated, owns its checks) ──
-                  if (!ended)
-                    MeasurementChipSlot(
-                      inputFocusNode: _inputFocusNode,
-                      isSending: isSending || _composerListening,
-                      onShown: (height) =>
-                          keepBottomAfterChip(_scrollController, height),
-                    ),
+                      // ── Quick Prompts (only when chat is empty/welcome only) ──
+                      if (!ended && !isSending && messages.length <= 1)
+                        _buildQuickPrompts(),
 
-                  // ── Composer: field, mic / send morph, inline message counter ──
-                  if (ended)
-                    const CoachEndedBar()
-                  else
-                    CoachComposer(
-                      controller: _messageController,
-                      focusNode: _inputFocusNode,
-                      isSending: isSending,
-                      messageCount: messageCount,
-                      isPro: isPro,
-                      onSend: _sendMessage,
-                      onAttach: () => _onTapAttach(isPro),
-                      onListeningChanged: (listening) {
-                        if (mounted && listening != _composerListening) {
-                          setState(() => _composerListening = listening);
-                        }
-                      },
-                      // OI-348 Landing 3e: the composer grows to six lines; a chat
-                      // at its bottom stays there (the chip's rule).
-                      onHeightGrew: (delta) =>
-                          keepBottomAfterChip(_scrollController, delta),
-                    ),
-                ],
-              ),
+                      // ── Body-measurements chip (L2b Landing C, E4; flag-gated, owns its checks) ──
+                      if (!ended)
+                        MeasurementChipSlot(
+                          inputFocusNode: _inputFocusNode,
+                          isSending: isSending || _composerListening,
+                          onShown: (height) =>
+                              keepBottomAfterChip(_scrollController, height),
+                        ),
+
+                      // ── Composer: field, mic / send morph, inline message counter ──
+                      if (ended)
+                        const CoachEndedBar()
+                      else
+                        CoachComposer(
+                          controller: _messageController,
+                          focusNode: _inputFocusNode,
+                          isSending: isSending || _isUploadingMedia,
+                          messageCount: messageCount,
+                          isPro: isPro,
+                          onSend: _sendMessage,
+                          onAttach: () => _onTapAttach(isPro),
+                          onListeningChanged: (listening) {
+                            if (mounted && listening != _composerListening) {
+                              setState(() => _composerListening = listening);
+                            }
+                          },
+                          // OI-348 Landing 3e: the composer grows to six lines; a chat
+                          // at its bottom stays there (the chip's rule).
+                          onHeightGrew: (delta) =>
+                              keepBottomAfterChip(_scrollController, delta),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
             ),
           ),
         ),

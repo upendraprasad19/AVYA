@@ -3,7 +3,6 @@ paths:
   - "providers/ai_coach_provider.dart"
   - "repositories/coach_interaction_repository.dart"
   - "repositories/coach_media_repository.dart"
-  - "screens/ai_coach/attach_button.dart"
   - "screens/ai_coach/chat_area.dart"
   - "screens/ai_coach/media_picker.dart"
   - "widgets/chat_bubble.dart"

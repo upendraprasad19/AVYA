@@ -12,6 +12,8 @@ import 'package:icanbefitter/features/profile/services/measurement_prompt_rules.
 import 'package:icanbefitter/features/profile/widgets/body_measurements_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_chip.dart';
 
+import 'coach_backdrop.dart';
+
 /// The AI Coach chat's door to the body-measurements sheet (L2b Landing C, E4).
 ///
 /// A slot OWNS its flag and state check, so the host adds one line and an OFF
@@ -95,13 +97,16 @@ class MeasurementChipSlot extends ConsumerWidget {
                           onTap: open,
                           child: const Align(
                             alignment: Alignment.centerLeft,
-                            child: WardChip(
-                              label: MeasurementCopy.chipLabel,
-                              tone: WardChipTone.gold,
-                              leading: Icon(
-                                Icons.straighten,
-                                size: 14,
-                                color: AppColors.accent,
+                            child: CoachGround(
+                              radius: AppRadius.pill,
+                              child: WardChip(
+                                label: MeasurementCopy.chipLabel,
+                                tone: WardChipTone.gold,
+                                leading: Icon(
+                                  Icons.straighten,
+                                  size: 14,
+                                  color: AppColors.accent,
+                                ),
                               ),
                             ),
                           ),

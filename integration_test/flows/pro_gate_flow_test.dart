@@ -190,7 +190,7 @@ void main() {
     await tester.enterText(inputField.first, 'Hello');
     await tester.pumpAndSettle();
 
-    final sendBtn = find.byIcon(Icons.send);
+    final sendBtn = find.byIcon(Icons.arrow_upward);
     if (sendBtn.evaluate().isNotEmpty) {
       await tester.tap(sendBtn.first);
       await tester.pump(const Duration(milliseconds: 500));

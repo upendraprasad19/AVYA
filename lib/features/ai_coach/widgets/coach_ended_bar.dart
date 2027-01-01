@@ -17,6 +17,7 @@ class CoachEndedBar extends StatelessWidget {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(22, 14, 22, 14),
         decoration: const BoxDecoration(
+            color: AppColors.bg,
             border: Border(top: BorderSide(color: AppColors.line2))),
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -188,4 +188,20 @@ class AppColors {
   // here (not inline) so check_raw_hex_in_features.dart stays hard-fail.
   static const googleButtonBorder = Color(0xFFDADCE0);
   static const googleButtonText = Color(0xFF3C4043);
+
+  // ── The coach's moving compass (2027-01-01) ───────────────────────────
+  // Campaign Gold in the light and in the shade, its glow, and the needle's
+  // four faces (north lit / shaded, south lit / shaded).
+  static const compassRingLit = Color(0xFFFFEECA);
+  static const compassRingDim = Color(0xFFD9A752);
+  static const compassGlow = Color(0xFFFFB854);
+  static const compassNeedle = <Color>[
+    Color(0xFFFFE9B5),
+    Color(0xFFD9A24E),
+    Color(0xFFEAF3FB),
+    Color(0xFF9DB4CB),
+  ];
+
+  /// Shadow under words that stand on a picture.
+  static const inkShadow = Color(0xB3000000);
 }

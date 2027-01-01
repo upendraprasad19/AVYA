@@ -100,6 +100,7 @@ class _CompassFormSheetState extends State<CompassFormSheet> {
         return _choice != null;
       case CompassAction.historyForm:
         return _textCtrl.text.trim().isNotEmpty;
+      case CompassAction.photo:
       case CompassAction.logWorkout:
       case CompassAction.swap:
       case CompassAction.logMeal:

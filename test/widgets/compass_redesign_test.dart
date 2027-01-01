@@ -130,7 +130,7 @@ void main() {
       // Representative prefill commands from each family (the placeholder
       // class is static data — these rows cover the shape).
       final cases = ['Shorten today', 'Travel workout',
-        'Meal idea', 'Regenerate plan', 'Progress summary'];
+        'Meal idea', 'Rebuild this week', 'My progress'];
       for (final label in cases) {
         var captured = '';
         await openCompass(tester, (prefill, action) {
@@ -152,9 +152,9 @@ void main() {
     testWidgets('structured commands carry the right action', (tester) async {
       CompassAction? tapped;
       await openCompass(tester, (_, action) => tapped = action);
-      await tester.ensureVisible(find.text('Modify for injury'));
+      await tester.ensureVisible(find.text('Work around an injury'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Modify for injury'));
+      await tester.tap(find.text('Work around an injury'));
       await tester.pumpAndSettle();
       expect(tapped, CompassAction.injuryForm,
           reason: 'the placeholder injury command must now route to its form');
