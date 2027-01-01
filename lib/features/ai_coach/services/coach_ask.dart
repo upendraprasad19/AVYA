@@ -65,8 +65,14 @@ String coachSheetYes(String type) => switch (type) {
 const String _mark = '["\'“”‘’*_`]*';
 const String _caps =
     'APPLY(?:\\s+or\\s+|\\s*/\\s*)CONFIRM|APPLY|CONFIRM|SKIP|DISMISS|DISCARD';
+
+/// Where a phrase ends after a name; a word that goes on is advice
+/// ("Tap APPLY or SKIP the warm-up").
+const String _phraseEnd =
+    '(?=$_mark(?:[.,;:!?)]|\\s*\$|\\s+'
+    '(?:to|or|and|below|above|now|again|button)\\b))';
 const String _tapOrPress = '[Tt]ap(?:s|ped|ping)?|[Pp]ress(?:es|ed|ing)?';
-const String _on = '\\s+(?:on\\s+)?(?:the\\s+)?$_mark';
+const String _on = '\\s+(?:on\\s+)?(?:the\\s+)?(?:card[\'’]s\\s+)?$_mark';
 
 /// "Tap APPLY", "hit the **SKIP**": capitals, after any verb of tapping.
 final RegExp _capsAfterVerb = RegExp(
@@ -81,14 +87,21 @@ final RegExp _wordAfterTap = RegExp(
   '\\b((?:$_tapOrPress)$_on)'
   '([Aa]pply(?:\\s+or\\s+|\\s*/\\s*)[Cc]onfirm'
   '|[Aa]pply|[Cc]onfirm|[Ss]kip|[Dd]ismiss|[Dd]iscard)'
-  '(?=$_mark(?:[.,;:!?)]|\\s*\$|\\s+'
-  '(?:to|or|and|below|above|now|again|button)\\b))',
+  '$_phraseEnd',
 );
 
-/// "the APPLY button", "APPLY dabao", "APPLY par tap karo".
+/// "the APPLY button", "APPLY dabao", "APPLY par tap karo", and the same in
+/// Hindi letters, which have no `\\b`.
 final RegExp _capsFirst = RegExp(
   '\\b($_caps)($_mark\\s+'
-  '(?:button|dab\\w*|(?:par|pe|ko)\\s+(?:tap|click|press|dab)\\w*)\\b)',
+  '(?:(?:button|dab\\w*|(?:par|pe|ko)\\s+(?:tap|click|press|dab)\\w*)\\b'
+  '|(?:(?:पर|को)\\s+)?(?:टैप|क्लिक|दबा)))',
+);
+
+/// "Tap Aye or SKIP.": the second name, once the first is renamed.
+final RegExp _secondName = RegExp(
+  '\\b((?:$_tapOrPress)$_on(?:$kCoachYes|$kCoachNo)$_mark'
+  '(?:\\s+or\\s+|\\s*/\\s*)$_mark)($_caps)$_phraseEnd',
 );
 
 /// Two capitals after the name: it is the name of something else
@@ -119,6 +132,7 @@ String coachButtonWords(String text) {
     _wordAfterTap,
     (m) => '${m[1]}${_nameNow(m[2]!)}',
   );
+  text = text.replaceAllMapped(_secondName, (m) => '${m[1]}${_nameNow(m[2]!)}');
   text = text.replaceAllMapped(_capsFirst, (m) => '${_nameNow(m[1]!)}${m[2]}');
   return text
       .replaceAllMapped(_queuedTap, (_) => 'T')

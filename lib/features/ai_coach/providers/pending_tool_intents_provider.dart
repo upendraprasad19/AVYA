@@ -168,12 +168,18 @@ class PendingToolIntentsNotifier extends Notifier<List<ToolIntent>> {
         (intent.status == ToolIntentStatus.pending ||
             intent.status == ToolIntentStatus.confirming ||
             intent.status == ToolIntentStatus.failed)) {
+      // The no itself never waits for a store, nor fails with one.
+      void lost(Object e, StackTrace st) =>
+          unawaited(ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'coach_dismissed_marker'));
       try {
         unawaited(HiveService.instance.coachBox
             .put(dismissedMarkerKey(intent.id),
                 DateTime.now().toUtc().toIso8601String())
-            .catchError((Object _) {}));
-      } catch (_) {/* the no itself never waits for a store */}
+            .catchError(lost));
+      } catch (e, st) {
+        lost(e, st);
+      }
     }
     _updateStatus(intentId, ToolIntentStatus.rejected);
     if (declines) {
