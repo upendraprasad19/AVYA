@@ -77,7 +77,7 @@ class PlayUpdate extends UpdateSource {
   PlayUpdateState _state = PlayUpdateState.none;
   Future<bool>? _looking;
   bool _acting = false;
-  bool _reported = false;
+  final _reported = <String>{};
   int _downloads = 0;
   DateTime? _restUntil;
   Timer? _timer;
@@ -131,7 +131,7 @@ class PlayUpdate extends UpdateSource {
       if (downloads == _downloads) _state = stateFrom(info);
       answered = true;
     } catch (e) {
-      _report(e);
+      _report('look', e);
     }
     _settle(answered ? restAfterAnswer : restAfterNone);
     return answered;
@@ -176,7 +176,7 @@ class PlayUpdate extends UpdateSource {
             InstallStatus.failed => PlayUpdateEvent.failed,
             _ => null,
           }),
-          onError: _report,
+          onError: (Object e) => _report('events', e),
         );
         _state = PlayUpdateState.downloading;
         _settle(restWhileDownloading);
@@ -191,13 +191,15 @@ class PlayUpdate extends UpdateSource {
 
   Future<void> _start() async {
     try {
-      _onEvent(switch (await api.start()) {
+      final result = await api.start();
+      if (result == AppUpdateResult.inAppUpdateFailed) _report('start', result);
+      _onEvent(switch (result) {
         AppUpdateResult.success => PlayUpdateEvent.downloaded,
         AppUpdateResult.userDeniedUpdate => PlayUpdateEvent.canceled,
         AppUpdateResult.inAppUpdateFailed => PlayUpdateEvent.failed,
       });
     } catch (e) {
-      _report(e);
+      _report('start', e);
       _onEvent(PlayUpdateEvent.failed);
     }
   }
@@ -206,7 +208,7 @@ class PlayUpdate extends UpdateSource {
     try {
       await api.complete();
     } catch (e) {
-      _report(e);
+      _report('complete', e);
     }
   }
 
@@ -223,14 +225,15 @@ class PlayUpdate extends UpdateSource {
     _settle(restAfterAnswer);
   }
 
-  /// Once per start of the app: an APK that is not from Play fails every time.
-  void _report(Object error) {
-    if (_reported) return;
-    _reported = true;
-    unawaited(ErrorTelemetry.logEvent('play_update_check_failed',
-        message: error is PlatformException
-            ? 'code=${error.code} ${error.message}'
-            : 'type=${error.runtimeType}'));
+  /// Each failure once per start of the app: an APK that is not from Play fails
+  /// at every look, and that must not hide another one.
+  void _report(String step, Object error) {
+    final what = error is PlatformException
+        ? 'code=${error.code} ${error.message}'
+        : 'type=${error.runtimeType}';
+    if (!_reported.add('$step $what')) return;
+    unawaited(ErrorTelemetry.logEvent('play_update_failed',
+        message: 'step=$step $what'));
   }
 
   void _hideToday() => unawaited(

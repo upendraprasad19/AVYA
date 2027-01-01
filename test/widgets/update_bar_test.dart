@@ -5,6 +5,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -25,6 +26,7 @@ import 'package:icanbefitter/shared/widgets/update_bar.dart';
 
 import '../helpers/hive_test_setup.dart';
 import '../helpers/large_text.dart';
+import '../helpers/play_answer.dart';
 
 const _mine = '0123456789abcdef';
 const _newer = 'fedcba9876543210';
@@ -79,7 +81,8 @@ void main() {
   late Directory dir;
   late GoRouter router;
   late ProviderContainer box;
-  late UpdateSource update;
+  // Null: the app's own.
+  late UpdateSource? update;
   late String live;
   late int reloads, asked;
   late DateTime now;
@@ -511,6 +514,20 @@ void main() {
         ..tell();
       await tester.pump();
       expect(tester.getSize(find.byType(UpdateBar)).height, 0);
+    });
+
+    testWidgets('the app\'s own bar hears of an update from the plugin, and a '
+        'screen reader says it', (tester) async {
+      const plugin = MethodChannel('de.ffuf.in_app_update/methods');
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(plugin, (_) async => playHasAnUpdate);
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(plugin, null));
+      update = null;
+      await open(tester);
+      final line = find.text('An update is ready.');
+      expect(line, findsOneWidget);
+      expect(tester.getSemantics(line), isSemantics(isLiveRegion: true));
     });
 
     for (final words in [PlayUpdateCopy.available, PlayUpdateCopy.downloaded]) {

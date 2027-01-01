@@ -151,9 +151,13 @@ class _UpdateBarState extends ConsumerState<UpdateBar> {
             Icon(words.icon, size: 18, color: AppColors.accent),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                words.ready,
-                style: AppTypography.bodyM.copyWith(color: AppColors.textDim),
+              // A screen reader says it when it appears.
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  words.ready,
+                  style: AppTypography.bodyM.copyWith(color: AppColors.textDim),
+                ),
               ),
             ),
             TextButton(

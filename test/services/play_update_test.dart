@@ -8,6 +8,7 @@ import 'dart:io';
 import 'package:fake_async/fake_async.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/copy/play_update_copy.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
@@ -16,6 +17,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:in_app_update/in_app_update.dart';
 
 import '../helpers/hive_test_setup.dart';
+import '../helpers/play_answer.dart';
 
 AppUpdateInfo _info({
   UpdateAvailability available = UpdateAvailability.updateAvailable,
@@ -225,7 +227,7 @@ void main() {
     });
   });
 
-  test('a failed look keeps what is known, and is reported once per start', () {
+  test('a failed look keeps what is known, and each fault is reported once', () {
     run((time) {
       look(time, _ready);
       for (final error in [
@@ -236,7 +238,12 @@ void main() {
         look(time, error);
         expect(update.state, PlayUpdateState.available);
       }
-      expect(events, ['play_update_check_failed code=TASK_FAILURE -10']);
+      time.elapse(PlayUpdate.restAfterAnswer);
+      look(time, PlatformException(code: 'TASK_FAILURE', message: '-10'));
+      expect(events, [
+        'play_update_failed step=look code=TASK_FAILURE -10',
+        'play_update_failed step=look type=StateError',
+      ]);
     });
   });
 
@@ -324,6 +331,7 @@ void main() {
   });
 
   test('failed: the bar is back at once for another try', () {
+    final reported = <int>[];
     for (final end in <void Function()>[
       () => play.starts.last.complete(AppUpdateResult.inAppUpdateFailed),
       () => play.starts.last.completeError(PlatformException(code: 'x')),
@@ -335,8 +343,11 @@ void main() {
         time.flushMicrotasks();
         expect(
             (update.state, update.showable), (PlayUpdateState.available, true));
+        reported.add(events.length);
       });
     }
+    // The stream's own 'failed' carries no reason.
+    expect(reported, [1, 2, 2]);
   });
 
   test('a start that throws at once counts as failed, and is reported', () {
@@ -482,6 +493,57 @@ void main() {
         setTestClockTo(start.add(const Duration(days: 1)));
         expect(update.showable, isTrue);
       });
+    }
+  });
+
+  group('the plugin itself', () {
+    const methods = MethodChannel('de.ffuf.in_app_update/methods');
+    const stream = EventChannel('de.ffuf.in_app_update/stateEvents');
+    late final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    tearDown(() {
+      messenger
+        ..setMockMethodCallHandler(methods, null)
+        ..setMockStreamHandler(stream, null);
+    });
+
+    test('a look, the window that lets the app go on, the restart, the stream',
+        () async {
+      final calls = <String>[];
+      messenger
+        ..setMockMethodCallHandler(methods, (call) async {
+          calls.add(call.method);
+          return call.method == 'checkForUpdate' ? playHasAnUpdate : null;
+        })
+        ..setMockStreamHandler(
+            stream,
+            MockStreamHandler.inline(
+                onListen: (_, sink) => sink.success(11)));
+      const api = PlayUpdateApi();
+      expect(stateFrom(await api.check()), PlayUpdateState.available);
+      expect(await api.start(), AppUpdateResult.success);
+      await api.complete();
+      expect(await api.events.first, InstallStatus.downloaded);
+      expect(calls,
+          ['checkForUpdate', 'startFlexibleUpdate', 'completeFlexibleUpdate']);
+    });
+  });
+
+  test('by itself it looks only with the app in front', () async {
+    final binding = TestWidgetsFlutterBinding.instance;
+    void become(List<AppLifecycleState> states) =>
+        states.forEach(binding.handleAppLifecycleStateChanged);
+    for (final (state, looks) in [
+      (null, 1),
+      ([AppLifecycleState.inactive], 0),
+      ([AppLifecycleState.resumed], 1),
+    ]) {
+      if (state != null) become(state);
+      final play = _Play();
+      unawaited(PlayUpdate(api: play).check());
+      expect(play.looks, hasLength(looks), reason: '$state');
+      if (looks == 1) play.looks.single.complete(_none);
+      await Future<void>.delayed(Duration.zero);
     }
   });
 
