@@ -44,7 +44,33 @@ Held against `commit -a`, `commit <path>`, `add -N`, a linked worktree, renames,
 5. **P3, a cherry-pick carries the line.** Kept: it pays for the same number of the same kind.
 6. **P3, the variable lives as long as the shell.** **Fixed in words:** before that one command.
 
-The breaks run on GitHub on the commit that holds these fixes; their table is added here after it.
+## Breaks, on GitHub (`scripts/remote_mutants.sh`), on `6d24bbf5c`
+
+21, caught 21 ([run](https://github.com/upendraprasad19/AVYA/actions/runs/53215325791)).
+
+| Break | Tests red | The first of them |
+|---|---|---|
+| the disk is read | 4 | local: what is staged is judged, not the unfinished work beside it |
+| fall back not said | 1 | local: a merge with open conflicts is judged on the files as they are |
+| disk or index not said | 2 | local: what is staged is judged, not the unfinished work beside it |
+| long path kept for the next file | 1 | a path too long for a tar field is read, staged and at the base |
+| unreadable base passes in CI | 2 | CI, commits pushed straight to main: compared with where the push began |
+| variable honoured in CI | 1 | an approved rise passes with its reason, for that many of that kind, in that PR alone |
+| approval of another kind counts | 1 | an approved rise passes with its reason, for that many of that kind, in that PR alone |
+| approval pays one too many | 11 | local: one more is refused, and the answer names the file and the shared piece |
+| empty reason approves | 2 | an approval needs a kind, a number and a reason on one line; kinds add up |
+| case matters | 1 | an approval needs a kind, a number and a reason on one line; kinds add up |
+| a rise passes | 11 | local: one more is refused, and the answer names the file and the shared piece |
+| fall back to nothing | 7 | local: a merge with open conflicts is judged on the files as they are |
+| lib must be on disk | 1 | a worktree without lib/ on disk is judged on what is staged |
+| long path ignored | 1 | a path too long for a tar field is read, staged and at the base |
+| line in an older PR counts | 1 | an approved rise passes with its reason, for that many of that kind, in that PR alone |
+| no main file passes | 1 | a tree without lib/main.dart is refused, never passed |
+| variable ignored here | 1 | an approved rise passes with its reason, for that many of that kind, in that PR alone |
+| approval pays for any number | 1 | an approved rise passes with its reason, for that many of that kind, in that PR alone |
+| approval not a GitHub warning | 1 | an approved rise passes with its reason, for that many of that kind, in that PR alone |
+| in a sentence approves | 1 | an approval needs a kind, a number and a reason on one line; kinds add up |
+| plus not needed | 1 | an approval needs a kind, a number and a reason on one line; kinds add up |
 
 ## Tuning entry
 
