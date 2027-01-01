@@ -66,7 +66,7 @@ class CoachMealItemsView extends StatelessWidget {
         if (lowConfidence) ...[
           const SizedBox(height: 4),
           Text(
-            'Low confidence. Check the amounts before you apply.',
+            'Low confidence. Check the amounts first.',
             style: AppTypography.bodySm.copyWith(color: AppColors.warn),
           ),
         ],

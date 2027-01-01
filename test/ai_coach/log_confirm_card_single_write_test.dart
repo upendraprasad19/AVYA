@@ -103,10 +103,10 @@ void main() {
         home: Scaffold(body: LogConfirmCard(action: action)),
       ),
     ));
-    expect(find.text('CONFIRM'), findsOneWidget);
+    expect(find.text('Aye, log it'), findsOneWidget);
 
     await tester.runAsync(() async {
-      await tester.tap(find.text('CONFIRM'));
+      await tester.tap(find.text('Aye, log it'));
       // Unmount while the save awaits Hive.
       await tester.pumpWidget(const SizedBox());
       await Future<void>.delayed(const Duration(milliseconds: 300));

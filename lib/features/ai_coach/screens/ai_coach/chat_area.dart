@@ -65,10 +65,13 @@ extension _ChatArea on _AiCoachScreenState {
           if (intent.confirmationClass == ConfirmationClass.destructive) {
             return _buildDestructiveIntentTile(context, intent);
           }
-          return ToolConfirmCard(intent: intent);
+          return ToolConfirmCard(key: ValueKey(intent.id), intent: intent);
         }
         if (row is ChatLegacyActionRow) {
-          return LogConfirmCard(action: pendingActions[row.index]);
+          // By its id: when the card above it goes, this one moves into its
+          // place, and must not take over its stopped timer.
+          final action = pendingActions[row.index];
+          return LogConfirmCard(key: ValueKey(action.id), action: action);
         }
         if (row is ChatWorkoutDraftRow) {
           return const WorkoutDraftSlot();

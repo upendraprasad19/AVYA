@@ -399,7 +399,7 @@ void main() {
           reason: 'the old food card counts down again');
       // Its save writes the ONE flat item (tapped, not timer-fired: see T3).
       await tester.runAsync(() async {
-        await tester.tap(find.text('CONFIRM'));
+        await tester.tap(find.text('Aye, log it now'));
         await Future<void>.delayed(const Duration(milliseconds: 300));
       });
       await tester.pump(const Duration(seconds: 2));
@@ -418,14 +418,14 @@ void main() {
       expect(coachMealItemsCardEnabled(), isTrue);
     });
 
-    testWidgets('T11 a food card past its hour shows Expired, has no CONFIRM, '
+    testWidgets('T11 a food card past its hour says so, has no yes, '
         'and a late tap on a card built inside the hour writes nothing',
         (tester) async {
       final action = _food('t11', _mediaExample);
       final c = container([action]);
       setTestClockTo(_t0.add(const Duration(minutes: 61)));
       await pumpCard(tester, c, action);
-      expect(find.text('EXPIRED: MEAL'), findsOneWidget);
+      expect(find.text('Too old now. Ask me again.'), findsOneWidget);
       expect(find.byKey(const Key('coach_food_card_confirm')), findsNothing);
 
       // Built at 59 min, tapped at 61 min.
@@ -524,13 +524,13 @@ void main() {
       }
     });
 
-    testWidgets('B-pass F1 an expired food card keeps SKIP, and SKIP clears it',
+    testWidgets('B-pass F1 an expired food card keeps its no, which clears it',
         (tester) async {
       final action = _food('f1', _mediaExample);
       final c = container([action]);
       setTestClockTo(_t0.add(const Duration(minutes: 61)));
       await pumpCard(tester, c, action);
-      expect(find.text('EXPIRED: MEAL'), findsOneWidget);
+      expect(find.text('Too old now. Ask me again.'), findsOneWidget);
       expect(find.byKey(const Key('coach_food_card_confirm')), findsNothing);
       expect(find.byKey(const Key('coach_food_card_skip')), findsOneWidget);
       await tester.tap(find.byKey(const Key('coach_food_card_skip')));

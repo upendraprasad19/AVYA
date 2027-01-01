@@ -8,6 +8,10 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/text_room.dart' show kAppBodyMaxWidth;
 
+/// How wide a message in the coach chat may be, whoever sends it.
+double coachBubbleMaxWidth(BuildContext context) =>
+    math.min(MediaQuery.sizeOf(context).width, kAppBodyMaxWidth) * 0.86;
+
 /// Wardroom chat bubble.
 ///
 /// Corners 6, and 2 at the top on the sender's side. The coach speaks on
@@ -135,9 +139,7 @@ class ChatBubble extends StatelessWidget {
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         constraints: BoxConstraints(
-          maxWidth:
-              math.min(MediaQuery.sizeOf(context).width, kAppBodyMaxWidth) *
-                  0.86,
+          maxWidth: coachBubbleMaxWidth(context),
         ),
         padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
         decoration: BoxDecoration(

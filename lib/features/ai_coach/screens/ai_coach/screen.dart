@@ -40,6 +40,8 @@ import '../../providers/free_ai_provider.dart';
 import '../../repositories/ai_coach_repository.dart';
 import '../../repositories/coach_media_repository.dart';
 import '../../widgets/chat_bubble.dart';
+import '../../services/coach_ask.dart';
+import '../../widgets/coach_ask_bubble.dart';
 import '../../widgets/coach_backdrop.dart';
 import '../../widgets/coach_compass.dart';
 import '../../widgets/coach_ended_bar.dart';

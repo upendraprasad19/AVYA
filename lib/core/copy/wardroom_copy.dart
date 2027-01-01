@@ -335,7 +335,7 @@ class WardroomCopy {
   static const activeFinishNoNewSets =
       "No new sets logged this session (warm-ups don't count). Log one to complete, or cancel the workout.";
 
-  /// OI-361: the chat workout card's CONFIRM is disabled when no exercise has a
+  /// OI-361: the chat workout card's yes is off when no exercise has a
   /// set to write.
   static const coachDraftNoSets =
       'No sets to log. Tell the coach your sets, or discard.';
@@ -346,9 +346,9 @@ class WardroomCopy {
   static const coachWorkoutLoggedHeader = 'Workout logged';
   static const coachWorkoutLogged = 'WORKOUT LOGGED';
   static const coachWorkoutLogPartialTemplate =
-      'Partly logged: {saved}. Not saved: {names}. Fix the sets or tap CONFIRM to retry.';
+      'Partly logged: {saved}. Not saved: {names}. Fix the sets or tap Aye to try again.';
   static const coachWorkoutLogFailed =
-      'Not saved. Fix the sets or tap CONFIRM to retry.';
+      'Not saved. Fix the sets or tap Aye to try again.';
   static const coachWorkoutDayNotMarked = 'Sets saved. Day not marked done.';
   static const coachWorkoutDiscardRestTemplate =
       'Discard the rest? {saved} stays logged.';
@@ -356,9 +356,9 @@ class WardroomCopy {
   /// Verb agreement only: the same line when two or more names were saved.
   static const coachWorkoutDiscardRestManyTemplate =
       'Discard the rest? {saved} stay logged.';
-  static const coachWorkoutKeepLabel = 'KEEP';
+  static const coachWorkoutKeepLabel = 'Keep';
   static const coachWorkoutHeldNotice =
-      'New workout waiting. Confirm or discard this one first.';
+      'New workout waiting. Log or discard this one first.';
   static const coachWorkoutSkippedTemplate = 'Skipped: {names} (no usable sets).';
 
   // Coach workout parity 1b (OI-490) — founder-approved 2026-11-10.
@@ -414,7 +414,7 @@ class WardroomCopy {
 
   /// TalkBack labels for the chat workout card.
   static const coachWorkoutEditSemanticsTemplate = 'Edit {name}';
-  static const coachWorkoutConfirmSemantics = 'Confirm and log workout';
+  static const coachWorkoutConfirmSemantics = 'Aye, log the workout';
   static const coachWorkoutSavingSemantics = 'Saving workout';
   static const coachWorkoutDiscardSemantics = 'Discard';
   static const coachWorkoutDiscardRestSemantics = 'Discard the rest';

@@ -23,6 +23,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
 import 'package:icanbefitter/features/ai_coach/services/tool_dispatcher.dart';
+import 'package:icanbefitter/features/ai_coach/services/coach_ask.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/intent_terminal_pill.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/tool_confirm_sheet.dart';
 
@@ -67,7 +68,7 @@ void main() {
       ));
       await tester.tap(find.text('open'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Confirm'));
+      await tester.tap(find.text(coachSheetYes(intent.type)));
       await tester.pumpAndSettle();
     }
 
@@ -175,27 +176,26 @@ void main() {
       return tester.widget<Text>(find.byType(Text));
     }
 
-    testWidgets('a plain executed intent: Applied, one line, ok colour',
+    testWidgets('a plain executed intent: what was done, ok colour',
         (tester) async {
       final intent = _intent('p_ok', 'generate_hotel_workout',
           status: ToolIntentStatus.executed);
       final text = await pump(tester, intent);
-      expect(text.data, 'Applied: 3-day hotel plan');
-      expect(text.maxLines, 1);
+      expect(text.data, 'Hotel plan generated');
       expect(IntentTerminalPill.colorFor(intent), AppColors.ok);
       expect(tester.widget<Icon>(find.byType(Icon)).color, AppColors.ok);
     });
 
     testWidgets(
         'an executed intent with an outcome: its label, what was left out, '
-        'warning colour, two lines', (tester) async {
+        'warning colour', (tester) async {
       final intent = _intent('p_gap', 'generate_hotel_workout',
           status: ToolIntentStatus.executed,
           outcomeLabel: 'Applied in part',
           outcomeNote: 'Tue 1 Dec (could not be saved)');
       final text = await pump(tester, intent);
       expect(text.data, 'Applied in part: Tue 1 Dec (could not be saved)');
-      expect(text.maxLines, 2);
+      expect(text.maxLines, isNull, reason: 'nothing left out is cut');
       expect(IntentTerminalPill.colorFor(intent), AppColors.warn);
       expect(tester.widget<Icon>(find.byType(Icon)).color, AppColors.warn);
     });
@@ -210,25 +210,25 @@ void main() {
           'Changed, not finished: Tue 1 Dec (could not be saved)');
     });
 
-    testWidgets('dismissed and expired are as they were', (tester) async {
+    testWidgets('not now and too old, in one line each', (tester) async {
       var text = await pump(
           tester,
           _intent('p_rej', 'generate_hotel_workout',
               status: ToolIntentStatus.rejected));
-      expect(text.data, 'Dismissed: 3-day hotel plan');
-      expect(text.maxLines, 1);
+      expect(text.data, 'Left as it was.');
+      expect(find.byType(Icon), findsNothing);
       text = await pump(
           tester,
           _intent('p_exp', 'generate_hotel_workout',
               status: ToolIntentStatus.expired));
-      expect(text.data, 'Expired: 3-day hotel plan');
+      expect(text.data, 'Too old now. Ask me again.');
     });
 
     test('a note on a dismissed intent does not make it a partial pill', () {
       final intent = _intent('p_x', 'generate_hotel_workout',
           status: ToolIntentStatus.rejected, outcomeNote: 'x');
       expect(IntentTerminalPill.isPartial(intent), isFalse);
-      expect(IntentTerminalPill.labelFor(intent), 'Dismissed');
+      expect(IntentTerminalPill.lineFor(intent), 'Left as it was.');
       expect(IntentTerminalPill.colorFor(intent), AppColors.textDim);
     });
 

@@ -319,6 +319,7 @@ Per CLAUDE.md rules 21 + 22:
 | 2.219 | Popping a go_router page of a tab that is not shown leaves it in that tab's saved list | the closed page's button does nothing afterwards, or a later back throws `Future already completed` | test/contracts/tab_bar_home_behavioral_test.dart |
 | 2.220 | Closing a route from outside runs its "dismissed" code, which for some sheets does something | a tap elsewhere starts a workout or advances a phase | test/contracts/tab_bar_home_behavioral_test.dart |
 | 2.221 | A sheet padded for the keyboard with the page's context pads nothing | the keyboard covers a form's SAVE although the opener "handles" it | test/contracts/sheet_close_bar_test.dart |
+| 2.222 | A stateful card in a list without a key takes over the state of the card that stood above it | the second of two self-saving cards never saves | test/ai_coach/coach_answer_buttons_test.dart |
 
 ---
 

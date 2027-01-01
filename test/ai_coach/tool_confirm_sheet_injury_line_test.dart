@@ -55,7 +55,7 @@ Future<void> _confirmWith(WidgetTester tester, ToolExecutionResult result) async
   ));
   await tester.tap(find.text('open'));
   await tester.pumpAndSettle();
-  await tester.tap(find.text('Confirm'));
+  await tester.tap(find.text('Aye, change it'));
   await tester.pumpAndSettle();
 }
 

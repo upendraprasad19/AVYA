@@ -42,7 +42,7 @@ import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import '../helpers/hive_test_setup.dart';
 import '../helpers/workout_draft_seed.dart';
 
-const kConfirm = 'CONFIRM · LOG WORKOUT';
+const kConfirm = 'Aye, log it';
 // OI-450: the saved-card hold is a REAL timer (WorkoutDraftNotifier._holdTimer).
 // An assertion "the card is still there at time T" against it is a race that a
 // loaded machine loses (five sites flaked in 30 loaded runs; widening the
@@ -526,7 +526,7 @@ void main() {
       expect(s.draft!.exercises.map((e) => e.name), ['X']);
       expect(s.draft!.status, DraftCardStatus.partial);
       const note = 'Partly logged: Bench Press, Row. Not saved: X. '
-          'Fix the sets or tap CONFIRM to retry.';
+          'Fix the sets or tap Aye to try again.';
       expect(find.text(note), findsOneWidget);
       expect(find.text('set 1: 8 @ -5.0kg'), findsOneWidget);
 
@@ -614,14 +614,14 @@ void main() {
       await confirm(tester, s);
       await confirm(tester, s);
       const note = 'Partly logged: Bench Press, Row. Not saved: X. '
-          'Fix the sets or tap CONFIRM to retry.';
+          'Fix the sets or tap Aye to try again.';
       expect(find.text(note), findsOneWidget);
       expect(s.draft!.savedNames, ['Bench Press', 'Row']);
 
       s.n.updateSet(s.draft!.id, 0, 0, DraftSet(weightKg: -6, reps: 8));
       await tester.pump();
       expect(s.draft!.status, DraftCardStatus.partial);
-      await tester.tap(find.text('DISCARD'));
+      await tester.tap(find.text('Discard'));
       await tester.pump();
       expect(find.text('Discard the rest? Bench Press, Row stay logged.'),
           findsOneWidget);
@@ -635,16 +635,16 @@ void main() {
       final s = await pumpSlot(tester,
           seed: draftOf([lift('Bench Press', 60, 8), bad('X')]));
       await confirm(tester, s);
-      await tester.tap(find.text('DISCARD'));
+      await tester.tap(find.text('Discard'));
       await tester.pump();
       expect(find.text('Discard the rest? Bench Press stays logged.'),
           findsOneWidget);
       await tester.tap(find.text(WardroomCopy.coachWorkoutKeepLabel));
       await tester.pump();
       expect(find.text(kConfirm), findsOneWidget);
-      await tester.tap(find.text('DISCARD'));
+      await tester.tap(find.text('Discard'));
       await tester.pump();
-      await tester.tap(find.text('DISCARD'));
+      await tester.tap(find.text('Discard'));
       await tester.pump();
       expect(s.draft, isNull);
       await done(tester);
@@ -836,7 +836,7 @@ void main() {
       await confirm(tester, s);
       expect(
           find.text('Partly logged: Bench Press. Not saved: X. '
-              'Fix the sets or tap CONFIRM to retry.'),
+              'Fix the sets or tap Aye to try again.'),
           findsOneWidget);
       expect(find.text('Skipped: Plank (no usable sets).'), findsOneWidget);
       s.n.updateSet(s.draft!.id, 0, 0, DraftSet(weightKg: 5, reps: 8));
@@ -932,10 +932,10 @@ void main() {
       expect(find.text(WardroomCopy.coachWorkoutHeldNotice), findsOneWidget);
       expect(liveNode(tester).label,
           startsWith('${WardroomCopy.coachWorkoutHeldNotice}\nPartly logged'));
-      await tester.tap(find.text('DISCARD'));
+      await tester.tap(find.text('Discard'));
       await tester.pump();
       expect(find.text('Squat'), findsNothing);
-      await tester.tap(find.text('DISCARD'));
+      await tester.tap(find.text('Discard'));
       await tester.pump();
       expect(find.text('Squat'), findsOneWidget);
       expect(find.text(WardroomCopy.coachWorkoutHeldNotice), findsNothing);
@@ -950,7 +950,7 @@ void main() {
       await confirm(tester, s);
       s.n.setDraft(coachData('Squat'));
       await tester.pump();
-      await tester.tap(find.text('DISCARD'));
+      await tester.tap(find.text('Discard'));
       await tester.pump();
       await tester.tap(find.text(WardroomCopy.coachWorkoutKeepLabel));
       await tester.pump();
@@ -970,14 +970,14 @@ void main() {
       await confirm(tester, s);
       s.n.setDraft(coachData('Squat'));
       await tester.pump();
-      await tester.tap(find.text('DISCARD'));
+      await tester.tap(find.text('Discard'));
       await tester.pump();
       // OI-450: the guard is a real Stopwatch started when the new card mounts
       // (inside the next pump), so this one starts no later than that mount
       // and is read after the tap returns: it never under-counts the guard's
       // elapsed time at the tap.
       final sinceApply = Stopwatch()..start();
-      await tester.tap(find.text('DISCARD'));
+      await tester.tap(find.text('Discard'));
       await tester.pump();
       expect(find.text('Squat'), findsOneWidget);
       // tapWrite runs the tap in real time, so without the guard the write
@@ -1279,7 +1279,7 @@ void main() {
               semanticsLabel(WardroomCopy.coachWorkoutDiscardSemantics)),
           isSemantics(isButton: true, isEnabled: true, hasTapAction: true));
       await confirm(tester, s);
-      await tester.tap(find.text('DISCARD'));
+      await tester.tap(find.text('Discard'));
       await tester.pump();
       expect(
           tester.getSemantics(
@@ -1466,7 +1466,7 @@ void main() {
           'A, B, C, D, E +2 more');
       expect(joinDraftNames(['A', 'B', 'A']), 'A, B');
       expect(formatDraftNote(savedNames: ['Bench'], failedNames: ['X']),
-          'Partly logged: Bench. Not saved: X. Fix the sets or tap CONFIRM to retry.');
+          'Partly logged: Bench. Not saved: X. Fix the sets or tap Aye to try again.');
       expect(formatDraftNote(savedNames: const [], failedNames: ['X']),
           WardroomCopy.coachWorkoutLogFailed);
       expect(formatDiscardRest(['Bench', 'Bench']),
@@ -1557,7 +1557,7 @@ void main() {
         expect(s.draft!.status, DraftCardStatus.partial);
         final before = tester.getRect(
             semanticsLabel(WardroomCopy.coachWorkoutDiscardSemantics));
-        await tester.tap(find.text('DISCARD'));
+        await tester.tap(find.text('Discard'));
         await tester.pump();
         final keep = tester
             .getRect(semanticsLabel(WardroomCopy.coachWorkoutKeepSemantics));

@@ -2678,3 +2678,10 @@ Bug ID: a41f7b. A page inside a `Scaffold` reads `viewInsets.bottom` as 0, so an
 `Padding(... MediaQuery.of(context) ...)` with the OUTER context adds nothing, and a full-height `isScrollControlled`
 sheet without `useSafeArea` starts under the status bar. The sheet reads its own context; a new bar row can push a
 short phone into overflow (`ScrollWhenShort`). Test: `test/contracts/sheet_close_bar_test.dart`.
+
+### 2.222 A stateful card in a list without a key takes over the state of the card that stood above it
+
+Bug ID: b7e4d2. Two self-saving cards in one chat list: when the first one is done and leaves, Flutter gives its `State`
+(a stopped timer) to the next card of the same class, which then never saves although it says it will. Every stateful row
+of a list that can lose a row carries `ValueKey(<its id>)`. A test shows TWO cards and removes the first.
+Test: `test/ai_coach/coach_answer_buttons_test.dart`.

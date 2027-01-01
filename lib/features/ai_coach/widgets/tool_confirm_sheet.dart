@@ -3,16 +3,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/colors.dart';
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
+import '../services/coach_ask.dart';
 import '../services/tool_dispatcher.dart'
     show ToolExecutionResult, profileInjuryAdded;
 import '../services/tool_outcome.dart';
+import 'coach_ask_bubble.dart';
 import 'tool_confirm_card.dart' show executedMessageFor;
 import 'package:icanbefitter/core/theme/typography.dart';
 
 /// Bottom sheet modal for `destructive` confirmation class tool intents.
 ///
 /// Renders a per-intent diff preview (passed via [diffPreview]) above
-/// Cancel + Confirm buttons. No countdown — destructive actions require
+/// its no and its yes. No countdown — destructive actions require
 /// explicit user confirmation.
 ///
 /// Use [ToolConfirmSheet.show] to present it.
@@ -140,7 +142,7 @@ class _ToolConfirmSheetState extends ConsumerState<ToolConfirmSheet> {
             Text(
               widget.intent.previewSummary.isNotEmpty
                   ? widget.intent.previewSummary
-                  : 'Confirm action',
+                  : 'A change to your plan',
               style: AppTypography.body.copyWith(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.textPrimary),
             ),
             const SizedBox(height: 16),
@@ -149,40 +151,18 @@ class _ToolConfirmSheetState extends ConsumerState<ToolConfirmSheet> {
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
-                    onPressed: _executing ? null : _cancel,
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      side: const BorderSide(color: AppColors.border),
-                    ),
-                    child: Text(
-                      'Cancel',
-                      style: AppTypography.body.copyWith(fontWeight: FontWeight.w700, color: AppColors.textSecondary),
-                    ),
+                  child: CoachAskButton(
+                    label: kCoachNo,
+                    onTap: _executing ? null : _cancel,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: ElevatedButton(
-                    onPressed: _executing ? null : _confirm,
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: Colors.black,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    child: _executing
-                        ? const SizedBox(
-                            height: 18,
-                            width: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.black,
-                            ),
-                          )
-                        : Text(
-                            'Confirm',
-                            style: AppTypography.body.copyWith(fontWeight: FontWeight.w800),
-                          ),
+                  child: CoachAskButton(
+                    label: coachSheetYes(widget.intent.type),
+                    filled: true,
+                    busy: _executing,
+                    onTap: _executing ? null : _confirm,
                   ),
                 ),
               ],
