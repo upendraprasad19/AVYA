@@ -114,7 +114,7 @@ CoachOpening? coachOpeningOf({
 typedef CoachTurn = ({DateTime at, bool user, String text});
 
 /// How long the coach says nothing first after talk of pain or illness.
-const Duration _quietFor = Duration(hours: 72);
+const Duration kCoachQuietFor = Duration(hours: 72);
 
 /// An answer that sends somebody to a doctor or a helpline. The server adds
 /// such a line to an answer about an emergency, a crisis, or a health condition
@@ -134,8 +134,17 @@ final RegExp _hurts = RegExp(
   r'|strain(?:ed)?|torn|swollen|sick|ill|unwell|not feeling well|fever|dizzy'
   r'|dizziness|faint(?:ed)?|nausea|vomit(?:ed|ing)?|headaches?|surgery'
   r'|operation|pregnant|asthma|diabet(?:es|ic)|depress(?:ed|ion)|anxious'
-  r'|anxiety|dard|chot|moch|bimar|bimaar|beemar|bukhar|bukhaar|chakkar)\b'
+  r'|anxiety|(?:back|stomach|tummy|tooth|belly)?aches?|aching|numb(?:ness)?|dard|chot|moch|bimar|bimaar|beemar|bukhar|bukhaar|chakkar)\b'
   // dard, chot, moch, bimar, bukhar, chakkar
+  // Of hurting oneself. When the answer came through it names a helpline
+  // (`crisis_line.ts` is the judge of it); this is for the one that failed, so
+  // it is wide: a wrong hit costs one greeting.
+  r'|\b(?:suicid\w*|self[- ]?harm\w*|kill(?:ing)? my ?self|end(?:ing)? my life'
+  r'|(?:want to|wanna) (?:die|disappear|end it)|(?:hurt|harm|cut)(?:ing)? my ?self'
+  r'|(?:do not|don.?t) want to live|overdos\w*|hopeless|khud ?kh?ushi'
+  r'|aa?tma ?hatt?ya|khud ?ko (?:khatam|nu[kq]saa?n|maar)|mar(?:na| ?jaa?na)'
+  r'|j(?:ee?|i)na nahi+n?|apni jaan)\b'
+  '|आत्महत्या|खुदकुशी|ख़ुदकुशी|सुसाइड|मरना|मर जाना|जीना नहीं'
   '|दर्द|चोट|मोच'
   '|बीमार|बुखार'
   '|चक्कर',
@@ -143,14 +152,16 @@ final RegExp _hurts = RegExp(
 );
 
 /// Whether the coach may speak first now: nobody has said anything today yet,
-/// or a workout was finished since ([finishedAt]). [turns]: newest last.
+/// or a workout was finished since ([finishedAt]). [turns]: the thread as it is
+/// shown, newest last. [talk]: what was said, a cleared thread's too.
 bool openingStands({
   required List<CoachTurn> turns,
+  required List<CoachTurn> talk,
   required DateTime now,
   required DateTime? finishedAt,
 }) {
-  for (final t in turns) {
-    if (now.difference(t.at) >= _quietFor) continue;
+  for (final t in talk) {
+    if (now.difference(t.at) >= kCoachQuietFor) continue;
     if ((t.user ? _hurts : _sendsToHelp).hasMatch(t.text)) return false;
   }
   if (turns.isEmpty) return true;

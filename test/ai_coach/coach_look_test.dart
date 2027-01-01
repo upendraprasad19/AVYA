@@ -22,6 +22,7 @@ import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart'
 import 'package:icanbefitter/features/ai_coach/screens/ai_coach/screen.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/chat_bubble.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/coach_opening_bubble.dart';
+import 'package:icanbefitter/features/profile/providers/own_logs_back.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/coach_backdrop.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/coach_compass.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/coach_pro_tag.dart';
@@ -35,11 +36,15 @@ import '../helpers/one_forecast_fixture.dart';
 import '../helpers/real_screen_boot.dart';
 
 final _sent = <String>[];
+String? _opening;
 
 class _Send extends SendMessageNotifier {
   @override
-  Future<void> send(String message, {String? existingCoachKey}) async =>
-      _sent.add(message);
+  Future<void> send(String message, {String? existingCoachKey, String? opening}) async {
+    _sent.add(message);
+    _opening = opening;
+  }
+
   void busy(bool value) => state = value;
 }
 
@@ -74,6 +79,7 @@ void main() {
           overrides: [
             subscriptionInfoProvider.overrideWith(_Sub.new),
             sendMessageProvider.overrideWith(_Send.new),
+            ownLogsBackProvider.overrideWith((ref) => true),
           ]);
       final c =
           ProviderScope.containerOf(tester.element(find.byType(AiCoachScreen)));
@@ -91,6 +97,10 @@ void main() {
       // A short thread sits at the bottom, over the chips and the text box.
       expect(soft(), isFalse);
       final bubble = tester.getRect(find.byType(CoachOpeningBubble));
+      final line = tester
+          .widget<CoachOpeningBubble>(find.byType(CoachOpeningBubble))
+          .opening
+          .text;
       expect(bubble.top, greaterThan(500));
       expect(tester.getTopLeft(find.byType(PromptChip).first).dy - bubble.bottom,
           inInclusiveRange(0, 40));
@@ -100,6 +110,7 @@ void main() {
       await tester.tap(find.byType(PromptChip).first);
       await rig.settle(tester);
       expect(_sent, hasLength(1));
+      expect(_opening, line, reason: 'the line he answers goes with it');
       expect(field(), 'my draft');
       _sent.clear();
 

@@ -323,7 +323,10 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     if (_messageController.text.trim() == text.trim()) {
       _messageController.clear();
     }
-    ref.read(sendMessageProvider.notifier).send(text).whenComplete(() {
+    ref
+        .read(sendMessageProvider.notifier)
+        .send(text, opening: ref.read(coachOpeningProvider)?.text)
+        .whenComplete(() {
       if (mounted) setState(() => _localSending = false);
     });
     _scrollToBottom();

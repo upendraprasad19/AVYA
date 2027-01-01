@@ -20,6 +20,7 @@ import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/swap_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/profile/providers/own_logs_back.dart';
 import 'package:icanbefitter/core/utils/part_of_day.dart';
 import 'package:icanbefitter/features/ai_coach/models/tool_intent.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
@@ -210,8 +211,12 @@ void main() {
     final now = ist(wed, '18:00');
     CoachTurn turn(String day, String at, String text, {bool user = true}) =>
         (at: ist(day, at), user: user, text: text);
-    bool stands(List<CoachTurn> turns, {DateTime? finished}) =>
-        openingStands(turns: turns, now: now, finishedAt: finished);
+    bool stands(List<CoachTurn> turns, {DateTime? finished}) => openingStands(
+      turns: turns,
+      talk: turns,
+      now: now,
+      finishedAt: finished,
+    );
 
     test('until somebody speaks that day, and once more after a workout', () {
       expect(stands([]), isTrue);
@@ -237,6 +242,15 @@ void main() {
         'ghutne me dard hai',
         'I am pregnant',
         'घुटने में दर्द',
+        'my back is aching',
+        'stomachache since morning',
+        'I want to die',
+        'thinking of suicide',
+        "I don't want to live anymore",
+        'I will hurt myself',
+        'mujhe marna hai',
+        'khudkushi ka khayal',
+        'मैं मरना चाहता हूँ',
       ]) {
         expect(stands([turn(tue, '10:00', hurt)]), isFalse, reason: hurt);
         expect(
@@ -251,6 +265,9 @@ void main() {
         'chote bhature khaya',
         'painting my room',
         'skill work',
+        'my coach reaches out',
+        'number of sets',
+        'marinate the chicken',
         'full body today?',
       ]) {
         expect(stands([turn(tue, '10:00', fine)]), isTrue, reason: fine);
@@ -349,6 +366,7 @@ void main() {
     late ProviderContainer c;
     final ai = _Ai();
     final hive = HiveService.instance;
+    var ownLogsBack = true;
 
     setUp(() async {
       dir = await setUpHiveForTests();
@@ -358,6 +376,7 @@ void main() {
       SyncService.pausedForSimulation = true;
       CoachInteractionRepository.clearInFlight();
       ai.history = null;
+      ownLogsBack = true;
     });
     tearDown(() async {
       DaySwapAllowance.debugConsumeForTests = null;
@@ -390,7 +409,10 @@ void main() {
 
     ProviderContainer open() {
       c = ProviderContainer(
-        overrides: [aiServiceProvider.overrideWithValue(ai)],
+        overrides: [
+          aiServiceProvider.overrideWithValue(ai),
+          ownLogsBackProvider.overrideWith((ref) => ownLogsBack),
+        ],
       );
       addTearDown(c.dispose);
       addTearDown(c.listen(coachOpeningProvider, (_, _) {}).close);
@@ -465,7 +487,9 @@ void main() {
     });
 
     Future<void> send(String words) async {
-      await c.read(sendMessageProvider.notifier).send(words);
+      await c
+          .read(sendMessageProvider.notifier)
+          .send(words, opening: now()?.text);
       for (var i = 0; i < 20; i++) {
         await Future<void>.delayed(const Duration(milliseconds: 5));
       }
@@ -525,10 +549,49 @@ void main() {
       final line = now()!.text;
       await c
           .read(sendMessageProvider.notifier)
-          .sendWithMedia('my lunch', mediaUrl: 'http://127.0.0.1:1/a.jpg');
+          .sendWithMedia(
+            'my lunch',
+            mediaUrl: 'http://127.0.0.1:1/a.jpg',
+            opening: line,
+          );
       await Future<void>.delayed(const Duration(milliseconds: 100));
       c.read(chatHistoryProvider.notifier).refreshFromHive();
       expect(thread().take(2), [line, '[Photo] my lunch']);
+    });
+
+    test('a message from another screen keeps no line', () async {
+      await seed([workout(istTodayStr(), 'Push day')]);
+      open();
+      expect(now(), isNotNull);
+      await c.read(sendMessageProvider.notifier).send('review my month');
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      c.read(chatHistoryProvider.notifier).refreshFromHive();
+      expect(thread().first, 'review my month');
+    });
+
+    test('clearing the chat does not take a pain away', () async {
+      await seed([workout(istTodayStr(), 'Push day')]);
+      final at = DateTime.now().toUtc().subtract(const Duration(days: 1));
+      await hive.coachBox.put('coach_${at.millisecondsSinceEpoch}', {
+        'user_message': 'my knee hurts',
+        'ai_response': '',
+        'failed': true,
+        'created_at': at.toIso8601String(),
+      });
+      await CoachChatClear.raiseTo(DateTime.now().toUtc());
+      open();
+      expect(thread().where((t) => t.contains('knee')), isEmpty);
+      expect(now(), isNull);
+    });
+
+    test('silent until the account is back on the phone', () async {
+      await seed([workout(istTodayStr(), 'Push day')]);
+      ownLogsBack = false;
+      open();
+      expect(now(), isNull);
+      ownLogsBack = true;
+      c.invalidate(ownLogsBackProvider);
+      expect(now(), isNotNull);
     });
 
     test('a Retry keeps no line', () async {
@@ -547,7 +610,7 @@ void main() {
       expect(now(), isNotNull);
       await c
           .read(sendMessageProvider.notifier)
-          .send('hi', existingCoachKey: key);
+          .send('hi', existingCoachKey: key, opening: now()?.text);
       await Future<void>.delayed(const Duration(milliseconds: 100));
       expect(
         hive.coachBox.keys.where((k) => '$k'.startsWith('push_note_')),
@@ -559,6 +622,7 @@ void main() {
     Future<void> pump(WidgetTester t) async {
       await t.pumpWidget(
         ProviderScope(
+          overrides: [ownLogsBackProvider.overrideWith((ref) => true)],
           key: UniqueKey(),
           child: MaterialApp(
             home: Scaffold(

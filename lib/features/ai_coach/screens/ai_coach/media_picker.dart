@@ -309,6 +309,7 @@ extension _MediaPicker on _AiCoachScreenState {
             // Unit 8 (coach-media-consent) — the raw chat-media Storage
             // path, stable beyond publicUrl's 600s signed-URL TTL.
             mediaStoragePath: storagePath,
+            opening: ref.read(coachOpeningProvider)?.text,
           ));
       _messageController.clear();
       _scrollToBottom();

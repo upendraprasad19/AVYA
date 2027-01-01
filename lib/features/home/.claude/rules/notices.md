@@ -17,6 +17,7 @@ paths:
   - "widgets/sick_days_card.dart"
   - "widgets/days_away_card.dart"
   - "services/missed_question.dart"
+  - "services/move_missed_workout.dart"
   - "services/first_week.dart"
   - "providers/first_week_provider.dart"
   - "widgets/first_week_card.dart"

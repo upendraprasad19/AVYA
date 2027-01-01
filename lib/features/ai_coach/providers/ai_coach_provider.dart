@@ -35,7 +35,6 @@ import '../repositories/coach_interaction_repository.dart';
 import '../services/ai_snapshot_builder.dart' show AiSnapshotBuilder;
 import '../services/coach_exercise_name.dart';
 import '../services/coach_log_for_turn.dart';
-import 'coach_opening_provider.dart';
 import 'coach_shown_suggestion_provider.dart';
 import '../services/coach_meal_log.dart';
 import '../services/conversational_log_handler.dart';
@@ -838,6 +837,7 @@ class SendMessageNotifier extends Notifier<bool> {
     required String mediaUrl,
     String mediaType = 'image',
     String? mediaStoragePath,
+    String? opening,
   }) async {
     if (state) return; // Already sending
     state = true;
@@ -845,7 +845,8 @@ class SendMessageNotifier extends Notifier<bool> {
       await _sendWithMediaBody(pgSafeText(message),
           mediaUrl: mediaUrl,
           mediaType: mediaType,
-          mediaStoragePath: mediaStoragePath);
+          mediaStoragePath: mediaStoragePath,
+          opening: opening);
     } finally {
       state = false;
     }
@@ -856,10 +857,11 @@ class SendMessageNotifier extends Notifier<bool> {
     required String mediaUrl,
     required String mediaType,
     String? mediaStoragePath,
+    String? opening,
   }) async {
     final chatNotifier = ref.read(chatHistoryProvider.notifier);
     final repo = AiCoachRepository.instance;
-    await _keepOpening();
+    await _keepOpening(opening);
     final captionForLog = message.isEmpty ? 'Analyse this photo' : message;
 
     // Bug #19 — TWO-WRITE PATTERN, step 1: persist the user message + media
@@ -1124,6 +1126,9 @@ class SendMessageNotifier extends Notifier<bool> {
     /// coachBox entry instead of creating a new row. This preserves the original
     /// timestamp and avoids history duplication when the user taps Retry.
     String? existingCoachKey,
+
+    /// The coach's first line as it stood on the chat screen, when it did.
+    String? opening,
   }) async {
     // OI-751: the text kept on the phone, sent, and later looked up in the
     // cloud is one text, and one the database takes.
@@ -1132,7 +1137,8 @@ class SendMessageNotifier extends Notifier<bool> {
     if (state) return; // Already sending
     state = true;
     try {
-      await _sendBody(message, existingCoachKey: existingCoachKey);
+      await _sendBody(message,
+          existingCoachKey: existingCoachKey, opening: opening);
     } finally {
       state = false;
     }
@@ -1141,18 +1147,18 @@ class SendMessageNotifier extends Notifier<bool> {
   /// The coach's first line was answered in words: it stays in the thread,
   /// before those words, and the coach is told of it. Else "yes" would answer
   /// nothing.
-  Future<void> _keepOpening() async {
-    final opening = ref.read(coachOpeningProvider);
+  Future<void> _keepOpening(String? opening) async {
     if (opening == null) return;
     final at = DateTime.now();
     await CoachInteractionRepository.instance.addPushNote(
         id: 'opening_${at.microsecondsSinceEpoch}',
-        text: opening.text,
+        text: opening,
         opening: true);
-    ref.read(chatHistoryProvider.notifier).addOpening(opening.text, at);
+    ref.read(chatHistoryProvider.notifier).addOpening(opening, at);
   }
 
-  Future<void> _sendBody(String message, {String? existingCoachKey}) async {
+  Future<void> _sendBody(String message,
+      {String? existingCoachKey, String? opening}) async {
     final chatNotifier = ref.read(chatHistoryProvider.notifier);
     final limitNotifier = ref.read(messageLimitProvider.notifier);
     final currentLimit = ref.read(messageLimitProvider);
@@ -1167,7 +1173,7 @@ class SendMessageNotifier extends Notifier<bool> {
     if (!isPro && currentLimit >= AppConstants.freeAiMessagesPerDay) return;
 
     final repo = AiCoachRepository.instance;
-    if (existingCoachKey == null) await _keepOpening();
+    if (existingCoachKey == null) await _keepOpening(opening);
 
     // Bug #19 — TWO-WRITE PATTERN, step 1: persist the user message to
     // coachBox BEFORE the AI call. This way, if the app crashes mid-call or

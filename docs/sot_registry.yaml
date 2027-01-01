@@ -4108,7 +4108,7 @@ concepts:
     behavioral_test_path: test/ai_coach/coach_opening_test.dart
     class_constraints: |
       1. Nothing when Home already speaks of it (welcome back, sick days, a week offer, an unfinished or running workout).
-      2. Nothing for 72 hours after talk of pain or illness, or an answer that sends somebody to a doctor or a helpline.
+      2. Nothing for 72 hours after talk of pain, illness or hurting oneself (a cleared thread's too), or an answer that sends somebody to a doctor or a helpline; nothing before ownLogsBackProvider.
       3. Each button runs the door the app has: startTodayWorkout, moveMissedWorkout, SwapService.shortenDay, Log a meal.
 
   # audit-fixwave 2026-07-02 / F8 — daily_steps is synced + restored but had no

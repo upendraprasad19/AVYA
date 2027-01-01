@@ -1242,6 +1242,9 @@ List<_Case> _cases() => <_Case>[
     read: (c) => c.read(coachOpeningProvider),
     seed: () async {
       await _profile({'full_name': 'Asha'});
+      HiveUserSession.debugCurrentUidResolverForTests =
+          () => HiveUserSession.currentOwnerFullId;
+      _restoreSettled();
       final day = istTodayStr();
       await HiveService.instance.workoutBox.put('schedule_$day', {
         'date': day,
@@ -1252,6 +1255,7 @@ List<_Case> _cases() => <_Case>[
       });
     },
     isSeeded: (v) => '${v?.text}'.contains('Push'),
+    onSignedIn: _restoreSettled,
   ),
   // First month 5: both hang on hasWeekRecapProvider.
   _Case(

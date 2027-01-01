@@ -6,6 +6,8 @@ blast_radius: account
 review_rounds: 4
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/a09ffed92-review.md
 ---
 
 # Plan-review record: the coach speaks first

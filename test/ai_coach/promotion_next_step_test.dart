@@ -43,7 +43,7 @@ final _asked = <String>[];
 
 class _Send extends SendMessageNotifier {
   @override
-  Future<void> send(String message, {String? existingCoachKey}) async =>
+  Future<void> send(String message, {String? existingCoachKey, String? opening}) async =>
       _asked.add(message);
 }
 

@@ -17,6 +17,7 @@ import 'package:icanbefitter/features/home/providers/missed_question_provider.da
 import 'package:icanbefitter/features/home/providers/sick_days_provider.dart';
 import 'package:icanbefitter/features/home/providers/welcome_back_provider.dart';
 import 'package:icanbefitter/features/home/services/home_today_slot.dart';
+import 'package:icanbefitter/features/profile/providers/own_logs_back.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/goal_change_stamp.dart';
 import 'package:icanbefitter/features/profile/services/review_safety.dart';
@@ -29,6 +30,7 @@ import 'package:icanbefitter/features/train/providers/week_offer_provider.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_show_context.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_estimate.dart';
 
+import '../repositories/coach_interaction_repository.dart';
 import '../services/coach_opening.dart';
 import 'ai_coach_provider.dart';
 import 'free_ai_provider.dart';
@@ -48,6 +50,8 @@ void leaveCoachOpening(WidgetRef ref) {
 /// the order are `coachOpeningOf`'s, the moment is `openingStands`'.
 final coachOpeningProvider = Provider.autoDispose<CoachOpening?>((ref) {
   if (ref.watch(authUserIdTokenProvider) == '<anon>') return null;
+  // What was said and done elsewhere must be here before the first word.
+  if (!ref.watch(ownLogsBackProvider)) return null;
   final messages = ref.watch(chatHistoryProvider);
   final row = ref.watch(todayWorkoutProvider);
   final profile = ref.watch(userProfileProvider);
@@ -62,6 +66,9 @@ final coachOpeningProvider = Provider.autoDispose<CoachOpening?>((ref) {
         if (!m.isWelcome && !m.isLoading && m.kind == null)
           (at: m.timestamp, user: m.isUser, text: m.text),
     ],
+    talk: CoachInteractionRepository.instance.talkSince(
+      now.subtract(kCoachQuietFor),
+    ),
     now: now,
     finishedAt: workoutFinishedAt(row, log is Map ? log : null),
   )) {
@@ -75,7 +82,9 @@ final coachOpeningProvider = Provider.autoDispose<CoachOpening?>((ref) {
       homeTodaySlot(
             building: building,
             hasRow: row != null,
-            phaseExpired: ref.read(workoutScheduleReadServiceProvider).isPhaseExpired(),
+            phaseExpired: ref
+                .read(workoutScheduleReadServiceProvider)
+                .isPhaseExpired(),
             isPro: isPro,
           ) !=
           HomeTodaySlot.day ||

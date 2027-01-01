@@ -17,6 +17,7 @@ import 'package:icanbefitter/features/ai_coach/screens/ai_coach/screen.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/chat_bubble.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/coach_opening_bubble.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/features/profile/providers/own_logs_back.dart';
 
 import '../helpers/large_text.dart';
 import '../helpers/one_forecast_fixture.dart';
@@ -36,7 +37,10 @@ void main() {
       home: const AiCoachScreen(),
       profile: kPlanOnlyState.profile,
       size: const Size(412, 915),
-      overrides: [sendMessageProvider.overrideWith(_Send.new)],
+      overrides: [
+        sendMessageProvider.overrideWith(_Send.new),
+        ownLogsBackProvider.overrideWith((ref) => true),
+      ],
     );
     final c = ProviderScope.containerOf(
       tester.element(find.byType(AiCoachScreen)),

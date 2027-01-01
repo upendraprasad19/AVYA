@@ -16,6 +16,7 @@ paths:
   - "services/log_exercise_logic.dart"
   - "services/move_mode_controller.dart"
   - "services/session_length.dart"
+  - "services/start_today_workout.dart"
   - "services/superset_persist_logic.dart"
   - "services/swap_move_hint.dart"
   - "services/unfinished_workout_codec.dart"
