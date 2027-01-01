@@ -4,6 +4,7 @@
 
 import 'dart:math' as math;
 
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/fact_confidence.dart';
 import 'package:icanbefitter/core/utils/weight_change.dart';
 
@@ -277,15 +278,6 @@ String _cap(String s) => s[0].toUpperCase() + s.substring(1);
 
 const int kWeekdayMinDays = 4;
 const double kWeekdayMinGap = 0.30;
-const List<String> kWeekdayNames = [
-  'Mon',
-  'Tue',
-  'Wed',
-  'Thu',
-  'Fri',
-  'Sat',
-  'Sun',
-];
 
 /// Per weekday (Monday 0): protein hits / counted full days with a target.
 List<({int counted, int hits})> weekdayProtein(
@@ -319,8 +311,8 @@ String? weekdayLine(List<({int counted, int hits})> rates) {
   final b = rates[best].hits / rates[best].counted;
   final w = rates[worst].hits / rates[worst].counted;
   if (b - w < kWeekdayMinGap) return null;
-  return '${kWeekdayNames[best]} is your strongest protein day '
-      '(${(b * 100).round()}%); ${kWeekdayNames[worst]} drops to '
+  return '${kWeekdaysShort[best]} is your strongest protein day '
+      '(${(b * 100).round()}%); ${kWeekdaysShort[worst]} drops to '
       '${(w * 100).round()}%.';
 }
 
@@ -353,20 +345,6 @@ onTargetVsLowProtein(List<JudgedDay> days) {
 const int kMonthRows = 6;
 const int kMonthArrowMinDays = 3;
 const double kMonthArrowMinGapG = 5;
-const List<String> kMonthNames = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
 
 
 class MonthRow {
@@ -406,8 +384,8 @@ class MonthRow {
 String _monthLabel(String ym, bool withYear) {
   final m = int.parse(ym.substring(5, 7));
   return withYear
-      ? '${kMonthNames[m - 1]} ${ym.substring(0, 4)}'
-      : kMonthNames[m - 1];
+      ? '${kMonthsShort[m - 1]} ${ym.substring(0, 4)}'
+      : kMonthsShort[m - 1];
 }
 
 String _prevMonth(String ym) {

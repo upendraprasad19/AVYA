@@ -1,19 +1,15 @@
 // Weight photo timeline, slice 2b-i PR b (docs/plans/weight-photo-markers.md,
 // section 6): the photo viewer's small pure rules.
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/weight_entries.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart'
     show weightTrendDay;
 
 import '../providers/photo_timeline_provider.dart';
 
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
 /// "7 Dec 2026" for a photo's day.
 String photoTimelineDateLabel(DateTime day) =>
-    '${day.day} ${_months[day.month - 1]} ${day.year}';
+    '${day.day} ${kMonthsShort[day.month - 1]} ${day.year}';
 
 /// The weight the viewer shows beside a photo (founder D9): the weigh-in
 /// logged on the photo's IST day (the last one of that day in [weighIns],

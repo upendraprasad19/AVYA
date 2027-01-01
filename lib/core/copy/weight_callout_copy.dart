@@ -1,3 +1,5 @@
+import 'package:icanbefitter/core/utils/date_utils.dart';
+
 // lib/core/copy/weight_callout_copy.dart
 //
 // The words of the Weekly Report weight card's Maintain lines (OI-518): how far the
@@ -45,21 +47,6 @@ class WeightCalloutCopy {
     return 'Holding the line · ${_gap(gapTenths)} kg from your $t kg target';
   }
 
-  static const List<String> _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-
   /// The suffix the Maintain lines carry when the last weigh-in is old: `as of
   /// 3 Nov` (`as of 28 Dec 2026` when [lastDay] is in another year than
   /// [today]). Both arguments are IST CALENDAR dates built by the caller; only their
@@ -67,7 +54,7 @@ class WeightCalloutCopy {
   /// after [today] is never passed (the caller returns no suffix for it).
   static String asOfSuffix({required DateTime lastDay, required DateTime today}) {
     final year = lastDay.year != today.year ? ' ${lastDay.year}' : '';
-    return ' \u00B7 as of ${lastDay.day} ${_months[lastDay.month - 1]}$year';
+    return ' \u00B7 as of ${lastDay.day} ${kMonthsShort[lastDay.month - 1]}$year';
   }
 
   /// Beyond the Maintain window (`|gapTenths| > 30`): `3.4 kg above your 75 kg
@@ -83,5 +70,5 @@ class WeightCalloutCopy {
   /// month and day of [day] are read (the caller passes a calendar date built from
   /// an IST day key). Shares the one month table with [asOfSuffix].
   static String dayMonthYear(DateTime day) =>
-      '${day.day} ${_months[day.month - 1]} ${day.year}';
+      '${day.day} ${kMonthsShort[day.month - 1]} ${day.year}';
 }

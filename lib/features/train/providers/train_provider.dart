@@ -1133,15 +1133,8 @@ WorkoutDayData workoutDayDataFromScheduleRow(
   if (dateStr != null) {
     parsedDate = DateTime.tryParse(dateStr);
     if (parsedDate != null) {
-      const dayNames = [
-        'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'
-      ];
-      const monthNames = [
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-      ];
       dateLabel =
-          '${dayNames[parsedDate.weekday - 1]}, ${monthNames[parsedDate.month - 1]} ${parsedDate.day}';
+          '${kWeekdaysShort[parsedDate.weekday - 1]}, ${kMonthsShort[parsedDate.month - 1]} ${parsedDate.day}';
     }
   }
 

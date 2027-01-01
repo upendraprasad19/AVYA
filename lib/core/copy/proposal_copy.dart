@@ -1,3 +1,5 @@
+import 'package:icanbefitter/core/utils/date_utils.dart';
+
 // AS3a: the words of the proposal card. Plan
 // docs/plans/athlete-state-as3a-proposals.md, D4. Plain values in, text out;
 // nothing from lib/features. The button and reason words are founder decision
@@ -72,15 +74,10 @@ class ProposalCopy {
   static const String moveBusy =
       'Your plan is being updated. Try again in a moment.';
 
-  static const List<String> _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-
   /// `2026-12-28` as `28 Dec`.
   static String _dayMonth(String date) =>
       '${int.parse(date.substring(8, 10))} '
-      '${_months[int.parse(date.substring(5, 7)) - 1]}';
+      '${kMonthsShort[int.parse(date.substring(5, 7)) - 1]}';
 
   // ── T2: shorter workouts (AS5b-3) ──
   static String t2Ask(int minutes) => 'PLAN $minutes MINUTES';

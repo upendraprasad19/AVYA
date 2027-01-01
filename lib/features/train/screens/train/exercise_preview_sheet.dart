@@ -10,12 +10,8 @@ extension _ExercisePreviewSheet on _TrainScreenState {
       const dayNames = [
         'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'
       ];
-      const monthNames = [
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-      ];
       dateLabel =
-          '${dayNames[day.date!.weekday - 1]}, ${monthNames[day.date!.month - 1]} ${day.date!.day}';
+          '${dayNames[day.date!.weekday - 1]}, ${kMonthsShort[day.date!.month - 1]} ${day.date!.day}';
     }
 
     // OI-538 4e-i-b2a-i: ONE read of the device PR rule when the sheet opens

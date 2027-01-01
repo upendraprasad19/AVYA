@@ -6,6 +6,7 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 
 import '../../services/nutrition_history.dart';
 import 'history_common.dart';
@@ -53,7 +54,7 @@ List<MonthBlock> monthBlocks(
       n++;
     }
     final m = int.parse(ym.substring(5, 7));
-    var label = kHistoryMonthNames[m - 1];
+    var label = kMonthsShort[m - 1];
     if (spans && (out.isEmpty || m == 1)) {
       label = '$label ${ym.substring(0, 4)}';
     }
@@ -73,21 +74,6 @@ List<MonthBlock> monthBlocks(
   }
   return out;
 }
-
-const List<String> kHistoryMonthNames = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
 
 /// Total width of [blocks].
 double monthBlocksWidth(List<MonthBlock> blocks) =>

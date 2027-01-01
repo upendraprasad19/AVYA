@@ -1415,7 +1415,6 @@ class AiSnapshotBuilder {
   }
 
   List<Map<String, dynamic>> _getWeekLookahead() {
-    const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
     final today = istTodayStr();
     // ActiveWorkoutPersistence never persists a DATE (checked
     // active_workout_persistence.dart in full) — its mere presence means
@@ -1441,7 +1440,7 @@ class AiSnapshotBuilder {
       // can_swap/swap_block annotations would disagree about what "today" is.
       final date = nowWall().add(Duration(days: i));
       final dateStr = istDateStr(date);
-      final dayLabel = dayNames[(istDateOf(date).weekday - 1) % 7];
+      final dayLabel = kWeekdaysShort[(istDateOf(date).weekday - 1) % 7];
       final rawSchedule = _hive.workoutBox.get('schedule_$dateStr');
       final row =
           rawSchedule is Map ? Map<String, dynamic>.from(rawSchedule) : null;

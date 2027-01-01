@@ -1,5 +1,18 @@
 import 'ist_date.dart';
 
+/// The short month names, January first: `kMonthsShort[date.month - 1]`.
+/// The one list in the app; each screen keeps its own order of day, month and
+/// year around it (`scripts/check_ui_reuse.dart` counts any second list).
+const List<String> kMonthsShort = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// The short weekday names, Monday first: `kWeekdaysShort[date.weekday - 1]`.
+const List<String> kWeekdaysShort = [
+  'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', //
+];
+
 /// Format a [DateTime] as the IST 'yyyy-MM-dd' string key for Hive storage.
 ///
 /// Used across workout, nutrition, and health modules for consistent
@@ -67,11 +80,6 @@ String chatClockLabel(DateTime t) {
 /// "Mon 28 Dec" (with the year when it is another one). On this device's own
 /// clock, like [chatClockLabel] beside it.
 String chatDayLabel(DateTime t, {required DateTime now}) {
-  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
   final d = t.toLocal();
   final n = now.toLocal();
   // Counted in UTC midnights, so a 23 or 25 hour day is still one day.
@@ -81,5 +89,5 @@ String chatDayLabel(DateTime t, {required DateTime now}) {
   if (ago == 0) return 'Today';
   if (ago == 1) return 'Yesterday';
   final year = d.year == n.year ? '' : ' ${d.year}';
-  return '${days[d.weekday - 1]} ${d.day} ${months[d.month - 1]}$year';
+  return '${kWeekdaysShort[d.weekday - 1]} ${d.day} ${kMonthsShort[d.month - 1]}$year';
 }

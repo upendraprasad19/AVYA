@@ -4,10 +4,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show Offset;
 
-const _kMonths = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
+import 'package:icanbefitter/core/utils/date_utils.dart';
 
 /// The steps a weight axis may use, in kg.
 const List<double> kWeightTrendYSteps = [0.5, 1, 2, 5, 10, 20, 50];
@@ -115,8 +112,8 @@ const int kWeightTrendDayLabelMaxSpan = 180;
 /// to [kWeightTrendDayLabelMaxSpan] days, `Aug 2026` above.
 String weightTrendXLabel(DateTime d, int spanDays) =>
     spanDays <= kWeightTrendDayLabelMaxSpan
-        ? '${d.day} ${_kMonths[d.month - 1]}'
-        : '${_kMonths[d.month - 1]} ${d.year}';
+        ? '${d.day} ${kMonthsShort[d.month - 1]}'
+        : '${kMonthsShort[d.month - 1]} ${d.year}';
 
 /// The longest text [weightTrendXLabel] can return for [spanDays], in
 /// characters.

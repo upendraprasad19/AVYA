@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 
 /// A compact scroll-wheel date picker with three side-by-side columns:
 /// [Day] [Month] [Year] — all in one row.
@@ -32,11 +33,6 @@ class _ScrollDatePickerState extends State<ScrollDatePicker> {
   late int _selectedDay;
   late int _selectedMonth; // 1-12
   late int _selectedYear;
-
-  static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
 
   @override
   void initState() {
@@ -187,7 +183,7 @@ class _ScrollDatePickerState extends State<ScrollDatePicker> {
                       final isSelected = (index + 1) == _selectedMonth;
                       return Center(
                         child: Text(
-                          _months[index],
+                          kMonthsShort[index],
                           style: AppTypography.body.copyWith(fontWeight: isSelected ? FontWeight.w900 : FontWeight.w500, color: isSelected
                                 ? AppColors.accent
                                 : AppColors.textDim),

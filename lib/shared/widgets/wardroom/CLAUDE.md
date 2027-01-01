@@ -38,6 +38,7 @@ Search here first. A new shared piece adds its line in the same commit.
 | The header of a sign-in screen | `AuthHeader` (`lib/features/auth/widgets/`) |
 | Flutter's date or time picker, so that it fits a web page | `builder: responsivePickerBuilder` (`lib/shared/widgets/responsive_picker_builder.dart`) |
 | A date chosen on three wheels | `ScrollDatePicker` (`lib/shared/widgets/scroll_date_picker.dart`) |
+| A short month or weekday name | `kMonthsShort`, `kWeekdaysShort` (`lib/core/utils/date_utils.dart`) |
 
 Everything else: the primitives table below.
 

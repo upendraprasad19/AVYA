@@ -10,7 +10,8 @@
 /// Display only, in the device's local zone (not an IST date key).
 library;
 
-import 'leaving_words.dart' show kMonthNames;
+import 'package:icanbefitter/core/utils/date_utils.dart';
+
 
 String estSealDate({
   required DateTime? expiresAt,
@@ -28,5 +29,5 @@ String estSealDate({
 }
 
 /// `SEP 26`: short enough for the ring; a full date met its line.
-String _monthYear(DateTime d) => '${kMonthNames[d.month - 1].toUpperCase()} '
+String _monthYear(DateTime d) => '${kMonthsShort[d.month - 1].toUpperCase()} '
     '${(d.year % 100).toString().padLeft(2, '0')}';
