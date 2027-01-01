@@ -8,8 +8,9 @@
 // What is judged: in CI the checked-out code; locally what is staged, so that unfinished work beside
 // the commit neither blocks it nor hides a rise.
 //
-// A revert that has to bring old ones back: with the founder's yes, set `warnOnly` to true in that
-// PR (its tests go red with it, on purpose) and back to false in the next.
+// A revert that has to bring old ones back, with the founder's yes: a line
+// `reuse-gate-approved: <why>` in a commit message of that PR. It counts for that PR alone. The first
+// commit has no message yet when this runs: REUSE_GATE_APPROVED="<why>" before it, on this machine only.
 //
 // What to use instead: the catalogue in lib/shared/widgets/wardroom/CLAUDE.md. When the shared piece
 // cannot do what a screen needs, extend the shared piece in the same PR (its file is not counted).
@@ -24,9 +25,6 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'ui_reuse_lib.dart';
-
-/// True: say it as a warning and pass. It was so for the gate's first days on main (PR 778).
-const warnOnly = false;
 
 const _tag = '[ui-reuse]';
 
@@ -61,6 +59,14 @@ String? _pushStart() {
   return _git(['rev-parse', '--verify', '--quiet', '$before^{commit}']);
 }
 
+/// Why a rise is allowed here (see the top of this file), or null.
+String? _approved(bool ci, String base) {
+  final here = ci ? '' : (Platform.environment['REUSE_GATE_APPROVED'] ?? '').trim();
+  if (here.isNotEmpty) return here;
+  final said = _git(['log', '--format=%B', '$base..HEAD']) ?? '';
+  return RegExp(r'^reuse-gate-approved:[ \t]*(\S.*)$', multiLine: true).firstMatch(said)?.group(1);
+}
+
 /// Every `lib/**.dart` of [commit], read from `git archive` (a tar). Null when it cannot be read.
 Map<String, String>? _sourcesAt(String commit) {
   final r = Process.runSync('git', ['archive', '--format=tar', commit, 'lib'], stdoutEncoding: null);
@@ -72,16 +78,17 @@ Map<String, String>? _sourcesAt(String commit) {
   }
 
   final sources = <String, String>{};
+  String? long; // a path too long for its field comes in a record of its own, before the file
   for (var at = 0; at + 512 <= tar.length && tar[at] != 0;) {
     final size = int.parse(field(at + 124, 12).trim(), radix: 8);
     final type = String.fromCharCode(tar[at + 156]);
-    // A path too long for its field comes as an extra record we do not read: say so, never guess.
-    if (type == 'x' || type == 'L') return null;
+    if (type == 'x') long = RegExp(r'\d+ path=(.*)\n').firstMatch(field(at + 512, size))?.group(1);
     final prefix = field(at + 345, 155), name = field(at, 100);
-    final path = prefix.isEmpty ? name : '$prefix/$name';
+    final path = long ?? (prefix.isEmpty ? name : '$prefix/$name');
     if (type == '0' && path.endsWith('.dart')) {
       sources[path] = utf8.decode(tar.sublist(at + 512, at + 512 + size), allowMalformed: true);
     }
+    if (type != 'x') long = null;
     at += 512 + ((size + 511) ~/ 512) * 512;
   }
   return sources;
@@ -89,12 +96,14 @@ Map<String, String>? _sourcesAt(String commit) {
 
 void main() {
   final ci = Platform.environment['GITHUB_ACTIONS'] == 'true';
+  final tree = ci ? null : _git(['write-tree']); // null too while a merge has open conflicts
+  final staged = tree == null ? null : _sourcesAt(tree);
+  if (!ci && staged == null) stdout.writeln('$_tag NOTE: what is staged cannot be read (open conflicts?); counting the files on disk.');
   final lib = Directory('lib');
-  if (!lib.existsSync()) _fail('lib/ does not exist');
-  final staged = ci ? null : _git(['write-tree']); // null too while a merge has open conflicts
-  final sources = (staged == null ? null : _sourcesAt(staged)) ?? <String, String>{
-    for (final f in lib.listSync(recursive: true).whereType<File>())
-      if (f.path.endsWith('.dart')) f.path.replaceAll(r'\', '/'): f.readAsStringSync(),
+  final sources = staged ?? <String, String>{
+    if (lib.existsSync())
+      for (final f in lib.listSync(recursive: true).whereType<File>())
+        if (f.path.endsWith('.dart')) f.path.replaceAll(r'\', '/'): f.readAsStringSync(),
   };
   final roots = rootsOf(sources.keys);
   if (roots.isEmpty) _fail('no lib/main*.dart: this scan would judge nothing');
@@ -122,12 +131,8 @@ void main() {
     final why = 'the code to compare with could not be read (base: ${base ?? 'none'}). '
         'It is the start of the push, or the first parent of the merge of a PR. After a forced push or in '
         'a clone without history there is none: fetch the full history and run again, or open a PR.';
-    if (ci && !warnOnly) _fail(why);
-    if (ci) {
-      stdout.writeln('::warning::$_tag $why');
-      return;
-    }
-    stdout.writeln('$_tag SKIP: no origin/main to compare with; CI compares.');
+    if (ci) _fail(why);
+    stdout.writeln('$_tag SKIP: nothing to compare with (base: ${base ?? 'no origin/main'}); CI compares.');
     return;
   }
   final then = count(before);
@@ -148,7 +153,7 @@ void main() {
     return;
   }
   final lines = [
-    'more than at ${base!.substring(0, 9)}${ci ? '' : ' (counted: what is staged)'}.',
+    'more than at ${base!.substring(0, 9)}${ci ? '' : ' (counted: ${staged == null ? 'the files on disk' : 'what is staged; stage a fix, then run again'})'}.',
     for (final r in more) ...[
       '${r.kind.what}: ${r.before} -> ${r.after}. Use ${r.kind.instead}.',
       for (final f in r.files.entries) '    +${f.value}  ${f.key}',
@@ -156,10 +161,10 @@ void main() {
     'Rule 26 and the catalogue: lib/shared/widgets/wardroom/CLAUDE.md. If the shared piece cannot do '
         'what you need, extend it in this PR: its own file is not counted.',
   ];
-  if (warnOnly) {
-    for (final l in lines) {
-      stdout.writeln('${ci ? '::warning::' : ''}$_tag $l');
-    }
+  final why = _approved(ci, base);
+  if (why != null) {
+    stdout.writeln(ci ? '::warning::$_tag APPROVED: $why' : '$_tag APPROVED: $why');
+    stdout.writeln(lines.join('\n'));
     return;
   }
   _fail(lines.join('\n'));

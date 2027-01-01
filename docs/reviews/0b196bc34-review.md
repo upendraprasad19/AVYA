@@ -13,8 +13,8 @@ verdict: accepted
 Verdict of the seat: converges with a test of the real value and no merge before 2027-01-03 02:27 IST. No P0 or P1.
 
 1. **P2, too early.** Held until then; the comment no longer names a duration. **Fixed.**
-2. **P2, no test of the real value.** The tests overwrote it. **Fixed:** the copy keeps it.
-3. **P2, a revert has no way through.** **Fixed in words:** the header says how, with the founder's yes; the tests go red with it on purpose, so it cannot stay unnoticed.
+2. **P2, no test of the real value of `warnOnly`.** The tests overwrote it. **Fixed:** the switch is gone; the tests run the script as it is.
+3. **P2, a revert has no way through.** **Fixed:** `reuse-gate-approved: <why>` in a commit message of that PR, with the founder's yes; locally a variable for the first commit. It counts for that PR alone and is printed as a warning.
 4. **P2, the local check read the disk.** Unfinished work blocked an innocent commit or hid a rise. **Fixed:** what is staged is judged; with open conflicts, the files as they are.
 5. **P3, "Use use it".** **Fixed.**
 6. **P3, unreadable base says nothing useful.** **Fixed:** what it is and what to do.
@@ -26,14 +26,16 @@ Verdict of the seat: converges with a test of the real value and no merge before
 
 Simulated after the flip: PRs 779, 780 and 626 pass.
 
-## Breaks
+## Second look, on `e4fb209d7`
 
-| Break | Tests red | The first of them |
-|---|---|---|
-| `warnOnly` back to true | 10 | local: one more is refused, and the answer names the file and the shared piece |
-| the disk is read instead of the staged tree | 1 | local: what is staged is judged, not the unfinished work beside it |
-| open conflicts are not judged | 1 | local: a merge with open conflicts is judged on the files as they are |
-| the answer does not say what is counted | 1 | local: what is staged is judged, not the unfinished work beside it |
+1. **P2, the way out could not merge:** turning `warnOnly` on made required tests red. **Fixed** by the line above instead of the switch.
+2. **P2, the fall back to the disk was silent, and a path over 100 characters took it.** **Fixed:** long paths are read, and the fall back is said.
+3. **P3, a worktree without `lib/` on disk was refused.** **Fixed.**
+4. **P3, "stage the fix, then run again" was not said.** **Fixed.**
+
+Held against `commit -a`, `commit <path>`, `add -N`, a linked worktree, renames, deletions, a concluded conflict.
+
+The breaks of both looks run on GitHub on the commit that holds these fixes; their table is added here after it.
 
 ## Tuning entry
 

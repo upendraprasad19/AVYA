@@ -2,7 +2,7 @@
 library;
 
 // The reuse gate as a process, in a git repository of its own: which code it compares with, and what
-// it answers. The copy keeps the value of `warnOnly` the repo has; only the "while it only warns" cases set it.
+// it answers.
 
 import 'dart:convert';
 import 'dart:io';
@@ -40,36 +40,30 @@ void main() {
   /// What `git fetch` leaves behind.
   void origin(String commit) => git(['update-ref', 'refs/remotes/origin/main', commit]);
 
-  String script({required bool warnOnly}) {
-    final to = '$tools/${warnOnly ? 'warn' : 'block'}';
-    if (!Directory(to).existsSync()) { // file-only: the folder of a copied script
-      Directory(to).createSync(recursive: true);
-      copyScriptClosure(repoRoot, to, ['scripts/check_ui_reuse.dart']);
-      final f = File('$to/scripts/check_ui_reuse.dart');
-      final s = f.readAsStringSync();
-      final flag = RegExp(r'const warnOnly = (true|false);');
-      expect(flag.allMatches(s), hasLength(1));
-      // The blocking copy keeps the value the repo has: turned back to true, every refusal below is red.
-      if (warnOnly) f.writeAsStringSync(s.replaceFirst(flag, 'const warnOnly = true;'));
+  String script() {
+    if (!Directory(tools).existsSync()) { // file-only: the folder of a copied script
+      Directory(tools).createSync(recursive: true);
+      copyScriptClosure(repoRoot, tools, ['scripts/check_ui_reuse.dart']);
     }
-    return '$to/scripts/check_ui_reuse.dart';
+    return '$tools/scripts/check_ui_reuse.dart';
   }
 
-  ({int exitCode, String out}) gate({bool ci = false, String? before, String? event, bool warnOnly = false, bool stage = true}) {
+  ({int exitCode, String out}) gate({bool ci = false, String? before, String? event, String? approved, bool stage = true}) {
     if (stage) git(['add', '-A']);
     if (event != null) File('${tmp.path}/event.json').writeAsStringSync(event);
-    final r = runSpawn(dartBin(), [script(warnOnly: warnOnly)],
+    final r = runSpawn(dartBin(), [script()],
         why: 'the reuse gate',
         workingDirectory: repo,
         extraEnv: {
           if (ci) 'GITHUB_ACTIONS': 'true',
           if (before != null) 'PUSH_BEFORE': before,
+          if (approved != null) 'REUSE_GATE_APPROVED': approved,
           if (event != null) ...{
             'GITHUB_EVENT_NAME': 'push',
             'GITHUB_EVENT_PATH': '${tmp.path}/event.json',
           },
         },
-        allowControl: const {'GITHUB_ACTIONS', 'PUSH_BEFORE', 'GITHUB_EVENT_NAME', 'GITHUB_EVENT_PATH'},
+        allowControl: const {'GITHUB_ACTIONS', 'PUSH_BEFORE', 'REUSE_GATE_APPROVED', 'GITHUB_EVENT_NAME', 'GITHUB_EVENT_PATH'},
         stdoutEncoding: utf8,
         stderrEncoding: utf8);
     return (exitCode: r.exitCode, out: '${r.stdout}\n${r.stderr}');
@@ -141,7 +135,9 @@ void main() {
         why: 'a merge that conflicts', workingDirectory: repo);
     expect(m.exitCode, isNot(0));
     file('a.dart', '$_raw$_raw');
-    refuses(gate(stage: false), 'raw dialog: 2 -> 3');
+    final r = gate(stage: false);
+    refuses(r, 'raw dialog: 2 -> 3');
+    expect(r.out, allOf(contains('NOTE: what is staged cannot be read'), contains('the files on disk)')));
   });
 
   test('local: a moved one passes and is named, a removed one passes', () {
@@ -253,9 +249,6 @@ void main() {
     git(['checkout', '-q', '--orphan', 'alone']);
     commit('no parent');
     refuses(gate(ci: true), 'could not be read');
-    final warned = gate(ci: true, warnOnly: true);
-    expect(warned.exitCode, 0, reason: warned.out);
-    expect(warned.out, contains('::warning::[ui-reuse] the code to compare with could not be read'));
   });
 
   test('a tree without lib/main.dart is refused, never passed', () {
@@ -263,13 +256,56 @@ void main() {
     refuses(gate(), 'no lib/main*.dart');
   });
 
-  test('while it only warns: the same words, as a GitHub warning, and exit 0', () {
+  test('an approved rise passes with its reason, in that PR alone', () {
     file('a.dart', '$_raw$_raw');
-    commit('rose');
+    refuses(gate(approved: '  '), 'raw dialog: 2 -> 3');
+    expect(gate(approved: 'old sheet back').out, contains('APPROVED: old sheet back'));
+    expect(gate(approved: 'old sheet back').exitCode, 0);
+    commit('back\n\nreuse-gate-approved: old sheet back');
+    expect(gate().exitCode, 0); // the next commit of the branch needs nothing
     git(['checkout', '-q', 'main']);
     git(['merge', '-q', '--no-ff', '-m', 'PR', 'work']);
-    final r = gate(ci: true, warnOnly: true);
+    final r = gate(ci: true);
     expect(r.exitCode, 0, reason: r.out);
-    expect(r.out, contains('::warning::[ui-reuse] raw dialog: 2 -> 3'));
+    expect(r.out, allOf(contains('::warning::[ui-reuse] APPROVED: old sheet back'), contains('raw dialog: 2 -> 3')));
+    // The next PR starts from there: the line is not in it.
+    origin(git(['rev-parse', 'HEAD']));
+    git(['checkout', '-q', '-b', 'next']);
+    file('b.dart', '$_raw$_raw');
+    refuses(gate(), 'raw dialog: 3 -> 4');
+    commit('more');
+    git(['checkout', '-q', 'main']);
+    git(['merge', '-q', '--no-ff', '-m', 'PR', 'next']);
+    refuses(gate(ci: true, approved: 'the variable means nothing in CI'), 'raw dialog: 3 -> 4');
+  });
+
+  test('an empty reason approves nothing', () {
+    file('a.dart', '$_raw$_raw');
+    commit('back\n\nreuse-gate-approved:\nsome other line');
+    refuses(gate(), 'raw dialog: 2 -> 3');
+  });
+
+  test('a path too long for a tar field is read, staged and at the base', () {
+    final long = '${'a' * 110}.dart';
+    file(long, _raw);
+    git(['add', '-A']);
+    File('$repo/lib/$long').deleteSync();
+    final r = gate(stage: false);
+    refuses(r, 'raw dialog: 2 -> 3');
+    expect(r.out, allOf(contains('lib/$long'), isNot(contains('NOTE'))));
+    origin(commit('only the staged deletion is new'));
+    file(long, _raw);
+    file('short.dart', '');
+    origin(commit('main has it'));
+    passes(gate());
+    file('short.dart', _raw);
+    final s = gate();
+    refuses(s, 'raw dialog: 3 -> 4');
+    expect(s.out, contains('+1  lib/short.dart'));
+  });
+
+  test('a worktree without lib/ on disk is judged on what is staged', () {
+    Directory('$repo/lib').deleteSync(recursive: true);
+    passes(gate(stage: false));
   });
 }
