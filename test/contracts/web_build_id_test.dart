@@ -79,7 +79,7 @@ void main() {
     final tabs = 'StatefulShellBranch('.allMatches(router).length;
     expect(tabs, 5);
     expect('observers: [TabActivityObserver()]'.allMatches(router).length, tabs);
-    expect(router, contains('const WebUpdateBar()'));
+    expect(router, contains('const UpdateBar()'));
   });
 
   test('the coach marks an upload and a dictation as unsaved', () {

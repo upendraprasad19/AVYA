@@ -1,26 +1,32 @@
-// "A new version is ready" above the bottom tabs (docs/plans/web-update-bar.md):
-// when it stands there, when it stands back, and what a tap on it does.
+// The update bar above the bottom tabs (docs/plans/web-update-bar.md, for
+// Android docs/plans/play-update-prompt.md): when it stands there, when it stands
+// back, and what a tap on it does.
 
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/core/copy/play_update_copy.dart';
+import 'package:icanbefitter/core/copy/update_bar_copy.dart';
 import 'package:icanbefitter/core/copy/web_update_copy.dart';
 import 'package:icanbefitter/core/router/app_router.dart';
 import 'package:icanbefitter/core/router/open_on_tabs.dart';
 import 'package:icanbefitter/core/router/tab_navigator_keys.dart';
 import 'package:icanbefitter/core/router/unsaved_work.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/core/services/update_source.dart';
 import 'package:icanbefitter/core/services/web_update.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
-import 'package:icanbefitter/shared/widgets/web_update_bar.dart';
+import 'package:icanbefitter/shared/widgets/update_bar.dart';
 
 import '../helpers/hive_test_setup.dart';
 import '../helpers/large_text.dart';
+import '../helpers/play_answer.dart';
 
 const _mine = '0123456789abcdef';
 const _newer = 'fedcba9876543210';
@@ -45,11 +51,38 @@ class _Draft extends WorkoutDraftNotifier {
   void put(WorkoutDraft? s) => state = s;
 }
 
+/// Google Play's news, as the bar sees it.
+class _Play extends UpdateSource {
+  _Play(this.words);
+  @override
+  UpdateWords words;
+  @override
+  bool get restarts => words == PlayUpdateCopy.downloaded;
+  @override
+  bool showable = true;
+  @override
+  bool busy = false;
+  String? line;
+  int acts = 0;
+  @override
+  Future<void> check() async {}
+  @override
+  Future<String?> act() async {
+    acts++;
+    return line;
+  }
+
+  @override
+  void dismiss() {}
+  void tell() => notifyListeners();
+}
+
 void main() {
   late Directory dir;
   late GoRouter router;
   late ProviderContainer box;
-  late WebUpdate update;
+  // Null: the app's own.
+  late UpdateSource? update;
   late String live;
   late int reloads, asked;
   late DateTime now;
@@ -68,6 +101,7 @@ void main() {
     update = WebUpdate(
       ownId: _mine,
       clock: () => now,
+      reload: () => reloads++,
       fetch: () async {
         asked++;
         return '{"id":"$live"}';
@@ -75,10 +109,10 @@ void main() {
     );
   });
 
-  final bar = find.text(WebUpdateCopy.ready);
+  final bar = find.text(WebUpdateCopy.words.ready);
   final refresh = find.descendant(
-      of: find.byType(WebUpdateBar), matching: find.text(WebUpdateCopy.refresh));
-  final question = find.text(WebUpdateCopy.askTitle);
+      of: find.byType(UpdateBar), matching: find.text(WebUpdateCopy.words.action));
+  final question = find.text(WebUpdateCopy.words.askTitle);
 
   GoRouter makeRouter() {
     var i = 0;
@@ -102,7 +136,7 @@ void main() {
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => MainShell(
           navigationShell: shell,
-          updateBar: WebUpdateBar(update: update, reload: () => reloads++),
+          updateBar: UpdateBar(update: update),
         ),
         branches: [
           tab('/home', TextField(controller: homeText)),
@@ -150,7 +184,7 @@ void main() {
       (tester) async {
     await open(tester);
     expect(bar, findsOneWidget);
-    expect(tester.getBottomLeft(find.byType(WebUpdateBar)).dy,
+    expect(tester.getBottomLeft(find.byType(UpdateBar)).dy,
         tester.getTopLeft(find.byType(NavigationBar)).dy);
     expect(tester.getSize(find.byType(IconButton)).height,
         greaterThanOrEqualTo(44));
@@ -164,7 +198,7 @@ void main() {
     live = _mine;
     await open(tester);
     expect(bar, findsNothing);
-    expect(tester.getSize(find.byType(WebUpdateBar)).height, 0);
+    expect(tester.getSize(find.byType(UpdateBar)).height, 0);
     // The shell is as it was without the bar.
     final tabs = tester.getRect(find.byType(NavigationBar));
     expect((tabs.left, tabs.right, tabs.bottom), (0, 800, 600));
@@ -311,7 +345,7 @@ void main() {
       await tester.tap(refresh);
       await tester.pumpAndSettle();
       expect(question, findsOneWidget, reason: name);
-      await tester.tap(find.text(WebUpdateCopy.notNow));
+      await tester.tap(find.text(UpdateBarCopy.notNow));
       await tester.pumpAndSettle();
       expect(reloads, 0, reason: name);
       stop();
@@ -371,7 +405,7 @@ void main() {
     await open(tester);
     // It writes to the box: in real time, or the next write hangs.
     await tester.runAsync(() async {
-      await tester.tap(find.byTooltip(WebUpdateCopy.close));
+      await tester.tap(find.byTooltip(UpdateBarCopy.close));
       await Future<void>.delayed(const Duration(milliseconds: 100));
     });
     await tester.pump();
@@ -418,6 +452,95 @@ void main() {
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     expect(asked, before);
+  });
+
+  group('Android', () {
+    Finder button(String text) =>
+        find.descendant(of: find.byType(UpdateBar), matching: find.text(text));
+
+    testWidgets('Update asks nothing though words are typed', (tester) async {
+      final play = _Play(PlayUpdateCopy.available);
+      update = play;
+      await open(tester);
+      homeText.text = 'dal';
+      await tester.pump();
+      expect(find.text('An update is ready.'), findsOneWidget);
+      await tester.tap(button('Update'));
+      await tester.pumpAndSettle();
+      expect(play.acts, 1);
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('Restart asks when words are typed', (tester) async {
+      final play = _Play(PlayUpdateCopy.downloaded);
+      update = play;
+      await open(tester);
+      homeText.text = 'dal';
+      await tester.pump();
+      expect(find.text('Update downloaded.'), findsOneWidget);
+      await tester.tap(button('Restart'));
+      await tester.pumpAndSettle();
+      expect(find.text('Restart now?'), findsOneWidget);
+      expect(play.acts, 0);
+      await tester.tap(find.descendant(
+          of: find.byType(AlertDialog), matching: find.text('Restart')));
+      await tester.pumpAndSettle();
+      expect(play.acts, 1);
+    });
+
+    testWidgets('a tap that could do nothing says so', (tester) async {
+      update = _Play(PlayUpdateCopy.available)..line = PlayUpdateCopy.noAnswer;
+      await open(tester);
+      await tester.tap(button('Update'));
+      await tester.pumpAndSettle();
+      expect(find.text(PlayUpdateCopy.noAnswer), findsOneWidget);
+    });
+
+    testWidgets('no second tap while one is worked on; away while downloading',
+        (tester) async {
+      final play = _Play(PlayUpdateCopy.available);
+      update = play;
+      await open(tester);
+      play
+        ..busy = true
+        ..tell();
+      await tester.pump();
+      await tester.tap(button('Update'));
+      await tester.pump();
+      expect(play.acts, 0);
+      play
+        ..showable = false
+        ..tell();
+      await tester.pump();
+      expect(tester.getSize(find.byType(UpdateBar)).height, 0);
+    });
+
+    testWidgets('the app\'s own bar hears of an update from the plugin, and a '
+        'screen reader says it', (tester) async {
+      const plugin = MethodChannel('de.ffuf.in_app_update/methods');
+      tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(plugin, (_) async => playHasAnUpdate);
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(plugin, null));
+      update = null;
+      await open(tester);
+      final line = find.text('An update is ready.');
+      expect(line, findsOneWidget);
+      expect(tester.getSemantics(line), isSemantics(isLiveRegion: true));
+    });
+
+    for (final words in [PlayUpdateCopy.available, PlayUpdateCopy.downloaded]) {
+      testWidgets('whole with the largest text: ${words.action}',
+          (tester) async {
+        update = _Play(words);
+        useLargeTextPhone(tester, textScale: 2.0, height: 800);
+        final reports = await collectOverflows(() => open(tester));
+        expect(reports, isEmpty, reason: reports.join('\n'));
+        expect(textsPastTheEdge(tester), isEmpty);
+        expect(tester.getSize(button(words.action)).height, lessThan(40));
+      });
+    }
   });
 
   testWidgets('whole on a narrow phone with the largest text', (tester) async {
