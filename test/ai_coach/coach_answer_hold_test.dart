@@ -149,6 +149,14 @@ void main() {
     expect(find.text('Helpful'), findsOneWidget);
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await rig.settle(tester);
+    expect(
+      Focus.of(tester.element(find.byType(ChatBubble).last)).hasPrimaryFocus,
+      isTrue,
+      reason: 'back on the answer',
+    );
+    final node = tester.getSemantics(find.byType(CoachAnswerHold).last);
+    expect(node.getSemanticsData().customSemanticsActionIds, hasLength(3));
+    expect(node.label, contains('62 g'), reason: 'one node with the words');
     final spoken = tester
         .widgetList<Semantics>(
           find.descendant(
@@ -166,6 +174,23 @@ void main() {
     spoken[const CustomSemanticsAction(label: 'Helpful')]!();
     await rig.settle(tester);
     expect(mark(), isTrue);
+
+    // A row comes in above while the menu is open: still the answer held.
+    await tester.longPress(answer);
+    await rig.settle(tester);
+    put(6, 'fourth', {'ai_response': 'Newer.'});
+    put(20, 'older', {'ai_response': 'Older.'});
+    c.read(chatHistoryProvider.notifier).refreshFromHive();
+    await rig.settle(tester);
+    await tester.tap(find.text('Not helpful'));
+    await rig.settle(tester);
+    expect(mark(), isFalse);
+    for (final other in [6, 20]) {
+      expect(
+        (HiveService.instance.coachBox.get(key(other)) as Map)['helpful'],
+        isNull,
+      );
+    }
 
     // A small phone with large words: nothing cut.
     useLargeTextPhone(tester, textScale: 2);

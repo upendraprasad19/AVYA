@@ -2,10 +2,12 @@
 branch: coach-helpful
 date: 2027-01-01
 plan: docs/plans/coach-helpful.md
-blast_radius: account
+blast_radius: platform
 review_rounds: 3
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/f91046624-review.md
 ---
 
 # Plan-review record: helpful or not

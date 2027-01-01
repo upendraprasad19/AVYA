@@ -168,6 +168,22 @@ void main() {
       expect(row(key)['helpful'], isTrue, reason: 'the thumb stays');
     });
 
+    test('one that is refused does not hold up the others', () async {
+      await put({'helpful': true, 'helpful_owed': at});
+      final later = 'coach_${ms + 1000}';
+      await HiveService.instance.coachBox.put(
+        later,
+        row(key)..['helpful'] = false,
+      );
+      h.server.writeFailers[_table] = (r) => r.query['client_key'] == 'eq.$key'
+          ? {'code': '22P02', 'message': 'no'}
+          : null;
+      addTearDown(h.server.writeFailers.clear);
+      await sent();
+      expect(row(key)['helpful_owed'], at);
+      expect(row(later).containsKey('helpful_owed'), isFalse);
+    });
+
     test('two quick changes arrive in their order', () async {
       await put();
       final hold = h.server.hold(_table, method: 'PATCH');

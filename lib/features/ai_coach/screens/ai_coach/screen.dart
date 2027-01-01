@@ -293,7 +293,9 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   }
 
   /// A mark is stored in the row, not in a provider.
-  void _redraw() => setState(() {});
+  void _redraw() {
+    if (mounted) setState(() {});
+  }
 
   void _sendMessage(String text) {
     if (text.trim().isEmpty) return;

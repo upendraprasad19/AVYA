@@ -14,6 +14,15 @@ import 'chat_bubble.dart' show coachPlainText;
 /// user say why.
 const String kCoachNotHelpfulLine = 'Noted. Tell me what was off.';
 
+/// The answer a choice is for, taken when it was held: by the time of the choice
+/// this place in the list can show another one, or be gone.
+typedef _Held = ({
+  String key,
+  String text,
+  VoidCallback onMarked,
+  ScaffoldMessengerState messenger,
+});
+
 enum _Choice { copy, helpful, notHelpful }
 
 /// Press and hold an answer of the coach: Copy, Helpful, Not helpful (plan
@@ -46,16 +55,27 @@ class _CoachAnswerHoldState extends State<CoachAnswerHold> {
   bool _ring = false;
   bool _open = false;
 
-  ({bool can, bool? helpful}) get _mark =>
-      CoachInteractionRepository.instance.helpfulOf(widget.replyKey);
+  ({bool can, bool? helpful}) _markOn(String key) =>
+      CoachInteractionRepository.instance.helpfulOf(key);
+
+  _Held _held() => (
+    key: widget.replyKey,
+    text: widget.text,
+    onMarked: widget.onMarked,
+    messenger: ScaffoldMessenger.of(context),
+  );
 
   Future<void> _menu(Offset at) async {
     if (_open) return;
     _open = true;
-    // A menu does not know of the keyboard and could open behind it.
-    FocusManager.instance.primaryFocus?.unfocus();
+    final held = _held();
+    // A menu does not know of the on-screen keyboard and could open behind it.
+    final focus = FocusManager.instance.primaryFocus;
+    if (focus?.context?.findAncestorWidgetOfExactType<EditableText>() != null) {
+      focus!.unfocus();
+    }
     unawaited(HapticFeedback.selectionClick());
-    final mark = _mark;
+    final mark = _markOn(held.key);
     final overlay =
         Overlay.of(context).context.findRenderObject()! as RenderBox;
     final _Choice? choice;
@@ -92,7 +112,7 @@ class _CoachAnswerHoldState extends State<CoachAnswerHold> {
     } finally {
       _open = false;
     }
-    if (choice != null && mounted) await _do(choice);
+    if (choice != null) await _do(choice, held);
   }
 
   PopupMenuItem<_Choice> _row(
@@ -123,11 +143,10 @@ class _CoachAnswerHoldState extends State<CoachAnswerHold> {
     );
   }
 
-  Future<void> _do(_Choice choice) async {
+  Future<void> _do(_Choice choice, _Held held) async {
     if (choice == _Choice.copy) {
-      final messenger = ScaffoldMessenger.of(context);
-      await Clipboard.setData(ClipboardData(text: coachPlainText(widget.text)));
-      messenger.showSnackBar(
+      await Clipboard.setData(ClipboardData(text: coachPlainText(held.text)));
+      held.messenger.showSnackBar(
         const SnackBar(
           content: Text('Copied.'),
           duration: Duration(milliseconds: 1500),
@@ -137,12 +156,9 @@ class _CoachAnswerHoldState extends State<CoachAnswerHold> {
     }
     final want = choice == _Choice.helpful;
     // The same choice again takes the mark away.
-    final next = _mark.helpful == want ? null : want;
-    await CoachInteractionRepository.instance.markHelpful(
-      widget.replyKey,
-      next,
-    );
-    if (mounted) widget.onMarked();
+    final next = _markOn(held.key).helpful == want ? null : want;
+    await CoachInteractionRepository.instance.markHelpful(held.key, next);
+    held.onMarked();
   }
 
   void _menuAtBubble() {
@@ -152,14 +168,18 @@ class _CoachAnswerHoldState extends State<CoachAnswerHold> {
 
   @override
   Widget build(BuildContext context) {
+    final held = _held();
     return Semantics(
+      // One node: the answer and what can be done with it.
+      container: true,
       customSemanticsActions: {
-        const CustomSemanticsAction(label: 'Copy'): () => _do(_Choice.copy),
-        if (_mark.can) ...{
+        const CustomSemanticsAction(label: 'Copy'): () =>
+            _do(_Choice.copy, held),
+        if (_markOn(held.key).can) ...{
           const CustomSemanticsAction(label: 'Helpful'): () =>
-              _do(_Choice.helpful),
+              _do(_Choice.helpful, held),
           const CustomSemanticsAction(label: 'Not helpful'): () =>
-              _do(_Choice.notHelpful),
+              _do(_Choice.notHelpful, held),
         },
       },
       child: FocusableActionDetector(

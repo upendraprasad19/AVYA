@@ -637,13 +637,13 @@ extension SyncServiceCoach on SyncService {
     const limit = Duration(seconds: 20);
     try {
       final box = _hive.coachBox;
+      Object? owedBy(Object? key) =>
+          key is String && kCoachRowKeyPattern.hasMatch(key)
+              ? switch (box.get(key)) { final Map row => row['helpful_owed'], _ => null }
+              : null;
       final waiting = [
-        for (final e in box.toMap().entries)
-          if (e.key is String &&
-              kCoachRowKeyPattern.hasMatch(e.key as String) &&
-              e.value is Map &&
-              (e.value as Map)['helpful_owed'] is String)
-            e.key as String,
+        for (final key in box.keys)
+          if (owedBy(key) is String) key as String,
       ];
       if (waiting.isEmpty) return;
       final user = userId ?? await _ensureSessionOpen().timeout(limit);
@@ -653,34 +653,50 @@ extension SyncServiceCoach on SyncService {
         final row = box.get(key);
         final owed = row is Map ? row['helpful_owed'] : null;
         if (row is! Map || owed is! String) continue;
+        // Changed on the way: another `helpful_owed` stands there, still to send.
+        Future<void> settled() async {
+          final now = box.get(key);
+          if (now is Map && now['helpful_owed'] == owed) {
+            await box.put(
+                key, Map<String, dynamic>.from(now)..remove('helpful_owed'));
+          }
+        }
+
+        final since = DateTime.tryParse(owed);
+        if (!fromSignOut &&
+            (since == null ||
+                since.isBefore(
+                    DateTime.now().subtract(const Duration(days: 7))))) {
+          await settled(); // given up; the thumb stays on this phone
+          continue;
+        }
         final id = row['id'];
         final byId = id is String && SyncService._looksLikeUuid(id);
         // A fresh answer has no cloud id until a sweep; its server row carries
         // the phone's key from the start (OI-503).
         if (!byId && !kCoachClientKeyPattern.hasMatch(key)) continue;
-        final hit = await _supabase.client
-            .from('ai_coach_interactions')
-            .update({'was_helpful': row['helpful']})
-            .eq('user_id', user)
-            .eq(byId ? 'id' : 'client_key', byId ? id : key)
-            .select('id')
-            .timeout(limit);
+        final List<Map<String, dynamic>> hit;
+        try {
+          hit = await _supabase.client
+              .from('ai_coach_interactions')
+              .update({'was_helpful': row['helpful']})
+              .eq('user_id', user)
+              .eq(byId ? 'id' : 'client_key', byId ? id : key)
+              .select('id')
+              .timeout(limit);
+        } on PostgrestException catch (e, st) {
+          // Anything but a refusal of this one row ends the pass.
+          if (!isCardOutcomeRefusal(e.code)) rethrow;
+          unawaited(ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'coach_helpful_refused', skipServerPost: true));
+          continue;
+        }
         if (fromSignOut) continue;
         if (ownerChangedSince(user)) return;
         // Nothing: no row there yet (sent offline), or the value stood there
         // already (an equal update is dropped and answers nothing). Each sweep
-        // asks again, for 7 days at most.
-        final old = DateTime.tryParse(owed)?.isBefore(
-                DateTime.now().subtract(const Duration(days: 7))) ??
-            true;
-        final now = box.get(key);
-        // Another `helpful_owed` by now: changed on the way, still to send.
-        if (now is Map &&
-            now['helpful_owed'] == owed &&
-            (hit.isNotEmpty || old)) {
-          await box.put(
-              key, Map<String, dynamic>.from(now)..remove('helpful_owed'));
-        }
+        // asks again until the 7 days are over.
+        if (hit.isNotEmpty) await settled();
       }
     } catch (e, st) {
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
