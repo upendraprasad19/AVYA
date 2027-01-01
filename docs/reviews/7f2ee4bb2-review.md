@@ -37,7 +37,7 @@ Five guards taken out one by one left the suite green. **Confirmed.** Fixed: `te
 **Confirmed.** Fixed: opaque; tested.
 
 ## Finding 9 — P3 — the time of a bubble with more than words stood at the left
-**Confirmed.** Fixed.
+**Confirmed.** Fixed; the bubble stays as wide as its widest part (found in the second look).
 
 ## Finding 10 — P3 — a stale registry range
 **Confirmed.** Fixed, with the lines in the two diagnose-docs.
@@ -56,6 +56,9 @@ Five guards taken out one by one left the suite green. **Confirmed.** Fixed: `te
 
 ## Finding 15 — not checked by the reviewer — the + sheet with large text on a small phone
 Checked: "workout" broke inside the word at 1.3. Fixed: two and two with large text; tested at 1.0, 1.3 and 2.0.
+
+## Second look, on the fixes (2282a90a4)
+One P3: the time's place stretched a short failed answer to full width (354 dp for "Hi"). Fixed and tested. Nothing else.
 
 ## Tuning entry
 - **2027-01-01** - blast-radius account - 15 findings; 1 false_alarm (finding 2); tuning: none.

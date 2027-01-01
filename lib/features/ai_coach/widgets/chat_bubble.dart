@@ -202,8 +202,10 @@ class ChatBubble extends StatelessWidget {
         subText != null ||
         (isError && onRetry != null);
     final bool timeBesideText = timestamp != null && !hasMore && text.isNotEmpty;
+    // As wide as its widest line, so the time can stand at the right of it.
+    final bool hugs = hasMore && !showFailedSlot && !hasMediaUrl;
 
-    return Column(
+    final column = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Image thumbnail (if media attached)
@@ -344,13 +346,13 @@ class ChatBubble extends StatelessWidget {
           const SizedBox(height: 6),
           Align(
             alignment: Alignment.centerRight,
-            // A photo alone keeps the bubble at its own width.
-            widthFactor: hasMore ? null : 1,
+            widthFactor: hugs ? null : 1,
             child: Text(timestamp!, style: _timeStyle),
           ),
         ],
       ],
     );
+    return hugs ? IntrinsicWidth(child: column) : column;
   }
 
   static final TextStyle _timeStyle = AppTypography.mono.copyWith(

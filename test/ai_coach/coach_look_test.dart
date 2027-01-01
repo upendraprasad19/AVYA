@@ -389,11 +389,12 @@ void main() {
           .widgetList<Container>(find.byType(Container))
           .firstWhere((c) => c.decoration is BoxDecoration);
       expect((box.decoration! as BoxDecoration).color!.a, 1);
-      expect(tester.getRect(find.text('19:42')).left,
-          greaterThan(tester.getRect(find.text('RETRY')).right));
       final button = find.ancestor(
           of: find.text('RETRY'), matching: find.byType(GestureDetector));
       expect(tester.getSize(button.first).height, greaterThanOrEqualTo(44));
+      // As wide as its widest part (here the button), the time at that edge.
+      expect(tester.getRect(find.text('19:42')).right,
+          closeTo(tester.getRect(button.first).right, 2));
     });
 
     test('everything on a bubble is readable', () {
