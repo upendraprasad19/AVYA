@@ -42,6 +42,11 @@ class ChatWorkoutDraftRow extends ChatRow {
   const ChatWorkoutDraftRow();
 }
 
+/// The coach's own first line of the day, after everything else.
+class ChatOpeningRow extends ChatRow {
+  const ChatOpeningRow();
+}
+
 /// The rows of the chat list, in order. [visibleIntents] is already filtered
 /// (`AiCoachScreen.filterVisibleIntents`); it keeps its own order inside each
 /// group and in the tail.
@@ -50,6 +55,7 @@ List<ChatRow> layoutChatRows({
   required List<ToolIntent> visibleIntents,
   required int legacyActionCount,
   required bool hasWorkoutDraft,
+  bool hasOpening = false,
 }) {
   // The LAST message that links an intent owns it (an id is linked once in
   // practice; the 60-second dedup reuse can carry one id on two rows).
@@ -90,6 +96,7 @@ List<ChatRow> layoutChatRows({
   for (final intent in tail) {
     rows.add(ChatIntentRow(intent));
   }
+  if (hasOpening) rows.add(const ChatOpeningRow());
   return rows;
 }
 

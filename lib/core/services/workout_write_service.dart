@@ -782,7 +782,7 @@ class WorkoutWriteService {
   /// telemetry / coach-memory. Values: 'app' (UI finish button, default),
   /// 'auto' (derived all-logged backstop after a coach logSet), 'tap' (the
   /// coach tile's Complete workout), 'train_tap' (Train's COMPLETE WORKOUT,
-  /// coach parity 1b). Stamped on both the schedule row and the wlog row so
+  /// coach parity 1b), 'chat_card' (the chat's workout card). Stamped on both the schedule row and the wlog row so
   /// downstream analytics can attribute completions. Unit 1 (tap card).
   Future<WriteResult> markCompleted({
     required DateTime date,

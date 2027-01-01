@@ -107,7 +107,10 @@ class ShortenDayResult {
 class ShortenDayException implements Exception {
   final String code;
   final String message;
-  const ShortenDayException(this.code, this.message);
+
+  /// With `target_too_low`: the minutes the day cannot go under.
+  final int? minutes;
+  const ShortenDayException(this.code, this.message, {this.minutes});
   @override
   String toString() => 'ShortenDayException($code): $message';
 }
@@ -1134,6 +1137,7 @@ class SwapService {
   Future<ShortenDayResult> shortenDay({
     required String date,
     required int targetMinutes,
+    bool write = true,
   }) async {
     final scheduleKey = '$_schedulePrefix$date';
     final raw = _hive.workoutBox.get(scheduleKey);
@@ -1229,8 +1233,20 @@ class SwapService {
         'target_too_low',
         'Even the highest-priority compounds need ~${keptMinutes}min — '
             'requested $targetMinutes is too short',
+        minutes: keptMinutes,
       );
     }
+
+    final result = ShortenDayResult(
+      date: date,
+      originalExerciseCount: originalCount,
+      trimmedExerciseCount: keptEntries.length,
+      estimatedOriginalMinutes: originalMinutes,
+      estimatedTrimmedMinutes: keptMinutes,
+      droppedExerciseNames: droppedNames,
+      finisherDropped: finisherDropped,
+    );
+    if (!write) return result;
 
     indexed.sort((a, b) => a.originalIndex.compareTo(b.originalIndex));
     final trimmedExercises =
@@ -1253,15 +1269,7 @@ class SwapService {
       );
     }
 
-    return ShortenDayResult(
-      date: date,
-      originalExerciseCount: originalCount,
-      trimmedExerciseCount: trimmedExercises.length,
-      estimatedOriginalMinutes: originalMinutes,
-      estimatedTrimmedMinutes: keptMinutes,
-      droppedExerciseNames: droppedNames,
-      finisherDropped: finisherDropped,
-    );
+    return result;
   }
 
   // ── Helpers ─────────────────────────────────────────────────────

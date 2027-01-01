@@ -21,6 +21,7 @@ import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/screens/ai_coach/screen.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/chat_bubble.dart';
+import 'package:icanbefitter/features/ai_coach/widgets/coach_opening_bubble.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/coach_backdrop.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/coach_compass.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/coach_pro_tag.dart';
@@ -89,7 +90,7 @@ void main() {
 
       // A short thread sits at the bottom, over the chips and the text box.
       expect(soft(), isFalse);
-      final bubble = tester.getRect(find.byType(ChatBubble).last);
+      final bubble = tester.getRect(find.byType(CoachOpeningBubble));
       expect(bubble.top, greaterThan(500));
       expect(tester.getTopLeft(find.byType(PromptChip).first).dy - bubble.bottom,
           inInclusiveRange(0, 40));

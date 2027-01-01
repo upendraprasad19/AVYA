@@ -41,6 +41,7 @@ import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/features/ai_coach/providers/coach_opening_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
@@ -479,6 +480,7 @@ const _otherUser = 'aaaaaaaa-1111-2222-3333-444444444444';
 const _kTokenWatchSites = <String, int>{
   'lib/core/services/service_providers.dart': 1,
   'lib/features/admin/providers/admin_dashboard_provider.dart': 1,
+  'lib/features/ai_coach/providers/coach_opening_provider.dart': 1,
   'lib/features/ai_coach/providers/free_ai_provider.dart': 1,
   'lib/features/ai_coach/providers/ai_coach_provider.dart': 7,
   // AS6b-1b: reads no box; it only forgets with the account.
@@ -1230,6 +1232,26 @@ List<_Case> _cases() => <_Case>[
         });
       }
     },
+  ),
+  _Case(
+    'coachOpeningProvider',
+    coachOpeningProvider,
+    isEmpty: (v) => v == null,
+    listen: (c, onError) =>
+        c.listen(coachOpeningProvider, (_, _) {}, onError: (e, _) => onError(e)),
+    read: (c) => c.read(coachOpeningProvider),
+    seed: () async {
+      await _profile({'full_name': 'Asha'});
+      final day = istTodayStr();
+      await HiveService.instance.workoutBox.put('schedule_$day', {
+        'date': day,
+        'type': 'workout',
+        'status': 'planned',
+        'workout_name': 'Push',
+        'exercises': <Map<String, dynamic>>[],
+      });
+    },
+    isSeeded: (v) => '${v?.text}'.contains('Push'),
   ),
   // First month 5: both hang on hasWeekRecapProvider.
   _Case(

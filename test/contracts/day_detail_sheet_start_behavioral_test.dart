@@ -111,8 +111,18 @@ void main() {
     expect(RegExp(r'_startTodayWorkout\(context, ref\)').allMatches(src).length,
         3,
         reason: 'the Today card, the day sheet and the welcome-back card call it');
-    expect('beginWorkoutWithReadiness('.allMatches(src).length, 1,
-        reason: 'the start sequence lives in ONE method');
+    expect(RegExp(r'(?<!_)startTodayWorkout\(').allMatches(src).length, 1,
+        reason: 'Home starts it in ONE method');
+    expect(src, isNot(contains('beginWorkoutWithReadiness(')),
+        reason: 'the sequence has one home, shared with the coach');
+    final shared = File('lib/features/train/services/start_today_workout.dart')
+        .readAsStringSync()
+        .split('\n')
+        .where((l) => !l.trimLeft().startsWith('//'))
+        .join('\n');
+    expect('beginWorkoutWithReadiness('.allMatches(shared).length, 1,
+        reason: 'the start sequence lives in ONE function');
+    expect(shared, contains('workoutDayForDate('));
     // B-pass F2: the sheet is only startable when the day resolves, so START
     // is disabled instead of closing the sheet and doing nothing.
     expect(

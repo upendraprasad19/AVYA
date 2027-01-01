@@ -310,6 +310,7 @@ void main() {
     expect(pricing, {
       'lib/core/services/day_card_recorder.dart',
       'lib/core/services/swap_service.dart',
+      'lib/features/ai_coach/providers/coach_opening_provider.dart', // homeShownMinutes: the shown day
       'lib/features/home/screens/home_screen.dart',
       'lib/features/profile/providers/week_recap_provider.dart',
       'lib/features/train/providers/train_provider.dart',

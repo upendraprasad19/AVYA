@@ -33,7 +33,7 @@ import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/finisher_show_context.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_estimate.dart';
-import '../../train/widgets/readiness_sheet.dart';
+import '../../train/services/start_today_workout.dart';
 import '../widgets/weekly_calendar.dart';
 import '../widgets/day_detail_sheet.dart';
 import '../widgets/quick_action_button.dart';
@@ -977,15 +977,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     );
   }
 
-  /// The ONE Home start path: today's day built from the schedule row the card
-  /// renders, then the canonical `beginWorkoutWithReadiness`, then the screen.
+  /// The ONE Home start path ([startTodayWorkout], which the coach calls too).
   /// Both the Today card and the calendar day sheet call it (diagnose 7c3e91).
-  Future<void> _startTodayWorkout(BuildContext context, WidgetRef ref) async {
-    final day = workoutDayForDate(DateTime.now());
-    if (day == null) return;
-    await beginWorkoutWithReadiness(context, ref, day);
-    if (context.mounted) context.go('/train/active-workout');
-  }
+  Future<void> _startTodayWorkout(BuildContext context, WidgetRef ref) =>
+      startTodayWorkout(context, ref);
 
   // -- Recent Logs Header ---------------------------------------------
 

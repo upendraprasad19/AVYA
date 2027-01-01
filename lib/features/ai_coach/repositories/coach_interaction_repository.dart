@@ -111,9 +111,13 @@ class CoachInteractionRepository {
   /// this phone only (never pushed: no `coach_` key, and a `kind`). The words
   /// are under `text`, so nothing that reads turns counts it as one. A second
   /// tap on the same notification changes nothing.
-  /// [rank]: of a promotion, for the next step under it.
+  /// [rank]: of a promotion, for the next step under it. [opening]: not a
+  /// notification but the coach's own first line, kept because it was answered.
   Future<void> addPushNote(
-      {required String id, required String text, String? rank}) async {
+      {required String id,
+      required String text,
+      String? rank,
+      bool opening = false}) async {
     final box = _hive.coachBox;
     final key = '$pushNotePrefix$id';
     if (box.containsKey(key)) return;
@@ -121,6 +125,7 @@ class CoachInteractionRepository {
       'kind': pushNoteKind,
       'text': cutText(text, _turnLimit),
       'rank': ?rank,
+      if (opening) 'opening': true,
       'created_at': DateTime.now().toUtc().toIso8601String(),
     });
   }
@@ -536,7 +541,12 @@ class CoachInteractionRepository {
     // emergency rules read the user's last turns.
     if (recent.isEmpty && notes.isNotEmpty) {
       out
-        ..add({'role': 'user', 'text': '(I opened your notification.)'})
+        ..add({
+          'role': 'user',
+          'text': notes.every((n) => n['opening'] == true)
+              ? '(I opened the chat.)'
+              : '(I opened your notification.)',
+        })
         ..add({
           'role': 'model',
           'text': _withNotes('', [for (final n in notes) n['text'] as String]),

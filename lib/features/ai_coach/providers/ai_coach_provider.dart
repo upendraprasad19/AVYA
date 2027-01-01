@@ -35,6 +35,7 @@ import '../repositories/coach_interaction_repository.dart';
 import '../services/ai_snapshot_builder.dart' show AiSnapshotBuilder;
 import '../services/coach_exercise_name.dart';
 import '../services/coach_log_for_turn.dart';
+import 'coach_opening_provider.dart';
 import 'coach_shown_suggestion_provider.dart';
 import '../services/coach_meal_log.dart';
 import '../services/conversational_log_handler.dart';
@@ -139,6 +140,10 @@ class ChatMessage {
   /// The rank a tapped promotion told of: the next step stands under it.
   final String? promotionRank;
 
+  /// The fixed greeting of an empty thread: nobody's turn, and not drawn while
+  /// the coach has something of its own to say.
+  final bool isWelcome;
+
   const ChatMessage({
     required this.text,
     required this.isUser,
@@ -160,6 +165,7 @@ class ChatMessage {
     this.replyKey,
     this.turnAt,
     this.promotionRank,
+    this.isWelcome = false,
   });
 
   /// Unit 8 — returns a copy with media-consent fields overridden. Used by
@@ -434,6 +440,7 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
             'Bridge here, Recruit. Standing by for orders. Workouts, nutrition, recovery — fire away.',
         isUser: false,
         timestamp: DateTime.now(),
+        isWelcome: true,
       ));
     }
 
@@ -508,6 +515,13 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
   @visibleForTesting
   static DateTime? utcDateFromIstDateStrForTest(String dateStr) =>
       _utcDateFromIstDateStr(dateStr);
+
+  /// The coach's first line, in place of the fixed greeting.
+  void addOpening(String text, DateTime at) => state = [
+        for (final m in state)
+          if (!m.isWelcome) m,
+        ChatMessage(text: text, isUser: false, timestamp: at),
+      ];
 
   void addMessage(ChatMessage message) {
     state = [...state, message];
@@ -845,6 +859,7 @@ class SendMessageNotifier extends Notifier<bool> {
   }) async {
     final chatNotifier = ref.read(chatHistoryProvider.notifier);
     final repo = AiCoachRepository.instance;
+    await _keepOpening();
     final captionForLog = message.isEmpty ? 'Analyse this photo' : message;
 
     // Bug #19 — TWO-WRITE PATTERN, step 1: persist the user message + media
@@ -1123,6 +1138,20 @@ class SendMessageNotifier extends Notifier<bool> {
     }
   }
 
+  /// The coach's first line was answered in words: it stays in the thread,
+  /// before those words, and the coach is told of it. Else "yes" would answer
+  /// nothing.
+  Future<void> _keepOpening() async {
+    final opening = ref.read(coachOpeningProvider);
+    if (opening == null) return;
+    final at = DateTime.now();
+    await CoachInteractionRepository.instance.addPushNote(
+        id: 'opening_${at.microsecondsSinceEpoch}',
+        text: opening.text,
+        opening: true);
+    ref.read(chatHistoryProvider.notifier).addOpening(opening.text, at);
+  }
+
   Future<void> _sendBody(String message, {String? existingCoachKey}) async {
     final chatNotifier = ref.read(chatHistoryProvider.notifier);
     final limitNotifier = ref.read(messageLimitProvider.notifier);
@@ -1138,6 +1167,7 @@ class SendMessageNotifier extends Notifier<bool> {
     if (!isPro && currentLimit >= AppConstants.freeAiMessagesPerDay) return;
 
     final repo = AiCoachRepository.instance;
+    if (existingCoachKey == null) await _keepOpening();
 
     // Bug #19 — TWO-WRITE PATTERN, step 1: persist the user message to
     // coachBox BEFORE the AI call. This way, if the app crashes mid-call or

@@ -211,9 +211,13 @@ void main() {
         .replaceAll(RegExp(r'//.*'), '')
         .replaceAll(RegExp(r'/\*.*?\*/', dotAll: true), '');
 
-    expect(src.contains('beginWorkoutWithReadiness'), isTrue,
+    expect(src.contains('startTodayWorkout(context, ref)'), isTrue,
         reason: 'Home START must start the workout, not only navigate');
-    expect(src.contains('workoutDayForDate'), isTrue,
+    final start = File('lib/features/train/services/start_today_workout.dart')
+        .readAsStringSync()
+        .replaceAll(RegExp(r'//.*'), '');
+    expect(start.contains('beginWorkoutWithReadiness('), isTrue);
+    expect(start.contains('workoutDayForDate('), isTrue,
         reason: 'the started day must come from the rendered schedule row');
     expect(
         src.contains("onStart: () => context.go('/train/active-workout')"),
