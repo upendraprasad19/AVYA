@@ -139,6 +139,10 @@ class ChatMessage {
   /// The rank a tapped promotion told of: the next step stands under it.
   final String? promotionRank;
 
+  /// The fixed greeting of an empty thread: nobody's turn, and not drawn while
+  /// the coach has something of its own to say.
+  final bool isWelcome;
+
   const ChatMessage({
     required this.text,
     required this.isUser,
@@ -160,6 +164,7 @@ class ChatMessage {
     this.replyKey,
     this.turnAt,
     this.promotionRank,
+    this.isWelcome = false,
   });
 
   /// Unit 8 — returns a copy with media-consent fields overridden. Used by
@@ -434,6 +439,7 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
             'Bridge here, Recruit. Standing by for orders. Workouts, nutrition, recovery — fire away.',
         isUser: false,
         timestamp: DateTime.now(),
+        isWelcome: true,
       ));
     }
 
@@ -508,6 +514,13 @@ class ChatHistoryNotifier extends Notifier<List<ChatMessage>> {
   @visibleForTesting
   static DateTime? utcDateFromIstDateStrForTest(String dateStr) =>
       _utcDateFromIstDateStr(dateStr);
+
+  /// The coach's first line, in place of the fixed greeting.
+  void addOpening(String text, DateTime at) => state = [
+        for (final m in state)
+          if (!m.isWelcome) m,
+        ChatMessage(text: text, isUser: false, timestamp: at),
+      ];
 
   void addMessage(ChatMessage message) {
     state = [...state, message];
@@ -824,6 +837,7 @@ class SendMessageNotifier extends Notifier<bool> {
     required String mediaUrl,
     String mediaType = 'image',
     String? mediaStoragePath,
+    String? opening,
   }) async {
     if (state) return; // Already sending
     state = true;
@@ -831,7 +845,8 @@ class SendMessageNotifier extends Notifier<bool> {
       await _sendWithMediaBody(pgSafeText(message),
           mediaUrl: mediaUrl,
           mediaType: mediaType,
-          mediaStoragePath: mediaStoragePath);
+          mediaStoragePath: mediaStoragePath,
+          opening: opening);
     } finally {
       state = false;
     }
@@ -842,9 +857,11 @@ class SendMessageNotifier extends Notifier<bool> {
     required String mediaUrl,
     required String mediaType,
     String? mediaStoragePath,
+    String? opening,
   }) async {
     final chatNotifier = ref.read(chatHistoryProvider.notifier);
     final repo = AiCoachRepository.instance;
+    await _keepOpening(opening);
     final captionForLog = message.isEmpty ? 'Analyse this photo' : message;
 
     // Bug #19 — TWO-WRITE PATTERN, step 1: persist the user message + media
@@ -1109,6 +1126,9 @@ class SendMessageNotifier extends Notifier<bool> {
     /// coachBox entry instead of creating a new row. This preserves the original
     /// timestamp and avoids history duplication when the user taps Retry.
     String? existingCoachKey,
+
+    /// The coach's first line as it stood on the chat screen, when it did.
+    String? opening,
   }) async {
     // OI-751: the text kept on the phone, sent, and later looked up in the
     // cloud is one text, and one the database takes.
@@ -1117,13 +1137,28 @@ class SendMessageNotifier extends Notifier<bool> {
     if (state) return; // Already sending
     state = true;
     try {
-      await _sendBody(message, existingCoachKey: existingCoachKey);
+      await _sendBody(message,
+          existingCoachKey: existingCoachKey, opening: opening);
     } finally {
       state = false;
     }
   }
 
-  Future<void> _sendBody(String message, {String? existingCoachKey}) async {
+  /// The coach's first line was answered in words: it stays in the thread,
+  /// before those words, and the coach is told of it. Else "yes" would answer
+  /// nothing.
+  Future<void> _keepOpening(String? opening) async {
+    if (opening == null) return;
+    final at = DateTime.now();
+    await CoachInteractionRepository.instance.addPushNote(
+        id: 'opening_${at.microsecondsSinceEpoch}',
+        text: opening,
+        opening: true);
+    ref.read(chatHistoryProvider.notifier).addOpening(opening, at);
+  }
+
+  Future<void> _sendBody(String message,
+      {String? existingCoachKey, String? opening}) async {
     final chatNotifier = ref.read(chatHistoryProvider.notifier);
     final limitNotifier = ref.read(messageLimitProvider.notifier);
     final currentLimit = ref.read(messageLimitProvider);
@@ -1138,6 +1173,7 @@ class SendMessageNotifier extends Notifier<bool> {
     if (!isPro && currentLimit >= AppConstants.freeAiMessagesPerDay) return;
 
     final repo = AiCoachRepository.instance;
+    if (existingCoachKey == null) await _keepOpening(opening);
 
     // Bug #19 — TWO-WRITE PATTERN, step 1: persist the user message to
     // coachBox BEFORE the AI call. This way, if the app crashes mid-call or

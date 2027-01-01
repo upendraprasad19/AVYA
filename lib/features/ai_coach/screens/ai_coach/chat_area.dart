@@ -42,6 +42,9 @@ extension _ChatArea on _AiCoachScreenState {
     final allIntents = ref.watch(pendingToolIntentsProvider);
     final visibleIntents = AiCoachScreen.filterVisibleIntents(allIntents);
 
+    // The coach speaks first, but never into a turn under way.
+    final opening = isSending ? null : ref.watch(coachOpeningProvider);
+
     // Diagnose a4d6f1: a card or result pill sits directly under the reply that
     // links it, never after a later message (the order is `layoutChatRows`).
     final rows = layoutChatRows(
@@ -49,6 +52,7 @@ extension _ChatArea on _AiCoachScreenState {
       visibleIntents: visibleIntents,
       legacyActionCount: pendingActions.length,
       hasWorkoutDraft: hasWorkoutDraft,
+      hasOpening: opening != null,
     );
 
     final list = ListView.builder(
@@ -76,8 +80,21 @@ extension _ChatArea on _AiCoachScreenState {
         if (row is ChatWorkoutDraftRow) {
           return const WorkoutDraftSlot();
         }
+        if (row is ChatOpeningRow) {
+          final day = _openingDayLabel(messages);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (day != null) CoachDayLabel(day),
+              CoachOpeningBubble(opening: opening!, onAsk: _sendMessage),
+            ],
+          );
+        }
         if (row is ChatMessageRow) {
           final message = messages[row.index];
+          if (message.isWelcome && opening != null) {
+            return const SizedBox.shrink();
+          }
 
           // Unit 1 (coach-completion-tap-card) — a completion-prompt row
           // renders a dedicated two-button coach tile, NOT a chat bubble.
@@ -209,6 +226,16 @@ extension _ChatArea on _AiCoachScreenState {
     if (index == 0) return label;
     final before = chatDayLabel(messages[index - 1].timestamp, now: nowWall());
     return label == before ? null : label;
+  }
+
+  /// The day over the coach's first line, null when the thread is of today.
+  String? _openingDayLabel(List<ChatMessage> messages) {
+    final today = chatDayLabel(nowWall(), now: nowWall());
+    final turns = messages.where((m) => !m.isWelcome);
+    return turns.isNotEmpty &&
+            chatDayLabel(turns.last.timestamp, now: nowWall()) == today
+        ? null
+        : today;
   }
 
   // Unit 8 (coach-media-consent, OI-25) — consent-chip handlers.

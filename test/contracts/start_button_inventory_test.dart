@@ -76,7 +76,12 @@ void main() {
 
   test('the Home screen routes all its START buttons to one method', () {
     final src = _code('lib/features/home/screens/home_screen.dart');
-    expect(src, contains('beginWorkoutWithReadiness'));
+    expect(src, contains('startTodayWorkout('));
+    expect(_code('lib/features/train/services/start_today_workout.dart'),
+        contains('beginWorkoutWithReadiness('));
+    expect(_code('lib/features/ai_coach/widgets/coach_opening_bubble.dart'),
+        contains('startTodayWorkout('),
+        reason: "the coach's first line starts it the same way");
     expect(RegExp(r'onStart:[^\n]*\(\) => _startTodayWorkout\(context, ref\)')
         .allMatches(src)
         .length, 3,

@@ -35,6 +35,7 @@ import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../providers/ai_coach_provider.dart';
+import '../../providers/coach_opening_provider.dart';
 import '../../providers/coach_service_days_provider.dart';
 import '../../providers/free_ai_provider.dart';
 import '../../repositories/ai_coach_repository.dart';
@@ -45,6 +46,7 @@ import '../../widgets/coach_ask_bubble.dart';
 import '../../widgets/coach_backdrop.dart';
 import '../../widgets/coach_compass.dart';
 import '../../widgets/coach_ended_bar.dart';
+import '../../widgets/coach_opening_bubble.dart';
 import '../../widgets/coach_pro_tag.dart';
 import '../../widgets/coach_reply_suggestion.dart';
 import '../../widgets/intent_terminal_pill.dart';
@@ -189,9 +191,14 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
   // build.
   bool _initialScrollDone = false;
 
+  /// The hour and the day are read when the coach's first line is built.
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(
+        onResume: () => ref.invalidate(coachOpeningProvider));
     // A4 (2026-09-21) — AI Coach deliberately does NOT use
     // HiveTabScaffoldMixin (fundamentally different mount shape — see that
     // file's own header + the check_tab_screen_uses_hive_scaffold.dart
@@ -234,6 +241,7 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
       // Symmetric with the guarded add in initState(): if the listener was
       // never registered there, there is nothing to remove.
     }
+    _lifecycle.dispose();
     _messageController.dispose();
     _scrollController.dispose();
     _inputFocusNode.dispose();
@@ -315,7 +323,10 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     if (_messageController.text.trim() == text.trim()) {
       _messageController.clear();
     }
-    ref.read(sendMessageProvider.notifier).send(text).whenComplete(() {
+    ref
+        .read(sendMessageProvider.notifier)
+        .send(text, opening: ref.read(coachOpeningProvider)?.text)
+        .whenComplete(() {
       if (mounted) setState(() => _localSending = false);
     });
     _scrollToBottom();
@@ -391,6 +402,11 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     });
     ref.listen(workoutDraftProvider, (prev, next) {
       if (workoutDraftChangeScrolls(prev, next)) _scrollToBottom();
+    });
+    // The coach speaks first under a thread that is already open (the next
+    // morning, after a workout).
+    ref.listen(coachOpeningProvider, (prev, next) {
+      if (prev == null && next != null) _scrollToBottom();
     });
     // APK Test #15 / Bug E — first-paint scroll-to-bottom. Fires once,
     // when chatHistoryProvider has loaded its first non-empty value. The

@@ -17,6 +17,7 @@ import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/services/migrated_key.dart';
 import 'package:icanbefitter/core/services/supabase_service.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
+import 'package:icanbefitter/features/ai_coach/providers/coach_opening_provider.dart';
 import 'package:icanbefitter/features/ai_coach/screens/ai_coach/screen.dart';
 import 'package:icanbefitter/features/ai_coach/widgets/prompt_chip.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
@@ -28,19 +29,21 @@ import '../helpers/one_forecast_fixture.dart';
 import '../helpers/real_screen_boot.dart';
 
 final _photos = <String>[];
+String? _opening;
 final _texts = <String>[];
 
 class _Send extends SendMessageNotifier {
   @override
-  Future<void> send(String message, {String? existingCoachKey}) async =>
+  Future<void> send(String message, {String? existingCoachKey, String? opening}) async =>
       _texts.add(message);
   @override
   Future<void> sendWithMedia(String message,
       {required String mediaUrl,
       String mediaType = 'image',
-      String? mediaStoragePath}) async {
+      String? mediaStoragePath, String? opening}) async {
     if (state) return; // as the real one
     _photos.add(message);
+    _opening = opening;
   }
 
   void busy(bool value) => state = value;
@@ -78,7 +81,11 @@ void main() {
         home: const AiCoachScreen(),
         profile: kPlanOnlyState.profile,
         size: const Size(412, 915),
-        overrides: [sendMessageProvider.overrideWith(_Send.new)]);
+        overrides: [
+          sendMessageProvider.overrideWith(_Send.new),
+          coachOpeningProvider
+              .overrideWith((ref) => (text: 'Push day.', actions: const [])),
+        ]);
     final picker = _Picker();
     ImagePickerPlatform.instance = picker;
 
@@ -218,6 +225,7 @@ void main() {
     sender.busy(false);
     await settle();
     expect(_photos, ['is this enough?']);
+    expect(_opening, 'Push day.', reason: 'the line it answers');
     expect(field(), isEmpty);
     expect(find.text('RETRY'), findsOneWidget, reason: 'the turn is over');
 

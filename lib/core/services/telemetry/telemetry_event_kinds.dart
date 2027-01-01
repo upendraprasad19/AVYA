@@ -138,6 +138,7 @@ const Set<String> kErrorEvents = {
   'coach_food_tag_dropped_no_calories',
   'coach_food_tag_items_partial',
   'coach_media_save_for_later_failed',
+  'coach_opening_shorten',
   'community_vote_item_refused',
   'completed_title_heal_skipped',
   'completion_bookkeeping_no_progress',

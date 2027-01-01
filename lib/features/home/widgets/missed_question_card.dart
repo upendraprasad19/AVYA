@@ -38,6 +38,7 @@ import 'package:icanbefitter/shared/widgets/workout_time_sheet.dart';
 import '../providers/missed_question_provider.dart';
 import '../providers/welcome_back_provider.dart';
 import '../services/missed_question.dart';
+import '../services/move_missed_workout.dart';
 import 'home_question_box.dart';
 import 'sick_days_card.dart';
 
@@ -599,14 +600,13 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
     setState(() => _busy = true);
     // The controller refreshes the card at once, and a moved day is no longer
     // missed: the outcome is stored whether or not this card still stands.
-    final result = await ref.read(daySwapControllerProvider).swap(
-        dateA: q.day, dateB: target, origin: DaySwapOrigin.missedCard);
-    if (result is DaySwapDone) {
-      _store.finish(q.day, MissedOutcome.moved);
-      _say(messenger, MissedQuestionCopy.moved(q.workout, toToday: !q.evening));
-    } else {
-      _say(messenger, MissedQuestionCopy.notMoved);
-    }
+    final moved =
+        await moveMissedWorkout(ref, day: q.day, target: target);
+    _say(
+        messenger,
+        moved
+            ? MissedQuestionCopy.moved(q.workout, toToday: !q.evening)
+            : MissedQuestionCopy.notMoved);
     if (mounted) setState(() => _busy = false);
   }
 }

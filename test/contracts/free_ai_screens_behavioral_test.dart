@@ -89,7 +89,7 @@ class _Sent extends SendMessageNotifier {
   @override
   bool build() => false;
   @override
-  Future<void> send(String message, {String? existingCoachKey}) async =>
+  Future<void> send(String message, {String? existingCoachKey, String? opening}) async =>
       sent.add(message);
 }
 

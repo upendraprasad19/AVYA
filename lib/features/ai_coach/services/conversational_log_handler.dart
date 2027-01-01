@@ -652,6 +652,7 @@ Future<DraftSubmitOutcome> submitWorkoutDraft(WorkoutDraft draft, WidgetRef ref)
                 date: now,
                 workoutName: planWorkoutName(raw, fallback: kChatWorkoutName),
                 durationSec: savedDurationSec,
+                completedVia: 'chat_card',
               );
               if (result.success) {
                 markedNow = true;

@@ -26,6 +26,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/pg_text.dart' show cutText;
 import '../models/tool_intent_ref.dart';
 import '../services/coach_memory_service.dart';
+import '../services/coach_opening.dart' show CoachTurn;
 
 /// Canonical persistence layer for AI Coach chat interactions.
 ///
@@ -111,9 +112,13 @@ class CoachInteractionRepository {
   /// this phone only (never pushed: no `coach_` key, and a `kind`). The words
   /// are under `text`, so nothing that reads turns counts it as one. A second
   /// tap on the same notification changes nothing.
-  /// [rank]: of a promotion, for the next step under it.
+  /// [rank]: of a promotion, for the next step under it. [opening]: not a
+  /// notification but the coach's own first line, kept because it was answered.
   Future<void> addPushNote(
-      {required String id, required String text, String? rank}) async {
+      {required String id,
+      required String text,
+      String? rank,
+      bool opening = false}) async {
     final box = _hive.coachBox;
     final key = '$pushNotePrefix$id';
     if (box.containsKey(key)) return;
@@ -121,6 +126,7 @@ class CoachInteractionRepository {
       'kind': pushNoteKind,
       'text': cutText(text, _turnLimit),
       'rank': ?rank,
+      if (opening) 'opening': true,
       'created_at': DateTime.now().toUtc().toIso8601String(),
     });
   }
@@ -460,6 +466,28 @@ class CoachInteractionRepository {
     'app_event',
   };
 
+  /// Everything user and coach said to each other after [since], a cleared
+  /// conversation too: clearing hides the words, it does not take a pain away.
+  List<CoachTurn> talkSince(DateTime since) {
+    final talk = <CoachTurn>[];
+    for (final MapEntry(:key, value: row) in _hive.coachBox.toMap().entries) {
+      if (key is! String || !key.startsWith('coach_') || row is! Map) continue;
+      if (row['kind'] != null) continue;
+      if (nonChatAnalysisChannels.contains(row['channel'])) continue;
+      final at = DateTime.tryParse('${row['created_at']}');
+      if (at == null || !at.isAfter(since)) continue;
+      for (final (user, text) in [
+        (true, row['user_message']),
+        (false, row['ai_response']),
+      ]) {
+        if (text is String && text.isNotEmpty) {
+          talk.add((at: at, user: user, text: text));
+        }
+      }
+    }
+    return talk;
+  }
+
   List<Map<String, dynamic>> recentHistoryExchanges(
       {int limit = 8, String? excludeKey}) {
     final rows = <Map<String, dynamic>>[];
@@ -536,7 +564,12 @@ class CoachInteractionRepository {
     // emergency rules read the user's last turns.
     if (recent.isEmpty && notes.isNotEmpty) {
       out
-        ..add({'role': 'user', 'text': '(I opened your notification.)'})
+        ..add({
+          'role': 'user',
+          'text': notes.every((n) => n['opening'] == true)
+              ? '(I opened the chat.)'
+              : '(I opened your notification.)',
+        })
         ..add({
           'role': 'model',
           'text': _withNotes('', [for (final n in notes) n['text'] as String]),

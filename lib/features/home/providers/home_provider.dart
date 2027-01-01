@@ -1,5 +1,6 @@
 import 'package:icanbefitter/core/copy/sick_days_copy.dart';
 import 'package:icanbefitter/core/services/sick_days/sick_days_rules.dart';
+import 'package:icanbefitter/core/utils/part_of_day.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/features/train/providers/week_offer_provider.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
@@ -136,16 +137,7 @@ class UserGreetingNotifier extends Notifier<String> {
     final firstName = name.split(' ').first;
     final hour = DateTime.now().hour;
 
-    String greeting;
-    if (hour < 12) {
-      greeting = 'Good morning';
-    } else if (hour < 17) {
-      greeting = 'Good afternoon';
-    } else {
-      greeting = 'Good evening';
-    }
-
-    return '$greeting, $firstName';
+    return 'Good ${partOfDayWord(hour).toLowerCase()}, $firstName';
   }
 }
 
@@ -163,9 +155,7 @@ class UserTimeOfDayNotifier extends Notifier<String> {
   @override
   String build() {
     final hour = DateTime.now().hour;
-    if (hour < 12) return 'GOOD MORNING';
-    if (hour < 17) return 'GOOD AFTERNOON';
-    return 'GOOD EVENING';
+    return 'GOOD ${partOfDayWord(hour).toUpperCase()}';
   }
 }
 
