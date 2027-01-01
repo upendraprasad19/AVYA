@@ -16,12 +16,14 @@
 // (rule #4 — Hive-first). Identity-signal detection is delegated to
 // CoachMemoryService so this file only owns interaction persistence.
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:icanbefitter/core/services/coach_chat_clear.dart';
 import 'package:icanbefitter/core/services/first_week_store.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/sync_service.dart'
-    show isRefusedAnswer;
+    show SyncService, SyncServiceCoach, isRefusedAnswer;
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/pg_text.dart' show cutText;
 import '../models/tool_intent_ref.dart';
@@ -342,7 +344,38 @@ class CoachInteractionRepository {
     entry['had_hard_failure'] = hadHardFailure;
     entry['refunded'] = refunded;
     entry.remove('error_text');
+    // Another answer under the same key: the mark was for the old one, in the
+    // cloud too.
+    if (entry['helpful'] != null) {
+      entry['helpful'] = null;
+      entry['helpful_owed'] = DateTime.now().toUtc().toIso8601String();
+    }
     await _hive.coachBox.put(key, entry);
+  }
+
+  /// Whether the answer of [key] can be marked, and its mark. A real answer
+  /// only: no apology after a failure, no refusal.
+  ({bool can, bool? helpful}) helpfulOf(String? key) {
+    final row = key == null ? null : _hive.coachBox.get(key);
+    if (row is! Map) return (can: false, helpful: null);
+    final can =
+        (row['ai_response'] as String? ?? '').trim().isNotEmpty &&
+        row['failed'] != true &&
+        row['pending'] != true &&
+        row['had_hard_failure'] != true &&
+        !isRefusedAnswer(row['model_used'] as String?);
+    return (can: can, helpful: can ? row['helpful'] as bool? : null);
+  }
+
+  /// The user's mark on the answer of [key]; null takes it away. Here first,
+  /// then the cloud (`SyncService.pushCoachHelpful`).
+  Future<void> markHelpful(String key, bool? helpful) async {
+    if (!helpfulOf(key).can) return;
+    final entry = Map<String, dynamic>.from(_hive.coachBox.get(key) as Map)
+      ..['helpful'] = helpful
+      ..['helpful_owed'] = DateTime.now().toUtc().toIso8601String();
+    await _hive.coachBox.put(key, entry);
+    unawaited(SyncService.instance.pushCoachHelpful());
   }
 
   /// Bug #19 — Marks a pending interaction as failed with the error text.

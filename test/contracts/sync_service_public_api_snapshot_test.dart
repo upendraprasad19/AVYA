@@ -76,6 +76,9 @@ void main() {
         // outbox; called by CoachCardOutcomeOutbox.record, the coach sync pass
         // and the sign-out teardown.
         'pushCoachCardOutcomes',
+        // docs/plans/coach-helpful.md: called by markHelpful, the coach sync
+        // pass and the sign-out teardown.
+        'pushCoachHelpful',
         // AS3b-1: the decision log, both ways, and its launch condition.
         'syncProposalDecisions',
         'syncProposalDecisionsAtLaunch',

@@ -1269,6 +1269,14 @@ class AuthNotifier extends Notifier<AuthState2> {
       } catch (e) {
         debugPrint('[auth/signOut] card-outcome push skipped: $e');
       }
+      // The same for a thumb on an answer.
+      try {
+        await SyncService.instance
+            .pushCoachHelpful(userId: clearMarkerUid, fromSignOut: true)
+            .timeout(const Duration(seconds: 2));
+      } catch (e) {
+        debugPrint('[auth/signOut] helpful push skipped: $e');
+      }
     }
     await unsent;
     // The wipe below clears the telemetry queue too. `flush` never throws.
