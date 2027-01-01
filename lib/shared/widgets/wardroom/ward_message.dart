@@ -31,6 +31,14 @@ SnackBar wardMessage(
       behavior: floating ? SnackBarBehavior.floating : null,
       duration: duration,
       persist: false,
-      action: action,
+      action: action == null || tone == WardMessageTone.plain
+          ? action
+          : SnackBarAction(
+              key: action.key,
+              label: action.label,
+              // The theme's gold cannot be read on these two.
+              textColor: action.textColor ?? AppColors.textPrimary,
+              onPressed: action.onPressed,
+            ),
       onVisible: onVisible,
     );

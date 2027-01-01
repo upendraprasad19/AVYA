@@ -4,6 +4,9 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../scripts/snackbar_persist_lib.dart' show blankStringsAndComments;
+import '../../scripts/ui_reuse_lib.dart' show argumentsAt, callsOf;
+
 /// Per file, one entry per `showModalBottomSheet` or `showWardSheet` call, in
 /// file order:
 /// `own` = the sheet draws its own close, cancel or "not now";
@@ -184,13 +187,19 @@ String _body(String file, String marker) {
 bool _isOpener(String path) =>
     path.replaceAll(r'\', '/') == 'lib/shared/widgets/wardroom/ward_sheet.dart';
 
+/// An argument of the call itself, not of a widget inside it.
+String? _ownArgument(String call, String name) {
+  final code = blankStringsAndComments(call);
+  return argumentsAt(code, callsOf(['showWardSheet'], code).first)[name];
+}
+
 /// Whether an opener may grow past 9/16 of the screen: said in the call, and
 /// for `showWardSheet` said only to refuse it.
 bool _isTall(String call) {
   if (!call.startsWith('showWardSheet')) {
     return call.contains('isScrollControlled: true');
   }
-  final said = RegExp(r'\btall:\s*([^,)]+)').firstMatch(call)?.group(1)?.trim();
+  final said = _ownArgument(call, 'tall');
   expect(said, anyOf(isNull, 'false', 'true'),
       reason: 'write tall: as true or false, so this list can read it:\n$call');
   return said != 'false';
@@ -218,6 +227,13 @@ Map<String, List<String>> _calls() {
 }
 
 void main() {
+  test('tall is read from the opener, not from what it opens', () {
+    expect(_isTall('showWardSheet(c, builder: (_) => X(tall: false))'), isTrue);
+    expect(_isTall('showWardSheet<int>(c, tall: false, builder: b)'), isFalse);
+    expect(() => _isTall('showWardSheet(c, tall: short, builder: b)'),
+        throwsA(isA<TestFailure>()));
+  });
+
   test('every sheet opener is classed', () {
     expect({
       for (final e in _calls().entries) e.key: e.value.length,

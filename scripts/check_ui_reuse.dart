@@ -5,11 +5,12 @@
 // weekday lists, or files nothing uses, than the code it starts from. There is no stored number to
 // keep: the baseline is `main` itself, so a total can only go down.
 //
+// While `warnOnly` is true it says all this as a warning and passes.
+//
 // What to use instead: the catalogue in lib/shared/widgets/wardroom/CLAUDE.md. When the shared piece
 // cannot do what a screen needs, extend the shared piece in the same PR (its file is not counted).
 //
-// The base: CI on a merge commit (a PR check, a landed PR) = its first parent; CI on any other commit
-// = where the push began; a local merge of main = main; else the merge base with origin/main.
+// The base: CI on a push = where the push began; CI on a PR check = the first parent of its merge commit; a local merge of main = main; else the merge base with origin/main.
 // Unused files are judged in CI only: a commit may add a file before the one that uses it.
 //
 // Usage: dart run scripts/check_ui_reuse.dart
@@ -63,7 +64,7 @@ Map<String, String>? _sourcesAt(String commit) {
   final tar = r.stdout as List<int>;
   String field(int at, int length) {
     final end = tar.indexOf(0, at);
-    return latin1.decode(tar.sublist(at, end < 0 || end > at + length ? at + length : end));
+    return utf8.decode(tar.sublist(at, end < 0 || end > at + length ? at + length : end), allowMalformed: true);
   }
 
   final sources = <String, String>{};
@@ -97,6 +98,7 @@ void main() {
   final parents = (_git(['rev-list', '--parents', '-n', '1', 'HEAD']) ?? '').split(' ').length - 1;
   final base = switch (chooseBase(
     ci: ci,
+    push: Platform.environment['GITHUB_EVENT_NAME'] == 'push',
     parents: parents,
     mergingMain: merging != null && _isAncestor(merging, 'refs/remotes/origin/main'),
   )) {
@@ -112,7 +114,12 @@ void main() {
   final now = count(sources);
   stdout.writeln('$_tag ${[for (final k in ReuseKind.values) '${k.name} ${total(now, k)}'].join(', ')}');
   if (before == null || before.isEmpty) {
-    if (ci) _fail('the code to compare with could not be read (base: ${base ?? 'none'})');
+    final why = 'the code to compare with could not be read (base: ${base ?? 'none'})';
+    if (ci && !warnOnly) _fail(why);
+    if (ci) {
+      stdout.writeln('::warning::$_tag $why');
+      return;
+    }
     stdout.writeln('$_tag SKIP: no origin/main to compare with; CI compares.');
     return;
   }

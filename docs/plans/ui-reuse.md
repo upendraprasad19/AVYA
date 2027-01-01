@@ -77,8 +77,8 @@ List<Raise> raised(Counts now, Counts base);       // kinds whose TOTAL rose, wi
 ```
 
 - Now = the working tree. Base = the tree of one commit, read with `git archive <base> lib` (0.1 s):
-  - CI (`GITHUB_ACTIONS=true`), HEAD has two parents (a PR check or a landed PR): `HEAD^1`;
-  - CI, HEAD has one parent: the start of the pushed range, read the way `check_plan_review_record_exists.dart` reads it (`PUSH_BEFORE`, then the event file), else `HEAD^`;
+  - CI (`GITHUB_ACTIONS=true`), a PR check: `HEAD^1` of its merge commit;
+  - CI, a push (`GITHUB_EVENT_NAME`), or one parent: the start of the pushed range, read the way `check_plan_review_record_exists.dart` reads it (`PUSH_BEFORE`, then the event file), else `HEAD^`;
   - local, a merge under way (`MERGE_HEAD`) of something that `origin/main` holds: `MERGE_HEAD`, so what main brought in is not blamed on the branch and the branch's own rise is still seen;
   - local, anything else: the merge base of HEAD and `origin/main` (on a fresh branch and in the primary folder that is HEAD).
 - A kind fails when its total is higher than in the base. A move, a split and a deletion pass without any command; branches that land one after the other cannot add up to a rise (unusedFile can: one PR uses a file while another deletes its last other user; the next PR check shows it); there is no file to edit by hand, to conflict or to go stale. When a file rose but the total did not (one removed, one added), the gate passes and prints the file, for the reviewer.

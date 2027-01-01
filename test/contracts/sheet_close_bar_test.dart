@@ -29,6 +29,8 @@ import 'package:icanbefitter/features/ai_coach/widgets/compass_tools_sheet.dart'
 import 'package:icanbefitter/features/nutrition/widgets/diet_plan_food_search_sheet.dart';
 import 'package:icanbefitter/features/nutrition/widgets/edit_macros_sheet.dart';
 
+import '../../scripts/snackbar_persist_lib.dart' show blankStringsAndComments;
+import '../../scripts/ui_reuse_lib.dart' show argumentsAt, callsOf;
 import '../helpers/hive_test_setup.dart';
 
 /// (file, marker of the class or method that builds the sheet's body).
@@ -266,7 +268,9 @@ void main() {
       for (final (file, call) in found) {
         if (call.startsWith('showWardSheet')) {
           // Tall, below the status bar, unless it says otherwise.
-          expect(call, isNot(contains('tall:')), reason: '$file $needle');
+          final code = blankStringsAndComments(call);
+          expect(argumentsAt(code, callsOf(['showWardSheet'], code).first)['tall'],
+              isNot('false'), reason: '$file $needle');
         } else {
           expect(call, contains('isScrollControlled: true'), reason: '$file $needle');
           expect(call, contains('useSafeArea: true'), reason: '$file $needle');

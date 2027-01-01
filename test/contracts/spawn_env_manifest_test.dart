@@ -36,7 +36,7 @@ import '../helpers/spawn_env_scan.dart';
 /// treats them as a control switch, an operator escape hatch, a secret or a build input.
 const _stripped = <String>{
   // git / GitHub owned (matched by prefix)
-  'GIT_SSH_COMMAND', 'GITHUB_ACTIONS', 'GITHUB_EVENT_PATH', 'GITHUB_REF', 'GITHUB_REPOSITORY', 'GITHUB_REPOSITORY_OWNER',
+  'GIT_SSH_COMMAND', 'GITHUB_ACTIONS', 'GITHUB_EVENT_NAME', 'GITHUB_EVENT_PATH', 'GITHUB_REF', 'GITHUB_REPOSITORY', 'GITHUB_REPOSITORY_OWNER',
   'GITHUB_SHA', 'GITHUB_STEP_SUMMARY',
   // repo-owned families (matched by prefix)
   'CONTRACT_SWEEP_ALWAYS', 'CONTRACT_SWEEP_NESTED', 'CONTRACT_SWEEP_SKIP',

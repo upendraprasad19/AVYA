@@ -7885,7 +7885,7 @@ The fix of OI-782 stops the loss; it does not bring back what was lost. Plan wit
 - **Blocked on**: none
 - **Verified**: 2027-01-01, by a scan for 12 equal lines over `lib/`
 - **Identified**: 2027-01-01 · filed via mint_oi.sh from branch `ui-reuse-gate`
-- **What happens**: nothing wrong today; a fix in one copy can miss the other. `lib/core/services/pending_custom_exercise_deletes.dart` and `pending_custom_food_deletes.dart` differ only in names and the key (106 lines each); `workout_schedule_read_service.dart` about :312 and :589 (48 lines); `tool_dispatcher.dart` about :1255, :1405 and :1650 (26 lines each); `plan_engine/split_resolver.dart` about :512 and :703 (23 lines).
+- **What happens**: nothing wrong today; a fix in one copy can miss the other. `lib/core/services/pending_custom_exercise_deletes.dart` and `pending_custom_food_deletes.dart` differ only in names and the key (106 lines each); `workout_schedule_read_service.dart` about :312 and :589 (48 lines); `tool_dispatcher.dart` :1276 with :1407 and :1459 with :1695 (20 lines each), :1407 with :1653 (28); `plan_engine/split_resolver.dart` about :512 and :703 (23 lines).
 - **Why not in the reuse plan**: they carry the user's data or the plan, and a wrong merge loses more than the lines are worth (`docs/plans/ui-reuse.md`, "Left alone on purpose").
 - **Fix**: join a pair when it is touched for another reason, with both sides' tests green before and after.
 - **Tier**: L (sync, plan engine)

@@ -2,6 +2,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
@@ -94,9 +95,16 @@ void main() {
 
   testWidgets('a long question at large text fits a small phone', (tester) async {
     useLargeTextPhone(tester, textScale: 2);
-    final reports = await collectOverflows(() => open(tester,
-        (c) => ask(c, body: 'यह कसरत आपकी सूची से हमेशा के लिए हट जाएगी। ' * 12)));
+    final body = 'यह कसरत आपकी सूची से हमेशा के लिए हट जाएगी। ' * 40;
+    final reports = await collectOverflows(
+        () => open(tester, (c) => ask(c, body: body)));
     expect(reports, isEmpty, reason: reports.join('\n'));
+    // A text squeezed into too little room is cut without a report.
+    final words = tester.renderObject<RenderParagraph>(
+        find.descendant(of: find.text(body), matching: find.byType(RichText)));
+    expect(words.size.height,
+        greaterThanOrEqualTo(words.getMaxIntrinsicHeight(words.size.width) - 0.5),
+        reason: 'the whole question can be scrolled to');
     await tester.tap(find.byKey(const Key('yes')));
     await tester.pumpAndSettle();
     expect(answers, [true]);

@@ -43,6 +43,7 @@ void main() {
     'showModalBottomSheet<Map<String, List<int>>>(context: c, builder: b);',
     'Navigator.push(c, ModalBottomSheetRoute(builder: b));',
     'showCupertinoModalPopup<void>(context: c, builder: b);',
+    'showBottomSheet(context: c, builder: b);',
   ], no: [
     'showWardSheet<String>(c, builder: b);',
     '/// Opens with [showModalBottomSheet].',
@@ -54,6 +55,8 @@ void main() {
     'showAdaptiveDialog<void>(context: c, builder: b);',
     'showCupertinoDialog(context: c, builder: b);',
     'final r = DialogRoute<void>(context: c, builder: b);',
+    'final r = RawDialogRoute<void>(pageBuilder: b);',
+    'final r = CupertinoDialogRoute<void>(context: c, builder: b);',
   ], no: [
     'showWardDialog<bool>(c, builder: b);',
     "wardConfirm(c, title: 't', body: 'b', confirm: 'y', cancel: 'n');",
@@ -63,9 +66,14 @@ void main() {
   counts(ReuseKind.handle, yes: [
     'Container(width: 36, height: 4, decoration: BoxDecoration(color: a));',
     'Container(decoration: const BoxDecoration(color: a), height: 3.0, margin: m, width: 40);',
+    'AnimatedContainer(duration: d, width: 24, height: 2, decoration: BoxDecoration(color: a));',
+    'Ink(width: 64, height: 6, decoration: BoxDecoration(color: a));',
   ], no: [
     'Container(width: 36, height: 36, decoration: BoxDecoration(color: a));',
-    'Container(width: 2, height: 4, decoration: BoxDecoration(color: a));',
+    'Container(width: 23, height: 4, decoration: BoxDecoration(color: a));',
+    'Container(width: 65, height: 4, decoration: BoxDecoration(color: a));',
+    'Container(width: 36, height: 1, decoration: BoxDecoration(color: a));',
+    'Container(width: 36, height: 7, decoration: BoxDecoration(color: a));',
     'Container(width: 36, height: 4, color: a);',
     'Container(width: w, height: 4, decoration: BoxDecoration(color: a));',
   ]);
@@ -77,6 +85,8 @@ void main() {
         'border: Border.all(color: AppColors.line2, width: 1,),);',
     'BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.line2), '
         'borderRadius: BorderRadius.circular(AppRadius.cardM));',
+    'BoxDecoration(color: AppColors.card, border: Border.all(width: 1.0, color: AppColors.line2), '
+        'borderRadius: BorderRadius.circular(6.0));',
   ], no: [
     'BoxDecoration(color: AppColors.card, border: Border.all(color: AppColors.line2), '
         'borderRadius: BorderRadius.circular(AppRadius.sharp));',
@@ -140,7 +150,7 @@ void main() {
   test('unreachable follows import, export, part and both arms of a condition', () {
     final tree = {
       'lib/main.dart': "import 'a.dart';\nimport 'package:icanbefitter/b/b.dart';\n",
-      'lib/main_dev.dart': "import 'dev.dart';",
+      'lib/main_dev.dart': "import 'dev.dart' deferred as dev;",
       'lib/dev.dart': '',
       'lib/a.dart': "export 'b/c.dart' show C;\npart 'a_part.dart';\n// import 'dead.dart';\n",
       'lib/a_part.dart': "part of 'a.dart';",
@@ -157,9 +167,10 @@ void main() {
   });
 
   test('the base for every placement', () {
-    Base at(bool ci, int parents, bool mergingMain) =>
-        chooseBase(ci: ci, parents: parents, mergingMain: mergingMain);
-    expect(at(true, 2, false), Base.firstParent, reason: 'a PR check, a landed PR');
+    Base at(bool ci, int parents, bool mergingMain, {bool push = false}) =>
+        chooseBase(ci: ci, push: push, parents: parents, mergingMain: mergingMain);
+    expect(at(true, 2, false), Base.firstParent, reason: 'a PR check');
+    expect(at(true, 2, false, push: true), Base.pushStart, reason: 'a landed PR, or more than one');
     expect(at(true, 1, false), Base.pushStart, reason: 'a commit pushed to main');
     expect(at(false, 1, true), Base.mergeHead, reason: 'main coming into a branch');
     expect(at(false, 1, false), Base.mergeBase);

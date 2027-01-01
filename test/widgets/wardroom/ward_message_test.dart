@@ -71,6 +71,25 @@ void main() {
     expect(find.text('Deleted.'), findsNothing);
   });
 
+  testWidgets('the action can be read on every background', (tester) async {
+    final messenger = await _open(tester);
+    for (final (tone, color) in [
+      (WardMessageTone.plain, AppColors.accent),
+      (WardMessageTone.ok, AppColors.textPrimary),
+      (WardMessageTone.bad, AppColors.textPrimary),
+    ]) {
+      messenger.showSnackBar(wardMessage('x',
+          tone: tone,
+          action: SnackBarAction(key: const Key('a'), label: 'RETRY', onPressed: () {})));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('a')), findsOneWidget);
+      expect(DefaultTextStyle.of(tester.element(find.text('RETRY'))).style.color,
+          color, reason: '$tone');
+      messenger.removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+    }
+  });
+
   testWidgets('a second one waits for the first', (tester) async {
     final messenger = await _open(tester);
     var seen = 0;

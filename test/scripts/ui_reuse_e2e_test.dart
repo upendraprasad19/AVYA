@@ -54,12 +54,20 @@ void main() {
     return '$to/scripts/check_ui_reuse.dart';
   }
 
-  ({int exitCode, String out}) gate({bool ci = false, String? before, bool warnOnly = false}) {
+  ({int exitCode, String out}) gate({bool ci = false, String? before, String? event, bool warnOnly = false}) {
+    if (event != null) File('${tmp.path}/event.json').writeAsStringSync(event);
     final r = runSpawn(dartBin(), [script(warnOnly: warnOnly)],
         why: 'the reuse gate',
         workingDirectory: repo,
-        extraEnv: {if (ci) 'GITHUB_ACTIONS': 'true', if (before != null) 'PUSH_BEFORE': before},
-        allowControl: const {'GITHUB_ACTIONS', 'PUSH_BEFORE'},
+        extraEnv: {
+          if (ci) 'GITHUB_ACTIONS': 'true',
+          if (before != null) 'PUSH_BEFORE': before,
+          if (event != null) ...{
+            'GITHUB_EVENT_NAME': 'push',
+            'GITHUB_EVENT_PATH': '${tmp.path}/event.json',
+          },
+        },
+        allowControl: const {'GITHUB_ACTIONS', 'PUSH_BEFORE', 'GITHUB_EVENT_NAME', 'GITHUB_EVENT_PATH'},
         stdoutEncoding: utf8,
         stderrEncoding: utf8);
     return (exitCode: r.exitCode, out: '${r.stdout}\n${r.stderr}');
@@ -173,6 +181,33 @@ void main() {
     refuses(lost, 'could not be read');
   });
 
+  test('CI, a push as GitHub describes it: every commit of it counts', () {
+    final start = git(['rev-parse', 'HEAD']);
+    file('a.dart', '$_raw$_raw');
+    commit('rose');
+    commit('and one more commit');
+    refuses(gate(ci: true, event: '{"before":"$start"}'), 'raw dialog: 2 -> 3');
+    for (final silent in ['{"before":"${'0' * 40}"}', '{"ref":"refs/heads/main"}', '{"before":7}', '[]', 'not json']) {
+      passes(gate(ci: true, event: silent)); // the parent
+    }
+    // The last commit of the push is itself a merge: the ones before it count too.
+    git(['checkout', '-q', '-b', 'side', start]);
+    commit('side');
+    git(['checkout', '-q', 'work']);
+    git(['merge', '-q', '--no-ff', '-m', 'side in', 'side']);
+    refuses(gate(ci: true, event: '{"before":"$start"}'), 'raw dialog: 2 -> 3');
+  });
+
+  test('a path with other letters is the same path on both sides', () {
+    git(['checkout', '-q', 'main']);
+    file('ü/é.dart', _raw);
+    origin(commit('letters'));
+    git(['checkout', '-q', '-B', 'work']);
+    final r = gate();
+    passes(r);
+    expect(r.out, isNot(contains('NOTE')));
+  });
+
   test('an unused file is refused in CI and only counted here', () {
     file('dead.dart', '');
     commit('a file nobody uses');
@@ -192,6 +227,9 @@ void main() {
     git(['checkout', '-q', '--orphan', 'alone']);
     commit('no parent');
     refuses(gate(ci: true), 'could not be read');
+    final warned = gate(ci: true, warnOnly: true);
+    expect(warned.exitCode, 0, reason: warned.out);
+    expect(warned.out, contains('::warning::[ui-reuse] the code to compare with could not be read'));
   });
 
   test('a tree without lib/main.dart is refused, never passed', () {

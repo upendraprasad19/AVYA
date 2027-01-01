@@ -211,6 +211,7 @@ List<Raise> raised(Counts now, Counts base) => [
 /// Where the base comes from. Pure, so every placement has a test.
 enum Base { firstParent, pushStart, mergeHead, mergeBase }
 
-Base chooseBase({required bool ci, required int parents, required bool mergingMain}) => ci
-    ? (parents > 1 ? Base.firstParent : Base.pushStart)
+/// [push]: GitHub runs for a push, which may hold more than its last commit.
+Base chooseBase({required bool ci, required bool push, required int parents, required bool mergingMain}) => ci
+    ? (parents > 1 && !push ? Base.firstParent : Base.pushStart)
     : (mergingMain ? Base.mergeHead : Base.mergeBase);
