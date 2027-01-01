@@ -1,0 +1,136 @@
+# Settings for the throwaway Supabase in CI (OI-632). Not the live project's settings.
+project_id = "avya-ci"
+
+[db]
+major_version = 17
+
+# verify_jwt equals the live value of every function in test/contracts/runbook_deploy_verify_jwt_test.dart. A function that
+# is not in that map is served with the default, true: add it there and here before testing it.
+[functions.admin-dashboard-data]
+verify_jwt = true
+
+[functions.admin-verify-payment]
+verify_jwt = true
+
+[functions.admin-wipe-storage]
+verify_jwt = true
+
+[functions.ai-media-proxy]
+verify_jwt = true
+
+[functions.ai-proxy]
+verify_jwt = false
+
+[functions.ai-proxy-pro]
+verify_jwt = false
+
+[functions.assess-body-composition]
+verify_jwt = true
+
+[functions.clean-orphan-media]
+verify_jwt = false
+
+[functions.compute-admin-metrics-daily]
+verify_jwt = false
+
+[functions.compute-coach-signals]
+verify_jwt = false
+
+[functions.consume-day-swap]
+verify_jwt = true
+
+[functions.create-razorpay-order]
+verify_jwt = false
+
+[functions.daily-snapshot]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
+
+[functions.evaluate-rank-promotions]
+verify_jwt = false
+
+[functions.expiry-reminder]
+verify_jwt = false
+
+[functions.founder-digest]
+verify_jwt = false
+
+[functions.future-prediction]
+verify_jwt = true
+
+[functions.get-community-review-items]
+verify_jwt = true
+
+[functions.i-see-you-callout]
+verify_jwt = false
+
+[functions.log-client-error]
+verify_jwt = true
+
+[functions.morning-alert]
+verify_jwt = false
+
+[functions.plateau-alert]
+verify_jwt = false
+
+[functions.pr-detection]
+verify_jwt = false
+
+[functions.progress-review]
+verify_jwt = true
+
+[functions.proactive-coach-promotion]
+verify_jwt = false
+
+[functions.promote-community-item]
+verify_jwt = false
+
+[functions.protein-gap-alert]
+verify_jwt = false
+
+[functions.re-engagement]
+verify_jwt = false
+
+[functions.razorpay-webhook]
+verify_jwt = false
+
+[functions.redeem-referral]
+verify_jwt = true
+
+[functions.restore-user-snapshot]
+verify_jwt = true
+
+[functions.rolling-context]
+verify_jwt = false
+
+[functions.streak-guardian]
+verify_jwt = false
+
+[functions.validate-promo]
+verify_jwt = true
+
+[functions.verify-payment]
+verify_jwt = true
+
+[functions.verify-subscription]
+verify_jwt = true
+
+[functions.video-render-trigger]
+verify_jwt = true
+
+[functions.video-status]
+verify_jwt = false
+
+[functions.weekly-recalc]
+verify_jwt = false
+
+[functions.weekly-recap-ready]
+verify_jwt = false
+
+[functions.weekly-report]
+verify_jwt = true
+
+[functions.workout-window-closing]
+verify_jwt = false

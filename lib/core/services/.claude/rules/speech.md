@@ -1,0 +1,15 @@
+---
+paths:
+  - "speech_input_controller.dart"
+  - "speech_input_lifecycle.dart"
+  - "speech_input_service.dart"
+  - "speech_segment_accumulator.dart"
+---
+
+# Speech input
+
+## Single-source-of-truth contracts
+
+| Concept | Writer (this dir) | Reader entry point |
+|---|---|---|
+| `speech_input_session_owner` (2026-11-14) | `speech_input_service.dart` `SpeechInputService` — the ONLY owner of the `speech_to_text` plugin, a process-wide singleton with ONE result listener and no session ids, so a second caller's callbacks are never installed and a late result of one session reaches the next. It memoizes `initialize` (bounded by `initializeTimeout`; the FIRST `initialize` is where Android shows the microphone dialog, so until it answered the controller's pre-listen budget is `startTimeoutFirstUse`, and the 4 s listen budget and the one-restart window start when the listen is ISSUED), serialises engine calls (`SerialSlot`), ends a foreign session that is bound OR still waiting in the slot, binds exactly ONE session to the event stream just before `listen`, quiesces on engine activity and settles 150 ms after a cancel; a `listening` with no owner is cancelled at once (NOT through the slot). `speech_input_controller.dart` `SpeechInputController` is one session for one host: three states, ONE end path `_finish` (latch, idempotent engine cancel, exactly one `onEnd`, none for `disposed`); Stop, Send and Cancel act on the words on screen and never await the plugin's final; a session drops results, `notListening` and `done` until its OWN `listening` (errors are classified and acted on in `starting` too: a refusal ends it, busy/client retry once). `speech_input_lifecycle.dart` ends a session when its host is hidden (`TickerMode`, app `hidden`/`paused`, never `inactive`), and holds the dictation field geometry both hosts share (OI-348 Landing 3e, `c7e3a2`): `kDictationFieldMaxLines` (6), the forced `kDictationStrut`, and `dictationMaxHeight` (measured with `TextPainter.preferredLineHeight`, the number `RenderEditable` uses, never `scale(14) * 1.4 * 6`: the engine rounds a line's height). Timings only in `SpeechInputTiming`. A NEW host builds its own `SpeechInputController(service: ref.read(speechInputServiceProvider), onEnd: ...)`, never `SpeechToText()` directly. **Segments (OI-348 B5, `6d9f3b`):** on native the wrapper keeps the plugin's segment boundary (`SpeechEngineResult.isSegmentEnd` = raw `ResultType.intermediate`), and the pure `SpeechSegmentAccumulator` builds the words on screen and the final transcript (segmented = append, cumulative = replace, decided once per session); web untouched; one `speech_segments` event per process; switch `disable_speech_segment_accumulate` (SoT `speech_segment_accumulation`). | the AI Coach `CoachComposer` and the nutrition `FoodLoggerSection`. Tests `test/core/speech_input_controller_behavioral_test.dart` (mutation-proven), `speech_input_options_test.dart`, `speech_input_lifecycle_test.dart`, `test/helpers/fake_speech_engine.dart` (mimics the single result slot). |

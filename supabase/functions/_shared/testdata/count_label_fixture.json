@@ -1,0 +1,16 @@
+{
+  "_comment": "A count with its word. Read by _shared/count_label_test.ts (countLabel of the server) and test/contracts/count_label_one_or_many_behavioral_test.dart (countLabel of the app).",
+  "cases": [
+    {"n": 0, "word": "set", "text": "0 sets"},
+    {"n": 1, "word": "set", "text": "1 set"},
+    {"n": 2, "word": "set", "text": "2 sets"},
+    {"n": 12, "word": "exercise", "text": "12 exercises"},
+    {"n": "1", "word": "rep", "text": "1 rep"},
+    {"n": "8", "word": "rep", "text": "8 reps"},
+    {"n": "8-12", "word": "rep", "text": "8-12 reps"},
+    {"n": "?", "word": "rep", "text": "? reps"},
+    {"n": 1, "word": "week", "text": "1 week"},
+    {"n": 52, "word": "week", "text": "52 weeks"},
+    {"n": 1.5, "word": "day", "text": "1.5 days"}
+  ]
+}

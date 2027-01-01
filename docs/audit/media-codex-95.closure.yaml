@@ -1,0 +1,80 @@
+# Closure ledger - library v31 (media-codex-95). Gate 40. One terminal_state per item; no `deferred:` key.
+# `media-codex-95@branch` is the in-branch commit form.
+
+batch: media-codex-95
+plan_review_record: docs/plan-reviews/media-codex-95.md
+bpass_review: docs/reviews/media-codex-95-bpass.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-02-media-codex-95-b7c3e1.md
+total_findings: 14
+closed_count: 14
+
+findings:
+  - id: C1-INGEST
+    title: "95 reviewed Codex animations and thumbnails added to the Wardroom folder with 95 ledger entries"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "build_library_media_v16.js --check reproduces the committed table"
+  - id: C2-LIBRARY
+    title: "76 E rows (repicks) and 19 N rows (map _gif) gain media keys; library 860 rows with media"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "test/contracts/library_media_codex_95_contract_test.dart; add_library_batch_c_v15.js --check"
+  - id: C3-P4
+    title: "rule P4 allows an entries row with the removal-slated shape only with a non-blank released_by"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "library_media_table_test.dart P4 mirrors; mutation in diagnose b7c3e1"
+  - id: C4-SCOPE
+    title: "scope script C4/C6 for the five N rows; inputs_sha256 re-pinned"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "library_batch_c_scope.js --check prints OK (C1 to C6)"
+  - id: C5-STILLS
+    title: "95 stills bundled (859 files)"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "bundle_exercise_stills.js --check"
+  - id: C6-SEED
+    title: "seed version 30 to 31 and the v16 to v30 upgrade tests"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "test/contracts/library_seed_v31_upgrade_behavioral_test.dart; mutation in diagnose b7c3e1"
+  - id: C7-DOCS
+    title: "EXERCISE_MEDIA, GO_LIVE_CHECKLIST, naming conventions, library reference, plate_flags comment, four SoT line ranges"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "dart run scripts/check_sot_registry_parity.dart"
+  - id: B1-REFERENCE-COUNTS
+    title: "B-pass 1: stale counts in docs/reference/exercise-library.md lines 16-17"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "grep -nE '765 rows|623 new' docs/reference/exercise-library.md returns nothing"
+  - id: B2-HELD-COUNTS
+    title: "B-pass 2: stale held and removal-slated counts and no P4 sentence in EXERCISE_MEDIA.md:134"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "grep 'the held pairs' docs/operations/EXERCISE_MEDIA.md"
+  - id: B3-P4-COMMENT
+    title: "B-pass 3: comment contradicted the relaxed P4 rule"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "test/helpers/library_old_rows_input_checks.dart comment"
+  - id: B4-SHAPED-SET
+    title: "B-pass 4: nothing pinned the set of removal-slated-shaped entries to the eight rows"
+    terminal_state: closed_in_commit
+    commit: "media-codex-95@branch"
+    verification: "new test in library_media_table_test.dart (P4 group)"
+  - id: B5-BLAST-GLOBS
+    title: "B-pass 5: account globs for the two importer inputs"
+    terminal_state: verified_clean
+    evidence: "blast_radius_library_data_account_test.dart section 3 pins the media map as feature on purpose; the globs were tried and reverted; the PR stays platform through the library and seed_service"
+  - id: L1-UPLOAD
+    title: "upload the 95 animation objects to live storage and verify"
+    terminal_state: verified_clean
+    evidence: "2026-12-02, founder go in chat, after CI green on 3b9f97b3 and the B-pass: dry run 95 objects 56,762,848 bytes (0 missing, 0 sha mismatch); bucket before 767 objects 314,453,262 B; uploaded 95, failed 0; --verify --only: 95 of 95 match the table; bucket after 862 objects 371,216,110 B; no-credential probes on 9151-pike-push-up_v1.webp answered 400 (publicRoute) and 400 (noAuthorization)"
+  - id: W1-WAITING
+    title: "12 rows still at Codex (E132, N22, E090, E282, E246, E270, E080, E181, E263, E283, N05, E208)"
+    terminal_state: closed_in_commit
+    commit: "media-codex-v32 (library v32, docs/plans/2026-12-05-media-codex-v32.md)"
+    verification: "nine released with their approved Codex animations (library_media_codex_v32_contract_test.dart); the founder left out E282, E263 and E283 (no media, pinned by library_media_codex_95_contract_test.dart), and E282 / E283 are kept from every automatic pick"

@@ -1,0 +1,330 @@
+{
+ "_doc": "OI-602: exercise-log rows, the app PR rule's flag per row (prFlagDetailsOf) and the PR count. Read by _shared/pr_count_test.ts and test/contracts/server_pr_count_parity_test.dart.",
+ "cases": [
+  {
+   "name": "two names each raise their record on one day",
+   "rows": [
+    {
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "weight_kg": 50,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 50,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-01"
+    },
+    {
+     "exercise_name": "Back Squat",
+     "logging_type": "weight_reps",
+     "weight_kg": 80,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 80,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-01"
+    },
+    {
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "weight_kg": 60,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 60,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-03"
+    },
+    {
+     "exercise_name": "Back Squat",
+     "logging_type": "weight_reps",
+     "weight_kg": 90,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 90,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-03"
+    }
+   ],
+   "expected_flags": [
+    true,
+    true,
+    true,
+    true
+   ],
+   "expected_count": 4
+  },
+  {
+   "name": "one name twice on one day: the first walked",
+   "rows": [
+    {
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "weight_kg": 50,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 50,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-01"
+    },
+    {
+     "exercise_name": "bench press ",
+     "logging_type": "weight_reps",
+     "weight_kg": 50,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 50,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-01"
+    }
+   ],
+   "expected_flags": [
+    true,
+    false
+   ],
+   "expected_count": 1
+  },
+  {
+   "name": "a tie with an earlier day is not a PR",
+   "rows": [
+    {
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "weight_kg": 50,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 50,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-01"
+    },
+    {
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "weight_kg": 50,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 50,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-02"
+    }
+   ],
+   "expected_flags": [
+    true,
+    false
+   ],
+   "expected_count": 1
+  },
+  {
+   "name": "an undated row is never flagged and raises the bar",
+   "rows": [
+    {
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "weight_kg": 70,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 70,
+       "reps": 5
+      }
+     ]
+    },
+    {
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "weight_kg": 60,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 60,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-02"
+    }
+   ],
+   "expected_flags": [
+    false,
+    false
+   ],
+   "expected_count": 0
+  },
+  {
+   "name": "a first-ever log is a PR",
+   "rows": [
+    {
+     "exercise_name": "Plank Row",
+     "logging_type": "weight_reps",
+     "weight_kg": 20,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 20,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-05"
+    }
+   ],
+   "expected_flags": [
+    true
+   ],
+   "expected_count": 1
+  },
+  {
+   "name": "a dip is not a PR, the next rise is",
+   "rows": [
+    {
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "weight_kg": 50,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 50,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-01"
+    },
+    {
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "weight_kg": 40,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 40,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-02"
+    },
+    {
+     "exercise_name": "Bench Press",
+     "logging_type": "weight_reps",
+     "weight_kg": 55,
+     "reps_completed": 5,
+     "set_number": 1,
+     "sets": [
+      {
+       "weight_kg": 55,
+       "reps": 5
+      }
+     ],
+     "date": "2026-12-04"
+    }
+   ],
+   "expected_flags": [
+    true,
+    false,
+    true
+   ],
+   "expected_count": 2
+  },
+  {
+   "name": "one name in reps and in kilos on one day (an old key beside the present one): two marks, one PR day (OI-761)",
+   "rows": [
+    {
+     "exercise_name": "Dips",
+     "logging_type": "bodyweight_reps",
+     "set_number": 1,
+     "date": "2026-12-01",
+     "sets": [
+      {
+       "reps": 12
+      }
+     ],
+     "reps_completed": 12
+    },
+    {
+     "exercise_name": "Dips",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "date": "2026-12-01",
+     "sets": [
+      {
+       "weight_kg": 10,
+       "reps": 8
+      }
+     ],
+     "weight_kg": 10
+    },
+    {
+     "exercise_name": "Dips",
+     "logging_type": "bodyweight_reps",
+     "set_number": 1,
+     "date": "2026-12-03",
+     "sets": [
+      {
+       "reps": 15
+      }
+     ],
+     "reps_completed": 15
+    },
+    {
+     "exercise_name": "Dips",
+     "logging_type": "weight_reps",
+     "set_number": 1,
+     "date": "2026-12-04",
+     "sets": [
+      {
+       "weight_kg": 9,
+       "reps": 8
+      }
+     ],
+     "weight_kg": 9
+    }
+   ],
+   "expected_flags": [
+    true,
+    true,
+    true,
+    false
+   ],
+   "expected_count": 2
+  },
+  {
+   "name": "no rows",
+   "rows": [],
+   "expected_flags": [],
+   "expected_count": 0
+  }
+ ]
+}

@@ -1,0 +1,69 @@
+# Closure ledger: the per-feature rule files load by topic (OI-742, docs/plans/shorter-feature-rules.md).
+batch: shorter-feature-rules
+total_findings: 14
+closed_count: 14
+findings:
+  - id: services
+    title: "lib/core/services/CLAUDE.md"
+    terminal_state: closed_in_commit
+    commit: "af7ee1143"
+    verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
+  - id: nutrition
+    title: "lib/features/nutrition/CLAUDE.md"
+    terminal_state: closed_in_commit
+    commit: "3b7347caa"
+    verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
+  - id: ai-coach
+    title: "lib/features/ai_coach/CLAUDE.md"
+    terminal_state: closed_in_commit
+    commit: "3b7347caa"
+    verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
+  - id: home
+    title: "lib/features/home/CLAUDE.md"
+    terminal_state: closed_in_commit
+    commit: "3b7347caa"
+    verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
+  - id: migrations
+    title: "supabase/migrations/CLAUDE.md"
+    terminal_state: verified_clean
+    evidence: "32,895 bytes, left whole: its rules bind every migration, no code file separates them; below the 40,000 characters at which an on-demand file is cut"
+  - id: auth
+    title: "lib/features/auth/CLAUDE.md"
+    terminal_state: verified_clean
+    evidence: "27,888 bytes, left whole: 16 code files, one sign-in flow; below 40,000 characters"
+  - id: onboarding
+    title: "lib/features/onboarding/CLAUDE.md"
+    terminal_state: verified_clean
+    evidence: "25,023 bytes, left whole: 13 code files, one flow; below 40,000 characters"
+  - id: wardroom
+    title: "lib/shared/widgets/wardroom/CLAUDE.md"
+    terminal_state: verified_clean
+    evidence: "14,635 bytes, already short"
+  - id: admin
+    title: "lib/features/admin/CLAUDE.md"
+    terminal_state: verified_clean
+    evidence: "10,318 bytes, already short"
+  - id: lib
+    title: "lib/CLAUDE.md"
+    terminal_state: verified_clean
+    evidence: "5,831 bytes, already short"
+  - id: functions
+    title: "supabase/functions/CLAUDE.md"
+    terminal_state: closed_in_commit
+    commit: "0cae04a66"
+    verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
+  - id: profile
+    title: "lib/features/profile/CLAUDE.md"
+    terminal_state: closed_in_commit
+    commit: "0cae04a66"
+    verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
+  - id: train
+    title: "lib/features/train/CLAUDE.md"
+    terminal_state: closed_in_commit
+    commit: "0cae04a66"
+    verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"
+  - id: plan-engine
+    title: "lib/shared/repositories/plan_engine/CLAUDE.md"
+    terminal_state: closed_in_commit
+    commit: "0cae04a66"
+    verification: "test/scripts/rule_topic_files_test.dart; every old line in exactly one new file"

@@ -1,0 +1,75 @@
+# Closure ledger - OI-538 Landing 4e-i-b2a-ii (the coach's PR reads and the morning push's PR line on the one rule),
+# B-pass of PR #410. Gate 40. One terminal_state per item; no `deferred:` key. `l4e1b2-coach-readers@branch` is the
+# in-branch commit form for this landing's own fold commit (its merge sha is unknown while this file is written).
+
+batch: l4e1b2-coach-readers
+plan_review_record: docs/plan-reviews/l4e1b2-coach-readers.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-03-coach-pr-readers-one-rule-4b8d2e.md
+review: docs/reviews/l4e1b2-coach-readers-bpass.md
+total_findings: 11
+closed_count: 11
+
+findings:
+  - id: A1
+    title: "Dart aggregateDistanceKm diverged from the TS port on an overflowing sum (and round() clamped past 9.2e18)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-coach-readers@branch"
+    verification: "Dart uses the port's rule (roundToDouble, Infinity on overflow, a non-finite value is none); pinned in device_pr_rule_coach_readers_behavioral_test.dart and _shared/pr_value_test.ts; M30, M31, M32 red"
+
+  - id: A2
+    title: "The isPr doc paragraph sat after @visibleForTesting"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-coach-readers@branch"
+    verification: "annotation moved below the doc block; dart analyze clean"
+
+  - id: A3
+    title: "The repointed closeout test sets the switch itself"
+    terminal_state: verified_clean
+    evidence: "per-test Hive setup (setUpHiveForTests), so the flag does not leak; the ON twin passes"
+
+  - id: C1
+    title: "The handler wiring case covered only the window's lower edge"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-coach-readers@branch"
+    verification: "handler_test.ts: a PR dated today stores no PR line"
+
+  - id: C2
+    title: "'recently' for a PR up to 7 days old"
+    terminal_state: verified_clean
+    evidence: "the window is the 7 days ending yesterday; 'recently' is accurate for it"
+
+  - id: C3
+    title: "An omitted yesterdayIST silently drops the PR line"
+    terminal_state: verified_clean
+    evidence: "the plan's recorded choice (optional fourth argument, absent = no line); safe direction; pinned at two and three arguments in index_test.ts"
+
+  - id: B1
+    title: "The push could name the last summary entry (recent[recent.length - 1] green)"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-coach-readers@branch"
+    verification: "index_test.ts two-entry cases; T13 red"
+
+  - id: B2
+    title: "The 40-character text cap was unpinned"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-coach-readers@branch"
+    verification: "index_test.ts 100-character text capped at 40; T14 red"
+
+  - id: B3
+    title: "_snapshotPrFlags's catch could rethrow unseen"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-coach-readers@branch"
+    verification: "guard extracted into the pure snapshotPrFlagsOf and pinned with a throwing builder; M33 and M36 red"
+
+  - id: B4
+    title: "The summary's same-day tie (>= 0 vs > 0) was unpinned"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-coach-readers@branch"
+    verification: "two hand-built flagged rows of one name key on one day: the first walked stays; M34 red"
+
+  - id: B5
+    title: "exercisePrRepsAtValue's two-set boundary was unpinned"
+    terminal_state: closed_in_commit
+    commit: "l4e1b2-coach-readers@branch"
+    verification: "a two-set row with no sets[] gives null; M35 red"

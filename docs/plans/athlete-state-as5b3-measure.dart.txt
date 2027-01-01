@@ -1,0 +1,90 @@
+// The measurement behind docs/plans/athlete-state-as5b3-session-length.md, D1. Kept as text; it ran as a scratch test.
+@Timeout(Duration(minutes: 20))
+library;
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/services/hive_service.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/models.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/plan_generator.dart';
+import 'package:icanbefitter/shared/repositories/plan_engine/session_estimate.dart';
+import '../helpers/hive_test_setup.dart';
+
+typedef Prev = Map<int, ({List<String> a, List<String> b})>;
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory tmp;
+  setUpAll(() async {
+    tmp = await setUpHiveForTests();
+    await HiveService.instance.exerciseBox.putAll({
+      for (final r in (jsonDecode(File('assets/data/exercise_library.json').readAsStringSync()) as List).whereType<Map>())
+        r['id'] as String: Map<String, dynamic>.from(r),
+    });
+  });
+  tearDownAll(() => tearDownHiveForTests(tmp));
+  test('measure', () {
+    final rnd = Random(7);
+    final out = <String, List<int>>{};
+    final after = <String, List<double>>{};
+    void c(String k, bool y) { final l = out[k] ??= [0, 0]; l[1]++; if (y) l[0]++; }
+    // seconds each set of a day takes for THIS user: the app's estimate, each lift off by up to 30% either way.
+    List<double> costs(Map day, List<Map> ex, double slow) {
+      double secs(List<Map> x) => budgetedDaySeconds({...day, 'exercises': x}, finisher: const []) ?? 0;
+      final res = <double>[]; final cur = <Map>[]; var last = secs([{...ex.first, 'sets': 0}]); res.add(last * slow);
+      for (final e in ex) { final own = slow * (0.7 + 0.6 * rnd.nextDouble()); cur.add({...e, 'sets': 0});
+        for (var s = 1; s <= (e['sets'] as int); s++) { cur.last['sets'] = s; final x = secs(cur); res.add((x - last) * own); last = x; } }
+      return res;
+    }
+    // sessions of a phase: planned, done, at the end
+    List<(int, int, int)> live(Phase p, double limit, double slow, double miss) => [
+      for (final w in p.weekPlans) for (final d in w.workoutDays) if (d.exercises.isNotEmpty) () {
+        final ex = [for (final e in d.exercises) e.toMap()]; final cost = costs(d.toMap(), ex, slow);
+        final total = cost.length - 1; final today = ((limit > 0 ? limit : (d.dayNumber % 3 == 0 ? 75 : 40)) + rnd.nextInt(11) - 5) * 60;
+        var used = cost[0], did = 0, lastDone = 0;
+        final liftOf = [for (final (i, e) in ex.indexed) for (var k = 0; k < (e['sets'] as int); k++) i];
+        final skipped = {for (var i = 0; i < ex.length; i++) if (miss > 1 ? i == ex.length - 1 && rnd.nextDouble() < miss - 1 : miss < 0 && rnd.nextDouble() < -miss) i};
+        for (var at = 1; at <= total; at++) { if (skipped.contains(liftOf[at - 1]) || (miss > 0 && miss < 1 && rnd.nextDouble() < miss)) continue; if (used + cost[at] > today) break; used += cost[at]; did++; lastDone = at; }
+        return (total, did, total - lastDone);
+      }() ];
+    const bars = {60: 20, 45: 30, 90: 25};
+    double? ask(List<(int, int, int)> s, int setting) { var p = 0, d = 0, e = 0; for (var i = 0; i < s.length; i++) { p += s[i].$1; d += s[i].$2; e += s[i].$3; if (i + 1 >= 6 && (p - d) * 100 >= bars[setting]! * p && e * 2 > p - d) return (p - d) / p; } return null; }
+    const lengths = [30, 45, 60, 90];
+    var n = 0;
+    for (final goal in ['build_muscle', 'lose_fat', 'general_fitness'])
+    for (final level in ['beginner', 'intermediate', 'advanced'])
+    for (final tier in ['bodyweight', 'home_dumbbells', 'basic_gym', 'full_gym'])
+    for (final days in [3, 4, 5, 6])
+    for (final phase in [1, 2, 3, 5, 6]) {
+      if (n++ % 2 != 0) continue;
+      final by = <int, Phase>{};
+      Phase gen(int m) => by[m] ??= PlanGenerator.instance.generateV4(goal: goal, equipment: tier, daysPerWeek: days, phase: phase, experienceLevel: level, injuries: const [], sessionDuration: m);
+      int total(int m) => gen(m).weekPlans.fold(0, (a, w) => a + w.workoutDays.fold(0, (b, d) => b + d.exercises.fold(0, (x, e) => x + e.sets)));
+      for (final m in [30, 45, 60]) (after['plan sets, 45 or 60 or 30: $m'] ??= []).addAll([total(m).toDouble(), 0]);
+      if (level == 'advanced') { (after['plan sets, advanced, 90 against 60'] ??= []).addAll([total(90).toDouble(), total(60).toDouble()]); }
+      for (final (name, setting, limit, slow, miss) in [
+        ('time for all, skips 10%', 60, 300.0, 1.0, .10), ('time for all, skips 25%', 60, 300.0, 1.0, .25), ('time for all, skips 35%', 60, 300.0, 1.0, .35),
+        ('time for all, always skips the last lift', 60, 300.0, 1.0, 2.0), ('time for all, skips the last lift half the time', 60, 300.0, 1.0, 1.5), ('time for all, skips each lift 1 in 5', 60, 300.0, 1.0, -.2), ('time for all, 45, always skips the last lift', 45, 300.0, 1.0, 2.0),
+        ('60 has 60', 60, 60.0, 1.0, .03), ('60 has 55', 60, 55.0, 1.0, .03), ('60 has 50', 60, 50.0, 1.0, .03), ('60 has 45', 60, 45.0, 1.0, .03), ('60 has 40', 60, 40.0, 1.0, .03), ('60 has 30', 60, 30.0, 1.0, .03),
+        ('60, short on two days of three (40), 75 on the third', 60, 0.0, 1.0, .03),
+        ('60 has 45, skips 10%', 60, 45.0, 1.0, .10), ('60 has 60, 1.25 slower', 60, 60.0, 1.25, .03), ('60 has 60, 1.5 slower', 60, 60.0, 1.5, .03),
+        ('45 has 45', 45, 45.0, 1.0, .03), ('45 has 35', 45, 35.0, 1.0, .03), ('45 has 30', 45, 30.0, 1.0, .03),
+        ('90 has 90', 90, 90.0, 1.0, .03), ('90 has 75', 90, 75.0, 1.0, .03), ('90 has 60', 90, 60.0, 1.0, .03), ('90 has 45', 90, 45.0, 1.0, .03),
+      ]) {
+        if (setting == 90 && level != 'advanced') continue;
+        final s = live(gen(setting), limit, slow, miss); final r = ask(s, setting);
+        c(name, r != null);
+        if (r == null) continue;
+        final at = lengths.indexOf(setting); final to = lengths[r >= .5 && at > 1 ? at - 2 : at - 1];
+        c('$name TWO STEPS', to != lengths[at - 1]);
+        final m = live(gen(to), limit, slow, miss);
+        double left(List<(int, int, int)> x) => 100 * (1 - x.fold(0, (a, e) => a + e.$2) / x.fold(0, (a, e) => a + e.$1));
+        (after['$name | left'] ??= []).addAll([left(s), left(m)]);
+        (after['$name | done'] ??= []).addAll([s.fold(0, (a, e) => a + e.$2).toDouble(), m.fold(0, (a, e) => a + e.$2).toDouble()]);
+        c('$name AGAIN after the change', (to > 30 && ask(m, to) != null));
+      }
+    }
+    for (final e in out.entries) print('MEASURE ${e.key}: ${e.value[0]} of ${e.value[1]} = ${(100 * e.value[0] / e.value[1]).round()}%');
+    for (final e in after.entries) { double a(int o) { final l = [for (var i = o; i < e.value.length; i += 2) e.value[i]]; return l.reduce((a, b) => a + b) / l.length; } print('MEASURE ${e.key}: ${a(0).toStringAsFixed(1)} to ${a(1).toStringAsFixed(1)} (n ${e.value.length ~/ 2})'); }
+  });
+}

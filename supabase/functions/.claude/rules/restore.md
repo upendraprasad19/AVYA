@@ -1,0 +1,13 @@
+---
+paths:
+  - "_shared/paged_fetch.ts"
+  - "restore-user-snapshot/**"
+---
+
+# Restore: restore-user-snapshot paged reads
+
+## Single-source-of-truth contracts
+
+| Concept | Writer | Reader |
+|---|---|---|
+| `restore_user_snapshot_paged_reads` | `restore-user-snapshot/paged_reads.ts` `readPaged(db, vUid, name, budget)` (13 bulk reads through `_shared/paged_fetch.ts`; `.eq("user_id", vUid)` applied INSIDE it; `scopeEmbed` nulls a foreign template; one `createPageBudget()` per request, inside the handler) | the client's `_attemptSingleCallRestore` (a 500 → the saved copy and a banner on a phone with history, else the legacy restore: `endsRestoreWithoutFanout`). **Since scale 4a-1** these reads are the way back: `restore_bundle.ts` `askForBundle` asks `public.restore_bundle()` first (caller's token), and a changed read needs a new version of that function. A bare `.range(0, N>=1000)` is the defect (PostgREST clamps to 1000 with 200/`error null`). **Since OI-348 B10 (a0d5f7):** the 29 reads are the `READS` tuples in `restore_reads.ts`, run by `assembleTables` with at most `RESTORE_READ_CONCURRENCY` in flight (env, read per request: absent 3, non-integer 1, clamp 1..8; `1` = the old serial order, the no-redeploy rollback), tables assigned by INPUT index, the budget charged per page, and one `restore_timings` log line per request (names and numbers only, written in a `finally`). Pins: `paged_reads_test.ts` (behavioral), `restore_reads_test.ts` (golden parity with the serial code at limit 1 and 3; `fake_restore_db.ts` and `testdata/` are test-only, never imported by `index.ts`), `restore_user_snapshot_paged_reads_wiring_test.dart`. Diagnoses e4c1d7, a0d5f7. **OI-530 Landing D** (`docs/plans/oi530-landing-d-cleanup.md` 3.1; Landing A's derived slot and its env `RESTORE_SINGLE_PLAN_READ_OFF` are gone): `user_progress.plan_json` is never read. The `workout_plan` slot is a `"static"` READS kind, always `[]` with no request and no timing, kept in place because every app build requires the key; the `user_progress` row is always sent as a copy without `plan_json` (`withoutPlanJson`, a no-op once the column is dropped). A `week_rows: true` response is byte-identical to v18's. **OI-530 Landing B:** a tolerant body read (`readFlagsBody` never reads a body declared over 1 KB, `parseRestoreFlags` accepts only `{"week_rows": true}`; the client sends it on every call since Landing C); with it the two READS appended last (`user_schedule_weeks` via `EXTRA_PAGED_READS`, kept out of the `rowCountLogLine` set, and `user_workout_plan`) are read and `workout_plan` is `[]`; without it they issue no request and their keys are absent (bundle byte-identical, golden). |

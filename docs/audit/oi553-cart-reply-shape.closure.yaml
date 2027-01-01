@@ -1,0 +1,40 @@
+# Closure ledger - OI-553, the Cart Auditor reply has the shape the screen reads.
+# Gate 40. One terminal_state per unit; no `deferred:` key. Plan
+# docs/plans/oi553-cart-reply-shape.md (v4); diagnose e5e737.
+
+batch: oi553-cart-reply-shape
+plan_review_record: docs/plan-reviews/oi553-cart-reply-shape.md
+total_findings: 6
+closed_count: 6
+
+findings:
+  - id: OI553-PROMPT
+    title: "The cart prompt asked for a reply shape the screen never reads"
+    terminal_state: closed_in_commit
+    commit: "387447ff"
+    verification: "CART_PROMPT_NEW asks for items[].name/verdict, health_score, swap_suggestions; cart_reply_test.ts 'ON: the prompt asks ...'; forcing test scans it"
+  - id: OI553-NORMALISER
+    title: "Any reply (old shape included) mapped into the screen's shape, never throwing"
+    terminal_state: closed_in_commit
+    commit: "387447ff"
+    verification: "normalizeCartReply; 14 Deno tests incl. the output-invariant table; mutants 1-10, 14, 15 red"
+  - id: OI553-SWITCH
+    title: "Kill switch DISABLE_CART_REPLY_SHAPE_RULE: the old prompt and reply byte for byte"
+    terminal_state: closed_in_commit
+    commit: "387447ff"
+    verification: "golden cart_prompt_pre_oi553.json captured at 704c3cfe; cartBodyFor(false) = JSON.stringify; mutants 11, 13 red; removal OI-555"
+  - id: OI553-WIRING
+    title: "ai-proxy reads the switch once and passes it to the prompt and the body, built before the success stamp"
+    terminal_state: closed_in_commit
+    commit: "387447ff"
+    verification: "cart_reply_test.ts wiring pin; mutant 12 red; gemini_backoff_retry / prompt_sites_sanitized / row_model_label / quota_refund_wiring pins green"
+  - id: OI553-CROSS-LANGUAGE
+    title: "Writer and reader pinned against one fixture file"
+    terminal_state: closed_in_commit
+    commit: "387447ff"
+    verification: "cart_reply_fixture.json read by cart_reply_test.ts and test/widgets/cart_auditor_reply_shape_test.dart; mutant 16 (score key renamed, fixture regenerated) reddens 2 widget tests"
+  - id: OI553-FORCING-TEST
+    title: "The new prompt scanned; the old reply keys out of the word list"
+    terminal_state: closed_in_commit
+    commit: "387447ff"
+    verification: "cart_reply.ts in _sharedFiles; 10 entries removed, is_healthy old_reply_key, swap_suggestions value; server_text_snapshot_paths_test.dart 20 green"

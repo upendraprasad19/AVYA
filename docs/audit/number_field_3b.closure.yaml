@@ -1,0 +1,52 @@
+# Closure ledger — number-field 3b (founder 2026-12-14: research on every
+# number field, one shared field everywhere, fix the bugs found).
+# Gate 40 (validate_audit_closure.dart). One terminal_state per finding; no
+# `deferred:` key. `<branch>@branch` is the in-branch commit form.
+#
+# The four findings came from the number-field inventory (plan
+# docs/plans/number-field-3b.md, v3 converged after three review rounds).
+
+batch: number-field-3b
+plan_review_record: docs/plan-reviews/number-field-3b.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-14-custom-food-comma-cut-6a1c4f.md
+  - docs/diagnoses/2026-12-14-diet-portion-box-and-amount-disagree-2d8e5b.md
+  - docs/diagnoses/2026-12-14-meal-numbers-sign-or-word-4f7a3c.md
+  - docs/diagnoses/2026-12-14-manual-sleep-save-silent-8b2e6d.md
+
+findings:
+  - id: F1
+    title: "Custom food: a comma-typed value lost its decimal (the allow-regex cut it)"
+    terminal_state: closed_in_commit
+    commit: number-field-3b@branch
+    verification: >
+      The six fields are WardNumberInput; test/widgets/custom_food_values_sheet_test.dart
+      ('1,5' saves 1.5, '3.71' refused). Mutant: value decimals 1 -> 2 reddens it (1 -> 0 is equivalent: never stricter than the stored value).
+
+  - id: F2
+    title: "Diet plan portion: the box and the amount added disagreed (clamp kept the text)"
+    terminal_state: closed_in_commit
+    commit: number-field-3b@branch
+    verification: >
+      _m follows the box only within 1..2000 g; Add disabled, suffix warns, line dims.
+      test/contracts/nutrition_number_fields_test.dart group 'diet plan portion (2d8e5b)';
+      four mutants red (the clamp mutant after the macro-line test was added).
+
+  - id: F3
+    title: "Edit Macros and the scan editor accepted a sign, an exponent or a word (Infinity crashed the save)"
+    terminal_state: closed_in_commit
+    commit: number-field-3b@branch
+    verification: >
+      WardNumberInput on both sheets; editMacrosSavePlan, typedFields and the scan getters use
+      parseNumberInput. Groups 'edit macros never takes a sign or a word' and 'scan editor never
+      takes a sign or a word'; the tryParse and decimals mutants red.
+
+  - id: F4
+    title: "Manual sleep: Save silently did nothing on an invalid value"
+    terminal_state: closed_in_commit
+    commit: number-field-3b@branch
+    verification: >
+      Save disabled unless 0 < h <= 24, range line warns. Group 'manual sleep (8b2e6d)';
+      the 0, 24.1, always-enabled and warn-off mutants red.
+
+closed_count: 4

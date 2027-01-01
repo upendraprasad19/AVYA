@@ -1,0 +1,131 @@
+// AS4a-1: the app's own code (daily_burn.dart, captains_log.dart) over simulated
+// users, against the table of docs/plans/athlete-state-as4a1-daily-burn.md.
+// Kept as text: copy to test/zz_daily_burn_measure_test.dart and run
+//   flutter test --no-pub test/zz_daily_burn_measure_test.dart
+// The users are those of athlete-state-as4a1-sim.py, drawn anew by Dart.
+import 'dart:io';
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:icanbefitter/core/utils/day_key.dart';
+import 'package:icanbefitter/features/nutrition/services/nutrition_history.dart';
+import 'package:icanbefitter/features/profile/services/captains_log.dart';
+import 'package:icanbefitter/features/profile/services/daily_burn.dart';
+
+typedef Row = ({
+  String name, double ld, double wd, double noise, bool cyc, double pace, double water,
+  double weekend, double half, bool small,
+});
+Row row(String name, double ld, double wd,
+        {double noise = .7, bool cyc = false, double pace = .005, double water = 1,
+        double weekend = 0, double half = .05, bool small = false}) =>
+    (name: name, ld: ld, wd: wd, noise: noise, cyc: cyc, pace: pace, water: water,
+     weekend: weekend, half: half, small: small);
+
+final rows = [
+  row('logs 7, weighs 7', 7, 7, noise: .6),
+  row('logs 5, weighs 3', 5, 3),
+  row('with a cycle', 5, 3, cyc: true, noise: .6),
+  row('logs 4, weighs 2', 4, 2),
+  row('logs 3, weighs 1', 3, 1),
+  row('fastest pace', 5, 3, pace: .0075, water: 1.5),
+  row('one day in seven half logged', 5, 3, half: .15),
+  row('one in three half logged', 5, 3, half: .30),
+  row('women of 45 to 57 kg, desk job', 5, 3, small: true),
+];
+
+const _monday = '2026-08-03';
+String key(int day) => dayKeyOf(parseDayKey(_monday)!.add(Duration(days: day)));
+
+class User {
+  User(int seed, Row p) {
+    final r = math.Random(seed);
+    double g() => math.sqrt(-2 * math.log(1 - r.nextDouble())) * math.cos(2 * math.pi * r.nextDouble());
+    var male = !p.cyc && r.nextDouble() < .5;
+    var w = male ? 65 + r.nextDouble() * 35 : 52 + r.nextDouble() * 33;
+    if (p.small) { male = false; w = 45 + r.nextDouble() * 12; }
+    final bmr = 10 * w + 6.25 * (male ? 172 : 159) - 140 + (male ? 5 : -161) - 50;
+    final f = bmr * (p.small ? 1.2 : 1.55) - 100;
+    floor = male ? 1500 : 1200;
+    final target = math.max(floor, f - w * p.pace * 1100);
+    final b0 = f * (1 + .10 * g()), w0 = w, adh = .05 * g(), uf = .1 * (.6 + .8 * r.nextDouble());
+    final ph = r.nextDouble() * 2 * math.pi, per = 25 + 8 * r.nextDouble();
+    final a = p.water * (.5 + r.nextDouble()) * (f - target) / 500, tau = 4 + 4 * r.nextDouble();
+    start = r.nextInt(7);
+    for (var d = 0; d < 56; d++) {
+      final sat = (d + start) % 7 >= 5;
+      final logs = r.nextDouble() < p.ld / 7;
+      final i = math.max(400.0, target * (1 + adh + (logs ? 0 : .05) + (sat ? p.weekend : 0) + .15 * g()));
+      final b = b0 + 22 * (w - w0);
+      if (logs) {
+        var lk = i * (1 - uf) * (r.nextDouble() > .1 ? 1 : 1 - const [.25, .33, .33][r.nextInt(3)]);
+        if (r.nextDouble() < p.half) lk = i * (1 - uf) * (.3 + .15 * r.nextDouble());
+        days.add(NutritionDay(date: key(start + d), logged: true, calories: lk, mealSlots: const {'lunch', 'dinner'}));
+      }
+      w += (i - b) / 7700;
+      if (r.nextDouble() < p.wd / 7) {
+        final kg = w - a * (1 - math.exp(-d / tau)) + (p.cyc ? .6 * math.sin(2 * math.pi * d / per + ph) : 0) + p.noise * g();
+        ins.add((key(start + d), (kg * 10).round() / 10));
+      }
+      hold.add(b * (1 - uf));
+    }
+  }
+  late final int start;
+  late final double floor;
+  final days = <NutritionDay>[];
+  final ins = <(String, double)>[];
+  final hold = <double>[];
+}
+
+double mid(List<num> v) { final s = [...v]..sort(); return s[s.length ~/ 2].toDouble(); }
+
+void main() {
+  test('measure', () {
+    const n = 1000;
+    final out = StringBuffer('user | first range day: middle, one in ten later | holds | day 56: holds | too few/too fast/does not fit\n');
+    for (final p in rows) {
+      final first = <int>[];
+      var firstHolds = 0, firsts = 0, lastHolds = 0, lasts = 0, more = 0, fast = 0, unfit = 0;
+      for (var u = 0; u < n; u++) {
+        final x = User(u * 7 + 13, p);
+        // The day as the user sees it: what is logged later is not there yet.
+        DailyBurn on(int d) {
+          final today = key(x.start + d);
+          return dailyBurnThisWeek(
+              [for (final y in x.days) if (y.date.compareTo(today) <= 0) y],
+              [for (final y in x.ins) if (y.$1.compareTo(today) <= 0) y],
+              todayKey: today);
+        }
+        // Holds: the shown range, without the floor of what is printed.
+        bool holds(DailyBurn b, int d) {
+          final e = dailyBurnEntry(b, floorKcal: -9e9)!.reading! as DailyBurnReading;
+          return e.fromKcal! <= x.hold[d] && x.hold[d] <= e.toKcal!;
+        }
+        int? at;
+        for (var d = 13; d < 56 && at == null; d++) {
+          final b = on(d);
+          if (b.state != DailyBurnState.known) continue;
+          at = d + 1; firsts++;
+          if (holds(b, d)) firstHolds++;
+        }
+        first.add(at ?? 999);
+        final b = on(55);
+        switch (b.state) {
+          case DailyBurnState.known: lasts++; if (holds(b, 55)) lastHolds++;
+          case DailyBurnState.needsMore: more++;
+          case DailyBurnState.tooFast: fast++;
+          case DailyBurnState.doesNotFit: unfit++;
+        }
+      }
+      first.sort();
+      String pc(int a, int b) => b == 0 ? '-' : '${(100 * a / b).round()}%';
+      String day(int q) => first[q] == 999 ? 'after 56' : '${first[q]}';
+      out.writeln('${p.name} | ${day(n ~/ 2)}, ${day(n * 9 ~/ 10)} | ${pc(firstHolds, firsts)} | ${pc(lastHolds, lasts)} | '
+          '${pc(more, n)}/${pc(fast, n)}/${pc(unfit, n)}');
+    }
+    // ignore: avoid_print
+    print(out);
+    File('measure.log').writeAsStringSync(out.toString());
+    expect(mid([1, 2, 3]), 2);
+  }, timeout: const Timeout(Duration(minutes: 4)));
+}

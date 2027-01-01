@@ -1,0 +1,78 @@
+{
+  "_comment": "OI-594 (rule 25, founder 2026-12-16: 8 weeks on both sides): where the week of `date` sits against the IST week of `now_iso`. App: DaySwapRules.swapHorizonOf (lib/core/services/day_swap/day_swap_rules.dart); server: consume-day-swap/logic.ts validateWeekStart (past = week_start_in_past, tooFar = week_start_too_far_ahead).",
+  "max_weeks_ahead": 8,
+  "cases": [
+    {
+      "now_iso": "2026-12-16T00:30:00+05:30",
+      "date": "2026-12-16",
+      "result": "ok",
+      "note": "this week"
+    },
+    {
+      "now_iso": "2026-12-16T00:30:00+05:30",
+      "date": "2026-12-21",
+      "result": "ok",
+      "note": "+7 days"
+    },
+    {
+      "now_iso": "2026-12-16T00:30:00+05:30",
+      "date": "2027-02-08",
+      "result": "ok",
+      "note": "+56 days, the last allowed Monday, across the year"
+    },
+    {
+      "now_iso": "2026-12-16T00:30:00+05:30",
+      "date": "2027-02-12",
+      "result": "ok",
+      "note": "a Friday of the last allowed week"
+    },
+    {
+      "now_iso": "2026-12-16T00:30:00+05:30",
+      "date": "2027-02-15",
+      "result": "tooFar",
+      "note": "+63 days"
+    },
+    {
+      "now_iso": "2026-12-16T00:30:00+05:30",
+      "date": "2027-02-17",
+      "result": "tooFar",
+      "note": "a Wednesday of the first refused week"
+    },
+    {
+      "now_iso": "2026-12-16T00:30:00+05:30",
+      "date": "2026-12-07",
+      "result": "past",
+      "note": "last week"
+    },
+    {
+      "now_iso": "2026-12-20T23:30:00+05:30",
+      "date": "2027-02-08",
+      "result": "ok",
+      "note": "Sunday 23:30 IST: still the week of Dec 14"
+    },
+    {
+      "now_iso": "2026-12-20T23:30:00+05:30",
+      "date": "2027-02-15",
+      "result": "tooFar",
+      "note": "Sunday 23:30 IST, +63"
+    },
+    {
+      "now_iso": "2026-12-21T00:30:00+05:30",
+      "date": "2026-12-14",
+      "result": "past",
+      "note": "Monday 00:30 IST (Sunday in UTC): the new week has begun"
+    },
+    {
+      "now_iso": "2026-12-21T00:30:00+05:30",
+      "date": "2027-02-15",
+      "result": "ok",
+      "note": "Monday 00:30 IST, +56"
+    },
+    {
+      "now_iso": "2026-12-21T00:30:00+05:30",
+      "date": "2027-02-22",
+      "result": "tooFar",
+      "note": "Monday 00:30 IST, +63"
+    }
+  ]
+}

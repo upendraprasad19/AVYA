@@ -1,0 +1,25 @@
+{
+  "tests": [
+    "test/scripts/push_result_lib_test.dart"
+  ],
+  "mutants": [
+    {
+      "name": "selftest: caught",
+      "file": "scripts/push_result_lib.dart",
+      "from": "  if (record.isInFlight) return PushVerdict.unverified;",
+      "to": "  if (record.isInFlight) return PushVerdict.landed;"
+    },
+    {
+      "name": "selftest: survived",
+      "file": "scripts/push_result_lib.dart",
+      "from": "  // Rule 4.\n",
+      "to": "  // Rule four.\n"
+    },
+    {
+      "name": "selftest: does not compile",
+      "file": "scripts/push_result_lib.dart",
+      "from": "  if (record.ref != wantRef) return PushVerdict.unverified;",
+      "to": "  if (record.ref != wantRef) return PushVerdict.noSuchVerdict;"
+    }
+  ]
+}
