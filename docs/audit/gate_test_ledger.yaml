@@ -932,8 +932,9 @@ check_ui_reuse.dart:
     Rule 26, 2027-01-02 (docs/plans/ui-reuse.md, PR 1b). The first run on the
     real tree counted what two independent scans had: 133 messages, 78 sheets,
     28 dialogs, 11 handles, 22 card copies, 21 gold buttons, 28 unused files.
-    The breaks and what they reddened are listed in the code review of this PR
-    (docs/reviews/), run on GitHub with scripts/remote_mutants.sh. The e2e sets
+    59 breaks on b3778fd89, all caught, run on GitHub with
+    scripts/remote_mutants.sh; each with the test it reddened in
+    docs/reviews/b19b0ad53-review.md. The e2e sets
     `warnOnly` in its own copy, so it holds before and after the flip.
 
 check_unawaited_has_error_sink.dart:

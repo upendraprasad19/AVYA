@@ -1,6 +1,6 @@
 # Plan: reuse what exists (UI pieces and the rule)
 
-Status: approved by the founder 2027-01-01, with the second pass. Reviews: round 1 (3 P1), round 2 (1 P1), round 3 on PR 1a and 1b (no P0 or P1; 3 P2, all on 1b, answered below). PR 1a is in main (PR 777). PR 1b gets its next round on the draft diff. Each later PR branch at account tier or above gets its own record in `docs/plan-reviews/`.
+Status: approved by the founder 2027-01-01, with the second pass. Reviews: round 1 (3 P1), round 2 (1 P1), round 3 on PR 1a and 1b (no P0 or P1; 3 P2, all on 1b, answered below). PR 1a is in main (PR 777). Round 4 read PR 1b's draft diff: converged (PR 778). Each later PR branch at account tier or above gets its own record in `docs/plan-reviews/`.
 Execution mode: inline, one worktree per PR, in the order below.
 Inventory: `docs/audit/2027_01_01_ui_reuse_inventory.md`. A closure ledger `docs/audit/ui_reuse.closure.yaml` is written with the last PR, when every row is terminal (Gate 40 runs on each commit).
 
