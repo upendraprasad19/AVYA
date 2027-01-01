@@ -9,8 +9,10 @@
 // the commit neither blocks it nor hides a rise.
 //
 // A revert that has to bring old ones back, with the founder's yes: a line
-// `reuse-gate-approved: <why>` in a commit message of that PR. It counts for that PR alone. The first
-// commit has no message yet when this runs: REUSE_GATE_APPROVED="<why>" before it, on this machine only.
+// `reuse-gate-approved: message +23: <why>` (kind, how many, why; one line per kind) in a commit message
+// of that PR. It pays for that many of that kind, in that PR alone. The first commit has no message yet
+// when this runs: REUSE_GATE_APPROVED="message +23: <why>" before that one command, on this machine only.
+// No machine checks the yes: the line stays in the history and CI prints it as a warning.
 //
 // What to use instead: the catalogue in lib/shared/widgets/wardroom/CLAUDE.md. When the shared piece
 // cannot do what a screen needs, extend the shared piece in the same PR (its file is not counted).
@@ -59,13 +61,11 @@ String? _pushStart() {
   return _git(['rev-parse', '--verify', '--quiet', '$before^{commit}']);
 }
 
-/// Why a rise is allowed here (see the top of this file), or null.
-String? _approved(bool ci, String base) {
-  final here = ci ? '' : (Platform.environment['REUSE_GATE_APPROVED'] ?? '').trim();
-  if (here.isNotEmpty) return here;
-  final said = _git(['log', '--format=%B', '$base..HEAD']) ?? '';
-  return RegExp(r'^reuse-gate-approved:[ \t]*(\S.*)$', multiLine: true).firstMatch(said)?.group(1);
-}
+/// The approvals that count here (see the top of this file).
+List<Approval> _approvals(bool ci, String base) => approvalsIn([
+      _git(['log', '--format=%B', '$base..HEAD']) ?? '',
+      if (!ci) 'reuse-gate-approved: ${Platform.environment['REUSE_GATE_APPROVED'] ?? ''}',
+    ].join('\n'));
 
 /// Every `lib/**.dart` of [commit], read from `git archive` (a tar). Null when it cannot be read.
 Map<String, String>? _sourcesAt(String commit) {
@@ -142,14 +142,21 @@ void main() {
   }
 
   final more = raised(now, then);
+  final approvals = more.isEmpty ? const <Approval>[] : _approvals(ci, base!);
+  more.removeWhere((r) {
+    final mine = approvals.where((a) => a.kind == r.kind);
+    if (r.after - r.before > mine.fold(0, (n, a) => n + a.count)) return false;
+    stdout.writeln('${ci ? '::warning::' : ''}$_tag APPROVED: ${r.kind.what}: ${r.before} -> ${r.after}. ${mine.map((a) => a.why).join('; ')}');
+    return true;
+  });
   for (final k in ReuseKind.values) {
     final files = risen(now, then, k);
-    if (files.isNotEmpty && !more.any((r) => r.kind == k)) {
+    if (files.isNotEmpty && total(now, k) <= total(then, k)) {
       stdout.writeln('$_tag NOTE: ${k.what}, same total, other place: ${files.keys.join(', ')}');
     }
   }
   if (more.isEmpty) {
-    stdout.writeln('$_tag PASS: no total is higher than at ${base!.substring(0, 9)}.');
+    stdout.writeln('$_tag PASS: no total is higher than at ${base!.substring(0, 9)}${approvals.isEmpty ? '' : ', but for what is approved'}.');
     return;
   }
   final lines = [
@@ -161,11 +168,5 @@ void main() {
     'Rule 26 and the catalogue: lib/shared/widgets/wardroom/CLAUDE.md. If the shared piece cannot do '
         'what you need, extend it in this PR: its own file is not counted.',
   ];
-  final why = _approved(ci, base);
-  if (why != null) {
-    stdout.writeln(ci ? '::warning::$_tag APPROVED: $why' : '$_tag APPROVED: $why');
-    stdout.writeln(lines.join('\n'));
-    return;
-  }
   _fail(lines.join('\n'));
 }

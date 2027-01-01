@@ -176,4 +176,22 @@ void main() {
     expect(at(false, 1, false), Base.mergeBase);
     expect(at(false, 2, false), Base.mergeBase, reason: 'a local tip that is a merge is no PR check');
   });
+
+  test('an approval needs a kind, a number and a reason on one line; kinds add up', () {
+    expect(approvalsIn('''
+Revert "x"
+
+reuse-gate-approved: message +23: the old ones back
+  Reuse-Gate-Approved: unusedfile +2: two files
+reuse-gate-approved: message +1 : one more
+reuse-gate-approved: message +5:
+reuse-gate-approved: message 5: no plus
+reuse-gate-approved: nothing +5: no such kind
+see reuse-gate-approved: message +9: in a sentence
+'''), [
+      (kind: ReuseKind.message, count: 23, why: 'the old ones back'),
+      (kind: ReuseKind.unusedFile, count: 2, why: 'two files'),
+      (kind: ReuseKind.message, count: 1, why: 'one more'),
+    ]);
+  });
 }

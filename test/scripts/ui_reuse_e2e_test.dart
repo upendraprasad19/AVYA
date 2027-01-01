@@ -256,18 +256,24 @@ void main() {
     refuses(gate(), 'no lib/main*.dart');
   });
 
-  test('an approved rise passes with its reason, in that PR alone', () {
+  test('an approved rise passes with its reason, for that many of that kind, in that PR alone', () {
     file('a.dart', '$_raw$_raw');
-    refuses(gate(approved: '  '), 'raw dialog: 2 -> 3');
-    expect(gate(approved: 'old sheet back').out, contains('APPROVED: old sheet back'));
-    expect(gate(approved: 'old sheet back').exitCode, 0);
-    commit('back\n\nreuse-gate-approved: old sheet back');
-    expect(gate().exitCode, 0); // the next commit of the branch needs nothing
+    for (final no in ['', 'dialog', 'dialog +1:', 'sheet +1: another kind', 'dialog +0: none']) {
+      refuses(gate(approved: no), 'raw dialog: 2 -> 3');
+    }
+    final here = gate(approved: 'dialog +1: old one back');
+    passes(here);
+    expect(here.out, contains('APPROVED: raw dialog: 2 -> 3. old one back'));
+    commit('back\n\nreuse-gate-approved: dialog +1: old one back');
+    passes(gate()); // the next commit of the branch needs nothing
+    file('b.dart', '$_raw$_raw');
+    refuses(gate(), 'raw dialog: 2 -> 4'); // and gets nothing for free
+    git(['reset', '-q', '--hard']);
     git(['checkout', '-q', 'main']);
     git(['merge', '-q', '--no-ff', '-m', 'PR', 'work']);
     final r = gate(ci: true);
-    expect(r.exitCode, 0, reason: r.out);
-    expect(r.out, allOf(contains('::warning::[ui-reuse] APPROVED: old sheet back'), contains('raw dialog: 2 -> 3')));
+    passes(r);
+    expect(r.out, contains('::warning::[ui-reuse] APPROVED: raw dialog: 2 -> 3. old one back'));
     // The next PR starts from there: the line is not in it.
     origin(git(['rev-parse', 'HEAD']));
     git(['checkout', '-q', '-b', 'next']);
@@ -276,13 +282,7 @@ void main() {
     commit('more');
     git(['checkout', '-q', 'main']);
     git(['merge', '-q', '--no-ff', '-m', 'PR', 'next']);
-    refuses(gate(ci: true, approved: 'the variable means nothing in CI'), 'raw dialog: 3 -> 4');
-  });
-
-  test('an empty reason approves nothing', () {
-    file('a.dart', '$_raw$_raw');
-    commit('back\n\nreuse-gate-approved:\nsome other line');
-    refuses(gate(), 'raw dialog: 2 -> 3');
+    refuses(gate(ci: true, approved: 'dialog +1: means nothing in CI'), 'raw dialog: 3 -> 4');
   });
 
   test('a path too long for a tar field is read, staged and at the base', () {
