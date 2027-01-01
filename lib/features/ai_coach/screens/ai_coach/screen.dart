@@ -4,7 +4,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderProxyBox;
+import 'package:flutter/rendering.dart' show RenderProxyBox, ScrollDirection;
 import 'package:flutter/services.dart' show FilteringTextInputFormatter;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
@@ -268,8 +268,13 @@ class _AiCoachScreenState extends ConsumerState<AiCoachScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scrollController.hasClients) return;
       final position = _scrollController.position;
-      if (position.isScrollingNotifier.value) return; // a finger has it
-      if (tries == 0 || position.maxScrollExtent - position.pixels < 1) return;
+      // A finger has it. (A list past its end moves too, by itself.)
+      if (position.userScrollDirection != ScrollDirection.idle) return;
+      // Short of the end, or past it after a guess that was too long.
+      if (tries == 0 ||
+          (position.maxScrollExtent - position.pixels).abs() < 1) {
+        return;
+      }
       _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
       _jumpToBottom(tries - 1);
     });

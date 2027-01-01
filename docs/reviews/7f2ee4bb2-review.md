@@ -60,5 +60,8 @@ Checked: "workout" broke inside the word at 1.3. Fixed: two and two with large t
 ## Second look, on the fixes (2282a90a4)
 One P3: the time's place stretched a short failed answer to full width (354 dp for "Hi"). Fixed and tested. Nothing else.
 
+## After the reviews, from a red run on GitHub
+The finger test depended on the hour (a day label among its rows). With fixed dates and an end checked from both sides it showed a real flaw: after a guess that was too long the list stood 328 px PAST its end, and the repeat looked only at "short of the end". Fixed; each part broken once, red.
+
 ## Tuning entry
-- **2027-01-01** - blast-radius account - 15 findings; 1 false_alarm (finding 2); tuning: none.
+- **2027-01-01** - blast-radius account - 15 findings; 1 false_alarm (finding 2); tuning: an end reached by a guess is checked from both sides (`closeTo`, never `lessThan`).

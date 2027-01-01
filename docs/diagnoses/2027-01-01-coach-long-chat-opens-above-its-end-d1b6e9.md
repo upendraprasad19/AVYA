@@ -29,11 +29,11 @@ cross_account_guard: "unchanged"
 forbidden_patterns_checked:
   - { pattern: "one jump to an estimated maxScrollExtent", absent: true }
 proposed_fix: |
-  `maxScrollExtent` of a lazily built list is a guess from the rows laid out so far. The jump is repeated on the next frame until nothing is left (12 times at most). The eased scroll ends with the same step, only when it arrived.
+  `maxScrollExtent` of a lazily built list is a guess from the rows laid out so far. The jump is repeated on the next frame until nothing is left (12 times at most), in both directions: a guess that was too long leaves the list past its end (328 px of empty space in the test). The eased scroll ends with the same step, only when it arrived.
 regression_test_planned: |
   test/ai_coach/coach_look_test.dart
 mutation_proof: |
-  The repeat taken out, 2027-01-01: 1 test red.
+  Each broken once, 2027-01-01, 1 test red each: the repeat taken out, the look at a list PAST its end taken out, the stop for a finger taken out.
 impact_analysis: |
   Measured with 400 rows of two heights: one jump stopped 815 px short, on the old list and on the new one. With the repeat: 0.
 touched_layers_checked:

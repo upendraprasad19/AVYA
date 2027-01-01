@@ -172,18 +172,21 @@ void main() {
       // A long thread: at its end, and the picture goes soft. Only the rows
       // in view are built.
       await tester.runAsync(() async {
-        final now = DateTime.now().toUtc();
+        // One fixed noon, a second apart: no midnight, so no day label, falls
+        // among the rows whatever the hour.
+        final start = DateTime(2026, 12, 20, 12).toUtc();
         await HiveService.instance.coachBox.putAll({
           for (var i = 0; i < 600; i++)
-            'coach_${now.subtract(Duration(minutes: 600 - i)).millisecondsSinceEpoch}':
+            'coach_${start.add(Duration(seconds: i)).millisecondsSinceEpoch}':
                 {
               'id': 'r$i',
               'user_message': 'question $i',
-              'ai_response': i.isEven ? 'Aye.' : 'A longer answer. ' * 12,
+              // Short ones first, long ones last: the length guessed from
+              // the rows above is always too short, on every clock.
+              'ai_response': i < 560 ? 'Aye.' : 'A longer answer. ' * 12,
               'model_used': 'gemini',
               'mode': 'quick',
-              'created_at': now
-                  .subtract(Duration(minutes: 600 - i))
+              'created_at': start.add(Duration(seconds: i))
                   .toIso8601String(),
             }
         });
@@ -202,7 +205,7 @@ void main() {
                   matching: find.byType(Scrollable))
               .first)
           .position;
-      expect(scroll.maxScrollExtent - scroll.pixels, lessThan(1));
+      expect(scroll.pixels, closeTo(scroll.maxScrollExtent, 1));
       expect(find.textContaining('A longer answer'), findsWidgets);
 
       // A new line eases the list down from far above. Its first end is a
@@ -220,10 +223,13 @@ void main() {
       final finger = await tester.startGesture(const Offset(200, 400));
       await finger.moveBy(const Offset(0, 40));
       await finger.moveBy(const Offset(0, 160));
+      await tester.pump();
+      final held = scroll.pixels;
       for (var i = 0; i < 15; i++) {
         await tester.pump(const Duration(milliseconds: 16));
       }
-      expect(scroll.maxScrollExtent - scroll.pixels, greaterThan(50));
+      expect(scroll.pixels, held, reason: 'the finger holds the list');
+      expect(scroll.maxScrollExtent - held, greaterThan(50));
       await finger.up();
       await rig.settle(tester);
 

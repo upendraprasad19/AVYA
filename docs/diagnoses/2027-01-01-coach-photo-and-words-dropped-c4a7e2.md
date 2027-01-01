@@ -10,7 +10,7 @@ concept: coach_interactions
 sot_registry_entry: coach_interactions
 writers:
   - { file: lib/features/ai_coach/screens/ai_coach/media_picker.dart, method_or_widget: "_doPickImage", line: 169 }
-  - { file: lib/features/ai_coach/screens/ai_coach/screen.dart, method_or_widget: "_doSend", line: 304 }
+  - { file: lib/features/ai_coach/screens/ai_coach/screen.dart, method_or_widget: "_doSend", line: 309 }
 readers:
   - { file: lib/features/ai_coach/providers/ai_coach_provider.dart, method_or_widget: "SendMessageNotifier.sendWithMedia", line: 828 }
 hive_key_prefix: coach_
