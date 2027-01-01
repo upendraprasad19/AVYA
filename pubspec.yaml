@@ -87,6 +87,9 @@ dependencies:
   flutter_svg: ^2.3.0
   connectivity_plus: ^7.3.1
   purchases_flutter: 11.0.4
+  # Android: Google Play's own update window (play_update.dart). Exact: 5.0.0
+  # needs Flutter 3.44, and play_update.dart works around this version's faults.
+  in_app_update: 4.2.5
 
 dev_dependencies:
   # Tests only: many of them warm its cache first. The app has its own files (OI-773).

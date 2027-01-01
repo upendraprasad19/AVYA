@@ -59,7 +59,7 @@ import 'package:icanbefitter/core/router/open_on_tabs.dart';
 import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/core/router/root_navigator_key.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
-import 'package:icanbefitter/shared/widgets/web_update_bar.dart';
+import 'package:icanbefitter/shared/widgets/update_bar.dart';
 
 /// GoRouter configuration with auth redirect logic.
 ///
@@ -997,7 +997,7 @@ class MainShell extends StatelessWidget {
   const MainShell({
     super.key,
     required this.navigationShell,
-    this.updateBar = const WebUpdateBar(),
+    this.updateBar = const UpdateBar(),
   });
 
   @override

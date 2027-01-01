@@ -7,10 +7,11 @@ library;
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
-
+import '../copy/web_update_copy.dart';
 import '../utils/ist_date.dart';
+import 'cross_tab_sign_out.dart' show reloadCurrentPage;
 import 'hive_service.dart';
+import 'update_source.dart';
 import 'web_update_fetch_stub.dart'
     if (dart.library.js_interop) 'web_update_fetch_web.dart';
 
@@ -28,11 +29,12 @@ String? buildIdFrom(String? body) {
   }
 }
 
-class WebUpdate extends ChangeNotifier {
+class WebUpdate extends UpdateSource {
   WebUpdate({
     this.ownId = const String.fromEnvironment('WEB_BUILD_ID'),
     this.fetch = fetchLiveBuildMarker,
     this.clock = DateTime.now,
+    this.reload = reloadCurrentPage,
   });
 
   static final WebUpdate instance = WebUpdate();
@@ -46,18 +48,26 @@ class WebUpdate extends ChangeNotifier {
   final String ownId;
   final Future<String?> Function() fetch;
   final DateTime Function() clock;
+  final void Function() reload;
 
   bool _available = false;
   bool _checking = false;
   DateTime? _restUntil;
 
-  /// A newer version is live and the bar was not closed today.
+  @override
+  UpdateWords get words => WebUpdateCopy.words;
+
+  @override
+  bool get restarts => true;
+
+  @override
   bool get showable =>
       _available &&
       HiveService.instance.configBox.get(dismissedOnKey) != istTodayStr();
 
   /// Asks the server, then rests for [checkEvery], or for [retryAfter] without
   /// an answer. No answer is no news: being offline is normal.
+  @override
   Future<void> check() async {
     if (ownId.isEmpty || _available || _checking) return;
     if (_restUntil?.isAfter(clock()) ?? false) return;
@@ -78,7 +88,13 @@ class WebUpdate extends ChangeNotifier {
     }
   }
 
-  /// Hides the bar until tomorrow.
+  @override
+  Future<String?> act() async {
+    reload();
+    return null;
+  }
+
+  @override
   void dismiss() {
     unawaited(
         HiveService.instance.configBox.put(dismissedOnKey, istTodayStr()));
