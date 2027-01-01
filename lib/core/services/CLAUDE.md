@@ -57,6 +57,7 @@ A NEW file belongs to no topic yet: read the topic it will belong to BEFORE writ
 | `.claude/rules/telemetry.md` | `telemetry_resend_queue` (OI-559, `8c53f1`) |
 | `.claude/rules/coach.md` | `coach_card_outcome` (OI-663, `6c3d9e`); "A text lookup anchored to `now` links an OLD row to a NEW one (OI-505, `b7e1f3`)" |
 | `.claude/rules/web-update.md` | "An open web tab keeps the version it loaded"; "The page never reloads by itself, and never over work" |
+| `.claude/rules/version-floor.md` | "Only an answer of this run may close the app"; "The must-update screen lies over the app, not in it" |
 
 ## Single-source-of-truth contracts
 

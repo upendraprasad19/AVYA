@@ -1961,5 +1961,14 @@
     "diagnose": "n/a",
     "slug": "free_ai_window",
     "note": "The end of a free user's AI, 4 weeks after the Monday of the plan's first week (founder decision 2026-12-30). New tables public.free_ai_windows (one row per user, written once) and public.free_ai_config (the one switch, off), functions free_ai_window_end, free_ai_window_of, free_ai_ends_at (service role) and my_free_ai_ends_at (signed-in user, own date, null for PRO). Founder go in chat 2026-12-30 ('All four': database, server functions, merge, switch on). Additive: no existing table, row or grant changes. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations). Rehearsed on a local database and read three times by context-blind reviewers first. Live read after: switch off, 52 accounts dated, every date a Monday 00:00 IST, RLS on both, grants as written. Rollback: UPDATE public.free_ai_config SET is_on = false; the DROPs are commented at the end of the file."
+  },
+  {
+    "migration": "241",
+    "applied_at": "2027-01-01T02:43:02+05:30",
+    "hash": "sha256:fa9a8a0167aca94c9f3bfe3225e417608f1a8ef9632c38d2fae21f0689774d76",
+    "applier": "claude-via-mcp",
+    "diagnose": "n/a",
+    "slug": "app_version_policy",
+    "note": "The oldest Android build our servers still work with (OI-668). New table public.app_version_policy, rows android and android_test, both 0: nobody is asked to update. Founder go in chat 2027-01-01 (the table by name, both rows 0). Additive. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations). Rehearsed on a local database first. Live read after: two rows of 0, RLS on, one SELECT policy, only SELECT for anon and authenticated; a PATCH with the public key is refused (42501). Rollback: UPDATE public.app_version_policy SET min_supported_build = 0; the DROP is commented at the end of the file."
   }
 ]

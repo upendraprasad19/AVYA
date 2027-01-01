@@ -38,6 +38,7 @@ import 'features/profile/providers/profile_provider.dart';
 import 'features/profile/services/imported_weigh_in_shown.dart';
 import 'features/train/providers/train_provider.dart' show activeWorkoutProvider;
 import 'features/train/providers/workout_surface_invalidation.dart';
+import 'shared/widgets/must_update_gate.dart';
 
 /// Root widget. Uses ConsumerStatefulWidget so it can attach the
 /// [DayRolloverObserver] which needs a [WidgetRef] to invalidate providers.
@@ -283,7 +284,8 @@ class _ICanBeFitterAppState extends ConsumerState<ICanBeFitterApp> {
           );
         };
         // Wrap in mobile device frame for web preview
-        return MobileFrame(child: child ?? const SizedBox.shrink());
+        return MobileFrame(
+            child: MustUpdateGate(child: child ?? const SizedBox.shrink()));
       },
     );
   }
