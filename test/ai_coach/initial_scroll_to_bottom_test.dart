@@ -52,7 +52,7 @@ void main() {
 
     test('_jumpToBottom method uses jumpTo (no animation)', () {
       expect(
-        src.contains('void _jumpToBottom()'),
+        src.contains('void _jumpToBottom([int tries = 12])'),
         isTrue,
         reason:
             '_jumpToBottom must exist as a separate method from '
