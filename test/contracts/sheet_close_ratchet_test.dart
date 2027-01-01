@@ -4,7 +4,11 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Per file, one entry per `showModalBottomSheet` call, in file order:
+import '../../scripts/snackbar_persist_lib.dart' show blankStringsAndComments;
+import '../../scripts/ui_reuse_lib.dart' show argumentsAt, callsOf;
+
+/// Per file, one entry per `showModalBottomSheet` or `showWardSheet` call, in
+/// file order:
 /// `own` = the sheet draws its own close, cancel or "not now";
 /// `menu` = a short list of choices, a tap outside leaves it;
 /// `asks` = a question a tap outside also answers, so no close button;
@@ -179,13 +183,34 @@ String _body(String file, String marker) {
   return s.substring(at, _close(s, brace));
 }
 
+/// The shared opener itself; its sheets are classed where they are opened.
+bool _isOpener(String path) =>
+    path.replaceAll(r'\', '/') == 'lib/shared/widgets/wardroom/ward_sheet.dart';
+
+/// An argument of the call itself, not of a widget inside it.
+String? _ownArgument(String call, String name) {
+  final code = blankStringsAndComments(call);
+  return argumentsAt(code, callsOf(['showWardSheet'], code).first)[name];
+}
+
+/// Whether an opener may grow past 9/16 of the screen: said in the call, and
+/// for `showWardSheet` said only to refuse it.
+bool _isTall(String call) {
+  if (!call.startsWith('showWardSheet')) {
+    return call.contains('isScrollControlled: true');
+  }
+  final said = _ownArgument(call, 'tall');
+  expect(said, anyOf(isNull, 'false', 'true'),
+      reason: 'write tall: as true or false, so this list can read it:\n$call');
+  return said != 'false';
+}
+
 Map<String, List<String>> _calls() {
   final found = <String, List<String>>{};
   for (final f in Directory('lib').listSync(recursive: true).whereType<File>()) {
-    if (!f.path.endsWith('.dart')) continue;
+    if (!f.path.endsWith('.dart') || _isOpener(f.path)) continue;
     final s = f.readAsStringSync();
-    expect(s, isNot(contains('showWardSheet(')), reason: f.path);
-    for (final m in RegExp(r'showModalBottomSheet(<\(\{[^}]*\}\)>|<[^(]*)?\(')
+    for (final m in RegExp(r'\bshow(?:ModalBottom|Ward)Sheet(<\(\{[^}]*\}\)>|<[^(]*)?\(')
         .allMatches(s)) {
       final lineStart = s.lastIndexOf('\n', m.start) + 1;
       if (s.substring(lineStart, m.start).contains('//')) continue;
@@ -202,6 +227,13 @@ Map<String, List<String>> _calls() {
 }
 
 void main() {
+  test('tall is read from the opener, not from what it opens', () {
+    expect(_isTall('showWardSheet(c, builder: (_) => X(tall: false))'), isTrue);
+    expect(_isTall('showWardSheet<int>(c, tall: false, builder: b)'), isFalse);
+    expect(() => _isTall('showWardSheet(c, tall: short, builder: b)'),
+        throwsA(isA<TestFailure>()));
+  });
+
   test('every sheet opener is classed', () {
     expect({
       for (final e in _calls().entries) e.key: e.value.length,
@@ -256,7 +288,7 @@ void main() {
     expect({
       for (final e in _calls().entries)
         for (var i = 0; i < e.value.length; i++)
-          if (!e.value[i].contains('isScrollControlled: true')) '${e.key}#$i',
+          if (!_isTall(e.value[i])) '${e.key}#$i',
     }, capped);
   });
 
@@ -275,6 +307,7 @@ void main() {
   });
 
   test('a sheet that can fill the screen starts below the status bar', () {
+    // showWardSheet does it for every tall sheet: ward_sheet_test.dart.
     for (final e in _calls().entries) {
       for (final call in e.value) {
         if (call.contains('isScrollControlled: true')) {

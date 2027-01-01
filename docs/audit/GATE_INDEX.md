@@ -10,7 +10,7 @@ wiring surface uses. A gate **number is an optional alias**: most gates have non
 the next free number: **55**. Declare it canonically as `// Gate: N` on its
 own line in the first 10 lines — that exact form is the only one this generator reads.
 
-Total gates: **113** (47 numbered, 66 by filename only).
+Total gates: **114** (47 numbered, 67 by filename only).
 
 | Gate | Script | Purpose | Test ledger |
 |---|---|---|---|
@@ -117,6 +117,7 @@ Total gates: **113** (47 numbered, 66 by filename only).
 | 22 | `check_telemetry_pii_classification.dart` | every `ErrorTelemetry.recordNonFatal` / `logEvent` callsite | grandfathered |
 | 41 | `check_test_runtime_budget.dart` | assert no individual test exceeds the configured runtime budget. | grandfathered |
 | — | `check_two_user_cross_account.dart` | WI-2 (regression-prevention batch 2026-06-08) — live-DB TWO-USER | grandfathered |
+| — | `check_ui_reuse.dart` | Look for an existing piece before writing a new one (CLAUDE.md §4.4 rule 26). Fails when a commit | mutation_proven |
 | 20 | `check_unawaited_has_error_sink.dart` | every `unawaited(...)` call in lib/ must be near (within | grandfathered |
 | — | `check_unbounded_cron_reads.dart` | every fan-out read in a cron-dispatched Edge Function must be bounded. | mutation_proven |
 | — | `check_usage_counter_source.dart` | Blocks a TENTH quota counter being derived from `ai_coach_interactions`. | mutation_proven |

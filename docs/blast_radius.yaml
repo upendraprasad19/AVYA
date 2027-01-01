@@ -364,6 +364,9 @@ paths:
   # The one-shot ledger writer now delegates its hash to the lib (B-pass, lens 8).
   - { glob: "scripts/migrate_applied_migrations_ledger.dart", tier: platform }
   - { glob: "scripts/discipline_hook.dart", tier: platform }
+  # The reuse gate (CLAUDE.md §4.4 rule 26) decides whether a commit or a PR lands.
+  - { glob: "scripts/check_ui_reuse.dart", tier: platform }
+  - { glob: "scripts/ui_reuse_lib.dart", tier: platform }
   - { glob: "scripts/check_hooks_installed.dart", tier: platform }
   # Discipline v3 Phase 3 (2026-09-23, round-1 review, P1): a NEW harness hook
   # + two new discipline gates that classified `feature` alone -- confirmed

@@ -7878,3 +7878,14 @@ The fix of OI-782 stops the loss; it does not bring back what was lost. Plan wit
 - **What happens**: Edit Profile reads the profile once in `initState`, and `_save` writes most fields back from the form. A form left open on a tab while the profile changes elsewhere (the session length card, "No gym", a sore part, a coach goal change) writes the old values back on SAVE. Only name and body fat follow the stored profile, and an untouched weight is skipped. Not new: a form left on a tab always did this. `tap-lands` brings such a form back only while the profile has not moved since it opened.
 - **Fix**: SAVE writes only the fields the user changed (compare each with what the form held when it opened), or the form re-reads the untouched fields when the profile changes. A test with a change elsewhere between open and SAVE.
 - **Tier**: M
+
+## OI-796 — Copied blocks left alone by the UI reuse plan: two pending-delete queues, two blocks each in the schedule reader, tool dispatcher and split resolver
+
+- **Status**: OPEN
+- **Blocked on**: none
+- **Verified**: 2027-01-01, by a scan for 12 equal lines over `lib/`
+- **Identified**: 2027-01-01 · filed via mint_oi.sh from branch `ui-reuse-gate`
+- **What happens**: nothing wrong today; a fix in one copy can miss the other. `lib/core/services/pending_custom_exercise_deletes.dart` and `pending_custom_food_deletes.dart` differ only in names and the key (106 lines each); `workout_schedule_read_service.dart` about :312 and :589 (48 lines); `tool_dispatcher.dart` :1276 with :1407 and :1459 with :1695 (20 lines each), :1407 with :1653 (28); `plan_engine/split_resolver.dart` about :512 and :703 (23 lines).
+- **Why not in the reuse plan**: they carry the user's data or the plan, and a wrong merge loses more than the lines are worth (`docs/plans/ui-reuse.md`, "Left alone on purpose").
+- **Fix**: join a pair when it is touched for another reason, with both sides' tests green before and after.
+- **Tier**: L (sync, plan engine)

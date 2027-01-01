@@ -23,8 +23,9 @@ class SnackBarPersistFinding {
 /// The source with string contents and comments blanked (same length, same
 /// newlines), so a `(`, `action:` or `//` inside a string or a comment never
 /// reaches the depth walk. Handles `'...'`, `"..."`, raw strings, `'''...'''`
-/// and `${ ... }` interpolation (which may itself hold strings).
-String blankStringsAndComments(String src) {
+/// and `${ ... }` interpolation (which may itself hold strings). With
+/// [keepStrings] only the comments are blanked.
+String blankStringsAndComments(String src, {bool keepStrings = false}) {
   final out = StringBuffer();
   var i = 0;
   final n = src.length;
@@ -102,8 +103,12 @@ String blankStringsAndComments(String src) {
             (i == 0 || !RegExp(r'[A-Za-z0-9_$]').hasMatch(src[i - 1])))) {
       final end = skipString(i);
       // Keep the opening quote so the shape stays readable; blank the rest.
-      out.write(' ');
-      blank(i + 1, end);
+      if (keepStrings) {
+        out.write(src.substring(i, end));
+      } else {
+        out.write(' ');
+        blank(i + 1, end);
+      }
       i = end;
     } else {
       out.write(c);

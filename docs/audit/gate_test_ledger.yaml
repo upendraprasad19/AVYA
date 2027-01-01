@@ -923,6 +923,20 @@ check_test_runtime_budget.dart:
 check_two_user_cross_account.dart:
   grandfathered: 2026-08-10
 
+check_ui_reuse.dart:
+  mutation_proven: true
+  test_path:
+    - test/scripts/ui_reuse_lib_test.dart
+    - test/scripts/ui_reuse_e2e_test.dart
+  evidence: >
+    Rule 26, 2027-01-02 (docs/plans/ui-reuse.md, PR 1b). The first run on the
+    real tree counted what two independent scans had: 133 messages, 78 sheets,
+    28 dialogs, 11 handles, 22 card copies, 21 gold buttons, 28 unused files.
+    59 breaks on b3778fd89, all caught, run on GitHub with
+    scripts/remote_mutants.sh; each with the test it reddened in
+    docs/reviews/b19b0ad53-review.md. The e2e sets
+    `warnOnly` in its own copy, so it holds before and after the flip.
+
 check_unawaited_has_error_sink.dart:
   grandfathered: 2026-08-10
 
