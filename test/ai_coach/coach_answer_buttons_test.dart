@@ -191,6 +191,14 @@ void main() {
       now('Tap apply or confirm.', 'Tap Aye.');
       now('tap APPLY / CONFIRM', 'tap Aye');
       now('Hit the APPLY button.', 'Hit the Aye button.');
+      now('Tap APPLY or SKIP.', 'Tap Aye or Not now.');
+      now(
+        'Tap **APPLY** / **SKIP** below.',
+        'Tap **Aye** / **Not now** below.',
+      );
+      now("Tap the card's APPLY.", "Tap the card's Aye.");
+      now('APPLY पर टैप करें।', 'Aye पर टैप करें।');
+      now('SKIP दबाएं।', 'Not now दबाएं।');
       now('The CONFIRM button logs it.', 'The Aye button logs it.');
       now('Card pe APPLY dabao.', 'Card pe Aye dabao.');
       now('APPLY par tap karo.', 'Aye par tap karo.');
@@ -214,6 +222,7 @@ void main() {
         'Please hit skip if you are tired',
         'I tap confirm on my doctor visit',
         'In Profile, tap APPLY CODE.',
+        'Tap Aye or SKIP the warm-up.',
         'Tap CONFIRM SIGN OUT to leave.',
         'I have queued it.',
         kQueuedSettledApplied,
@@ -368,7 +377,10 @@ void main() {
 
     cards.show([_card('no3', 'switch_goal')]);
     await rig.settle(tester);
-    await tap('Aye, show me');
+    // Two quick taps open it once (the navigator takes no tap meanwhile).
+    await tester.tap(find.text('Aye, show me'));
+    await tester.tap(find.text('Aye, show me'));
+    await rig.settle(tester);
     await rig.settle(tester);
     expect(find.byType(ToolConfirmSheet), findsOneWidget);
     expect(find.text('Aye, change it'), findsOneWidget);

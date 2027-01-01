@@ -6,6 +6,8 @@ blast_radius: account
 review_rounds: 4
 ground_truth_verified: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/6c50fbcad-review.md
 ---
 
 # Plan-review record: answers as buttons in the coach chat
