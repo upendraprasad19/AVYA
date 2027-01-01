@@ -10,7 +10,6 @@ paths:
   - "widgets/barcode_scan_sheet.dart"
   - "widgets/custom_food_sheet.dart"
   - "widgets/edit_macros_sheet.dart"
-  - "widgets/food_item_tile.dart"
   - "widgets/food_logger_section.dart"
   - "widgets/log_action_row.dart"
   - "widgets/log_food_modes/**"

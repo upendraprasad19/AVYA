@@ -39,7 +39,6 @@ const _generalOnly = <String, Map<String, String>>{
     'widgets/coach_insight_section.dart': 'no topic rule names it',
     'widgets/coach_patterns_card.dart': 'no topic rule names it',
     'widgets/coach_suggested_actions.dart': 'no topic rule names it',
-    'widgets/context_chip.dart': 'looks only',
   },
   'lib/features/home': {
     'widgets/ai_insight_card.dart': 'no topic rule names it',
@@ -48,8 +47,6 @@ const _generalOnly = <String, Map<String, String>>{
     'widgets/quote_card.dart': 'looks only',
   },
   'lib/features/nutrition': {
-    'widgets/calorie_ring_painter.dart': 'looks only',
-    'widgets/macro_bar.dart': 'looks only',
   },
   'lib/features/profile': {
     'providers/profile_completeness_provider.dart': 'no topic rule names it',
@@ -68,26 +65,18 @@ const _generalOnly = <String, Map<String, String>>{
     'services/workout_box_walks.dart': 'two walks for the export, no topic rule names it',
     'utils/profile_image_url.dart': 'no topic rule names it',
     'widgets/badges_grid.dart': 'looks only',
-    'widgets/baseline_grid.dart': 'looks only',
     'widgets/build_stamp.dart': 'looks only',
     'widgets/journey_phase_dots.dart': 'looks only',
-    'widgets/menu_item.dart': 'looks only',
-    'widgets/profile_banner.dart': 'looks only',
     'widgets/profile_completeness_card.dart': 'looks only',
     'widgets/profile_identity.dart': 'looks only',
     'widgets/profile_row.dart': 'looks only',
     'widgets/section_header.dart': 'looks only',
     'widgets/slim_achievements_card.dart': 'looks only',
-    'widgets/stat_card.dart': 'looks only',
   },
   'lib/features/train': {
     'providers/video_render_provider.dart': 'no topic rule names it',
     'services/quote_picker.dart': 'no topic rule names it',
     'utils/set_count_label.dart': 'a label',
-    'widgets/day_card.dart': 'looks only',
-    'widgets/muscle_recovery_map.dart': 'looks only',
-    'widgets/rest_timer.dart': 'no topic rule names it',
-    'widgets/rest_timer_modal.dart': 'no topic rule names it',
     'widgets/roadmap_year_band.dart': 'looks only',
   },
   'lib/shared/repositories/plan_engine': {

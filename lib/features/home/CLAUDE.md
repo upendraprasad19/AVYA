@@ -21,7 +21,7 @@ features (Start Workout → Train, Log Meal → Nutrition, Edit Goal → Profile
 Pieces:
 
 - `screens/home_screen.dart` — orchestrates the priority-ordered card stack.
-- `widgets/` — `weekly_calendar`, `today_workout_card`, `nutrition_ring`, `pr_snapshot`, `recent_food_logs`, `day_detail_sheet`; from elsewhere `streak_warning_banner` (`lib/shared/widgets/`) and `plan_expired_card` (`lib/features/train/widgets/`). (Weight trend uses the shared `lib/shared/widgets/weight_trend_chart.dart` — the old `weight_sparkline` was removed 2026-06-02, diagnose e1c6a9. `widgets/swap_sheet.dart` was removed in the day-swapper batch — the calendar day long-press now opens the shared `lib/features/train/widgets/swap_picker_sheet.dart` via `DaySwapController`, same engine as Train's drag/⇅ and the coach.)
+- `widgets/` — `weekly_calendar`, `today_workout_card`, `pr_snapshot`, `recent_food_logs`, `day_detail_sheet`; from elsewhere `streak_warning_banner` (`lib/shared/widgets/`) and `plan_expired_card` (`lib/features/train/widgets/`). (Weight trend uses the shared `lib/shared/widgets/weight_trend_chart.dart` — the old `weight_sparkline` was removed 2026-06-02, diagnose e1c6a9. `widgets/swap_sheet.dart` was removed in the day-swapper batch — the calendar day long-press now opens the shared `lib/features/train/widgets/swap_picker_sheet.dart` via `DaySwapController`, same engine as Train's drag/⇅ and the coach.)
 - `providers/home_provider.dart` — `todayWorkoutProvider`, `nutritionSummaryProvider`, `streakWarningEligibilityProvider`.
 
 ## Rules by topic
