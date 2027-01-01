@@ -147,6 +147,8 @@ class UserConfigMigrator {
     'pwa_banner_dismissed',
     // The day the "new version" bar was closed in this browser (web only).
     'web_update_dismissed_on',
+    // The same for the Android bar: an update belongs to the phone.
+    'play_update_dismissed_on',
     // audit-fixwave 2026-07-02 / F16 — health-sync enablement is a DEVICE
     // capability, not user data: Health Connect / Google Fit is bound to the
     // physical device, and whatever it exposes syncs to the currently-logged-in

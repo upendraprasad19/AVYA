@@ -210,6 +210,7 @@ const Set<String> kErrorEvents = {
   'plan_integrity_reconciled',
   'play_billing_logout_failed',
   'play_confirm_failed',
+  'play_update_check_failed',
   'play_manage_open_failed',
   'play_offerings_failed',
   'play_purchase_failed',
