@@ -48,6 +48,9 @@ const Set<String> kSyncWriteAllowlist = {
   'syncSavedDietPlan',
   // AS3b-1: an append-only log; an event is sent until the cloud confirms it.
   '_proposalDecisionsPass',
+  // docs/plans/coach-helpful.md: a queue in the chat rows (`helpful_owed`); a mark
+  // is sent until the cloud has it, never again.
+  '_pushCoachHelpfulPass',
 };
 
 /// One Supabase write call in the sync layer.

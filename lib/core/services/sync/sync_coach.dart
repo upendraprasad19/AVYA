@@ -303,7 +303,19 @@ Map<String, dynamic> coachRowFromCloud(Map<String, dynamic> map) => {
       // outcome, read from the cloud row's tool calls (empty for a row that
       // names no card, and under the kill switch).
       ...coachRestoredCardLink(map['tool_calls']),
+      if (map['was_helpful'] is bool) 'helpful': map['was_helpful'],
     };
+
+/// The user's mark on an answer that this phone holds: its own word, taken away
+/// or not, always wins over the cloud's, so no order of sends and reads can undo
+/// a tap. Empty when it holds none.
+Map<String, dynamic> coachOwnMark(Map local) => {
+      for (final k in const ['helpful', 'helpful_owed'])
+        if (local.containsKey(k)) k: local[k],
+    };
+
+/// The passes of [SyncServiceCoach.pushCoachHelpful], one after the other.
+Future<void> _helpfulTail = Future<void>.value();
 
 /// The unkeyed restore key of a cloud row (the pre-OI-503 derivation).
 String coachUnkeyedRestoreKey(Map<String, dynamic> map) {
@@ -603,6 +615,92 @@ extension SyncServiceCoach on SyncService {
           await _reportSyncFailure(opType: 'upsert_coach_interaction', error: e);
         } catch (_) {}
       }
+    }
+    // The marks on answers, now that their rows are up. Not waited for.
+    unawaited(pushCoachHelpful(userId: userId));
+  }
+
+  /// Sends the marks on answers that wait in their rows (`helpful_owed`). Never
+  /// throws, never marks a sweep owed. From the tap, from the coach sync when
+  /// its rows have gone up, and at sign-out ([fromSignOut]: only reads the box).
+  Future<void> pushCoachHelpful({String? userId, bool fromSignOut = false}) {
+    Future<void> pass() =>
+        _pushCoachHelpfulPass(userId, fromSignOut: fromSignOut);
+    if (fromSignOut) return pass();
+    // One after the other, so an older value does not land behind a newer one.
+    return _helpfulTail = _helpfulTail.then((_) => pass());
+  }
+
+  Future<void> _pushCoachHelpfulPass(String? userId,
+      {required bool fromSignOut}) async {
+    // A dead call must not hold the next pass.
+    const limit = Duration(seconds: 20);
+    try {
+      final box = _hive.coachBox;
+      Object? owedBy(Object? key) =>
+          key is String && kCoachRowKeyPattern.hasMatch(key)
+              ? switch (box.get(key)) { final Map row => row['helpful_owed'], _ => null }
+              : null;
+      final waiting = [
+        for (final key in box.keys)
+          if (owedBy(key) is String) key as String,
+      ];
+      if (waiting.isEmpty) return;
+      final user = userId ?? await _ensureSessionOpen().timeout(limit);
+      if (user == null) return;
+      for (final key in waiting) {
+        if (ownerChangedSince(user)) return;
+        final row = box.get(key);
+        final owed = row is Map ? row['helpful_owed'] : null;
+        if (row is! Map || owed is! String) continue;
+        // Changed on the way: another `helpful_owed` stands there, still to send.
+        Future<void> settled() async {
+          final now = box.get(key);
+          if (now is Map && now['helpful_owed'] == owed) {
+            await box.put(
+                key, Map<String, dynamic>.from(now)..remove('helpful_owed'));
+          }
+        }
+
+        final since = DateTime.tryParse(owed);
+        if (!fromSignOut &&
+            (since == null ||
+                since.isBefore(
+                    DateTime.now().subtract(const Duration(days: 7))))) {
+          await settled(); // given up; the thumb stays on this phone
+          continue;
+        }
+        final id = row['id'];
+        final byId = id is String && SyncService._looksLikeUuid(id);
+        // A fresh answer has no cloud id until a sweep; its server row carries
+        // the phone's key from the start (OI-503).
+        if (!byId && !kCoachClientKeyPattern.hasMatch(key)) continue;
+        final List<Map<String, dynamic>> hit;
+        try {
+          hit = await _supabase.client
+              .from('ai_coach_interactions')
+              .update({'was_helpful': row['helpful']})
+              .eq('user_id', user)
+              .eq(byId ? 'id' : 'client_key', byId ? id : key)
+              .select('id')
+              .timeout(limit);
+        } on PostgrestException catch (e, st) {
+          // Anything but a refusal of this one row ends the pass.
+          if (!isCardOutcomeRefusal(e.code)) rethrow;
+          unawaited(ErrorTelemetry.recordNonFatal(e, st,
+              reason: 'coach_helpful_refused', skipServerPost: true));
+          continue;
+        }
+        if (fromSignOut) continue;
+        if (ownerChangedSince(user)) return;
+        // Nothing: no row there yet (sent offline), or the value stood there
+        // already (an equal update is dropped and answers nothing). Each sweep
+        // asks again until the 7 days are over.
+        if (hit.isNotEmpty) await settled();
+      }
+    } catch (e, st) {
+      unawaited(ErrorTelemetry.recordNonFatal(e, st,
+          reason: 'coach_helpful_push_failed', skipServerPost: true));
     }
   }
 
@@ -943,6 +1041,10 @@ extension SyncServiceCoach on SyncService {
           updated.remove('error_text');
           changed = true;
         }
+        if (cloud['was_helpful'] is bool && !local.containsKey('helpful')) {
+          updated['helpful'] = cloud['was_helpful'];
+          changed = true;
+        }
         if (changed) next = updated;
       }
       if (next != null) await box.put(key, next);
@@ -986,7 +1088,11 @@ extension SyncServiceCoach on SyncService {
       // Never over the row that occupies a key, nor into a live send.
       if (occupiedKeys.contains(hiveKey)) continue;
       if (CoachInteractionRepository.isInFlight(hiveKey)) continue;
-      await box.put(hiveKey, coachRowFromCloud(map));
+      final held = box.get(hiveKey);
+      await box.put(hiveKey, {
+        ...coachRowFromCloud(map),
+        if (held is Map && held['id'] == map['id']) ...coachOwnMark(held),
+      });
     }
   }
 

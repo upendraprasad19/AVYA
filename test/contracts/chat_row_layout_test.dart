@@ -209,7 +209,11 @@ void main() {
       }
       // The stamp reaches the settle through the one bubble-text function
       // (B-pass d4bdf2a91: chat_area.dart only calls it).
-      expect(src.contains('text: coachBubbleText('), isTrue);
+      expect('final text = coachBubbleText('.allMatches(src).length, 1);
+      expect(
+          RegExp(r'ChatBubble\(\s*helpful: marked,\s*text: text,').hasMatch(src),
+          isTrue,
+          reason: 'the bubble shows those words');
       expect(
           File('lib/features/ai_coach/services/coach_tag_live.dart')
               .readAsStringSync()

@@ -127,23 +127,42 @@ extension _ChatArea on _AiCoachScreenState {
               message.retryUserMessage!.isNotEmpty &&
               message.coachKey != null;
 
+          final text = coachBubbleText(
+            message: message,
+            intents: allIntents,
+            expected: tagExpected,
+            covered: tagCovered,
+            actions: allLogActions,
+            draft: workoutDraft,
+          );
+          // An answer of the coach (only that has the key) can be held: copied,
+          // marked.
+          final replyKey = message.replyKey;
+          final marked =
+              CoachInteractionRepository.instance.helpfulOf(replyKey).helpful;
+          Widget hold(ChatBubble bubble) => replyKey == null
+              ? bubble
+              : CoachAnswerHold(
+                  replyKey: replyKey,
+                  text: text,
+                  onMarked: () {
+                    _redraw();
+                    if (row.index == messages.length - 1) _scrollToBottom();
+                  },
+                  child: bubble,
+                );
+
           final bubble = Padding(
             padding: const EdgeInsets.only(bottom: 10),
             // AS6b-1b: with the suggestion's card under it, when it points to it.
             child: CoachReplySuggestion(
               replyKey: suggestionKeyAt(messages, row.index),
-              bubble: ChatBubble(
+              bubble: hold(ChatBubble(
+                helpful: marked,
                 // OI-654: a "Queued. Tap APPLY ..." sentence is worded from the
                 // state of the cards it points at (watched above, so a settle
                 // rebuilds this bubble). Any other text is returned unchanged.
-                text: coachBubbleText(
-                  message: message,
-                  intents: allIntents,
-                  expected: tagExpected,
-                  covered: tagCovered,
-                  actions: allLogActions,
-                  draft: workoutDraft,
-                ),
+                text: text,
                 isUser: message.isUser,
                 isLoading: message.isLoading,
                 isError: message.isError,
@@ -184,7 +203,7 @@ extension _ChatArea on _AiCoachScreenState {
                 // Round-2 review — in-flight visual state for the chip.
                 isSavingMedia: message.coachKey != null &&
                     _savingCoachMediaKeys.contains(message.coachKey),
-              ),
+              )),
             ),
           );
           // Until the user says something: then he has his next step.
@@ -192,13 +211,17 @@ extension _ChatArea on _AiCoachScreenState {
           final asksNext = rank != null &&
               !isSending &&
               row.index == messages.length - 1;
+          final asksWhy = marked == false &&
+              !isSending &&
+              row.index == messages.length - 1;
           final day = _dayLabelAt(messages, row.index);
-          if (!asksNext && day == null) return bubble;
+          if (!asksNext && !asksWhy && day == null) return bubble;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (day != null) CoachDayLabel(day),
               bubble,
+              if (asksWhy) const CoachQuietLine(text: kCoachNotHelpfulLine),
               if (asksNext) PromotionNextStep(rank: rank, onAsk: _sendMessage),
             ],
           );

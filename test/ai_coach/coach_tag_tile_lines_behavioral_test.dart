@@ -794,7 +794,7 @@ void main() {
         'final allLogActions = ref.watch(pendingLogActionsProvider);',
         'final tagExpected = ref.watch(coachTagExpectedProvider);',
         'final tagCovered = ref.watch(coachTagCoveredProvider);',
-        'text: coachBubbleText(',
+        'final text = coachBubbleText(',
         'intents: allIntents,',
         'expected: tagExpected,',
         'covered: tagCovered,',

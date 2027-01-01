@@ -12,6 +12,13 @@ import 'package:icanbefitter/core/utils/text_room.dart' show kAppBodyMaxWidth;
 double coachBubbleMaxWidth(BuildContext context) =>
     math.min(MediaQuery.sizeOf(context).width, kAppBodyMaxWidth) * 0.86;
 
+/// The colour marks of a message: **gold**, !!amber!!, ++green++.
+final RegExp _colourMarks = RegExp(r'\*\*(.*?)\*\*|!!(.*?)!!|\+\+(.*?)\+\+');
+
+/// [text] as it reads, without its colour marks.
+String coachPlainText(String text) => text.replaceAllMapped(
+    _colourMarks, (m) => m[1] ?? m[2] ?? m[3] ?? '');
+
 /// Wardroom chat bubble.
 ///
 /// Corners 6, and 2 at the top on the sender's side. The coach speaks on
@@ -93,6 +100,9 @@ class ChatBubble extends StatelessWidget {
   /// the handler-level `_savingCoachMediaKeys` guard also covers.
   final bool isSavingMedia;
 
+  /// The user's mark on this answer: a thumb beside the time. Null: none.
+  final bool? helpful;
+
   const ChatBubble({
     super.key,
     required this.text,
@@ -112,6 +122,7 @@ class ChatBubble extends StatelessWidget {
     this.onSaveMedia,
     this.onDeclineMedia,
     this.isSavingMedia = false,
+    this.helpful,
   });
 
   @override
@@ -202,6 +213,7 @@ class ChatBubble extends StatelessWidget {
 
     final bool hasMore = (bulletItems?.isNotEmpty ?? false) ||
         subText != null ||
+        helpful != null ||
         (isError && onRetry != null);
     final bool timeBesideText = timestamp != null && !hasMore && text.isNotEmpty;
     // As wide as its widest line, so the time can stand at the right of it.
@@ -349,7 +361,23 @@ class ChatBubble extends StatelessWidget {
           Align(
             alignment: Alignment.centerRight,
             widthFactor: hugs ? null : 1,
-            child: Text(timestamp!, style: _timeStyle),
+            child: helpful == null
+                ? Text(timestamp!, style: _timeStyle)
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        helpful! ? Icons.thumb_up : Icons.thumb_down,
+                        size: 14,
+                        color: _dimInk,
+                        semanticLabel: helpful!
+                            ? 'Marked helpful'
+                            : 'Marked not helpful',
+                      ),
+                      const SizedBox(width: 6),
+                      Flexible(child: Text(timestamp!, style: _timeStyle)),
+                    ],
+                  ),
           ),
         ],
       ],
@@ -368,12 +396,10 @@ class ChatBubble extends StatelessWidget {
     final defaultStyle =
         AppTypography.body.copyWith(fontSize: 15, color: _ink, height: height);
 
-    // Simple regex for **bold/cyan**, !!warning/orange!!, ++positive/green++
-    final pattern = RegExp(r'\*\*(.*?)\*\*|!!(.*?)!!|\+\+(.*?)\+\+');
     final spans = <TextSpan>[];
     int lastEnd = 0;
 
-    for (final match in pattern.allMatches(content)) {
+    for (final match in _colourMarks.allMatches(content)) {
       // Text before the match
       if (match.start > lastEnd) {
         spans.add(TextSpan(

@@ -192,7 +192,7 @@ void main() {
     expect(
         RegExp(r'child: CoachReplySuggestion\(\s*'
                 r'replyKey: suggestionKeyAt\(messages, row\.index\),\s*'
-                r'bubble: ChatBubble\(')
+                r'bubble: hold\(ChatBubble\(')
             .allMatches(src),
         hasLength(1));
   });
