@@ -14,7 +14,7 @@ enum ReuseKind {
   goldButton('copy of the gold button decoration', 'WardButton'),
   monthList('own list of month names', 'lib/core/utils/date_utils.dart'),
   weekdayList('own list of weekday names', 'lib/core/utils/date_utils.dart'),
-  unusedFile('file the app cannot reach', 'use it, or delete it');
+  unusedFile('file the app cannot reach', 'it, or delete it');
 
   const ReuseKind(this.what, this.instead);
   final String what;

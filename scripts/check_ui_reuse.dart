@@ -5,7 +5,11 @@
 // weekday lists, or files nothing uses, than the code it starts from. There is no stored number to
 // keep: the baseline is `main` itself, so a total can only go down.
 //
-// With `warnOnly` true it would say all this as a warning and pass.
+// What is judged: in CI the checked-out code; locally what is staged, so that unfinished work beside
+// the commit neither blocks it nor hides a rise.
+//
+// A revert that has to bring old ones back: with the founder's yes, set `warnOnly` to true in that
+// PR (its tests go red with it, on purpose) and back to false in the next.
 //
 // What to use instead: the catalogue in lib/shared/widgets/wardroom/CLAUDE.md. When the shared piece
 // cannot do what a screen needs, extend the shared piece in the same PR (its file is not counted).
@@ -21,7 +25,7 @@ import 'dart:io';
 
 import 'ui_reuse_lib.dart';
 
-/// It only warned for its first day on main (from 2027-01-02); since PR 1c it stops the commit.
+/// True: say it as a warning and pass. It was so for the gate's first days on main (PR 778).
 const warnOnly = false;
 
 const _tag = '[ui-reuse]';
@@ -87,7 +91,8 @@ void main() {
   final ci = Platform.environment['GITHUB_ACTIONS'] == 'true';
   final lib = Directory('lib');
   if (!lib.existsSync()) _fail('lib/ does not exist');
-  final sources = <String, String>{
+  final staged = ci ? null : _git(['write-tree']); // null too while a merge has open conflicts
+  final sources = (staged == null ? null : _sourcesAt(staged)) ?? <String, String>{
     for (final f in lib.listSync(recursive: true).whereType<File>())
       if (f.path.endsWith('.dart')) f.path.replaceAll(r'\', '/'): f.readAsStringSync(),
   };
@@ -114,7 +119,9 @@ void main() {
   final now = count(sources);
   stdout.writeln('$_tag ${[for (final k in ReuseKind.values) '${k.name} ${total(now, k)}'].join(', ')}');
   if (before == null || before.isEmpty) {
-    final why = 'the code to compare with could not be read (base: ${base ?? 'none'})';
+    final why = 'the code to compare with could not be read (base: ${base ?? 'none'}). '
+        'It is the start of the push, or the first parent of the merge of a PR. After a forced push or in '
+        'a clone without history there is none: fetch the full history and run again, or open a PR.';
     if (ci && !warnOnly) _fail(why);
     if (ci) {
       stdout.writeln('::warning::$_tag $why');
@@ -141,6 +148,7 @@ void main() {
     return;
   }
   final lines = [
+    'more than at ${base!.substring(0, 9)}${ci ? '' : ' (counted: what is staged)'}.',
     for (final r in more) ...[
       '${r.kind.what}: ${r.before} -> ${r.after}. Use ${r.kind.instead}.',
       for (final f in r.files.entries) '    +${f.value}  ${f.key}',

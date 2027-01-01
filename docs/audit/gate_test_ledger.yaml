@@ -934,8 +934,9 @@ check_ui_reuse.dart:
     28 dialogs, 11 handles, 22 card copies, 21 gold buttons, 28 unused files.
     59 breaks on b3778fd89, all caught, run on GitHub with
     scripts/remote_mutants.sh; each with the test it reddened in
-    docs/reviews/b19b0ad53-review.md. The e2e sets
-    `warnOnly` in its own copy, so it holds before and after the flip.
+    docs/reviews/b19b0ad53-review.md. The e2e runs
+    the repo's own value of `warnOnly`: turned back to true, 10 tests are red
+    (docs/reviews/0b196bc34-review.md, with three more breaks).
 
 check_unawaited_has_error_sink.dart:
   grandfathered: 2026-08-10

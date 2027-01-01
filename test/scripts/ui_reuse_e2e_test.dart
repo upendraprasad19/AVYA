@@ -2,7 +2,7 @@
 library;
 
 // The reuse gate as a process, in a git repository of its own: which code it compares with, and what
-// it answers. Its `warnOnly` switch is set in the copy, so these hold before and after it is flipped.
+// it answers. The copy keeps the value of `warnOnly` the repo has; only the "while it only warns" cases set it.
 
 import 'dart:convert';
 import 'dart:io';
@@ -49,12 +49,14 @@ void main() {
       final s = f.readAsStringSync();
       final flag = RegExp(r'const warnOnly = (true|false);');
       expect(flag.allMatches(s), hasLength(1));
-      f.writeAsStringSync(s.replaceFirst(flag, 'const warnOnly = $warnOnly;'));
+      // The blocking copy keeps the value the repo has: turned back to true, every refusal below is red.
+      if (warnOnly) f.writeAsStringSync(s.replaceFirst(flag, 'const warnOnly = true;'));
     }
     return '$to/scripts/check_ui_reuse.dart';
   }
 
-  ({int exitCode, String out}) gate({bool ci = false, String? before, String? event, bool warnOnly = false}) {
+  ({int exitCode, String out}) gate({bool ci = false, String? before, String? event, bool warnOnly = false, bool stage = true}) {
+    if (stage) git(['add', '-A']);
     if (event != null) File('${tmp.path}/event.json').writeAsStringSync(event);
     final r = runSpawn(dartBin(), [script(warnOnly: warnOnly)],
         why: 'the reuse gate',
@@ -116,6 +118,30 @@ void main() {
     expect(r.out, allOf(contains('+1  lib/a.dart'), contains('wardConfirm')));
     commit('it is the same once committed');
     refuses(gate(), 'raw dialog: 2 -> 3');
+  });
+
+  test('local: what is staged is judged, not the unfinished work beside it', () {
+    file('a.dart', '$_raw$_raw');
+    passes(gate(stage: false));
+    git(['add', '-A']);
+    file('a.dart', '');
+    final r = gate(stage: false);
+    refuses(r, 'raw dialog: 2 -> 3');
+    expect(r.out, contains('what is staged'));
+  });
+
+  test('local: a merge with open conflicts is judged on the files as they are', () {
+    file('a.dart', '$_raw// ours\n');
+    commit('ours');
+    git(['checkout', '-q', 'main']);
+    file('a.dart', '$_raw// theirs\n');
+    origin(commit('theirs'));
+    git(['checkout', '-q', 'work']);
+    final m = runSpawn('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', 'merge', 'main'],
+        why: 'a merge that conflicts', workingDirectory: repo);
+    expect(m.exitCode, isNot(0));
+    file('a.dart', '$_raw$_raw');
+    refuses(gate(stage: false), 'raw dialog: 2 -> 3');
   });
 
   test('local: a moved one passes and is named, a removed one passes', () {
