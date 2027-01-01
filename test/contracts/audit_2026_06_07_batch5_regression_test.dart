@@ -48,6 +48,8 @@ void main() {
           reason: 'honest belonging cue replaces the fabricated number');
     });
 
+    // The card F26 was found on (Train) is deleted. The Home card never had
+    // either string: this keeps them from coming back on the card that is left.
     test('F26: today-workout card shows no fake kcal + no PUSH-DAY mislabel default', () {
       final s = _read('lib/features/home/widgets/today_workout_card.dart');
       expect(s.contains('340'), isFalse,
