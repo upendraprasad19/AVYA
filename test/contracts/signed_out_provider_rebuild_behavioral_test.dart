@@ -45,6 +45,7 @@ import 'package:icanbefitter/features/ai_coach/providers/coach_opening_provider.
 import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/ai_coach/providers/pending_tool_intents_provider.dart';
+import 'package:icanbefitter/features/ai_coach/services/coach_opening.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/home/providers/first_week_provider.dart';
@@ -1254,7 +1255,7 @@ List<_Case> _cases() => <_Case>[
         'exercises': <Map<String, dynamic>>[],
       });
     },
-    isSeeded: (v) => '${v?.text}'.contains('Push'),
+    isSeeded: (v) => (v as CoachOpening?)?.text.contains('Push') ?? false,
     onSignedIn: _restoreSettled,
   ),
   // First month 5: both hang on hasWeekRecapProvider.
