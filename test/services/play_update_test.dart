@@ -472,6 +472,16 @@ void main() {
     });
   });
 
+  test('two taps on Restart install once', () {
+    run((time) {
+      look(time, _loaded);
+      unawaited(update.act());
+      unawaited(update.act());
+      answer(time, _loaded);
+      expect(play.log, ['look', 'look', 'complete']);
+    });
+  });
+
   test('Restart on a download that is gone installs nothing', () {
     run((time) {
       look(time, _loaded);
