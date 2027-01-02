@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/services/workout_schedule_read_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/services/past_week_days.dart';
@@ -800,20 +801,15 @@ class _WeekChip extends StatelessWidget {
   final DateTime? planStart;
   final VoidCallback onTap;
 
-  static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-
   String? _dateRange() {
     if (planStart == null) return null;
     final weekStart = planStart!.add(Duration(days: (week - 1) * 7));
     final weekEnd = weekStart.add(const Duration(days: 6));
     if (weekStart.month == weekEnd.month) {
-      return '${_months[weekStart.month - 1]} ${weekStart.day}–${weekEnd.day}';
+      return '${kMonthsShort[weekStart.month - 1]} ${weekStart.day}–${weekEnd.day}';
     }
-    return '${_months[weekStart.month - 1]} ${weekStart.day}–'
-        '${_months[weekEnd.month - 1]} ${weekEnd.day}';
+    return '${kMonthsShort[weekStart.month - 1]} ${weekStart.day}–'
+        '${kMonthsShort[weekEnd.month - 1]} ${weekEnd.day}';
   }
 
   @override

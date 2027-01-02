@@ -3,6 +3,7 @@ import '../../../../core/theme/colors.dart';
 import '../../models/tool_intent.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/count_label.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/features/train/services/log_exercise_logic.dart'
     show plannedRepsText, plannedTypeAndReps;
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
@@ -157,8 +158,7 @@ class _CustomTemplateDiffState extends State<CustomTemplateDiff> {
   }
 
   static String _formatAssignedDays(List<int> days) {
-    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return days.map((d) => names[d - 1]).join(', ');
+    return days.map((d) => kWeekdaysShort[d - 1]).join(', ');
   }
 }
 

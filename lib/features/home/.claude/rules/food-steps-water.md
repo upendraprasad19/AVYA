@@ -3,7 +3,6 @@ paths:
   - "providers/home_provider.dart"
   - "screens/home_screen.dart"
   - "widgets/health_reconnect_slot.dart"
-  - "widgets/nutrition_ring.dart"
   - "widgets/recent_food_logs.dart"
   - "widgets/today_workout_card.dart"
   - "widgets/water_quick_sheet.dart"

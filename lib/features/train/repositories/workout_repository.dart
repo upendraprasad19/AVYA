@@ -114,11 +114,7 @@ class ExercisePR {
 
   /// Short date label: "1 Apr".
   String get formattedDate {
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    return '${date.day} ${months[date.month - 1]}';
+    return '${date.day} ${kMonthsShort[date.month - 1]}';
   }
 }
 

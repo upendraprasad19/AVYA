@@ -4,6 +4,7 @@
 
 import 'package:icanbefitter/core/services/workout_write_service.dart'
     show kPlaceholderWorkoutNames;
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/plan_engine_flags.dart';
 
 final RegExp _ymd = RegExp(r'^(\d{4})-(\d{2})-(\d{2})');
@@ -19,11 +20,6 @@ DateTime pastWeekDateTime(String ymd) {
       int.parse(m.group(1)!), int.parse(m.group(2)!), int.parse(m.group(3)!), 12);
 }
 
-const List<String> _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
 /// The date range a past week chip stands for: week [weekInPhase] (1-based) of a group whose first
 /// stored row is [phaseStart] (`yyyy-MM-dd`, NOT always a Monday), `startDate + (w-1)*7` for 7 days.
 /// `Oct 12–18` within a month, `Oct 26–Nov 1` across one. The ONE implementation behind the chip, the
@@ -38,10 +34,10 @@ String pastWeekRangeLabel(String phaseStart, int weekInPhase) {
       .add(Duration(days: (weekInPhase - 1) * 7));
   final end = start.add(const Duration(days: 6));
   if (start.month == end.month) {
-    return '${_months[start.month - 1]} ${start.day}–${end.day}';
+    return '${kMonthsShort[start.month - 1]} ${start.day}–${end.day}';
   }
-  return '${_months[start.month - 1]} ${start.day}–'
-      '${_months[end.month - 1]} ${end.day}';
+  return '${kMonthsShort[start.month - 1]} ${start.day}–'
+      '${kMonthsShort[end.month - 1]} ${end.day}';
 }
 
 /// A usable workout title: non-blank and not one of the placeholder names the app writes when it knows

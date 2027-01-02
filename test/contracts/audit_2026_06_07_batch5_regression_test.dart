@@ -48,24 +48,22 @@ void main() {
           reason: 'honest belonging cue replaces the fabricated number');
     });
 
+    // The card F26 was found on (Train) is deleted. The Home card never had
+    // either string: this keeps them from coming back on the card that is left.
     test('F26: today-workout card shows no fake kcal + no PUSH-DAY mislabel default', () {
-      final s = _read('lib/features/train/widgets/today_workout_card.dart');
+      final s = _read('lib/features/home/widgets/today_workout_card.dart');
       expect(s.contains('340'), isFalse,
           reason: 'F26: "~340 kcal" was a static fake shown for every workout');
       expect(s.contains("'PUSH DAY'"), isFalse,
           reason: 'F26: default dayType "PUSH DAY" mislabelled any non-keyword workout');
-      expect(s.contains("'TRAINING DAY'"), isTrue, reason: 'neutral default label');
     });
   });
 
   group('Dead-code + writer/reader drift removed (F18, F39)', () {
-    test('F18: dead next-rank "workoutsRemaining" path removed from both rank surfaces', () {
+    test('F18: dead next-rank "workoutsRemaining" path stays removed', () {
       final rank = _read('lib/core/services/rank_service.dart');
-      final record = _read('lib/features/profile/widgets/service_record_section.dart');
       expect(rank.contains('workoutsRemaining'), isFalse,
           reason: 'F18: no kRankGates entry sets totalWorkoutsAtLeast → the field was always null');
-      expect(record.contains('workoutsRemaining'), isFalse,
-          reason: 'F18: the "in ~N workouts" branch was dead (input always null)');
     });
 
     test('F39: workout-log restore no longer writes the dropped sets_completed column', () {

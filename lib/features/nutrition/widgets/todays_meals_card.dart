@@ -458,9 +458,9 @@ class _EmptySlotCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Obs 7 fix: a visible chip (not just an eyebrow label)
-                    // so a planned-but-unlogged slot can't be mistaken for
-                    // a real entry — mirrors the state-chip vocabulary
-                    // Train's DayCard already uses for planned vs done.
+                    // so a planned-but-unlogged slot
+                    // can't be mistaken for
+                    // a real entry.
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 2),

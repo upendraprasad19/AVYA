@@ -1,5 +1,7 @@
 // The words of sick days (first month 3b, agreed by the founder 2026-12-28).
 
+import 'package:icanbefitter/core/utils/date_utils.dart';
+
 abstract final class SickDaysCopy {
   static const noTraining = 'Then no training for now.';
   static const doctor =
@@ -18,13 +20,9 @@ abstract final class SickDaysCopy {
     'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', //
     'Sunday',
   ];
-  static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
 
   static String until(DateTime last) =>
-      'Until ${_weekdays[last.weekday - 1]}, ${last.day} ${_months[last.month - 1]}';
+      'Until ${_weekdays[last.weekday - 1]}, ${last.day} ${kMonthsShort[last.month - 1]}';
 
   static String _days(int n) => n == 1 ? '1 day' : '$n days';
 
