@@ -202,7 +202,7 @@ void main() {
           'case BillingChoice.openStore: await ref.read(playManageOpenerProvider)(); '
               'case BillingChoice.tryAgain: await _onConfirmDelete(); '
               'case BillingChoice.deleteAnyway: await _onConfirmDelete(anyway: true); case null: break;',
-          'Text(deleteAccountErrorText(code), style: AppTypography.body)',
+          'wardMessage( deleteAccountErrorText(code), tone: WardMessageTone.bad,',
           'Duration(seconds: deletionSettledByUser.contains(code) ? 4 : 10)',
         ])
           () {

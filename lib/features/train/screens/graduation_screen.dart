@@ -457,14 +457,10 @@ class _GenerateNextPhaseButtonState
         ref.invalidate(currentPlanProvider);
         ref.invalidate(todayWorkoutProvider);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: AppColors.card,
-            behavior: SnackBarBehavior.floating,
+          wardMessage(
+            'Still finishing up your next phase — opening your plan…',
+            floating: true,
             duration: const Duration(seconds: 2),
-            content: Text(
-              'Still finishing up your next phase — opening your plan…',
-              style: AppTypography.bodySm.copyWith(color: AppColors.accent),
-            ),
           ),
         );
         context.go('/train');
@@ -509,22 +505,13 @@ class _GenerateNextPhaseButtonState
       // Success snackbar — pre-fix the user got no feedback on success;
       // the immediate navigate hid the "did anything happen?" question.
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.card,
-          behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.sharp),
-            side: BorderSide(
-                color: AppColors.accent.withValues(alpha: 0.5)),
-          ),
-          content: Text(
-            committed
+        wardMessage(
+          committed
                 ? 'Phase $nextPhase unlocked — opening your new plan…'
                 : 'Your new plan is ready — opening it now…',
-            style: AppTypography.bodySm
-                .copyWith(color: AppColors.accent),
-          ),
+          tone: WardMessageTone.ok,
+          floating: true,
+          duration: const Duration(seconds: 2),
         ),
       );
       context.go('/train');
@@ -538,17 +525,10 @@ class _GenerateNextPhaseButtonState
               'ms=${stopwatch.elapsedMilliseconds} err=$clipped'));
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: AppColors.card,
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.sharp),
-            side: BorderSide(color: AppColors.bad.withValues(alpha: 0.3)),
-          ),
-          content: Text(
-            'Failed to generate next phase: $e',
-            style: AppTypography.bodySm.copyWith(color: AppColors.bad),
-          ),
+        wardMessage(
+          'Failed to generate next phase: $e',
+          tone: WardMessageTone.bad,
+          floating: true,
         ),
       );
     } finally {

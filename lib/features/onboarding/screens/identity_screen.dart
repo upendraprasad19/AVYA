@@ -444,16 +444,7 @@ class _IdentityScreenState extends State<IdentityScreen> {
     // inline surface — the calendar picker is the primary affordance.
     if (_dob == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Pick your date of birth.',
-            style: AppTypography.bodySm.copyWith(
-              color: AppColors.textPrimary,
-            ),
-          ),
-          backgroundColor: AppColors.bad,
-          behavior: SnackBarBehavior.floating,
-        ),
+        wardMessage('Pick your date of birth.', tone: WardMessageTone.bad, floating: true),
       );
       return;
     }
@@ -464,16 +455,11 @@ class _IdentityScreenState extends State<IdentityScreen> {
     final carried = DateTime(_dob!.year, _dob!.month, _dob!.day);
     if (carried.isAfter(latestAllowedDob(DateTime.now()))) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'You must be $kMinAgeYears or older to use AVYA Fit. '
+        wardMessage(
+          'You must be $kMinAgeYears or older to use AVYA Fit. '
             'Pick your date of birth again.',
-            style: AppTypography.bodySm.copyWith(
-              color: AppColors.textPrimary,
-            ),
-          ),
-          backgroundColor: AppColors.bad,
-          behavior: SnackBarBehavior.floating,
+          tone: WardMessageTone.bad,
+          floating: true,
         ),
       );
       return;

@@ -7,8 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
-import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Hands the user their own data as one JSON file, and says so when it could
 /// not: in a browser there is no folder for a temporary file, so the tap did
@@ -39,12 +38,9 @@ Future<void> shareUserDataExport(
   } catch (e, st) {
     unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'export_data'));
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(
-        'Could not export your data. Please try again.',
-        style: AppTypography.bodySm.copyWith(color: AppColors.textPrimary),
-      ),
-      backgroundColor: AppColors.bad,
+    ScaffoldMessenger.of(context).showSnackBar(wardMessage(
+      'Could not export your data. Please try again.',
+      tone: WardMessageTone.bad,
     ));
   }
 }

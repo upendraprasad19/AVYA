@@ -292,7 +292,7 @@ void main() {
     expect(find.byType(LogFoodSheet), findsNothing);
     expect(notice, findsOneWidget,
         reason: 'the snackbar is on screen once the sheet has popped');
-    expect(tester.widget<Text>(notice).data,
+    expect(tester.widget<Text>(find.descendant(of: notice, matching: find.byType(Text))).data,
         'Protein and fat are unknown for Mystery Dal and count as 0.');
     final logged = HiveService.instance.nutritionBox.keys
         .whereType<String>()

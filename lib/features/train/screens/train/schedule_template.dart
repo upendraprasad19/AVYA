@@ -182,10 +182,10 @@ extension _ScheduleTemplate on _TrainScreenState {
     for (final message in [messages.skipped, messages.scheduled]) {
       if (message == null) continue;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(message, style: AppTypography.bodySm),
-          backgroundColor: AppColors.card,
-          behavior: SnackBarBehavior.floating,
+        wardMessage(
+          message,
+          tone: message == messages.scheduled ? WardMessageTone.ok : WardMessageTone.plain,
+          floating: true,
         ),
       );
     }

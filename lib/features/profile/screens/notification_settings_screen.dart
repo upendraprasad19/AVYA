@@ -8,6 +8,7 @@ import 'package:icanbefitter/features/profile/services/notification_prefs_reposi
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/profile_provider.dart';
 import '../providers/wake_up_time_provider.dart';
 import '../services/morning_message_hours.dart';
@@ -419,10 +420,9 @@ class _MorningRowState extends ConsumerState<_MorningRow> {
     } catch (_) {
       // The write service reported it.
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text(NotificationRowsCopy.wakeUpNotSaved,
-            style: AppTypography.body.copyWith(color: AppColors.textPrimary)),
-        backgroundColor: AppColors.card,
+      ScaffoldMessenger.of(context).showSnackBar(wardMessage(
+        NotificationRowsCopy.wakeUpNotSaved,
+        tone: WardMessageTone.bad,
       ));
     }
   }

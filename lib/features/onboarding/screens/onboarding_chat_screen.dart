@@ -59,14 +59,7 @@ class _OnboardingChatScreenState extends ConsumerState<OnboardingChatScreen>
     ref.listen<OnboardingState>(onboardingProvider, (prev, next) {
       if (next.error != null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              next.error!,
-              style: AppTypography.bodySm.copyWith(color: Colors.white),
-            ),
-            backgroundColor: AppColors.bad,
-            behavior: SnackBarBehavior.floating,
-          ),
+          wardMessage(next.error!, tone: WardMessageTone.bad, floating: true),
         );
       }
     });
@@ -383,12 +376,9 @@ class _OnboardingChatScreenState extends ConsumerState<OnboardingChatScreen>
     if (parsed == null || parsed <= 0) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Please enter a valid number greater than 0',
-              style: AppTypography.bodySm.copyWith(color: Colors.white),
-            ),
-            backgroundColor: AppColors.bad,
+          wardMessage(
+            'Please enter a valid number greater than 0',
+            tone: WardMessageTone.bad,
             duration: const Duration(seconds: 2),
           ),
         );

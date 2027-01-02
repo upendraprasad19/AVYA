@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../../core/copy/sign_out_copy.dart';
 import '../../../core/services/hive_user_session.dart';
@@ -42,8 +43,10 @@ void showDeletedAccountNotice(BuildContext? context, SignOutOutcome outcome,
   if (outcome == SignOutOutcome.superseded) return;
   ScaffoldMessenger.maybeOf(context)
     ?..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-        content: Text(cleared
+    ..showSnackBar(wardMessage(
+      cleared
             ? SignOutCopy.accountDeleted
-            : SignOutCopy.accountDeletedDataLeft)));
+            : SignOutCopy.accountDeletedDataLeft,
+      tone: cleared ? WardMessageTone.ok : WardMessageTone.plain,
+    ));
 }

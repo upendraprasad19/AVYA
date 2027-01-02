@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../profile/providers/photo_check_in_provider.dart';
 import '../../profile/services/photo_check_in_flow.dart';
@@ -73,16 +74,14 @@ class _WeightPhotoCheckInRowState extends ConsumerState<WeightPhotoCheckInRow> {
     }
     if (text == null) return;
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          text,
-          style: AppTypography.body.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        backgroundColor: AppColors.card,
-        behavior: SnackBarBehavior.floating,
+      wardMessage(
+        text,
+        tone: switch (outcome) {
+          PhotoCheckInOutcome.added => WardMessageTone.ok,
+          PhotoCheckInOutcome.failed => WardMessageTone.bad,
+          _ => WardMessageTone.plain,
+        },
+        floating: true,
         duration: const Duration(seconds: 3),
       ),
     );

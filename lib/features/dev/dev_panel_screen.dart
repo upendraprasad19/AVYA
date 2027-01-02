@@ -21,6 +21,7 @@ import 'package:icanbefitter/features/dev/simulation_service.dart';
 import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
 import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/dev/plan_xls.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Debug-only developer panel — fast-forward the IST calendar, run the
 /// year-simulation harness, toggle PRO, and inspect rank state without
@@ -392,7 +393,7 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
 
   void _toast(String msg) {
     ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(msg)));
+        .showSnackBar(wardMessage(msg));
   }
 
   @override

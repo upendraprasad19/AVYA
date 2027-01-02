@@ -29,7 +29,9 @@ class _LowFoodDayCardState extends ConsumerState<LowFoodDayCard> {
         await ref.read(lowFoodDaysProvider.notifier).answer(day, all: all);
     if (!mounted) return;
     setState(() => _saving = false);
-    if (!kept) showProposalLine(context, CaptainsLogCopy.lowDayNotSaved);
+    if (!kept) {
+      showProposalLine(context, CaptainsLogCopy.lowDayNotSaved, tone: WardMessageTone.bad);
+    }
   }
 
   @override

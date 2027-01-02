@@ -1,16 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../../../core/theme/colors.dart';
+import '../../../core/theme/typography.dart';
 
-/// The background of a [wardMessage]: the theme's own, done, or failed.
+/// The background of a [wardMessage]: the theme's own, done (green), failed or
+/// refused (red). One with an UNDO stays plain.
 enum WardMessageTone { plain, ok, bad }
 
 /// The one short message at the bottom of the screen. Returns the bar; the
 /// caller shows it on its own messenger, which it often took before an await:
 /// `messenger.showSnackBar(wardMessage('Saved.'))`.
 ///
-/// Text, line and corners come from the theme's `snackBarTheme`. It always
-/// leaves by itself, with an [action] too.
+/// 14 px, dark on green and red (founder, 2027-01-02: pale text there had a
+/// contrast of 2.2 and 3.5). Line and corners come from the theme. It always
+/// leaves by itself, with an [action] too: Flutter keeps a bar with an action and
+/// ignores its duration otherwise, and a late tap on an old UNDO restored an old
+/// delete (OI-676).
 SnackBar wardMessage(
   String text, {
   Key? key,
@@ -22,7 +27,14 @@ SnackBar wardMessage(
 }) =>
     SnackBar(
       key: key,
-      content: Text(text),
+      content: Text(
+        text,
+        style: AppTypography.body.copyWith(
+          color: tone == WardMessageTone.plain
+              ? AppColors.textPrimary
+              : AppColors.bgDeep,
+        ),
+      ),
       backgroundColor: switch (tone) {
         WardMessageTone.plain => null,
         WardMessageTone.ok => AppColors.ok,
@@ -36,8 +48,8 @@ SnackBar wardMessage(
           : SnackBarAction(
               key: action.key,
               label: action.label,
-              // The theme's gold cannot be read on these two.
-              textColor: action.textColor ?? AppColors.textPrimary,
+              // Gold cannot be read on these two, whoever asks for it.
+              textColor: AppColors.bgDeep,
               onPressed: action.onPressed,
             ),
       onVisible: onVisible,

@@ -366,17 +366,12 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
     });
     _swapUndoMessenger = messenger;
     messenger.showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.card,
-        duration: const Duration(seconds: 5),
-        persist: false, // OI-676
-        content: Text(
-          WardroomCopy.activeMovedTemplate
+      wardMessage(
+        WardroomCopy.activeMovedTemplate
               .replaceAll('{exercise}', p.exerciseName)
               .replaceAll('{n}', '${p.to + 1}'),
-          style: AppTypography.bodySm,
-        ),
+        floating: true,
+        duration: const Duration(seconds: 5),
         action: SnackBarAction(
           label: WardroomCopy.activeUndo,
           textColor: AppColors.accent,
@@ -973,23 +968,10 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
                                   ModalRoute.of(context)?.isCurrent != false) {
                                 _hasShownWarmUpHint = true;
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    backgroundColor: AppColors.card,
-                                    behavior: SnackBarBehavior.floating,
+                                  wardMessage(
+                                    'Warm-up set — not counted in volume',
+                                    floating: true,
                                     duration: const Duration(seconds: 3),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius:
-                                          BorderRadius.circular(AppRadius.sharp),
-                                      side: BorderSide(
-                                          color: AppColors.warn
-                                              .withValues(alpha: 0.3)),
-                                    ),
-                                    content: Text(
-                                      'Warm-up set — not counted in volume',
-                                      style: AppTypography.bodySm.copyWith(
-                                        color: AppColors.warn,
-                                      ),
-                                    ),
                                   ),
                                 );
                               }

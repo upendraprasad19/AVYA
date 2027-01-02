@@ -21,6 +21,7 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
 import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
 import 'package:icanbefitter/features/profile/services/workout_time_save.dart';
 import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:intl/intl.dart';
 
 import '../providers/first_week_provider.dart';
@@ -125,7 +126,7 @@ class _FirstWeekCardState extends ConsumerState<FirstWeekCard> {
         final moved = await swaps.swap(
             dateA: day, dateB: today, origin: DaySwapOrigin.firstDay);
         if (moved is! DaySwapDone) {
-          _say(messenger, FirstWeekCopy.notMoved(_weekday(day)));
+          _say(messenger, FirstWeekCopy.notMoved(_weekday(day)), tone: WardMessageTone.bad);
         }
       }
     } finally {
@@ -151,7 +152,7 @@ class _FirstWeekCardState extends ConsumerState<FirstWeekCard> {
       _store.leaveNotifyAsk();
       if (time == null) return;
       if (!await saveWorkoutTime(providers, time)) {
-        _say(messenger, FirstWeekCopy.notSaved);
+        _say(messenger, FirstWeekCopy.notSaved, tone: WardMessageTone.bad);
         return;
       }
       // Now, and not before the person knows what for.
@@ -168,16 +169,18 @@ class _FirstWeekCardState extends ConsumerState<FirstWeekCard> {
               ? FirstWeekCopy.reminded(clockWords(clockOfMinute(at)))
               : kIsWeb || notificationsAllowed()
                   ? FirstWeekCopy.saved(clock)
-                  : FirstWeekCopy.shown(clock));
+                  : FirstWeekCopy.shown(clock),
+          tone: WardMessageTone.ok);
     } finally {
       _asking = false;
       if (mounted) setState(() {});
     }
   }
 
-  void _say(ScaffoldMessengerState messenger, String text) => messenger
+  void _say(ScaffoldMessengerState messenger, String text,
+          {WardMessageTone tone = WardMessageTone.plain}) => messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(wardMessage(text, tone: tone));
 
   Widget _list(FirstWeek week, FirstWeekList list) {
     final day = week.workoutDay;

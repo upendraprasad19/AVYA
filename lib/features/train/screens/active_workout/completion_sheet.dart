@@ -109,7 +109,7 @@ void _leaveFinishForHome(BuildContext context, WidgetRef ref,
   if (goodbye != null) {
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(goodbye)));
+      ..showSnackBar(wardMessage(goodbye));
   }
 }
 

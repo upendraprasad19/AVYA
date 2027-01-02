@@ -384,8 +384,9 @@ class _SignOutButton extends StatelessWidget {
           await releaseDeviceSessionIdentity();
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Sign-out had an issue — session cleared locally.'),
+              wardMessage(
+                'Sign-out had an issue — session cleared locally.',
+                tone: WardMessageTone.bad,
               ),
             );
           }

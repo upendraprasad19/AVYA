@@ -59,21 +59,19 @@ class _SessionLengthQuestionState extends ConsumerState<SessionLengthQuestion> {
               ? 'That could not be saved. Please try again.'
               : rebuilt
                   ? 'Your workouts from today fit about $minutes minutes.'
-                  : 'Saved: about $minutes minutes.');
+                  : 'Saved: about $minutes minutes.',
+          tone: saved ? WardMessageTone.ok : WardMessageTone.bad);
     } catch (_) {
       // The write service reported it.
-      _say(messenger, 'That could not be saved. Please try again.');
+      _say(messenger, 'That could not be saved. Please try again.', tone: WardMessageTone.bad);
     } finally {
       if (mounted) setState(() => _saving = false);
     }
   }
 
-  void _say(ScaffoldMessengerState messenger, String line) =>
-      messenger.showSnackBar(SnackBar(
-        content: Text(line,
-            style: AppTypography.bodySm.copyWith(color: AppColors.textPrimary)),
-        backgroundColor: AppColors.card,
-      ));
+  void _say(ScaffoldMessengerState messenger, String line,
+          {required WardMessageTone tone}) =>
+      messenger.showSnackBar(wardMessage(line, tone: tone));
 
   /// Null: put away without an answer, and nothing is stored.
   Future<bool?> _askRebuild(int minutes) => showDialog<bool>(
