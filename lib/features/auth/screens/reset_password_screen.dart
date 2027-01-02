@@ -299,9 +299,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AuthBrandMark(
-                      title: 'SET NEW PASSWORD',
-                      onBack: _sending ? null : () => context.go('/sign-in'),
-                    ),
+                  title: 'SET NEW PASSWORD',
+                  onBack: _sending ? null : () => context.go('/sign-in'),
+                ),
                 Text(
                   'This reset session has expired or is no longer valid.',
                   textAlign: TextAlign.center,
