@@ -448,13 +448,8 @@ class _BarcodeBodyState extends ConsumerState<BarcodeBody> {
           const SizedBox(height: 16),
 
           // Macros
-          Container(
+          WardCard(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: AppColors.border),
-            ),
             child: Row(
               children: [
                 _macroPill('$cals', 'kcal', AppColors.accent),

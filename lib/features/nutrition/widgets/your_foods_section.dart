@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/repositories/food_repository.dart';
 import 'package:icanbefitter/shared/widgets/own_items_section.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'custom_food_sheet.dart';
 
 /// `YOUR FOODS` strip on the Nutrition page (APK Test #3 / Plan D).
@@ -99,15 +100,10 @@ class _CustomFoodChip extends StatelessWidget {
 
     return GestureDetector(
       onTap: () => showCustomFoodSheet(context, existing: food),
-      child: Container(
+      child: WardCard(
         constraints: const BoxConstraints(minWidth: 140, maxWidth: 200),
         padding:
             const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          border: Border.all(color: AppColors.line2),
-          borderRadius: BorderRadius.circular(AppRadius.card),
-        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,

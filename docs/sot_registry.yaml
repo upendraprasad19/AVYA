@@ -259,7 +259,7 @@ concepts:
           writes back; field names must match the WorkoutWriteService contract
           (set_number, sets[], reps_completed, weight_kg, volume_kg).
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 958-1412
+        line_range: 954-1408
         method: EditLogExerciseRow.fromLog (aggregate reads through WorkoutReadService.aggregateSetCount / aggregateDurationSeconds) and editSheetUpdatesFor (the save guards; re-cited by anchor in number-field 3c-2c, the old inner line cites were stale)
         semantic: aggregated
         fields_read: [sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, distance_km, logging_type, exercise_name]
@@ -286,7 +286,7 @@ concepts:
           Filters to `log['id'] is String` (Hive key injected by the
           repository) and constructs per-row EditLogExerciseRow models.
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 958-1090
+        line_range: 954-1086
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [exercise_name, logging_type, sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, duration_sec, distance_km]
@@ -725,7 +725,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 142-215
+        line_range: 142-210
         method: build (of _PopulatedSlotCard: slot total, earliest created_at)
         semantic: aggregated
         fields_read: [total_calories, created_at]
@@ -942,7 +942,7 @@ concepts:
           Sums the STORED entry totals: why the split allocates them rather
           than recomputing from items.
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 122-371
+        line_range: 122-366
         method: _PopulatedSlotCard
         semantic: aggregated
         fields_read: [meal_type, total_calories, created_at, items, id, log_key]
@@ -2232,7 +2232,7 @@ concepts:
         line_range: 1014-1015
         method: resolveOnboardingDietPreference (non_veg when absent)
       - file: lib/features/onboarding/screens/plan_screen.dart
-        line_range: 579-594
+        line_range: 569-584
         method: "setAnswer('diet_preference', 'non_veg') (presence pin: a widget method, not pumped)"
       - file: supabase/functions/_shared/food_types.ts
         line_range: 75-104
@@ -2573,7 +2573,7 @@ concepts:
         line_range: 1-80
         method: DietServingViewToggle (the switch at the right end of the BMR / TDEE / TARGET card)
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 513-742
+        line_range: 513-737
         method: build (watches the view) + meal row text + _sharePlanAsPdf (PDF rows labelled at share time)
       - file: lib/features/nutrition/widgets/diet_plan_swap_sheet.dart
         line_range: 20-100
@@ -2758,7 +2758,7 @@ concepts:
           known weigh-in; calories/protein/workouts zero-filled.
           Skips saved-meal templates via is_saved_meal flag.
       - file: lib/features/profile/widgets/weekly_report_card.dart
-        line_range: 84-130
+        line_range: 83-129
         method: _content (sole consumer of series)
         semantic: display-only
         fields_read: [weight, calories, protein, workouts]
@@ -2971,7 +2971,7 @@ concepts:
         semantic: display-only
         fields_read: [via getExerciseLogsForDate aggregator]
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 958-1090
+        line_range: 954-1086
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [sets (canonical) OR sets_detail (legacy)]
@@ -3285,7 +3285,7 @@ concepts:
           union (no item lost; separate entries and per-row total
           overrides are not kept; accepted residual, B-pass seat A F3).
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 232-322
+        line_range: 227-317
         method: TodaysMealsCard dismissible / edit (row id)
         semantic: pass-through
         fields_read: [id, log_key]
@@ -3324,7 +3324,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/nutrition/widgets/todays_meals_card.dart
-        line_range: 31-371
+        line_range: 31-366
         method: TodaysMealsCard + _PopulatedSlotCard
         semantic: aggregated
         fields_read: [total_calories, total_protein, items[], meal_type, log_key, id, created_at]
@@ -3547,7 +3547,7 @@ concepts:
         notes: |
           configBox disable_custom_food_edit_sync; removal OI-578.
       - file: lib/features/nutrition/widgets/your_foods_section.dart
-        line_range: 12-81
+        line_range: 13-82
         method: YourFoodsSection (chip opens the prefilled sheet)
         semantic: hive-read through FoodRepository.getCustomFoods
         notes: |
@@ -3934,7 +3934,7 @@ concepts:
         line_range: 283-395
         method: _planTargets + _planTotalLine + _buildTotalsRow
       - file: lib/features/nutrition/widgets/diet_plan_totals_row.dart
-        line_range: 1-253
+        line_range: 1-248
         method: DietPlanTotalsRow
 
   - concept: diet_plan_free_pick
@@ -6626,7 +6626,7 @@ concepts:
         fields_read: [via loadAllExercisePRs]
         notes: c2f7d1 — watches restoreCompletedTickProvider (after the '<anon>' return), so a completed restore rebuilds the PR list on every tab. Behavioral test/contracts/pr_list_follows_restore_tick_behavioral_test.dart.
       - file: lib/features/home/widgets/pr_snapshot.dart
-        line_range: 35-229
+        line_range: 35-224
         method: PrSnapshot (the PR card on Home AND Train)
         semantic: display-only
         fields_read: [bestValue, exerciseName, loggingType]
@@ -7515,7 +7515,7 @@ concepts:
           Rank gate input via repo.currentStreak(). Fresh walk-back —
           never trust a cached value.
       - file: lib/features/profile/widgets/rank_service_record_sheet.dart
-        line_range: 201-212
+        line_range: 197-208
         method: RankServiceRecordSheet build (display chip)
         semantic: display-only
         fields_read: []
@@ -9795,7 +9795,7 @@ concepts:
         semantic: transformed
         fields_read: [streakFreezeCap(isPro)]
       - file: lib/features/profile/widgets/rank_service_record_sheet.dart
-        line_range: 201-234
+        line_range: 197-230
         method: _statusTilesRow
         semantic: transformed
         fields_read: [shownStreakFreezes(progress, isPro), streakFreezeCap(isPro)]
@@ -9850,7 +9850,7 @@ concepts:
         semantic: pass-through
         fields_read: [todayStepLogOf(healthBox.values, istDateStr(nowWall()))]
       - file: lib/features/home/widgets/today_workout_card.dart
-        line_range: 897-906
+        line_range: 892-901
         method: stepsTileNote (CONNECT / APP ONLY unless stepsAreKnown)
         semantic: transformed
         fields_read: [todayStepsProvider, health_sync_enabled]
@@ -10854,7 +10854,7 @@ concepts:
         notes: Written by _stepMayRun in production; read by the runner.
     readers:
       - file: lib/features/profile/screens/settings_screen.dart
-        line_range: 363-419
+        line_range: 354-410
         method: _SignOutButton
         semantic: pass-through
         fields_read: []
@@ -12174,7 +12174,7 @@ concepts:
           currentUserId param retained for signature stability; caller identity
           is derived server-side from the JWT.
       - file: lib/features/profile/screens/submissions_screen.dart
-        line_range: 341-392
+        line_range: 337-388
         method: _load
         semantic: display
         fields_read: [id, name, kind, calories_per_100g, protein_per_100g, category, logging_type]
@@ -12182,7 +12182,7 @@ concepts:
           Filters already-voted items via fetchAlreadyReviewedKeys (own votes,
           own-only RLS). Both _load catches telemeter via recordNonFatal.
       - file: lib/features/profile/screens/submissions_screen.dart
-        line_range: 477-483
+        line_range: 473-479
         method: _CommunityReviewBodyState.build (the food row subtitle)
         semantic: display
         fields_read: [calories_per_100g, protein_per_100g, weight_unit]
@@ -14126,7 +14126,7 @@ concepts:
         semantic: latest
         fields_read: [schedule_<date>.* via holdWeek]
       - file: lib/features/train/widgets/plan_expired_card.dart
-        line_range: 61-106
+        line_range: 62-107
         method: _handleHoldWeek → runFreeTierRepeatWrite; one snackbar per HoldWeekOutcome (written / "Already holding this week." / error); phase_1_cycle_repeat_started only on written
         semantic: latest
         fields_read: [schedule_<date>.* (via the holdWeek copy loop)]
@@ -14262,7 +14262,7 @@ concepts:
         method: _InjuriesSection chip + _toggleInjury + initState seed + _onContinue extras
         notes: Ship 3 (U5) - onboarding Details collects injuries via the shared InjuryVocab.chipTokens/toggleChip chip (pre-selected 'No injuries' default); initState seeds _injuries from widget.data so the plan→details ADJUST-PLAN round-trip preserves the selection; writes 'injuries' into the plan route extras
       - file: lib/features/onboarding/screens/plan_screen.dart
-        line_range: 579-594
+        line_range: 569-584
         method: _onReportForDuty setAnswer('injuries', ...)
         notes: Ship 3 (U5) - reads the collected injuries from widget.data['injuries'] (was hard-coded ['none']); preserves the ['none'] sentinel; generateV4 normalizes centrally
       - file: lib/shared/repositories/plan_engine/plan_generator.dart
@@ -17483,7 +17483,7 @@ concepts:
           same code — the previous attempt's test re-implemented it inline and
           stayed green against a cloud-wins body.
       - file: lib/features/profile/screens/notification_settings_screen.dart
-        line_range: 49-68
+        line_range: 50-69
         method: initState
         semantic: display-only
         fields_read: [enabled]
@@ -20008,7 +20008,7 @@ concepts:
       the account is there takes it away. clearAllData clears it with the box.
     writers:
       - file: lib/features/profile/screens/delete_account_screen.dart
-        line_range: 91-151
+        line_range: 92-152
         method: _onConfirmDelete (remember before the request, forget when runAccountDeletion hears that the account is there)
       - file: lib/core/services/deleted_account_watch.dart
         line_range: 106-162
@@ -23479,7 +23479,7 @@ concepts:
         fields_read: [streak_freeze_just_used]
         notes: Cold-start clear of a notice a previous session never showed (calls the one clearer).
       - file: lib/features/profile/widgets/rank_service_record_sheet.dart
-        line_range: 201-234
+        line_range: 197-230
         method: _statusTilesRow
         semantic: display-only
         fields_read: [streak_freezes_available]
@@ -23904,7 +23904,7 @@ concepts:
         fields_read: [referral_credit_seen_days]
         notes: A stored non-int counts as no scalar. Triggers: Home mount (ReferralCreditSlot), app resume (6-hour throttle), the restore tick, the invite sheet opening. One in-flight network call per account.
       - file: lib/features/home/widgets/referral_credit_slot.dart
-        line_range: 17-100
+        line_range: 18-98
         method: ReferralCreditSlot
         semantic: render
         fields_read: [ReferralCreditNotice.days]
@@ -24288,13 +24288,13 @@ concepts:
         fields_read: [date, chest, waist, hips, arms]
         notes: Pure. latestBySiteOf and firstBySiteOf over the newest-first entries, the displayed unit, the IST today for the year rule; all text through MeasurementCopy.
       - file: lib/features/profile/widgets/measurements_card.dart
-        line_range: 46-111
+        line_range: 46-106
         method: MeasurementsCard
         semantic: render
         fields_read: [BodyMeasurementsState.entries]
         notes: Watches the auth token (the anonymous window renders nothing) and bodyMeasurementsProvider; refreshes once on mount.
       - file: lib/features/profile/widgets/measurements_card.dart
-        line_range: 217-273
+        line_range: 212-268
         method: _Tiles
         semantic: render
         fields_read: [BodyMeasurementsState.entries, preferredInches]
@@ -27256,7 +27256,7 @@ concepts:
         fields_read: [profile.onboarding_completed_at, progress.last_workout_date]
         notes: OI-538 Landing 4b-ii-a. The snapshot's next_rank / eta_next_promotion from one NextRankView.
       - file: lib/features/profile/screens/rank_ladder_screen.dart
-        line_range: 359-366
+        line_range: 355-362
         method: _serviceDays
         semantic: derived
         fields_read: [profile.onboarding_completed_at]
@@ -27377,7 +27377,7 @@ concepts:
         method: isCommunityVoteItemRefusal
         semantic: classifies-the-two-refusals-by-code-and-message
       - file: lib/features/profile/screens/submissions_screen.dart
-        line_range: 394-420
+        line_range: 390-416
         method: _vote
         semantic: drops-a-refused-item-and-does-not-put-it-back
     hive:

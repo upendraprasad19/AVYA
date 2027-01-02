@@ -283,16 +283,12 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
     final mq = MediaQuery.of(context);
     return Padding(
       padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
-      child: Container(
+      child: WardCard(
         margin: const EdgeInsets.all(16),
         constraints: BoxConstraints(
           maxHeight: mq.size.height * 0.85,
         ),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.line2, width: 1),
-        ),
+        padding: EdgeInsets.zero,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

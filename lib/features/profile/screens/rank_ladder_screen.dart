@@ -32,6 +32,7 @@ import 'package:icanbefitter/features/profile/providers/promotion_history_provid
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_rank_insignia.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 enum _RowState { passed, current, future }
 
@@ -311,7 +312,7 @@ class _SummaryTile extends StatelessWidget {
 
     final volumeKg = WorkoutRepository.instance.totalLifetimeVolumeKg();
 
-    return Container(
+    return WardCard(
       margin: const EdgeInsets.fromLTRB(
         AppSpacing.gutter,
         14,
@@ -319,11 +320,6 @@ class _SummaryTile extends StatelessWidget {
         0,
       ),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(12),
-      ),
       child: Row(
         children: [
           Expanded(

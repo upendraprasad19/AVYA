@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/profile/providers/referral_summary_provider.dart';
 import 'package:icanbefitter/features/profile/screens/invite_friends_sheet.dart';
 import 'package:icanbefitter/features/profile/services/referral_credit_notice_rules.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// The Home slot for the in-app referral credit notice (unit C, OI-336).
 ///
@@ -41,15 +42,12 @@ class _ReferralCreditSlotState extends ConsumerState<ReferralCreditSlot> {
     if (notice == null) return const SizedBox.shrink();
     final text = creditNoticeText(notice.days);
     final notifier = ref.read(referralCreditNoticeProvider.notifier);
-    return Container(
+    return WardCard(
       key: const ValueKey('referral-credit-card'),
       margin: const EdgeInsets.fromLTRB(
           AppSpacing.screenPadding, 0, AppSpacing.screenPadding, 12),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.33)),
-      ),
+      variant: WardCardVariant.edged,
+      padding: EdgeInsets.zero,
       child: Row(
         children: [
           Expanded(

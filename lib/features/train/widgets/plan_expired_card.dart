@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/workout_schedule_write_service.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../services/template_limit_gate.dart';
 import 'keep_training_phase1_action.dart';
 
@@ -130,14 +131,9 @@ class _PlanExpiredCardState extends ConsumerState<PlanExpiredCard> {
         (UserRepository.instance.getProgress()?['current_phase'] as int?) ?? 1;
     final nextPhase = currentPhase + 1;
     final sells = showsUpgradeAffordance();
-    return Container(
+    return WardCard(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

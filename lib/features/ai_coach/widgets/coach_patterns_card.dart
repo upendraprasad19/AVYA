@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// "PATTERNS I'VE NOTICED" block on the AI Coach screen — matches the
 /// Wardroom handoff spec (`design_handoff_wardroom/src/screens/coach.
@@ -54,13 +54,8 @@ class _PatternRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.line2),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
       child: Row(
         children: [
           Container(

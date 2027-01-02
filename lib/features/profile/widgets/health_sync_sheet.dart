@@ -3,12 +3,12 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/health_sync_service.dart';
-import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/widgets/biometric_sync_card.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Opens the full BiometricSyncCard inside a bottom sheet so the rich
 /// widget (toggle, sleep-log button, live steps/sleep readouts) stays
@@ -41,13 +41,8 @@ void showHealthSyncSheet(BuildContext context, {bool lapsed = false}) {
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(consumerCtx).viewInsets.bottom,
           ),
-          child: Container(
+          child: WardCard(
             margin: const EdgeInsets.all(AppSpacing.screenPadding),
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
-            ),
             padding: const EdgeInsets.all(6),
             // As tall as the card (the sheet hands down its full height, and
             // the box around the card took all of it); with very large text on

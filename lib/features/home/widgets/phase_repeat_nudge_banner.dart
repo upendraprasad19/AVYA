@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// ⑧ 3-a2 (W2.5): non-shaming Home banner shown after a low-adherence phase
 /// advance REPEATED last phase's plan (at detrained loads) instead of a fresh
@@ -19,15 +20,10 @@ class PhaseRepeatNudgeBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return WardCard(
       margin: const EdgeInsets.fromLTRB(
           AppSpacing.screenPadding, 0, AppSpacing.screenPadding, 12),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Row(
         children: [
           const Icon(Icons.replay_rounded, size: 20, color: AppColors.accent),

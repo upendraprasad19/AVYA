@@ -29,6 +29,7 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_rank_insignia.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/promotion_history_provider.dart';
 
@@ -160,13 +161,8 @@ class RankServiceRecordSheet extends ConsumerWidget {
   }
 
   Widget _currentRankBigCard(RankInfo current) {
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Row(
         children: [
           WardRankInsignia(rankCode: current.entry.code, size: 48),
@@ -238,13 +234,8 @@ class RankServiceRecordSheet extends ConsumerWidget {
     required String valueLine,
     required String unitLine,
   }) {
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

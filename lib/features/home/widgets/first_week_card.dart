@@ -21,6 +21,7 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
 import 'package:icanbefitter/features/profile/services/workout_reminder_reach.dart';
 import 'package:icanbefitter/features/profile/services/workout_time_save.dart';
 import 'package:icanbefitter/features/train/providers/day_swap_provider.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:intl/intl.dart';
 
 import '../providers/first_week_provider.dart';
@@ -197,16 +198,12 @@ class _FirstWeekCardState extends ConsumerState<FirstWeekCard> {
     final done = rows.where((r) => r.$2).length;
     // The workout is the main one; then whatever is open.
     final main = !list.workout ? 2 : rows.indexWhere((r) => !r.$2);
-    return Container(
+    return WardCard(
       key: const ValueKey('first-week'),
       margin: const EdgeInsets.fromLTRB(
           AppSpacing.screenPadding, 0, AppSpacing.screenPadding, 10),
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 6),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.33)),
-      ),
+      variant: WardCardVariant.edged,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

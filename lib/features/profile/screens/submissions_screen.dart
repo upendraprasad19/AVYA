@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/utils/exercise_words.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../../core/services/custom_food_rules.dart'
     show customFoodReviewSubtitle;
@@ -269,13 +270,8 @@ class _MySubmissionsBodyState extends State<_MySubmissionsBody> {
         final r = _rows![i];
         final approved = r['_approved'] == true;
         final kind = r['kind'] == 'food' ? 'FOOD' : 'EXERCISE';
-        return Container(
+        return WardCard(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            border: Border.all(color: AppColors.line2),
-            borderRadius: BorderRadius.circular(AppRadius.card),
-          ),
           child: Row(
             children: [
               Expanded(
@@ -478,13 +474,8 @@ class _CommunityReviewBodyState extends State<_CommunityReviewBody> {
             ? customFoodReviewSubtitle(item)
             : customExerciseReviewSubtitle(item);
 
-        return Container(
+        return WardCard(
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: AppColors.card,
-            border: Border.all(color: AppColors.line2),
-            borderRadius: BorderRadius.circular(AppRadius.card),
-          ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [

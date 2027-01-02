@@ -212,13 +212,9 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
           ),
-          Container(
+          WardCard(
             margin: const EdgeInsets.symmetric(horizontal: 22),
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              border: Border.all(color: AppColors.line2),
-              borderRadius: BorderRadius.circular(AppRadius.card),
-            ),
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
                 for (var i = 0; i < rows.length; i++) ...[
@@ -288,13 +284,8 @@ class _SubscriptionStatus extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.line2),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
       child: Row(
         children: [
           Container(

@@ -8,9 +8,11 @@ import '../../../core/theme/spacing.dart';
 /// * [WardCardVariant.standard] — `card` bg, 1-px neutral `line2` border.
 /// * [WardCardVariant.hero] — `cardTop` bg, 1-px gold border at 33%
 ///   alpha. Reserved for featured blocks and today-focus cards.
+/// * [WardCardVariant.edged] — `card` bg with the same gold border: a Home
+///   card that asks or offers something.
 /// * [WardCardVariant.inset] — `bgRaise` bg, no border. Used for rails
 ///   inside other cards (nested input strips, log lines).
-enum WardCardVariant { standard, hero, inset }
+enum WardCardVariant { standard, hero, edged, inset }
 
 class WardCard extends StatelessWidget {
   const WardCard({
@@ -20,6 +22,8 @@ class WardCard extends StatelessWidget {
     this.padding = const EdgeInsets.all(16),
     this.onTap,
     this.margin,
+    this.constraints,
+    this.clips = false,
   });
 
   final Widget child;
@@ -28,6 +32,12 @@ class WardCard extends StatelessWidget {
   final EdgeInsets? margin;
   final VoidCallback? onTap;
 
+  /// Of the card itself, [margin] not counted.
+  final BoxConstraints? constraints;
+
+  /// Cuts the child at the round corners, for rows that paint to the edge.
+  final bool clips;
+
   @override
   Widget build(BuildContext context) {
     Color bg;
@@ -35,6 +45,12 @@ class WardCard extends StatelessWidget {
     switch (variant) {
       case WardCardVariant.hero:
         bg = AppColors.cardTop;
+        border = Border.all(
+          color: AppColors.accent.withValues(alpha: 0.33),
+        );
+        break;
+      case WardCardVariant.edged:
+        bg = AppColors.card;
         border = Border.all(
           color: AppColors.accent.withValues(alpha: 0.33),
         );
@@ -51,6 +67,8 @@ class WardCard extends StatelessWidget {
 
     final body = Container(
       padding: padding,
+      constraints: constraints,
+      clipBehavior: clips ? Clip.antiAlias : Clip.none,
       decoration: BoxDecoration(
         color: bg,
         border: border,

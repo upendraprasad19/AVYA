@@ -16,6 +16,7 @@ import 'package:icanbefitter/features/profile/screens/photo_then_vs_now_screen.d
 import 'package:icanbefitter/features/profile/services/goal_reached.dart';
 import 'package:icanbefitter/features/profile/services/photo_timeline_view.dart';
 import 'package:icanbefitter/features/profile/services/progress_photo_bytes.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// The Home slot for the "target reached" card (weight photo timeline, slice
 /// 3b; founder decision D14: ONE celebration card with the first and the
@@ -91,15 +92,12 @@ class GoalReachedSlot extends ConsumerWidget {
       ),
     );
 
-    return Container(
+    return WardCard(
       key: const ValueKey('goal-reached-card'),
       margin: const EdgeInsets.fromLTRB(
           AppSpacing.screenPadding, 0, AppSpacing.screenPadding, 12),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.33)),
-      ),
+      variant: WardCardVariant.edged,
+      padding: EdgeInsets.zero,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

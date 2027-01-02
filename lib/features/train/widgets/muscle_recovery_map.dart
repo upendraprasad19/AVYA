@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 class MuscleRecoveryData {
   final String muscle;
@@ -87,13 +88,8 @@ class MuscleRecoveryMap extends StatelessWidget {
   Widget build(BuildContext context) {
     final useGrid = recoveryData.length > 4;
 
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.border),
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

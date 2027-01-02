@@ -29,14 +29,9 @@ class _CustomExerciseChip extends StatelessWidget {
 
     return GestureDetector(
       onTap: onTap,
-      child: Container(
+      child: WardCard(
         constraints: const BoxConstraints(minWidth: 140, maxWidth: 200),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          border: Border.all(color: AppColors.line2),
-          borderRadius: BorderRadius.circular(AppRadius.card),
-        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.start,

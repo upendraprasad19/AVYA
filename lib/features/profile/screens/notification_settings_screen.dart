@@ -8,6 +8,7 @@ import 'package:icanbefitter/features/profile/services/notification_prefs_reposi
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/profile_provider.dart';
 import '../providers/wake_up_time_provider.dart';
 import '../services/morning_message_hours.dart';
@@ -142,12 +143,8 @@ class _NotificationSettingsScreenState
       body: ListView(
         padding: const EdgeInsets.all(AppSpacing.screenPadding),
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.border),
-            ),
+          WardCard(
+            padding: EdgeInsets.zero,
             child: Column(
               children: [
                 _MorningRow(
