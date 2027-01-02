@@ -62,7 +62,7 @@ Deno.test("refused: one critical alert with the user, the step, what was done, a
     files: { avatars: 1, errors: 1 }, how: "refused", code: "unexpected_failure",
   });
   assertEquals(rows[0].summary, "A user asked us to delete their account and it is still there (request r-1)");
-  for (const s of ["context_json->>'request_id' = 'r-1'", "Postgres log", "cancel it by hand", "set resolved_at, and take user_id out"]) {
+  for (const s of ["context_json->>'request_id' = 'r-1'", "Postgres log", "account_delete_billing", "set resolved_at, and take user_id out"]) {
     assertStringIncludes(rows[0].suggested_action, s);
   }
   assertEquals(DELETE_REFUSED_ALERT_SOURCE, "account_delete_refused");
@@ -232,11 +232,11 @@ Deno.test("index.ts: from the confirmation until the account is gone, and not a 
   const order = [
     at("let watch: "),
     at('"confirmation_token_mismatch", requestId);'),
-    at('watch = watchDeletion(admin, { userId, requestId }); watch.at("razorpay");'),
-    at("for (const sub of subs ?? []) {"),
-    at('watch.at("google_play", { subscription: razorpayStatus });'),
-    at("await cancelPlayRows(userId, playDeps);"),
-    at('watch.at("push", { google_play: play.status });'),
+    at('watch = watchDeletion(admin, { userId, requestId }); watch.at("billing");'),
+    at("await stopBilling(userId, () => readBillingFacts(admin, userId), billingDeps);"),
+    at('watch.kept(); await alertBilling(admin, "kept",'),
+    at("const job = await queueBillingStop(admin, userId, {"),
+    at('watch.at("push", states);'),
     at('watch.at("files");'),
     at("await purgeUserStorage("),
     at('watch.at("account", { files: countsOf(purgeStats) });'),
@@ -244,11 +244,22 @@ Deno.test("index.ts: from the confirmation until the account is gone, and not a 
     at("const user = await whereIsUser(delErr, () => admin.auth.admin.getUserById(userId));"),
     at('if (user !== "gone") { const refused = user === "there"; await watch.report(refused ? "refused" : "fault", delErr); ' +
       'return jsonError(500, refused ? "auth_delete_failed" : "internal_error", requestId); } }'),
-    at("const settled = watch.gone(razorpayStatus, purgeStats);"),
-    at("await deletePlayCustomer(userId, playDeps);"),
+    at("const settled = Promise.all([watch.gone(razorpayStatus, purgeStats), settleKeptAlert(admin, userId)]);"),
+    at("const customerGone = playSettled && await deletePlayCustomer(userId, {"),
+    at("if (job) await dropBillingStop(admin, userId, job);"),
     at('.from("account_deletion_log")'),
     at("await settled; return new Response("),
     at('await watch?.report("fault", err); return jsonError(500, "internal_error", requestId);'),
   ];
   assertEquals(order, [...order].sort((a, b) => a - b));
+});
+
+Deno.test("kept: the user was told and nothing is erased; no alert of a refusal, none of a long run", async () => {
+  const { db, rows } = fake();
+  const watch = watchDeletion(db, about, { afterMs: 5 });
+  watch.kept();
+  await wait(12);
+  await watch.report("fault", null);
+  await watch.gone("cancel_failed:x", null);
+  assertEquals(rows, []);
 });
