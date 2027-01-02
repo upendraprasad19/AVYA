@@ -36,7 +36,7 @@ class RankServiceRecordSheet extends ConsumerWidget {
   const RankServiceRecordSheet({super.key});
 
   /// Convenience entry point — every call site uses this rather than
-  /// `showModalBottomSheet` directly so the styling stays consistent.
+  /// `showWardSheet` directly so the styling stays consistent.
   static Future<void> show(BuildContext context) {
     return showWardSheet<void>(
       context,

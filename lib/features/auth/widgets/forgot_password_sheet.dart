@@ -210,7 +210,7 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
         decoration: BoxDecoration(
           color: AppColors.card,
           borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(20),
+            top: Radius.circular(AppRadius.card),
           ),
           border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
         ),
