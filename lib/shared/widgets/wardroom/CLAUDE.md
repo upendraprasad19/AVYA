@@ -35,7 +35,7 @@ Search here first. A new shared piece adds its line in the same commit.
 | Nothing to show, an error with retry, loading | `EmptyState`, `ErrorState`, `LoadingSkeleton`, `ScreenLoadingSkeleton` (`lib/shared/widgets/`) |
 | A notice or a question on Home | `HomeNoticeCard`, `HomeQuestionBox` (`lib/features/home/widgets/`) |
 | The paywall | `PaywallSheet`, the only one |
-| The header of a sign-in screen | `AuthHeader` (`lib/features/auth/widgets/`) |
+| The header of a sign-in screen | `AuthBrandMark`, centred with the crest; in a sheet the small `AuthHeader` (`lib/features/auth/widgets/auth_header.dart`) |
 | Flutter's date or time picker, so that it fits a web page | `builder: responsivePickerBuilder` (`lib/shared/widgets/responsive_picker_builder.dart`) |
 | A date chosen on three wheels | `ScrollDatePicker` (`lib/shared/widgets/scroll_date_picker.dart`) |
 

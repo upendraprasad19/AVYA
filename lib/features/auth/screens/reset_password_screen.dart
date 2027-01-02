@@ -10,6 +10,7 @@ import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/features/auth/widgets/auth_header.dart';
 
 /// Full-screen password reset form. Reachable only from a password-recovery
 /// email link — the user lands on the web SPA, Supabase processes the
@@ -186,7 +187,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _buildHeader(),
+                    AuthBrandMark(
+                      title: 'SET NEW PASSWORD',
+                      onBack: _sending ? null : () => context.go('/sign-in'),
+                    ),
                     // WHOSE password is being set. Founder observation
                     // 2026-08-06: the screen named no account at all, so there
                     // was no way to tell a wrong-account reset from a right
@@ -294,7 +298,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildHeader(),
+                AuthBrandMark(
+                  title: 'SET NEW PASSWORD',
+                  onBack: _sending ? null : () => context.go('/sign-in'),
+                ),
                 Text(
                   'This reset session has expired or is no longer valid.',
                   textAlign: TextAlign.center,
@@ -341,80 +348,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Back to sign-in
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Opacity(
-            opacity: _sending ? 0.35 : 1,
-            child: GestureDetector(
-              onTap: _sending ? null : () => context.go('/sign-in'),
-              child: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Icon(
-                  Icons.arrow_back,
-                  color: AppColors.textPrimary,
-                  size: 22,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Center(
-          child: Column(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.accent, width: 1.5),
-                  color: AppColors.bgDeep,
-                ),
-                alignment: Alignment.center,
-                child: Image.asset(
-                  'assets/avya_icon.png',
-                  width: 32,
-                  height: 32,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'RECRUIT REGISTRY',
-                textAlign: TextAlign.center,
-                style: AppTypography.mono.copyWith(
-                  fontSize: 10,
-                  letterSpacing: 2.0,
-                  color: AppColors.accent,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                width: 64,
-                height: 1,
-                color: AppColors.accent.withValues(alpha: 0.6),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'SET NEW PASSWORD',
-                textAlign: TextAlign.center,
-                style: AppTypography.h2.copyWith(
-                  fontSize: 24,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.stackXL),
-      ],
     );
   }
 
