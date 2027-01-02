@@ -1,6 +1,5 @@
 // What the app says to somebody who leaves (docs/plans/leaving-the-service.md).
 
-import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/constants/subscription_plans.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
@@ -63,10 +62,10 @@ String? proUntilText(SubscriptionInfoData info) {
 }
 
 /// What a deletion ends of PRO; null where there is none. It never says "paid":
-/// a granted plan was not, and hears nothing of a refund. No store is named in a build that sells nothing
-/// through it.
-({String title, String body})? proLossWords(
-    SubscriptionInfoData info, PurchaseMode mode) {
+/// a granted plan was not, and hears nothing of a refund. A Google Play
+/// subscription is named in every build, the web page too: its owner has to
+/// know what becomes of it.
+({String title, String body})? proLossWords(SubscriptionInfoData info) {
   if (!info.isPro) {
     return info.isVerifying
         ? (
@@ -83,10 +82,7 @@ String? proUntilText(SubscriptionInfoData info) {
           info.isVerifying ? PurchaseCopy.deletePaymentPending : ''
         )
       : info.isPlayStore
-          ? (
-              PurchaseCopy.deleteEndsPro,
-              mode.showsPlayBilling ? PurchaseCopy.deletePlayRefund : ''
-            )
+          ? (PurchaseCopy.deleteEndsPro, PurchaseCopy.deleteStopsPlay)
           : (
               PurchaseCopy.deleteEndsPro,
               kBoughtPlans.contains(info.plan)

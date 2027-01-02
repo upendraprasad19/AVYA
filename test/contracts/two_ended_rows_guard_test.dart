@@ -21,8 +21,6 @@ import '../helpers/dart_source_scan.dart';
 /// row is written with `WardTwoEnds`; it does not go here.
 const _known = <String, String>{
   'lib/features/admin/widgets/ops_health_tab.dart: WardChip Text': 'the web dashboard, a desktop page',
-  'lib/features/nutrition/widgets/macro_bar.dart: Text Text': 'no screen builds it',
-  'lib/features/nutrition/widgets/water_tracker.dart: Icon SizedBox Text Spacer Text': 'no screen builds it',
   'lib/features/nutrition/widgets/edit_macros_sheet.dart: _macroField SizedBox _macroField SizedBox Expanded':
       '_macroField is itself an Expanded',
   'lib/features/onboarding/screens/plan_screen.dart: Text SizedBox Expanded SizedBox Text':

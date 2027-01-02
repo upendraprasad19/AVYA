@@ -6201,11 +6201,6 @@ concepts:
         method: profile dossier completion-rate computation
         semantic: aggregated
         fields_read: [status across N weeks]
-      - file: lib/features/train/widgets/day_card.dart
-        line_range: 1-9999
-        method: DayCard render (DONE / PLANNED / REST)
-        semantic: display-only
-        fields_read: [status]
       - file: lib/features/ai_coach/services/pattern_detector.dart
         line_range: 1-9999
         method: PatternDetector dropout/plateau scan
@@ -6387,7 +6382,7 @@ concepts:
       so partial-failure recovery is row-level instead of template-level.
     writers:
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3684-3697
+        line_range: 3597-3610
         method: TemplatesNotifier.saveTemplate (one template; a coach split's
           days land via WorkoutRepository.createTemplate, entry below)
       - file: lib/features/train/screens/template_builder_screen.dart
@@ -6444,7 +6439,7 @@ concepts:
         semantic: pass-through
         fields_read: [exercise_name, prescribed_sets, prescribed_reps, logging_type, held rows]
       - file: lib/features/train/providers/train_provider.dart
-        line_range: 3659-3682
+        line_range: 3572-3595
         method: TemplatesNotifier.build
         semantic: pass-through
         fields_read: [type, name, exercises, assigned_days, exercise_count, last_used_at, created_at, updated_at]
@@ -13072,17 +13067,7 @@ concepts:
       - { file: lib/features/ai_coach/widgets/diff_preview/switch_goal_diff.dart, reason: "post-codemod reader" }
       - { file: lib/features/ai_coach/widgets/tool_confirm_card.dart, reason: "post-codemod reader" }
       - { file: lib/features/ai_coach/widgets/tool_confirm_sheet.dart, reason: "post-codemod reader" }
-      - { file: lib/features/nutrition/widgets/food_item_tile.dart, reason: "post-codemod reader" }
-      - { file: lib/features/nutrition/widgets/macro_bar.dart, reason: "post-codemod reader" }
-      - { file: lib/features/nutrition/widgets/water_tracker.dart, reason: "post-codemod reader" }
       - { file: lib/features/profile/screens/profile/screen.dart, reason: "post-codemod reader" }
-      - { file: lib/features/profile/widgets/baseline_grid.dart, reason: "post-codemod reader" }
-      - { file: lib/features/profile/widgets/menu_item.dart, reason: "post-codemod reader" }
-      - { file: lib/features/profile/widgets/profile_banner.dart, reason: "post-codemod reader" }
-      - { file: lib/features/profile/widgets/stat_card.dart, reason: "post-codemod reader" }
-      - { file: lib/features/train/widgets/exercise_sparkline.dart, reason: "post-codemod reader" }
-      - { file: lib/features/train/widgets/muscle_recovery_map.dart, reason: "post-codemod reader" }
-      - { file: lib/features/train/widgets/rest_timer_modal.dart, reason: "post-codemod reader" }
       - { file: lib/features/train/widgets/workout_receipt_card.dart, reason: "post-codemod reader" }
       - { file: lib/shared/widgets/pro_locked_overlay.dart, reason: "post-codemod reader" }
       - { file: lib/shared/widgets/wardroom/**, reason: "Wardroom design primitives may use family helpers + scale constants — out of scope for codemod (define the scales themselves)" }
@@ -19996,6 +19981,41 @@ concepts:
         fields_read: [error]
     contract_test_path: supabase/functions/delete-account/refused_test.ts
 
+  - concept: account_delete_billing
+    domain: payment
+    behavioral_test_path: supabase/functions/delete-account/index_test.ts
+    additional_tests:
+      - supabase/functions/_shared/stop_billing_test.ts
+      - supabase/functions/revenuecat-reconcile/billing_stop_jobs_test.ts
+      - test/features/profile/billing_choice_test.dart
+      - test/sql/account_delete_billing_local.sh
+    description: |
+      What becomes of a subscription when its owner deletes the account
+      (founder 2027-01-02, diagnose 9be2d6). The renewal is stopped before
+      anything is erased. Not stopped: the account is kept (409
+      billing_not_stopped_play / _web) until the user says delete_anyway; then
+      a row of billing_stop_jobs is tried every hour. What was paid stays in
+      payment_records_kept, without the person.
+    writers:
+      - file: supabase/functions/delete-account/index.ts
+        line_range: 1-9999
+        method: handler (section 4 billing, 6b customer)
+      - file: supabase/functions/_shared/stop_billing.ts
+        line_range: 1-9999
+        method: stopBilling / queueBillingStop / alertBilling
+    readers:
+      - file: supabase/functions/revenuecat-reconcile/billing_stop_jobs.ts
+        line_range: 1-9999
+        method: runBillingStopJobs
+        semantic: latest
+        fields_read: [user_id, razorpay_subscription_ids, play, play_txn, attempts]
+      - file: lib/features/profile/services/account_deletion.dart
+        line_range: 1-9999
+        method: deleteAccountErrorCode (billingNotStopped)
+        semantic: pass-through
+        fields_read: [error]
+    contract_test_path: supabase/functions/delete-account/index_test.ts
+
   - concept: account_deletion_asked_by
     domain: auth
     behavioral_test_path: test/contracts/deleted_account_clears_the_other_phone_behavioral_test.dart
@@ -24594,7 +24614,7 @@ concepts:
       REVIEW WORKOUT compares with the session before, never with itself.
       AS5a-1b: LastPerformanceData also carries `learnedTry` (weight, step, top
       reps; null = no TRY line) and the session's heaviest set (`topWeight`,
-      `topReps`), which the LAST line names (`ExpandableDayCard` too, built nowhere); the
+      `topReps`), which the LAST line names; the
       prefill and the arrow read the first set (`lastWeight`, `lastReps`). Without a load
       the LAST line names the best set of that same row (`bestReps`, or `bestSeconds` of a
       timed one; O18, `lastLineText`).
@@ -27261,12 +27281,6 @@ concepts:
         semantic: derived
         fields_read: [profile.onboarding_completed_at]
         notes: Display.
-      - file: lib/features/profile/widgets/service_record_section.dart
-        line_range: 192-205
-        method: _readLifetimeStats
-        semantic: derived
-        fields_read: [profile.onboarding_completed_at]
-        notes: SERVICE DAYS.
       - file: supabase/functions/_shared/rank_engine.ts
         line_range: 172-234
         method: daysSinceLastWorkoutIst / parseStampMs / rankServiceDaysOf / rankServiceWeeksOf

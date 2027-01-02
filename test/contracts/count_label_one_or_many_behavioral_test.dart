@@ -64,8 +64,6 @@ void main() {
       'features/home/widgets/day_detail_sheet.dart': 2,
       'features/home/widgets/pr_snapshot.dart': 1,
       'features/nutrition/widgets/history/history_sections.dart': 2,
-      'features/profile/widgets/rank_chip_full_width.dart': 1,
-      'features/profile/widgets/service_record_section.dart': 1,
       'features/train/screens/phase_roadmap_screen.dart': 3,
       'features/train/widgets/workout_receipt_card.dart': 7,
       'shared/widgets/wardroom/ward_set_chips.dart': 4,

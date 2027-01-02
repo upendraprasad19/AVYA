@@ -1,6 +1,6 @@
 // docs/plans/leaving-the-service.md: the farewell and what a deletion ends of PRO.
 import 'package:flutter_test/flutter_test.dart';
-import 'package:icanbefitter/core/constants/purchase_mode.dart';
+import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/constants/subscription_plans.dart';
 import 'package:icanbefitter/core/services/rank_ladder_data.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
@@ -81,9 +81,7 @@ void main() {
     SubscriptionInfoData pro(String plan, {String? store, DateTime? date}) =>
         SubscriptionInfoData(
             isPro: true, plan: plan, store: store, expiresAt: date);
-    ({String title, String body})? said(SubscriptionInfoData i,
-            [PurchaseMode mode = PurchaseMode.razorpay]) =>
-        proLossWords(i, mode);
+    const said = proLossWords;
 
     test('given, not bought: the end alone', () {
       expect(said(pro('dev_grant', date: until)),
@@ -94,20 +92,18 @@ void main() {
       for (final plan in ['yearly', 'monthly']) {
         expect(said(pro(plan, date: until)), (
           title: 'Your PRO ends today',
-          body: 'It would run until 14 Sep 2027. We cancel it when we delete your '
-              'account, without a refund. To ask for one, write to support '
-              'first.'
+          body: 'It would run until 14 Sep 2027. It does not renew, and deleting '
+              'does not refund it. To ask for a refund, write to support first.'
         ));
       }
     });
 
-    test('Google Play is named only where it sells', () {
-      final row = pro('yearly', store: 'play', date: until);
-      expect(said(row, PurchaseMode.playBilling)!.body,
-          'It would run until 14 Sep 2027. Google Play decides about refunds.');
-      for (final mode in [PurchaseMode.none, PurchaseMode.razorpay]) {
-        expect(said(row, mode)!.body, 'It would run until 14 Sep 2027.');
-      }
+    test('Google Play: we stop the renewal, and nothing is paid back', () {
+      expect(
+          said(pro('yearly', store: 'play', date: until))!.body,
+          'It would run until 14 Sep 2027. We stop the Google Play renewal '
+          "before we delete your account. If we can't stop it, we ask you first. "
+          "This does not refund past payments.");
     });
 
     test('free referral days: no word of a payment', () {
@@ -130,9 +126,9 @@ void main() {
     });
 
     test('without a date the sentence with it is left out', () {
-      expect(said(pro('yearly'))!.body, startsWith('We cancel it'));
-      expect(said(pro('yearly', store: 'play'), PurchaseMode.playBilling)!.body,
-          'Google Play decides about refunds.');
+      expect(said(pro('yearly'))!.body, startsWith('It does not renew'));
+      expect(said(pro('yearly', store: 'play'))!.body,
+          PurchaseCopy.deleteStopsPlay);
       expect(said(pro(kReferralTrialPlan))!.body, '');
     });
 
@@ -158,11 +154,9 @@ void main() {
     test('free: nothing; and no text says paid', () {
       expect(said(const SubscriptionInfoData()), isNull);
       for (final i in [pro('yearly'), pro(kReferralTrialPlan), pro('x', store: 'play')]) {
-        for (final mode in PurchaseMode.values) {
-          final words = said(i, mode)!;
-          expect('${words.title} ${words.body}'.toLowerCase(),
-              isNot(contains('paid')));
-        }
+        final words = said(i)!;
+        expect('${words.title} ${words.body}'.toLowerCase(),
+            isNot(contains('paid')));
       }
     });
   });

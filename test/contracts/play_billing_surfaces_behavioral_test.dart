@@ -64,8 +64,6 @@ Future<void> _pumpDelete(
   await tester.pumpAndSettle();
 }
 
-final _cancelCard = find.byKey(const ValueKey('delete-account-play-cancel'));
-
 String _strip(String s) => s
     .replaceAll(RegExp(r'//[^\n]*'), '')
     .replaceAll(RegExp(r'\s+'), ' ');
@@ -131,35 +129,29 @@ void main() {
   });
 
   group('delete account', () {
-    testWidgets('play_billing + a Play row: cancel-first card with the manage '
-        'link; Google keeps the receipts', (tester) async {
-      await _pumpDelete(tester, PurchaseMode.playBilling, _playRow);
-      expect(_cancelCard, findsOneWidget);
-      expect(find.text(PurchaseCopy.playDeleteCancelFirst), findsOneWidget);
-      expect(find.textContaining(PurchaseCopy.playReceiptsKept), findsOneWidget);
-      expect(find.textContaining('Razorpay'), findsNothing);
-      await tester.tap(find.text(PurchaseCopy.playManageButton));
-      await tester.pump();
-      expect(_opens, 1);
-    });
-
-    testWidgets('play_billing + a web row: no cancel card, still no Razorpay',
-        (tester) async {
-      await _pumpDelete(tester, PurchaseMode.playBilling, _webRow);
-      expect(_cancelCard, findsNothing);
-      expect(find.textContaining(PurchaseCopy.playReceiptsKept), findsOneWidget);
-      expect(find.textContaining('Razorpay'), findsNothing);
-    });
-
-    for (final mode in [PurchaseMode.razorpay, PurchaseMode.none]) {
-      testWidgets('${mode.wireName}: unchanged (Razorpay line, no card)',
-          (tester) async {
+    for (final mode in PurchaseMode.values) {
+      testWidgets('${mode.wireName} + a Play row: we stop the renewal, in every '
+          'build; the payment record is named', (tester) async {
         await _pumpDelete(tester, mode, _playRow);
-        expect(_cancelCard, findsNothing);
-        expect(find.textContaining(_razorpayReceipts), findsOneWidget);
-        expect(find.textContaining(PurchaseCopy.playReceiptsKept), findsNothing);
+        expect(find.textContaining(PurchaseCopy.deleteStopsPlay), findsOneWidget);
+        expect(find.textContaining(PurchaseCopy.deleteNoRefund), findsNothing);
+        expect(find.textContaining(PurchaseCopy.deletePaymentRecordKept),
+            findsOneWidget);
+        final play = mode == PurchaseMode.playBilling;
+        expect(find.textContaining(_razorpayReceipts),
+            play ? findsNothing : findsOneWidget);
+        expect(find.textContaining(PurchaseCopy.playReceiptsKept),
+            play ? findsOneWidget : findsNothing);
       });
     }
+
+    testWidgets('play_billing + a web row: paid once; still no Razorpay',
+        (tester) async {
+      await _pumpDelete(tester, PurchaseMode.playBilling, _webRow);
+      expect(find.textContaining(PurchaseCopy.deleteNoRefund), findsOneWidget);
+      expect(find.textContaining('Google Play renewal'), findsNothing);
+      expect(find.textContaining('Razorpay'), findsNothing);
+    });
   });
 
   group('Profile (presence only: the screen needs the full bootstrap)', () {

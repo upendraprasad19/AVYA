@@ -22,7 +22,7 @@
 // `_ActiveWorkoutScreenState`/`_showSwapSheet`/`_openCreateAndAutoSwap` are
 // all private, `part of 'screen.dart'`, with no public seam to pump the real
 // widget (which also drags in todayWorkoutProvider/currentPlanProvider/
-// calendarWeekProvider/restTimerProvider and a real generated plan) — same
+// calendarWeekProvider and a real generated plan) — same
 // shape as swap_add_exercise_double_pop_behavioral_test.dart and
 // swap_exercise_logging_type_behavioral_test.dart before it. This file
 // mirrors the exact mechanism (capture-on-show / ref.listen-dismiss /

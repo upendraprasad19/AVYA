@@ -187,7 +187,7 @@ class _TrainScreenState extends ConsumerState<TrainScreen>
                     // Plan D D-6 — Train uses _buildPlanHeader as its
                     // letterhead (TRAIN · WK N OF M eyebrow + phase name
                     // Fraunces title + status strip + progress bar).
-                    // No WardTabHeader / RankChipFullWidth — rank info lives
+                    // No WardTabHeader — rank info lives
                     // on the dedicated /train/roadmap screen per Q10.
                     _buildPlanHeader(plan, selectedWeek),
 

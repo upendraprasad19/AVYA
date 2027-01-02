@@ -196,11 +196,6 @@ class PurchaseCopy {
 
   static const String playManageButton = 'MANAGE IN GOOGLE PLAY';
 
-  /// Delete account, Play row: cancel in Google Play before deleting.
-  static const String playDeleteCancelFirst =
-      'Your Google Play subscription keeps renewing until it is cancelled. '
-      'Cancel it in Google Play before you delete your account.';
-
   /// Delete account: what ends of PRO (`proLossWords`).
   static const String deleteEndsPro = 'Your PRO ends today';
   static const String deleteEndsFreePro = 'Your free PRO days end today';
@@ -209,9 +204,32 @@ class PurchaseCopy {
       'Your payment is still being confirmed. '
       'Write to support before you delete.';
   static const String deleteNoRefund =
-      'We cancel it when we delete your account, without a refund. '
-      'To ask for one, write to support first.';
-  static const String deletePlayRefund = 'Google Play decides about refunds.';
+      'It does not renew, and deleting does not refund it. '
+      'To ask for a refund, write to support first.';
+  static const String deleteStopsPlay =
+      'We stop the Google Play renewal before we delete your account. If we '
+      "can't stop it, we ask you first. This does not refund past payments.";
+  static const String deletePaymentRecordKept =
+      'If you ever paid: a record of your payments, without your name, for up '
+      'to 8 years. Indian tax law requires it.';
+
+  /// Delete account: the renewal could not be stopped, and nothing is erased.
+  static const String billingNotStoppedTitle = 'Your account is not deleted yet';
+  static const String billingNotStoppedPlay =
+      "We couldn't stop your Google Play subscription. Nothing was erased.\n\n"
+      'Cancel it in Google Play, try again, or delete anyway. If you delete '
+      'anyway, Google may keep charging you until the subscription is '
+      'cancelled. We will keep trying to cancel it.';
+  static const String billingNotStoppedWeb =
+      "We couldn't confirm that no subscription is running. Nothing was "
+      'erased.\n\n'
+      'Try again, or delete anyway. If you delete anyway, you may be charged '
+      'until the subscription is cancelled. If that happens, write to '
+      'upendra@icanbefitter.com';
+  static const String billingPlayMayBeStopped =
+      'Your Google Play renewal may already be stopped.';
+  static const String billingTryAgain = 'TRY AGAIN';
+  static const String billingDeleteAnyway = 'DELETE ANYWAY';
 
   /// Delete account, Play variant of the receipts line.
   static const String playReceiptsKept =

@@ -8,8 +8,7 @@
 // Readers add one (`train_provider.dart:619` / `:816`:
 // `(week - 1) * 7 + day_of_week + 1`) and render the result as the `D<n>` badge
 // (`week_rows.dart`'s `_buildCompactRow`, the `dayLabel = 'D${day.dayNumber}'`
-// fallback used when `day.date` is null; `day_card.dart:54`,
-// `expandable_day_card.dart:196`), so Monday of week 1 displayed `D2` and
+// fallback used when `day.date` is null), so Monday of week 1 displayed `D2` and
 // Sunday `D8` inside a seven-day week. (task-25-fix2, 2026-09-28: repointed
 // from a stale `week_rows.dart:54` line citation — CLAUDE.md §4.9
 // conversion-on-touch — to a symbol reference, since this file only ever

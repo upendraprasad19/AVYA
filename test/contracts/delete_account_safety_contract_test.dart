@@ -43,15 +43,13 @@ void main() {
     });
 
     test('Razorpay cancel must succeed before deletion proceeds', () {
-      expect(
-        src.contains('api.razorpay.com/v1/subscriptions') ||
-            src.contains('/subscriptions/') && src.contains('/cancel'),
-        isTrue,
-        reason:
-            'delete-account must POST to Razorpay cancel endpoint before '
-            'the auth.users delete. Otherwise we delete the user in our '
-            'system but Razorpay keeps charging them.',
-      );
+      final billing = _src('supabase/functions/_shared/stop_billing.ts');
+      expect(billing, contains('https://api.razorpay.com/v1/subscriptions/'));
+      expect(src.indexOf('await stopBilling('),
+          inInclusiveRange(0, src.indexOf('admin.auth.admin.deleteUser(')),
+          reason: 'delete-account must stop the renewal before the auth.users '
+              'delete. Otherwise we delete the user in our system but '
+              'Razorpay keeps charging them.');
     });
 
     test('account_deletion_log audit row written', () {

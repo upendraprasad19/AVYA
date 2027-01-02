@@ -25,9 +25,6 @@ const _inventory = <String, String>{
   // Presentational: the host passes `onStart`; the host is checked below.
   'lib/features/home/widgets/today_workout_card.dart': 'onStart',
   'lib/features/home/widgets/day_detail_sheet.dart': 'onStart',
-  // Train widgets with a START label that no screen builds today.
-  'lib/features/train/widgets/day_card.dart': 'unused',
-  'lib/features/train/widgets/today_workout_card.dart': 'unused',
   // A copy constant no screen reads today (checked below).
   'lib/core/copy/wardroom_copy.dart': 'unused',
   // Same word, not a workout START button.
@@ -97,21 +94,5 @@ void main() {
     expect(users, isEmpty,
         reason: 'a screen now reads WardroomCopy.trainStartWorkoutCta: list it '
             'in _inventory with the route its button takes');
-  });
-
-  test('the "unused" START widgets are still unused (else wire them first)', () {
-    final all = _libFiles().map((f) => _code(f.path)).join('\n');
-    // `DayCard(` also matches `ExpandableDayCard(`-free: anchor on a word edge.
-    expect(RegExp(r'(?<![A-Za-z])DayCard\(').allMatches(all).length, 1,
-        reason: 'only its own constructor; a use needs a wired onStart');
-    final trainTwc = _code('lib/features/train/widgets/today_workout_card.dart');
-    expect(trainTwc, contains('class TodayWorkoutCard'));
-    final users = _libFiles()
-        .where((f) => _norm(f.path) != 'lib/features/train/widgets/today_workout_card.dart')
-        .where((f) => _code(f.path).contains(
-            "features/train/widgets/today_workout_card.dart"))
-        .toList();
-    expect(users, isEmpty,
-        reason: 'nothing imports the Train TodayWorkoutCard');
   });
 }

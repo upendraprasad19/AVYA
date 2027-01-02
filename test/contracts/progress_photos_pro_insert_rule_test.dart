@@ -654,6 +654,17 @@ const Map<String, TripwireAllow> _tripwireAllow = <String, TripwireAllow>{
         'The migration only removes privileges (no GRANT to anon or authenticated beyond that SELECT), so it cannot reopen a second door.',
     contentHash: '7cb7a37d93810376',
   ),
+  // Diagnose 9be2d6, applied live 2027-01-02. Two new tables, and an AFTER DELETE trigger on public.subscriptions that copies the payment of
+  // a deleted row. No policy, and no grant on an existing table.
+  '242_account_delete_billing.sql': TripwireAllow(
+    reason: 'Re-verified 2027-01-02 on the live project AFTER the apply (read-only pg_policies, pg_trigger, has_table_privilege): '
+        'trg_keep_payment_record is AFTER DELETE, so it has no NEW row to rewrite and cannot make a subscription; its function writes '
+        'public.payment_records_kept alone. The three storage.objects policies that name progress-photos, the four '
+        'public.progress_photos policies and the single subscriptions_select_own policy keep their names, commands and roles; '
+        'trg_progress_photo_pro (SECURITY DEFINER) and trg_progress_photo_object_cap are still enabled and BEFORE INSERT; authenticated '
+        'holds SELECT on public.subscriptions and neither INSERT, UPDATE nor DELETE, so nobody can fire the trigger from the app.',
+    contentHash: 'ab036639c70e6fb6',
+  ),
 };
 
 /// Migrations that deliberately re-state the rule's Storage INSERT policy (`file -> ruleSqlHash`).

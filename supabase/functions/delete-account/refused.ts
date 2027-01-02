@@ -46,6 +46,8 @@ const SETTLED = new Set(["cancelled", "no_active_sub"]);
 export type DeletionWatch = {
   /** The step that begins now, and what is known of the ones before it. */
   at(step: string, known?: Record<string, unknown>): void;
+  /** The deletion ends here with the account untouched, and the user knows it: nothing to tell. */
+  kept(): void;
   /** Writes the alert, once for a request (a "not finished" before it does not count). Never throws. */
   report(how: "refused" | "fault", error: unknown): Promise<void>;
   /**
@@ -99,8 +101,7 @@ export function watchDeletion(
           `select context_json from alerts where context_json->>'request_id' = '${about.requestId}': the user's id, the ` +
           "step it stopped at and what was done before it. The Postgres log of this time names the table that refused. " +
           "Remove the cause, delete the account if it is still there (Authentication, Users), and write to the user. A " +
-          "subscription that is neither cancelled nor no_active_sub, and a google_play that is neither cancelled nor " +
-          "no_play_sub, still runs: cancel it by hand. Files that are left stand under the user's id in each bucket. " +
+          "subscription that could not be stopped has an alert of its own (account_delete_billing). Files that are left stand under the user's id in each bucket. " +
           "Then set resolved_at, and take user_id out of context_json.",
         context_json: { ...context, how, code: codeOf(error) },
       })),
@@ -138,6 +139,11 @@ export function watchDeletion(
   }, limits.afterMs ?? NOT_FINISHED_AFTER_MS);
   return {
     at: (step, known = {}) => void Object.assign(context, known, { step }),
+    kept: () => {
+      over = true;
+      clearTimeout(timer);
+      if (late) void settleLate().catch(() => {});
+    },
     report: async (how, error) => {
       if (over) return;
       over = true;
