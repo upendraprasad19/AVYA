@@ -117,6 +117,7 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                   Expanded(
                     child: WardButton(
                       label: 'SAVE MEAL',
+                      haptic: false, // it answers when the meal is saved
                       onPressed: _saving
                           ? null
                           : () async {

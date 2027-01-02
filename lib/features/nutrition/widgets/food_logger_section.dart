@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/services/usage_counter_service.dart';
+import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
@@ -368,38 +369,41 @@ class _FoodLoggerSectionState extends ConsumerState<FoodLoggerSection> {
           const SizedBox(height: AppSpacing.stackS),
 
           // Analyse button + usage counter
-          Row(
-            children: [
-              Expanded(
-                child: WardButton(
-                  label: speechBusy ? SpeechInputCopy.send : 'ANALYSE & LOG',
-                  leading: isAnalysing
-                      ? const SizedBox(
-                          width: 12,
-                          height: 12,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2, color: AppColors.bgDeep),
-                        )
-                      : null,
-                  onPressed: !canAnalyse
-                      ? null
-                      : (speechBusy ? _speech.send : _analyse),
-                ),
-              ),
-              if (!isPro) ...[
-                const SizedBox(width: 8),
-                // Usage counter chip (free users only — PRO is unlimited)
-                WardChip(
-                  label: ref.watch(freeAiStateProvider) == FreeAiState.ended
-                      ? PurchaseCopy.proInfo
-                      : '${limit - remaining}/$limit USED',
-                  tone: remaining > 0
-                      ? WardChipTone.gold
-                      : WardChipTone.bad,
-                ),
-              ],
-            ],
-          ),
+          Builder(builder: (context) {
+            final analyse = WardButton(
+              label: speechBusy ? SpeechInputCopy.send : 'ANALYSE & LOG',
+              leading: isAnalysing
+                  ? const SizedBox(
+                      width: 12,
+                      height: 12,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2, color: AppColors.bgDeep),
+                    )
+                  : null,
+              onPressed: !canAnalyse
+                  ? null
+                  : (speechBusy ? _speech.send : _analyse),
+            );
+            if (isPro) return analyse;
+            // Usage counter chip (free users only — PRO is unlimited)
+            final used = WardChip(
+              label: ref.watch(freeAiStateProvider) == FreeAiState.ended
+                  ? PurchaseCopy.proInfo
+                  : '${limit - remaining}/$limit USED',
+              tone: remaining > 0 ? WardChipTone.gold : WardChipTone.bad,
+            );
+            // With large text the chip leaves the button no room for its word.
+            return textRoomIsTight(context)
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [analyse, const SizedBox(height: 8), used],
+                  )
+                : Row(children: [
+                    Expanded(child: analyse),
+                    const SizedBox(width: 8),
+                    used,
+                  ]);
+          }),
 
           // Usage label (free users only)
           if (!isPro &&

@@ -69,7 +69,7 @@ class _WorkoutReceiptSheetState extends State<WorkoutReceiptSheet> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-          // Share action — sharp gold slab, black Mono caps.
+          // Share action.
           WardButton(
             label: 'DISPATCH TO INSTAGRAM / WHATSAPP',
             onPressed: () async {

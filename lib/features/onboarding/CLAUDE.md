@@ -180,9 +180,9 @@ Home          (/home)                   (/coach/muster and /coach/induction
   rows. A line under the tiles says that it is optional (`bodyFatNote`; the snackbar of before
   stood over the next step's CONTINUE). Kill-switches: `disable_bodyfat_calc` (calc), `disable_bodyfat_heal`
   (heal).
-- **Details step CTA is `CONTINUE →`, not `CALIBRATE PLAN →`** (APK-test-1-batch). Pre-2026-
+- **Details step CTA is `CONTINUE`, not `CALIBRATE PLAN →`** (APK-test-1-batch). Pre-2026-
   04-24 the Stats → Details navigation button was labelled "CALIBRATE PLAN", misleading since
-  plan calibration doesn't happen until the commit tap on step 05 (now "I COMMIT"). Renamed to `CONTINUE →`;
+  plan calibration doesn't happen until the commit tap on step 05 (now "I COMMIT"). Renamed to `CONTINUE`;
   behavior unchanged.
 - **Details screen is now ALL chip rows** (APK-test-2-batch / Q8, supersedes APK-test-1-batch
   fade-row layout; Ship 3 / U5 added the 5th row). Sections render as horizontal chip rows:

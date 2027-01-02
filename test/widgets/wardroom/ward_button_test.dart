@@ -33,6 +33,11 @@ void main() {
     await t.pump();
     expect(taps, 1);
     expect(felt, ['HapticFeedbackType.lightImpact']);
+    await show(t,
+        WardButton(label: 'Save', haptic: false, onPressed: () => taps++));
+    await t.tap(find.byType(WardButton));
+    await t.pump();
+    expect((taps, felt.length), (2, 1), reason: 'silent when told');
   });
 
   testWidgets('without an action it is dim and does nothing', (t) async {
@@ -48,7 +53,7 @@ void main() {
   });
 
   testWidgets('the sign-up pair: BACK as wide as its word, CONTINUE the rest, '
-      'both equally high', (t) async {
+      'both equally high at the normal text size', (t) async {
     await show(
         t,
         Row(children: [

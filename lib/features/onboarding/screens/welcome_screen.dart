@@ -23,7 +23,7 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 /// * Hero: "PROSPECTUS" mono eyebrow + Fraunces 44 three-line headline
 ///   with italic-gold emphasis on "serious" + DM Sans 14 dim body +
 ///   three numbered feature ticks (mono 11 gold number + DM Sans 13).
-/// * CTA: full-width gold "BEGIN ENLISTMENT →" slab + "Already a
+/// * CTA: full-width gold "BEGIN ENLISTMENT" button + "Already a
 ///   member? SIGN IN" mono caption + optional referral code field +
 ///   privacy footer.
 class WelcomeScreen extends ConsumerStatefulWidget {

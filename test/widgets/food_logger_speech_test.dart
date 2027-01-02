@@ -17,6 +17,7 @@ import 'package:icanbefitter/core/services/speech_input_service.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/nutrition/widgets/food_logger_section.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../helpers/fake_speech_engine.dart';
 import '../helpers/large_text.dart';
@@ -171,6 +172,23 @@ void main() {
       rig.engine.emitResult('two rotis with dal');
       await tester.pump();
       expect(_text(tester), 'two rotis with dal');
+    });
+
+    testWidgets('the usage chip stands beside the button, and below it with '
+        'large text, so that the button keeps the whole width', (tester) async {
+      for (final (scale, below) in [(1.0, false), (1.3, true), (2.0, true)]) {
+        useLargeTextPhone(tester, textScale: scale);
+        final rig = _Rig();
+        await rig.pump(tester);
+        final button = tester.getRect(
+            find.widgetWithText(WardButton, 'ANALYSE & LOG'));
+        final chip = tester.getRect(
+            find.ancestor(of: find.textContaining('USED'), matching: find.byType(WardChip)));
+        expect(chip.top > button.bottom, below, reason: '$scale');
+        expect(chip.left > button.right, !below, reason: '$scale');
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox());
+      }
     });
 
     testWidgets('SEND is dimmed until the words reach the analyse floor', (
