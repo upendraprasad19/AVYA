@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/auth/models/sign_out_outcome.dart';
 import 'package:icanbefitter/features/auth/services/sign_out_outcome_notice.dart';
+import 'package:icanbefitter/features/auth/widgets/auth_header.dart';
 
 /// Landing screen for a signup-confirmation link
 /// (`/confirm?token_hash=...`), reached either via the web SPA or — on
@@ -150,7 +151,7 @@ class _ConfirmEmailScreenState extends ConsumerState<ConfirmEmailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildHeader(),
+                const AuthBrandMark(title: 'CONFIRM ACCOUNT', hasBack: false),
                 const SizedBox(
                   width: 28,
                   height: 28,
@@ -196,7 +197,7 @@ class _ConfirmEmailScreenState extends ConsumerState<ConfirmEmailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildHeader(),
+                const AuthBrandMark(title: 'CONFIRM ACCOUNT', hasBack: false),
                 Text(
                   message,
                   textAlign: TextAlign.center,
@@ -233,7 +234,7 @@ class _ConfirmEmailScreenState extends ConsumerState<ConfirmEmailScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _buildHeader(),
+                const AuthBrandMark(title: 'CONFIRM ACCOUNT', hasBack: false),
                 Text(
                   AuthNotifier.alreadyAuthenticatedConfirmMessage,
                   textAlign: TextAlign.center,
@@ -311,50 +312,6 @@ class _ConfirmEmailScreenState extends ConsumerState<ConfirmEmailScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildHeader() {
-    return Column(
-      children: [
-        Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            border: Border.all(color: AppColors.accent, width: 1.5),
-            color: AppColors.bgDeep,
-          ),
-          alignment: Alignment.center,
-          child: Image.asset('assets/avya_icon.png', width: 32, height: 32),
-        ),
-        const SizedBox(height: 14),
-        Text(
-          'RECRUIT REGISTRY',
-          textAlign: TextAlign.center,
-          style: AppTypography.mono.copyWith(
-            fontSize: 10,
-            letterSpacing: 2.0,
-            color: AppColors.accent,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Container(
-          width: 64,
-          height: 1,
-          color: AppColors.accent.withValues(alpha: 0.6),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          'CONFIRM ACCOUNT',
-          textAlign: TextAlign.center,
-          style: AppTypography.h2.copyWith(
-            fontSize: 24,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.stackXL),
-      ],
     );
   }
 }

@@ -10860,7 +10860,7 @@ concepts:
         fields_read: []
         notes: Presence-pinned (no widget harness); the same shape is proven on the confirm-email screen.
       - file: lib/features/auth/screens/confirm_email_screen.dart
-        line_range: 244-265
+        line_range: 245-266
         method: SIGN OUT onTap
         semantic: pass-through
         fields_read: []
@@ -26267,7 +26267,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/auth/screens/confirm_email_screen.dart
-        line_range: 131-140
+        line_range: 132-141
         method: ConfirmEmailScreen.build -> _buildLoadingState(emailVerified:)
         semantic: display-only
         fields_read: [emailVerified]

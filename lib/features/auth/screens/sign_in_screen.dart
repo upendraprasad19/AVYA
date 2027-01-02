@@ -782,94 +782,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     );
   }
 
-  /// Centered brand-mark header shared by the three email steps. Echoes
-  /// [_HeroLogoBand]'s centered-logo language (lighter — no radial glow — so
-  /// it stays subordinate to the welcome hero) and shares the form's vertical
-  /// axis, so the title gets full width and never wraps. Replaces the
-  /// bespoke left-aligned [AuthHeader] on the email path only; [AuthHeader]
-  /// stays in use by the (currently hidden) phone view.
-  Widget _buildEmailBrandMark({required String title, VoidCallback? onBack}) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Standalone top-left back arrow, in a fixed slot (no layout shift);
-        // non-interactive when onBack == null (i.e. during loading), matching
-        // AuthHeader's isLoading→null gating at the call sites.
-        Align(
-          alignment: Alignment.centerLeft,
-          child: Opacity(
-            opacity: onBack == null ? 0.35 : 1,
-            child: GestureDetector(
-              key: const ValueKey('auth-header-back'),
-              onTap: onBack,
-              child: const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Icon(
-                  Icons.arrow_back,
-                  color: AppColors.textPrimary,
-                  size: 22,
-                ),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Center(
-          child: Column(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.accent, width: 1.5),
-                  color: AppColors.bgDeep,
-                ),
-                alignment: Alignment.center,
-                child: Image.asset(
-                  'assets/avya_icon.png',
-                  width: 32,
-                  height: 32,
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'RECRUIT REGISTRY',
-                textAlign: TextAlign.center,
-                style: AppTypography.mono.copyWith(
-                  fontSize: 10,
-                  letterSpacing: 2.0,
-                  color: AppColors.accent,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                width: 64,
-                height: 1,
-                color: AppColors.accent.withValues(alpha: 0.6),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                title,
-                textAlign: TextAlign.center,
-                style: AppTypography.h2.copyWith(
-                  fontSize: 24,
-                  color: AppColors.textPrimary,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppSpacing.stackXL),
-      ],
-    );
-  }
-
   /// Step 2a — password-only sign-in for an already-registered email.
   Widget _buildEmailStepSignIn(AuthNotifier authNotifier, bool isLoading) {
     return Column(
       children: [
-        _buildEmailBrandMark(
+        AuthBrandMark(
           title: 'Sign in',
           onBack: isLoading ? null : () => _backToMain(authNotifier),
         ),
@@ -991,7 +908,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   Widget _buildEmailStepSignUp(AuthNotifier authNotifier, bool isLoading) {
     return Column(
       children: [
-        _buildEmailBrandMark(
+        AuthBrandMark(
           title: 'Sign up',
           onBack: isLoading ? null : () => _backToMain(authNotifier),
         ),
