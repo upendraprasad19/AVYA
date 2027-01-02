@@ -13,12 +13,9 @@ extension _PaceDetailSheet on _ProfileScreenState {
     final String? goalLine = forecast.sentence;
     // "Based on 0.5% ... per week" is true only of a date from the pace alone.
     final showBasis = forecastShowsPaceBasis(forecast.forecast.kind);
-    unawaited(showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
+    unawaited(showWardSheet(
+      context,
+      tall: false,
       builder: (ctx) => ViewOnlyRoute(child: SafeArea(
         child: SheetFrame(
           child: Padding(

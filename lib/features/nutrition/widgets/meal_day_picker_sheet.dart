@@ -3,6 +3,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../services/nutrition_history.dart' show dayKeyOf, parseDayKey;
 import '../services/past_meals.dart';
@@ -20,14 +21,8 @@ Future<String?> showMealDayPicker(
   required String shown,
   required String today,
 }) =>
-    showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      useSafeArea: true,
+    showWardSheet<String>(
+      context,
       builder: (_) =>
           MealDayPickerSheet(days: days, shown: shown, today: today),
     );

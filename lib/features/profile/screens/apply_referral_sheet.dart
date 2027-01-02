@@ -8,19 +8,15 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/utils/referral_code_input.dart';
 import 'package:icanbefitter/features/profile/repositories/referral_repository.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 class ApplyReferralSheet extends ConsumerStatefulWidget {
   const ApplyReferralSheet({super.key});
 
   static Future<bool?> show(BuildContext context) {
-    return showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: AppColors.bg,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+    return showWardSheet<bool>(
+      context,
+      surface: WardSheetSurface.page,
       builder: (_) => const ApplyReferralSheet(),
     );
   }

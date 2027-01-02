@@ -194,7 +194,7 @@ void main() {
           'if (ref.read(subscriptionInfoProvider).isPlayStore) {');
       final open = body.indexOf('ref.read(playManageOpenerProvider)()');
       final ret = body.indexOf('return;');
-      final sheet = body.indexOf('showModalBottomSheet');
+      final sheet = body.indexOf('showWardSheet');
       expect(branch, greaterThanOrEqualTo(0));
       expect(open, greaterThan(branch));
       expect(ret, greaterThan(open));

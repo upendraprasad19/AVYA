@@ -14,6 +14,8 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/recovery_code_format.dart';
 import 'package:icanbefitter/features/auth/widgets/auth_header.dart';
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Forgot-password entry sheet. User enters their email, we call Supabase
 /// [GoTrueClient.resetPasswordForEmail] which emails a recovery code to that
@@ -23,11 +25,9 @@ class ForgotPasswordSheet extends StatefulWidget {
   const ForgotPasswordSheet._();
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
+    return showWardSheet<void>(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => const ForgotPasswordSheet._(),
     );
   }
@@ -220,17 +220,8 @@ class _ForgotPasswordSheetState extends State<ForgotPasswordSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Drag handle.
-            Center(
-              child: Container(
-                width: 38,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 14),
-                decoration: BoxDecoration(
-                  color: AppColors.line2,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            const SheetHandle(top: 0),
+            const SizedBox(height: 14),
             AuthHeader(
               eyebrow: 'RECRUIT REGISTRY',
               title: _step == _Step.email ? 'Reset password' : 'Enter code',

@@ -19,11 +19,9 @@ import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 /// The one door of [WaterQuickSheet]: as tall as it needs to be, where a plain
 /// modal sheet stops at 9/16 of a small screen.
 Future<void> showWaterQuickSheet(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet<void>(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => const WaterQuickSheet(),
     );
 
@@ -59,14 +57,8 @@ class _WaterQuickSheetState extends ConsumerState<WaterQuickSheet> {
   Future<void> _openEditTarget() async {
     // Capture messenger before the await so it's safe to use after async gap.
     final messenger = ScaffoldMessenger.of(context);
-    final result = await showModalBottomSheet<({bool reset, int? newMl})>(
-      context: context,
-      backgroundColor: AppColors.card,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      useSafeArea: true,
+    final result = await showWardSheet<({bool reset, int? newMl})>(
+      context,
       builder: (_) => _EditWaterTargetSheet(
         // Without what today's steps add: an own target counts on every day.
         currentMl: ref.read(waterTargetProvider) -
@@ -402,7 +394,7 @@ class _EditWaterTargetSheetState extends State<_EditWaterTargetSheet> {
         decoration: const BoxDecoration(
           color: AppColors.card,
           borderRadius:
-              BorderRadius.vertical(top: Radius.circular(22)),
+              BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
         ),
         padding: const EdgeInsets.fromLTRB(
             AppSpacing.gutter, 0, AppSpacing.gutter, 28),

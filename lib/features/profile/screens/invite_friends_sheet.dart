@@ -50,16 +50,8 @@ class InviteFriendsSheet extends ConsumerStatefulWidget {
   final Future<bool> Function(Uri uri)? launchForTest;
 
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.card,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(AppRadius.card),
-        ),
-      ),
+    return showWardSheet(
+      context,
       builder: (_) => const InviteFriendsSheet(),
     );
   }

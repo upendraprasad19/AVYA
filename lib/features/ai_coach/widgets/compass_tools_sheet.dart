@@ -14,6 +14,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import 'coach_pro_tag.dart';
 
@@ -109,14 +110,8 @@ class CompassToolsSheet extends StatelessWidget {
     required void Function(String prefill, CompassAction action) onSelect,
     bool isPro = true,
   }) {
-    return showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.card,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      useSafeArea: true,
+    return showWardSheet<void>(
+      context,
       builder: (_) => CompassToolsSheet(onSelect: onSelect, isPro: isPro),
     );
   }

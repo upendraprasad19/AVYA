@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/theme/spacing.dart';
 import '../../../core/theme/colors.dart';
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
@@ -10,6 +11,8 @@ import '../services/tool_outcome.dart';
 import 'coach_ask_bubble.dart';
 import 'tool_confirm_card.dart' show executedMessageFor;
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Bottom sheet modal for `destructive` confirmation class tool intents.
 ///
@@ -33,11 +36,9 @@ class ToolConfirmSheet extends ConsumerStatefulWidget {
     required ToolIntent intent,
     required Widget diffPreview,
   }) {
-    return showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
+    return showWardSheet(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => ToolConfirmSheet(intent: intent, diffPreview: diffPreview),
     );
   }
@@ -113,7 +114,7 @@ class _ToolConfirmSheetState extends ConsumerState<ToolConfirmSheet> {
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.card,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
       ),
       padding: EdgeInsets.only(
         left: 20,
@@ -128,17 +129,8 @@ class _ToolConfirmSheetState extends ConsumerState<ToolConfirmSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // Drag handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: AppColors.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            const SheetHandle(top: 0),
+            const SizedBox(height: 16),
             Text(
               widget.intent.previewSummary.isNotEmpty
                   ? widget.intent.previewSummary

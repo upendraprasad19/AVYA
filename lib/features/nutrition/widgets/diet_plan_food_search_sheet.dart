@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/diet_serving_view_provider.dart';
 import '../services/diet_plan_food_search.dart';
 import '../services/diet_serving_label.dart';
@@ -26,14 +27,8 @@ Future<DietPlanFoodItem?> showDietPlanFoodSearchSheet(
   // The route's own builder context has the top padding removed, so read it
   // from the caller's context.
   final topInset = MediaQuery.of(context).padding.top;
-  return showModalBottomSheet<DietPlanFoodItem>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: AppColors.card,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.cardL)),
-    ),
-    useSafeArea: true,
+  return showWardSheet<DietPlanFoodItem>(
+    context,
     builder: (ctx) {
       final mq = MediaQuery.of(ctx);
       // 80% of the screen, but never taller than what the keyboard leaves

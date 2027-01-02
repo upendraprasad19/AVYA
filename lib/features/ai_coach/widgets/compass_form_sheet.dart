@@ -12,6 +12,7 @@
 //   historyForm — exercise-name field
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../../core/constants/fitness_goals.dart';
 import '../../../core/theme/colors.dart';
@@ -19,7 +20,6 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/utils/injury_vocab.dart';
 import '../../../core/utils/ist_date.dart';
-import '../../../shared/widgets/wardroom/ward_button.dart';
 
 import 'compass_tools_sheet.dart';
 
@@ -28,14 +28,9 @@ Future<void> showCompassFormSheet(
   CompassAction action, {
   required ValueChanged<String> onCompose,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: AppColors.bg,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-    ),
-    useSafeArea: true,
+  return showWardSheet<void>(
+    context,
+    surface: WardSheetSurface.page,
     builder: (_) => CompassFormSheet(action: action, onCompose: onCompose),
   );
 }

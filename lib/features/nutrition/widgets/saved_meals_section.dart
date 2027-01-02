@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart';
 
@@ -167,13 +168,9 @@ class SavedMealsSection extends ConsumerWidget {
 
   void _showMealTypeSelector(
       BuildContext context, WidgetRef ref, Map<String, dynamic> meal) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
+    showWardSheet(
+      context,
+      tall: false,
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.gutter),
@@ -181,16 +178,7 @@ class SavedMealsSection extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: AppColors.line2,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
+              const SheetHandle(top: 0),
               const SizedBox(height: 16),
               Text(
                 'LOG AS...',

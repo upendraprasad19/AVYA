@@ -9,7 +9,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/services/past_week_days.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_shrink_to_box.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'hold_chip_group.dart';
 
 /// Horizontal scrollable week tab bar — extended to 12 weeks (3 phases).
@@ -335,14 +335,8 @@ class _WeekSelectorState extends ConsumerState<WeekSelector> {
   }
 
   void _showHoldWeekSheet(BuildContext context, HoldWeekInfo hold) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.card,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+    showWardSheet(
+      context,
       builder: (_) => HoldWeekSheet(hold: hold),
     );
   }

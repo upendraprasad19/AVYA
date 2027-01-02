@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/utils/card_share_service.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'edit_workout_log_sheet.dart';
 import 'workout_receipt_card.dart';
 
@@ -18,11 +19,9 @@ class WorkoutReceiptSheet extends StatefulWidget {
 
   /// Convenience: show this sheet as a modal bottom sheet.
   static void show(BuildContext context, WorkoutReceiptData data) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => WorkoutReceiptSheet(receiptData: data),
     );
   }

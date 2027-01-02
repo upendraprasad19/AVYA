@@ -109,11 +109,9 @@ class _ExercisePickerSheetState extends State<_ExercisePickerSheet> {
               ),
               end: GestureDetector(
                 onTap: () async {
-                  await showModalBottomSheet(
-                    context: context,
-                    backgroundColor: Colors.transparent,
-                    isScrollControlled: true,
-                    useSafeArea: true,
+                  await showWardSheet(
+                    context,
+                    surface: WardSheetSurface.clear,
                     builder: (_) => CreateCustomExerciseSheet(
                         onCreated: (ex) {
                           widget.onSelect(ex);

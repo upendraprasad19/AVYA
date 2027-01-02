@@ -4,6 +4,7 @@ library;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
@@ -117,5 +118,30 @@ void main() {
     await tester.tap(find.byTooltip('Close'));
     await tester.pumpAndSettle();
     expect(find.byKey(_body), findsOneWidget);
+  });
+
+  testWidgets('the handle: one size and colour, in the middle, under its space',
+      (tester) async {
+    for (final top in [0.0, 10.0]) {
+      await open(
+          tester,
+          (c) => showWardSheet(c,
+              builder: (_) => Column(mainAxisSize: MainAxisSize.min, children: [
+                    top == 10 ? const SheetHandle() : SheetHandle(top: top),
+                    const SizedBox(key: _body, height: 90, width: 360),
+                  ])));
+      final bar = find.descendant(
+          of: find.byType(SheetHandle), matching: find.byType(DecoratedBox));
+      expect(tester.getSize(bar), const Size(36, 4));
+      expect(tester.getCenter(bar).dx, 180);
+      expect(
+          (tester.widget<DecoratedBox>(bar).decoration as BoxDecoration).color,
+          AppColors.line2);
+      expect(tester.getRect(find.byKey(_body)).top - tester.getRect(bar).top,
+          4, reason: 'the bar adds no space below');
+      expect(tester.getSize(find.byType(SheetHandle)).height, top + 4);
+      await tester.tapAt(const Offset(10, 60));
+      await tester.pumpAndSettle();
+    }
   });
 }

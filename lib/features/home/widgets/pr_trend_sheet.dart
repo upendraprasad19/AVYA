@@ -9,6 +9,7 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 import 'package:icanbefitter/features/train/services/exercise_pr_series.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 const _months = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -107,11 +108,9 @@ Future<void> showPrTrendSheet(
   required ExercisePR pr,
   required ExercisePrSeries series,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
-    useSafeArea: true,
+  return showWardSheet<void>(
+    context,
+    surface: WardSheetSurface.clear,
     builder: (_) => ViewOnlyRoute(child: PrTrendSheet(pr: pr, series: series)),
   );
 }

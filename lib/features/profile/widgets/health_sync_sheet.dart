@@ -9,6 +9,7 @@ import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/widgets/biometric_sync_card.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Opens the full BiometricSyncCard inside a bottom sheet so the rich
 /// widget (toggle, sleep-log button, live steps/sleep readouts) stays
@@ -25,11 +26,9 @@ import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 void showHealthSyncSheet(BuildContext context, {bool lapsed = false}) {
   final container = ProviderScope.containerOf(context, listen: false);
   unawaited(readHealthAgain(container));
-  showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
-    useSafeArea: true,
+  showWardSheet<void>(
+    context,
+    surface: WardSheetSurface.clear,
     builder: (sheetCtx) => Consumer(
       // Obs 5 (2026-06-05): watch the provider INSIDE the sheet so the card
       // rebuilds when toggleSync's invalidateSelf fires. Previously the sheet

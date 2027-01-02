@@ -255,14 +255,8 @@ class _BiometricSyncCardState extends State<BiometricSyncCard> {
       n == null ? '--' : CaptainsLogCopy.grouped(n);
 
   void _showSleepSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet(
+      context,
       builder: (_) => ManualSleepSheet(
         initialHours: widget.sleepHours,
         onSave: widget.onLogSleep,

@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/progress_review_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
@@ -16,15 +15,8 @@ import '../../services/progress_review_view.dart';
 
 /// The user's yes, or null.
 Future<FreeReviewYes?> askForFreeReview(BuildContext context) =>
-    showModalBottomSheet<FreeReviewYes>(
-      context: context,
-      backgroundColor: AppColors.card,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
+    showWardSheet<FreeReviewYes>(
+      context,
       builder: (_) => const _FreeReviewSheet(),
     );
 

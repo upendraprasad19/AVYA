@@ -138,11 +138,9 @@ void showEditMacrosSheet(BuildContext context, Map<String, dynamic> meal) {
     );
     return;
   }
-  showModalBottomSheet(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
-    useSafeArea: true,
+  showWardSheet(
+    context,
+    surface: WardSheetSurface.clear,
     builder: (_) => EditMacrosSheet(meal: meal, logId: logId),
   );
 }

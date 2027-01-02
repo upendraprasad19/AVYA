@@ -24,6 +24,7 @@ import 'package:icanbefitter/features/ai_coach/services/free_ai_gate.dart';
 import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/core/services/free_ai_window.dart';
 import 'package:icanbefitter/features/ai_coach/providers/free_ai_provider.dart';
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
 import '../providers/nutrition_provider.dart';
 import 'ai_breakdown_card.dart' show LoggingToLine, MealSlotChip;
 
@@ -201,9 +202,10 @@ class _ScanMealSectionState extends ConsumerState<ScanMealSection> {
     }
 
     // Native: show Camera / Gallery bottom sheet
-    final source = await showModalBottomSheet<ImageSource>(
-      context: context,
-      backgroundColor: Colors.transparent,
+    final source = await showWardSheet<ImageSource>(
+      context,
+      surface: WardSheetSurface.clear,
+      tall: false,
       builder: (ctx) => Container(
         decoration: BoxDecoration(
           color: AppColors.card,
@@ -221,15 +223,8 @@ class _ScanMealSectionState extends ConsumerState<ScanMealSection> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: AppColors.line2,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+              const SheetHandle(top: 0),
+              const SizedBox(height: 16),
               Text(
                 'SCAN YOUR MEAL',
                 style: AppTypography.mono.copyWith(

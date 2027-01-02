@@ -13,8 +13,8 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/weight_photo_flags.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/number_input.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../profile/services/weigh_in_target_refresh.dart';
 import '../providers/home_provider.dart';
 import '../../profile/providers/measurement_flag_provider.dart';
@@ -26,11 +26,9 @@ import 'weight_photo_check_in_row.dart';
 
 /// The one way the weight sheet is opened.
 Future<void> showWeightLogSheet(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet<void>(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => const WeightLogSheet(),
     );
 

@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/diet_serving_view_provider.dart';
 import '../services/diet_plan_generator.dart';
 import '../services/diet_serving_label.dart';
@@ -29,14 +30,8 @@ Future<void> showDietPlanSwapSheet(
       onSearch,
   DietServingView view = DietServingView.portions,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: AppColors.card,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.cardL)),
-    ),
-    useSafeArea: true,
+  return showWardSheet<void>(
+    context,
     builder: (ctx) => ConstrainedBox(
       constraints:
           BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),

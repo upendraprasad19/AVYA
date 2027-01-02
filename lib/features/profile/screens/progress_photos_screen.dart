@@ -8,6 +8,7 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/spacing.dart';
@@ -284,9 +285,9 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
 
   Future<String?> _pickBodyArea() async {
     final options = ['Front', 'Side', 'Back'];
-    return showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppColors.card,
+    return showWardSheet<String>(
+      context,
+      tall: false,
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -470,9 +471,9 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
   }
 
   Future<void> _pickAndCapture() async {
-    final src = await showModalBottomSheet<ImageSource>(
-      context: context,
-      backgroundColor: AppColors.card,
+    final src = await showWardSheet<ImageSource>(
+      context,
+      tall: false,
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

@@ -134,7 +134,7 @@ void main() {
   test('tapping a past chip picks that week for the Train list (no modal sheet)', () {
     // docs/plans/train-past-week-in-place.md D5: the Completed-history sheet is gone.
     expect(src.contains('_PastWeekSheet'), isFalse);
-    expect(src.contains('showModalBottomSheet'), isTrue,
+    expect(src.contains('showWardSheet'), isTrue,
         reason: 'the hold-week sheet still uses one');
     final idx = src.indexOf('void _selectPast(');
     expect(idx, greaterThan(-1));

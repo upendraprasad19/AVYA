@@ -12,10 +12,10 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/measurement_units.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import 'package:icanbefitter/features/profile/providers/body_measurements_provider.dart';
 import 'package:icanbefitter/features/profile/services/tape_estimate_offer.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// The body-measurements entry sheet (L2b Landing B, B4): four optional fields
 /// (chest, waist, hips, arms, neck), a cm / inch control, a per-site "Last:" hint and
@@ -35,13 +35,9 @@ class BodyMeasurementsSheet extends ConsumerStatefulWidget {
   /// Save (the sheet is closed by then).
   static Future<void> show(BuildContext context,
       {VoidCallback? onBodyFatApplied}) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      // At a large text scale the content can reach the full height; without
-      // this the handle and the unit control sit under the status bar.
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
+    return showWardSheet<void>(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) =>
           BodyMeasurementsSheet(onBodyFatApplied: onBodyFatApplied),
     );

@@ -27,8 +27,8 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_rank_insignia.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/promotion_history_provider.dart';
 
@@ -38,14 +38,9 @@ class RankServiceRecordSheet extends ConsumerWidget {
   /// Convenience entry point — every call site uses this rather than
   /// `showModalBottomSheet` directly so the styling stays consistent.
   static Future<void> show(BuildContext context) {
-    return showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.bg,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      useSafeArea: true,
+    return showWardSheet<void>(
+      context,
+      surface: WardSheetSurface.page,
       builder: (_) => ViewOnlyRoute(child: const RankServiceRecordSheet()),
     );
   }

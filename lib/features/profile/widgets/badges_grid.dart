@@ -188,12 +188,9 @@ class _BadgesGridState extends State<BadgesGrid> {
   }
 
   void _showLockedDetail(BuildContext context, AchievementBadge badge) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
+    showWardSheet(
+      context,
+      tall: false,
       builder: (_) => ViewOnlyRoute(child: SheetFrame(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 32),
@@ -284,14 +281,8 @@ class _UnlockedBadgeCard extends StatelessWidget {
   }
 
   void _showShareSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      useSafeArea: true,
+    showWardSheet(
+      context,
       builder: (_) => _BadgeShareSheet(badge: badge),
     );
   }

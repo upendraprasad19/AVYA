@@ -350,11 +350,9 @@ class _TemplateBuilderScreenState
   }
 
   void _showExerciseSearch(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      useSafeArea: true,
+    showWardSheet(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => _ExerciseSearchSheet(
         takenNames: _takenNames,
         onSelect: (exercise) {
@@ -641,11 +639,9 @@ class _ExerciseSearchSheetState extends State<_ExerciseSearchSheet> {
   void _search(String query) => _refresh(query);
 
   Future<void> _openCreateCustom() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
+    await showWardSheet<void>(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => CreateCustomExerciseSheet(
           onCreated: (ex) {
             // Immediately add the newly-created exercise to the template.

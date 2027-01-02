@@ -7,11 +7,9 @@ extension _ScheduleTemplate on _TrainScreenState {
     final today = DateTime(now.year, now.month, now.day);
     final Set<DateTime> selected = {};
 
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      useSafeArea: true,
+    final confirmed = await showWardSheet<bool>(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setState) {
           // Build 6 weeks of dates starting from Monday of this week

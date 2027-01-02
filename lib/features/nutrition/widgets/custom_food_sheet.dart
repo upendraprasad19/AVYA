@@ -26,7 +26,8 @@ import 'package:icanbefitter/core/services/custom_food_rules.dart'
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/utils/single_flight.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart';
 import '../services/custom_food_estimate.dart';
 import '../services/custom_food_estimator.dart';
@@ -39,11 +40,9 @@ import 'custom_food_estimate_controls.dart';
 /// background sync to Supabase).
 void showCustomFoodSheet(BuildContext context,
     {Map<String, dynamic>? existing}) {
-  showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
+  showWardSheet(
+    context,
+    surface: WardSheetSurface.clear,
     builder: (_) => _CustomFoodSheet(existing: existing),
   );
 }
@@ -258,19 +257,8 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
       child: Column(
         children: [
           // Drag handle
-          Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 8),
-            child: Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.textDisabled,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-          ),
+          const SheetHandle(top: 12),
+          const SizedBox(height: 8),
 
           // Title
           Padding(

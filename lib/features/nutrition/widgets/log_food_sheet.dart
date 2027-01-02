@@ -20,11 +20,9 @@ enum LogFoodMode { ai, scan, cart, barcode, search }
 
 /// Opens the LogFoodSheet bottom sheet (75% screen height).
 void showLogFoodSheet(BuildContext context, {LogFoodMode? initial, String? lockedSlot}) {
-  showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
+  showWardSheet(
+    context,
+    surface: WardSheetSurface.clear,
     builder: (_) => LogFoodSheet(
       initial: initial,
       lockedSlot: lockedSlot,

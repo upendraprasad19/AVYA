@@ -14,16 +14,15 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/nutrition/widgets/custom_food_sheet.dart';
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart' show mealTypeProvider;
 
 /// Opens the barcode scanner as a full-screen bottom sheet.
 void showBarcodeScanSheet(BuildContext context) {
-  showModalBottomSheet(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
+  showWardSheet(
+    context,
+    surface: WardSheetSurface.clear,
     builder: (_) => const _BarcodeScanSheet(),
   );
 }
@@ -45,20 +44,13 @@ class _BarcodeScanSheetState extends ConsumerState<_BarcodeScanSheet> {
       builder: (_, scroll) => Container(
         decoration: const BoxDecoration(
           color: AppColors.bg,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
         ),
         child: Column(
           children: [
             // Handle
-            Container(
-              margin: const EdgeInsets.only(top: 10, bottom: 4),
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
+            const SheetHandle(),
+            const SizedBox(height: 4),
             // Header
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),

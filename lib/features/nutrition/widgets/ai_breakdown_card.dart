@@ -355,11 +355,9 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
     };
     final fiberCtrl = TextEditingController(text: '${item.fiber}');
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet(
+      context,
+      surface: WardSheetSurface.clear,
       // The sheet's own context: a page inside the tabs reads the keyboard
       // height as 0.
       builder: (sheetContext) => Padding(

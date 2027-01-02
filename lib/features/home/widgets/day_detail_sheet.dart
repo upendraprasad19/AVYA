@@ -55,11 +55,9 @@ class DayDetailSheet extends StatelessWidget {
     VoidCallback? onStart,
     DevicePrFlags? Function()? prFlags,
   }) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      useSafeArea: true,
+    showWardSheet<void>(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => ViewOnlyRoute(child: DayDetailSheet(
           date: date, schedule: schedule, onStart: onStart, prFlags: prFlags)),
     );

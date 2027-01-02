@@ -5,7 +5,8 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/pro_pill_button.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_rank_insignia.dart';
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Profile identity section: banner (140px per handoff, tap to view),
 /// avatar overlapping banner, name, subtitle, edit button. Banner has
@@ -406,19 +407,16 @@ class ProfileIdentity extends StatelessWidget {
           GestureDetector(
             onTap: () {
               if (avatarUrl != null && avatarUrl!.isNotEmpty) {
-                showModalBottomSheet(
-                  context: context,
-                  backgroundColor: AppColors.card,
-                  shape: const RoundedRectangleBorder(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-                  ),
+                showWardSheet(
+                  context,
+                  tall: false,
                   builder: (_) => SafeArea(
                     child: Padding(
                       padding: const EdgeInsets.only(top: 8, bottom: 8),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Container(width: 36, height: 4, decoration: BoxDecoration(color: AppColors.line2, borderRadius: BorderRadius.circular(2))),
+                          const SheetHandle(top: 0),
                           const SizedBox(height: 12),
                           ListTile(
                             leading: const Icon(Icons.fullscreen, color: AppColors.accent),
