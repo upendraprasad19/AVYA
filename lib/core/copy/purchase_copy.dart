@@ -211,7 +211,7 @@ class PurchaseCopy {
       "can't stop it, we ask you first. This does not refund past payments.";
   static const String deletePaymentRecordKept =
       'If you ever paid: a record of your payments, without your name, for up '
-      'to 8 years. Indian tax law requires it.';
+      'to 9 years. Indian law requires it.';
 
   /// Delete account: the renewal could not be stopped, and nothing is erased.
   static const String billingNotStoppedTitle = 'Your account is not deleted yet';
