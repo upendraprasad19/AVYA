@@ -6,6 +6,7 @@ import '../../../../core/theme/colors.dart';
 import '../../models/tool_intent.dart';
 import '../../services/reschedule_week_planner.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'diff_day_header.dart';
 
 /// Diff preview for a `reschedule_week` intent.
 ///
@@ -142,17 +143,7 @@ class _RescheduleWeekDiffState extends State<RescheduleWeekDiff> {
         children: [
           Icon(icon, size: 16, color: color),
           const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              label,
-              style: AppTypography.body.copyWith(fontSize: 10, fontWeight: FontWeight.w800, color: color, letterSpacing: 0.5),
-            ),
-          ),
+          DiffBadge(label, color),
           const SizedBox(width: 8),
           Expanded(
             child: Text(

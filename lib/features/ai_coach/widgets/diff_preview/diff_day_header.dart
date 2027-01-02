@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/text_room.dart';
 
 /// The first line of a day in the coach's plan previews: the day, the workout
@@ -44,4 +45,29 @@ class DiffDayHeader extends StatelessWidget {
       children: [line, const SizedBox(height: 4), badge!],
     );
   }
+}
+
+/// What happens to a day, in one word: SKIP (DONE), REPLACES, MOVE ...
+class DiffBadge extends StatelessWidget {
+  const DiffBadge(this.label, this.color, {super.key});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(
+          label,
+          style: AppTypography.body.copyWith(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: color,
+              letterSpacing: 0.5),
+        ),
+      );
 }
