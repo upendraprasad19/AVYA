@@ -50,6 +50,10 @@ String exerciseLogDetail(Map<String, dynamic> log) {
       separator: kDetailSeparator,
     );
   }
+  // A highest rep count and a highest weight can come from different sets, and
+  // read together they name a set nobody did. Sets that differ are each shown.
+  final each = _differingSets(log, sets);
+  if (each != null) return '${setCountLabel(sets)}\n$each';
   if (weight > 0) {
     return '${setCountLabel(sets)}$kDetailSeparator'
         '${repCountLabel(perSetMaxReps)}$kDetailSeparator'
@@ -58,3 +62,28 @@ String exerciseLogDetail(Map<String, dynamic> log) {
   return '${setCountLabel(sets)}$kDetailSeparator'
       '${repCountLabel(perSetMaxReps)}';
 }
+
+/// `5 × 15 kg · 7 × 12.5 kg`, one entry a set; null when every set is the same
+/// or the row does not hold all of them (a restored row without its sets).
+String? _differingSets(Map<String, dynamic> log, int count) {
+  final list = WorkoutReadService.perSetList(log);
+  if (list.length < 2 || list.length != count) return null;
+  final pairs = [
+    for (final s in list)
+      (
+        reps: ((s['reps'] ?? s['reps_completed']) as num?)?.toInt() ?? 0,
+        kg: (s['weight_kg'] as num?)?.toDouble() ?? 0,
+      ),
+  ];
+  if (pairs.toSet().length < 2) return null;
+  if (pairs.any((p) => p.reps <= 0)) return null;
+  return pairs
+      .map((p) => p.kg > 0
+          ? '${p.reps}$kNbsp×$kNbsp${_kg(p.kg)}${kNbsp}kg'
+          : repCountLabel(p.reps))
+      .join(kDetailSeparator);
+}
+
+String _kg(double v) => v == v.truncateToDouble()
+    ? v.toStringAsFixed(0)
+    : v.toString();
