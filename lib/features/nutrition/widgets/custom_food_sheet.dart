@@ -26,7 +26,7 @@ import 'package:icanbefitter/core/services/custom_food_rules.dart'
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/utils/single_flight.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart';
 import '../services/custom_food_estimate.dart';
 import '../services/custom_food_estimator.dart';
@@ -832,12 +832,9 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
 
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _isEdit ? 'Saved "$name"' : 'Added "$name" to your foods',
-          style: AppTypography.body.copyWith(fontSize: 13),
-        ),
-        backgroundColor: AppColors.card,
+      wardMessage(
+        _isEdit ? 'Saved "$name"' : 'Added "$name" to your foods',
+        tone: WardMessageTone.ok,
       ),
     );
   }
@@ -917,13 +914,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
     }
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Deleted "$name"',
-          style: AppTypography.body.copyWith(fontSize: 13),
-        ),
-        backgroundColor: AppColors.card,
-      ),
+      wardMessage('Deleted "$name"', tone: WardMessageTone.ok),
     );
   }
 

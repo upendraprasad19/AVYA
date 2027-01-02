@@ -15,6 +15,7 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart'
     show subscriptionInfoProvider;
 import 'package:icanbefitter/features/profile/services/sore_part.dart';
 import 'package:icanbefitter/features/train/providers/workout_surface_invalidation.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/sick_days_provider.dart';
 import 'days_away_card.dart';
@@ -88,7 +89,7 @@ class SickDaysCard extends ConsumerWidget {
               ProviderScope.containerOf(context, listen: false), part);
           if (!done) {
             messenger
-                .showSnackBar(const SnackBar(content: Text(SoreCopy.failed)));
+                .showSnackBar(wardMessage(SoreCopy.failed, tone: WardMessageTone.bad));
           }
         }
       ),

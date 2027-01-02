@@ -364,13 +364,9 @@ class _TemplateBuilderScreenState
           final name = exerciseRowName(exercise);
           if (name != null && _takenNames.contains(exerciseNameKey(name))) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(
-                  WardroomCopy.templateAlreadyAddedTemplate
+              wardMessage(
+                WardroomCopy.templateAlreadyAddedTemplate
                       .replaceAll('{exercise}', name),
-                  style: AppTypography.bodySm,
-                ),
-                backgroundColor: AppColors.card,
               ),
             );
           } else {
@@ -410,10 +406,7 @@ class _TemplateBuilderScreenState
         originalName: _editingTemplateId == null ? null : _originalName);
     if (nameError != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(nameError, style: AppTypography.bodySm),
-          backgroundColor: AppColors.bad,
-        ),
+        wardMessage(nameError, tone: WardMessageTone.bad),
       );
       return;
     }
@@ -423,9 +416,7 @@ class _TemplateBuilderScreenState
     final refused = TemplateNames.saveRefusal(
         name: name, editingId: _editingTemplateId, originalName: _originalName);
     if (refused != null) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content: Text(refused, style: AppTypography.bodySm),
-          backgroundColor: AppColors.bad));
+      ScaffoldMessenger.of(context).showSnackBar(wardMessage(refused, tone: WardMessageTone.bad));
       return;
     }
 
@@ -499,11 +490,7 @@ class _TemplateBuilderScreenState
       );
       if (saveLine != null && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(saveLine, style: AppTypography.bodySm),
-            backgroundColor: AppColors.card,
-            duration: const Duration(seconds: 6),
-          ),
+          wardMessage(saveLine, duration: const Duration(seconds: 6)),
         );
       }
 
@@ -542,13 +529,7 @@ class _TemplateBuilderScreenState
           message: clipped));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Failed to save template: $e',
-              style: AppTypography.bodySm,
-            ),
-            backgroundColor: AppColors.bad,
-          ),
+          wardMessage('Failed to save template: $e', tone: WardMessageTone.bad),
         );
       }
     } finally {

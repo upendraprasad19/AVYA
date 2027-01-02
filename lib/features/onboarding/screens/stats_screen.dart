@@ -478,16 +478,7 @@ class _StatsScreenState extends State<StatsScreen> {
 
   void _showStatsSnackBar(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          message,
-          style: AppTypography.bodySm.copyWith(
-            color: AppColors.textPrimary,
-          ),
-        ),
-        backgroundColor: AppColors.bad,
-        behavior: SnackBarBehavior.floating,
-      ),
+      wardMessage(message, tone: WardMessageTone.bad, floating: true),
     );
   }
 

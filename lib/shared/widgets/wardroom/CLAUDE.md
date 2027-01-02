@@ -22,7 +22,7 @@ Search here first. A new shared piece adds its line in the same commit.
 | A button | `WardButton` |
 | The PRO or FREE pill of the account | `ProPillButton` (`lib/shared/widgets/`) |
 | A chip, a toggle, a choice row | `WardChip`, `WardToggle`, `WardUnitToggle`, `WardRadioRow` |
-| A short message at the bottom | `messenger.showSnackBar(wardMessage('Saved.'))`; `tone: bad` when it failed |
+| A short message at the bottom | `messenger.showSnackBar(wardMessage('Saved.', tone: WardMessageTone.ok))`; `bad` when it failed or was refused, plain for the rest and for one with UNDO |
 | To open a bottom sheet | `showWardSheet` (`tall: false` for a short list of choices), its inside normally a `SheetFrame` |
 | A yes-or-no question | `wardConfirm`; null means put away without an answer |
 | Any other dialog | `WardDialog` in `showWardDialog` |

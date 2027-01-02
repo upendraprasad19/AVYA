@@ -87,13 +87,10 @@ extension _YourExercisesSection on _TrainScreenState {
         onCreated: (exercise) {
           if (!context.mounted) return;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Exercise saved. Showing in YOUR EXERCISES.',
-                style: AppTypography.bodySm,
-              ),
-              backgroundColor: AppColors.card,
-              behavior: SnackBarBehavior.floating,
+            wardMessage(
+              'Exercise saved. Showing in YOUR EXERCISES.',
+              tone: WardMessageTone.ok,
+              floating: true,
             ),
           );
         },

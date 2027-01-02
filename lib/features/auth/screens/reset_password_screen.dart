@@ -10,6 +10,7 @@ import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Full-screen password reset form. Reachable only from a password-recovery
 /// email link — the user lands on the web SPA, Supabase processes the
@@ -75,16 +76,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Password updated. Sign in with your new password.',
-              style: AppTypography.bodySm.copyWith(color: Colors.white),
-            ),
-            backgroundColor: AppColors.ok,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.sharp),
-            ),
+          wardMessage(
+            'Password updated. Sign in with your new password.',
+            tone: WardMessageTone.ok,
+            floating: true,
           ),
         );
       }

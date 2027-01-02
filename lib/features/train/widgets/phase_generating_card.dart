@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/services/pro_phase_advance.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// PRO recourse card (REG-1 fix, a4e2d9) shown on Home + Train when a PRO user's
 /// phase has expired but the silent splash auto-advance has NOT (yet) produced
@@ -76,23 +77,16 @@ class _PhaseGeneratingCardState extends ConsumerState<PhaseGeneratingCard> {
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
           reason: 'pro_phase_generate_card'));
       if (!mounted) return;
-      _snack("Couldn't generate your next phase. Please try again.");
+      _snack("Couldn't generate your next phase. Please try again.",
+          tone: WardMessageTone.bad);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
-  void _snack(String msg) {
+  void _snack(String msg, {WardMessageTone tone = WardMessageTone.plain}) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          msg,
-          style: AppTypography.body.copyWith(fontSize: 13),
-        ),
-        backgroundColor: AppColors.card,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-      ),
+      wardMessage(msg, tone: tone, floating: true, duration: const Duration(seconds: 3)),
     );
   }
 

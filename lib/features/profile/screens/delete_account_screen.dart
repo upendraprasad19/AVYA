@@ -47,6 +47,7 @@ import 'package:icanbefitter/features/profile/services/account_deletion.dart';
 import 'package:icanbefitter/features/profile/providers/leaving_facts_provider.dart';
 import 'package:icanbefitter/features/profile/services/leaving_words.dart';
 import 'package:icanbefitter/features/profile/widgets/billing_choice.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 class DeleteAccountScreen extends ConsumerStatefulWidget {
   const DeleteAccountScreen({super.key});
@@ -183,13 +184,12 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
   void _showError(ScaffoldMessengerState messenger, String code) {
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(deleteAccountErrorText(code), style: AppTypography.body),
-        backgroundColor: AppColors.bad,
+      wardMessage(
+        deleteAccountErrorText(code),
+        tone: WardMessageTone.bad,
+        floating: true,
         // Long enough to read an address.
-        duration:
-            Duration(seconds: deletionSettledByUser.contains(code) ? 4 : 10),
-        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: deletionSettledByUser.contains(code) ? 4 : 10),
       ),
     );
   }

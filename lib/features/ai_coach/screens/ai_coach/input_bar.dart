@@ -205,13 +205,7 @@ class _CoachComposerState extends ConsumerState<CoachComposer> {
     final message = SpeechInputCopy.messageFor(end);
     if (message != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            message,
-            style: AppTypography.body.copyWith(color: AppColors.textPrimary),
-          ),
-          backgroundColor: AppColors.card,
-        ),
+        wardMessage(message, tone: WardMessageTone.bad),
       );
     }
   }

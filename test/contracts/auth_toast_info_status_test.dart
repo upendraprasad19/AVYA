@@ -5,20 +5,18 @@
 // forced into AuthStatus.error for lack of any other bucket. Founder: "Red
 // toast to be coloured different. Wardroom theme."
 //
-// Fix: a new AuthStatus.info value + a pure authToastStyleFor(status)
-// mapping (real production code, not a copy) that renders info in Wardroom
-// gold (matching SyncBanner's tone for the same class of message) and
-// leaves error red.
+// Fix: a new AuthStatus.info value + a pure authToastToneFor(status)
+// mapping (real production code, not a copy) that gives info the plain bar
+// (gold until 2027-01-02, docs/plans/ui-reuse.md PR 5) and leaves error red.
 //
 // Run: flutter test test/contracts/auth_toast_info_status_test.dart
 
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:icanbefitter/features/auth/screens/sign_in_screen.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 String _strip(String s) => s
     .replaceAll(RegExp(r'/\*[\s\S]*?\*/'), ' ')
@@ -30,25 +28,15 @@ String _strip(String s) => s
     .join('\n');
 
 void main() {
-  group('authToastStyleFor (behavioral — pure function)', () {
-    test('info renders Wardroom gold, not red', () {
-      final style = authToastStyleFor(AuthStatus.info);
-      expect(style.background, AppColors.accent);
-      expect(style.text, AppColors.bgDeep);
-      expect(style.background, isNot(AppColors.bad),
-          reason: 'the exact regression: info must never render red');
+  group('authToastToneFor (behavioral — pure function)', () {
+    test('info is a plain message, never red', () {
+      expect(authToastToneFor(AuthStatus.info), WardMessageTone.plain);
     });
 
-    test('error still renders red with white text (unchanged)', () {
-      final style = authToastStyleFor(AuthStatus.error);
-      expect(style.background, AppColors.bad);
-      expect(style.text, Colors.white);
-    });
-
-    test('any other status defaults to error styling (defensive)', () {
-      for (final s in [AuthStatus.idle, AuthStatus.loading, AuthStatus.success]) {
-        final style = authToastStyleFor(s);
-        expect(style.background, AppColors.bad);
+    test('error and any other status are red', () {
+      for (final s in AuthStatus.values) {
+        if (s == AuthStatus.info) continue;
+        expect(authToastToneFor(s), WardMessageTone.bad, reason: '$s');
       }
     });
   });
@@ -107,23 +95,10 @@ void main() {
       expect(screenSrc, contains('AuthStatus.info'));
     });
 
-    test('the SnackBar background/text colors come from authToastStyleFor, '
-        'not a hardcoded AppColors.bad', () {
-      final start = screenSrc.indexOf('final toastStyle = authToastStyleFor(');
-      expect(start, isNot(-1));
-      final end = screenSrc.indexOf(
-        'authNotifier.resetState()',
-        start,
-      );
-      expect(end, isNot(-1));
-      final body = screenSrc.substring(start, end);
-      expect(body, contains('authToastStyleFor(next.status)'));
-      expect(body, contains('toastStyle.background'));
-      expect(body, contains('toastStyle.text'));
-      expect(body, isNot(contains('AppColors.bad')),
-          reason: 'a hardcoded AppColors.bad here would silently bypass '
-              'authToastStyleFor and reintroduce the bug for one status '
-              'while the pure-function tests above stay green');
+    test('the message takes its tone from authToastToneFor, not a fixed one', () {
+      final calls = RegExp(r'wardMessage\(\s*next\.errorMessage![^;]*;').allMatches(screenSrc);
+      expect(calls, hasLength(1));
+      expect(calls.single.group(0), contains('tone: authToastToneFor(next.status)'));
     });
   });
 }

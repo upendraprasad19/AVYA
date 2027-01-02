@@ -12,10 +12,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
-import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// The paywall's display label for this feature (a `case` in
 /// `paywall_sheet.dart`'s subtitle switch).
@@ -27,10 +26,7 @@ const String kDietSupplementsChangeFailedMessage =
 
 void _snack(BuildContext context, String text) {
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(text, style: AppTypography.body.copyWith(fontSize: 13)),
-      backgroundColor: AppColors.card,
-    ),
+    wardMessage(text, tone: WardMessageTone.bad),
   );
 }
 

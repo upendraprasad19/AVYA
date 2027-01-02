@@ -15,6 +15,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// One line above the bottom tabs when a newer version is there
 /// (docs/plans/web-update-bar.md). It does nothing by itself, stands back while
@@ -121,7 +122,7 @@ class _UpdateBarState extends ConsumerState<UpdateBar> {
     }
     final line = await _update.act();
     if (line == null || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(line)));
+    ScaffoldMessenger.of(context).showSnackBar(wardMessage(line));
   }
 
   @override

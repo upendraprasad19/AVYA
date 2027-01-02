@@ -21,21 +21,12 @@ import '../widgets/auth_header.dart';
 import '../widgets/forgot_password_sheet.dart';
 import 'package:icanbefitter/features/auth/widgets/confirmation_sent_notice.dart';
 
-/// Pure mapping extracted for testability — which SnackBar styling an
-/// `AuthState2` toast should render with. `AuthStatus.info` is a non-error,
-/// expected-happy-path message (e.g. "check your email to confirm") and
-/// renders in Wardroom gold, matching `SyncBanner`'s tone for the same kind
-/// of informational/next-step message; every other status reaching this
-/// listener is `AuthStatus.error` and renders in red. Diagnose — see
-/// docs/diagnoses/: before this fix EVERY message reaching this listener,
-/// including the non-error confirmation-pending one, rendered red.
-({Color background, Color text}) authToastStyleFor(AuthStatus status) {
-  final isInfo = status == AuthStatus.info;
-  return (
-    background: isInfo ? AppColors.accent : AppColors.bad,
-    text: isInfo ? AppColors.bgDeep : Colors.white,
-  );
-}
+/// How a message of [AuthState2] looks. `AuthStatus.info` is no failure (check
+/// your email to confirm) and gets the plain bar; every other status that
+/// reaches the listener is `AuthStatus.error` and is red. Before this split each
+/// message was red, the confirmation one too.
+WardMessageTone authToastToneFor(AuthStatus status) =>
+    status == AuthStatus.info ? WardMessageTone.plain : WardMessageTone.bad;
 
 /// Enum for the current sign-in view.
 enum _SignInView { main, email, phone }
@@ -220,19 +211,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             setState(() => _showResendConfirmation = true);
           }
         }
-        final toastStyle = authToastStyleFor(next.status);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              next.errorMessage!,
-              style: AppTypography.bodySm.copyWith(color: toastStyle.text),
-            ),
-            backgroundColor: toastStyle.background,
-            behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.sharp),
-            ),
-          ),
+          wardMessage(next.errorMessage!, tone: authToastToneFor(next.status), floating: true),
         );
         authNotifier.resetState();
       }

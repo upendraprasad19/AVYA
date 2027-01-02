@@ -159,15 +159,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen> {
   void _onMarkAllRead() {
     ref.read(notificationsInboxProvider.notifier).markAllRead();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Inbox marked as read',
-          style: AppTypography.bodySm.copyWith(
-            color: AppColors.textPrimary,
-          ),
-        ),
-        backgroundColor: AppColors.card,
-        behavior: SnackBarBehavior.floating,
+      wardMessage(
+        'Inbox marked as read',
+        tone: WardMessageTone.ok,
+        floating: true,
         duration: const Duration(seconds: 2),
       ),
     );

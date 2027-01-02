@@ -262,14 +262,10 @@ class _SearchResultsList extends ConsumerWidget {
             if (ran == null) return; // the first tap's save is running
             if (ran.success && unknown.isNotEmpty) {
               messenger.showSnackBar(
-                SnackBar(
-                  content: Text(
-                    customFoodUnknownNotice(
+                wardMessage(
+                  customFoodUnknownNotice(
                         (item['name'] as String?) ?? 'this food', unknown),
-                    key: const Key('food_search_unknown_notice'),
-                    style: AppTypography.body.copyWith(fontSize: 13),
-                  ),
-                  backgroundColor: AppColors.card,
+                  key: const Key('food_search_unknown_notice'),
                 ),
               );
             }
