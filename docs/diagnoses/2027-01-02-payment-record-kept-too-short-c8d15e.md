@@ -34,12 +34,12 @@ existing_code_checked: >
 proposed_fix: >
   Count from the last payment (Play: end of the paid period less one period) to the end of its financial year, plus eight years. The app says up to 9 years.
 regression_test_planned: >
-scripts/ci/delete_account_check.py (on GitHub, a real database): a web payment and a Play plan that renewed. test/sql/account_delete_billing_local.sh (by hand): eleven dates, the columns, the search path.
+  scripts/ci/delete_account_check.py (on GitHub, a real database): a web payment and a Play plan that renewed. test/sql/account_delete_billing_local.sh (by hand): ten dates, an absurd end, the columns, the search path.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "PurchaseCopy.deletePaymentRecordKept." }
   - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "one function body; rehearsed in a local container with 22 breaks, all noticed." }
   - { tier: 4, name: postgres_data, status: verified, evidence: "live 2027-01-02: payment_records_kept holds 0 rows; 15 subscriptions, one Play row, SANDBOX." }
-  - { tier: 5, name: migrations_applied, status: deferred, evidence: "a draft until the reviews are done; the founder's go is given." }
+  - { tier: 5, name: migrations_applied, status: fixed_in_this_batch, evidence: "243 applied live 2027-01-02 18:23 IST; the body read back is that of the file." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "unchanged, and checked by the rehearsal." }
 impact_analysis: >
   Nobody: no record is stored yet and the store launch is ahead.

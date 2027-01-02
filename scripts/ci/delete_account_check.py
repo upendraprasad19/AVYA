@@ -305,6 +305,7 @@ def main(auth, service, database):
 
     # What was paid is kept without the person, until eight financial years after that of the last payment have ended
     # (c8d15e): a payment on the web on 1 April, and a Google Play plan that renewed from 2023 to 1 April 2026.
+    # A record past its time is thrown away at once: move both on by some years before 1 April 2033.
     paid = {}
     for what, fields, values, until in (
         ("a payment on the web", "start_date, end_date, created_at, razorpay_payment_id",

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Local proof of the account_delete_billing migration: the payment record that stays when an account goes, and who may see
-# the two tables. LOCAL ONLY: it creates and drops one database inside ONE docker container, never the live project.
+# the two tables. Its payments are of 2023 to 2026: move them on before April 2031, when the first record is past its time. LOCAL ONLY: it creates and drops one database inside ONE docker container, never the live project.
 #
 #   sh test/sql/account_delete_billing_local.sh [file]        (then it breaks the file and expects to fail)
 set -eu
@@ -9,7 +9,7 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 MIG=$(ls "$ROOT"/supabase/migrations/*_account_delete_billing.sql 2>/dev/null | head -1 || true)
 PERIOD=$(ls "$ROOT"/supabase/migrations/*_payment_record_period.sql 2>/dev/null | head -1 || true)
 WORK=$(mktemp -d)
-# The function of the first file is replaced by the second: both are applied, in their order.
+# The function of 242 is replaced by 243: both are applied, in their order.
 cat "$MIG" "${PERIOD:-$ROOT/supabase/local/drafts/payment_record_period.sql}" >"$WORK/both.sql"
 FILE="${1:-$WORK/both.sql}"
 trap 'rm -rf "$WORK"' EXIT
