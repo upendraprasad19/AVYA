@@ -62,7 +62,7 @@ void main() {
 
       // The CTA button must still be present and reachable (not just
       // "no crash") — confirms the fix didn't accidentally hide it.
-      expect(find.text('BEGIN ENLISTMENT →'), findsOneWidget);
+      expect(find.text('BEGIN ENLISTMENT'), findsOneWidget);
     },
   );
 
@@ -84,7 +84,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(tester.takeException(), isNull);
-      expect(find.text('BEGIN ENLISTMENT →'), findsOneWidget);
+      expect(find.text('BEGIN ENLISTMENT'), findsOneWidget);
       expect(find.text('PROSPECTUS'), findsOneWidget);
     },
   );

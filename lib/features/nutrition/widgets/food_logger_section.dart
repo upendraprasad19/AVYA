@@ -371,41 +371,19 @@ class _FoodLoggerSectionState extends ConsumerState<FoodLoggerSection> {
           Row(
             children: [
               Expanded(
-                child: GestureDetector(
-                  onTap: !canAnalyse
+                child: WardButton(
+                  label: speechBusy ? SpeechInputCopy.send : 'ANALYSE & LOG',
+                  leading: isAnalysing
+                      ? const SizedBox(
+                          width: 12,
+                          height: 12,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: AppColors.bgDeep),
+                        )
+                      : null,
+                  onPressed: !canAnalyse
                       ? null
                       : (speechBusy ? _speech.send : _analyse),
-                  child: AnimatedOpacity(
-                    opacity: canAnalyse ? 1.0 : 0.35,
-                    duration: const Duration(milliseconds: 200),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent,
-                        borderRadius:
-                            BorderRadius.circular(AppRadius.sharp),
-                      ),
-                      alignment: Alignment.center,
-                      child: isAnalysing
-                          ? SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: AppColors.bgDeep,
-                              ),
-                            )
-                          : Text(
-                              speechBusy
-                                  ? SpeechInputCopy.send.toUpperCase()
-                                  : 'ANALYSE & LOG',
-                              style: AppTypography.mono.copyWith(
-                                color: AppColors.bgDeep,
-                                letterSpacing: 2,
-                              ),
-                            ),
-                    ),
-                  ),
                 ),
               ),
               if (!isPro) ...[

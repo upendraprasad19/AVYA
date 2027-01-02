@@ -393,8 +393,11 @@ class _StatsScreenState extends State<StatsScreen> {
   Widget _cta(BuildContext context) {
     return Row(
       children: [
-        GestureDetector(
-          onTap: () => context.go(
+        WardButton(
+          label: 'BACK',
+          fullWidth: false,
+          variant: WardButtonVariant.ghost,
+          onPressed: () => context.go(
             '/onboarding/goal',
             extra: {
               ...widget.initial ?? const <String, dynamic>{},
@@ -420,48 +423,14 @@ class _StatsScreenState extends State<StatsScreen> {
               'activity_level': _activity,
             },
           ),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.line2),
-              borderRadius: BorderRadius.circular(AppRadius.sharp),
-            ),
-            child: Text(
-              'BACK',
-              style: AppTypography.mono.copyWith(
-                fontSize: 12,
-                color: AppColors.textDim,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 2,
-              ),
-            ),
-          ),
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: GestureDetector(
-            onTap: _onCalibrate,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                color: AppColors.accent,
-                borderRadius: BorderRadius.circular(AppRadius.sharp),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                // Renamed from "CALIBRATE PLAN" — misleading because the
-                // actual plan calibration happens on step 05 (Plan screen)
-                // via "I COMMIT". This step just continues to
-                // Details (step 04).
-                'CONTINUE \u2192',
-                style: AppTypography.mono.copyWith(
-                  fontSize: 12,
-                  color: AppColors.bgDeep,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 2.5,
-                ),
-              ),
-            ),
+          child: WardButton(
+            label: 'CONTINUE',
+            trailing: const Icon(Icons.arrow_forward,
+                color: AppColors.bgDeep, size: 12),
+            onPressed: _onCalibrate,
           ),
         ),
       ],

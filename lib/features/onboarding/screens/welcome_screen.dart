@@ -7,7 +7,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:icanbefitter/core/copy/referral_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/utils/referral_code_input.dart';
@@ -212,26 +211,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   Widget _cta(BuildContext context) {
     return Column(
       children: [
-        GestureDetector(
-          onTap: () => context.go('/onboarding/mission-brief'),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            decoration: BoxDecoration(
-              color: AppColors.accent,
-              borderRadius: BorderRadius.circular(AppRadius.sharp),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              'BEGIN ENLISTMENT \u2192',
-              style: AppTypography.mono.copyWith(
-                fontSize: 13,
-                color: AppColors.bgDeep,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 3,
-              ),
-            ),
-          ),
+        WardButton(
+          label: 'BEGIN ENLISTMENT',
+          trailing: const Icon(Icons.arrow_forward,
+              color: AppColors.bgDeep, size: 12),
+          onPressed: () => context.go('/onboarding/mission-brief'),
         ),
         const SizedBox(height: 14),
         GestureDetector(

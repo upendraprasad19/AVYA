@@ -66,23 +66,11 @@ class SavedMealsSection extends ConsumerWidget {
               ),
             );
             // Quick re-log button
-            final relog = GestureDetector(
-              onTap: () => _showMealTypeSelector(context, ref, meal),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(AppRadius.sharp),
-                ),
-                child: Text(
-                  'RE-LOG',
-                  style: AppTypography.monoXs.copyWith(
-                    color: AppColors.bgDeep,
-                    letterSpacing: 1.5,
-                  ),
-                ),
-              ),
+            final relog = WardButton(
+              label: 'RE-LOG',
+              fullWidth: false,
+              size: WardButtonSize.small,
+              onPressed: () => _showMealTypeSelector(context, ref, meal),
             );
 
             return Container(

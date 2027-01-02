@@ -80,9 +80,9 @@ String _text(WidgetTester tester) => _field(tester).controller!.text;
 double _buttonOpacity(WidgetTester tester, String label) {
   final opacity = find.ancestor(
     of: find.text(label),
-    matching: find.byType(AnimatedOpacity),
+    matching: find.byType(Opacity),
   );
-  return tester.widget<AnimatedOpacity>(opacity.first).opacity;
+  return tester.widget<Opacity>(opacity.first).opacity;
 }
 
 Future<void> _startListening(WidgetTester tester) async {

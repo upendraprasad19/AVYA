@@ -996,24 +996,10 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
                 ),
               ),
               const SizedBox(height: 14),
-              GestureDetector(
-                onTap: () => Navigator.of(ctx).pop(),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 24, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: AppColors.accent,
-                    borderRadius:
-                        BorderRadius.circular(AppRadius.sharp),
-                  ),
-                  child: Text(
-                    'GOT IT',
-                    style: AppTypography.mono.copyWith(
-                      color: AppColors.bgDeep,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                ),
+              WardButton(
+                label: 'GOT IT',
+                fullWidth: false,
+                onPressed: () => Navigator.of(ctx).pop(),
               ),
             ],
           ),
