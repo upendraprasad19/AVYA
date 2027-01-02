@@ -77,3 +77,5 @@ A fresh seat then read only those fixes (f4f753533..6df43f505): 1 P2, 2 P3.
 | 3: the operator's second run for a deleted account answers `user_not_found` | Right as it is: the hourly job does the rest, and the script looks the account up first |
 
 92 deliberate breaks of the server code after it, all noticed. The same seat read that fix (6df43f505..537425440): closed; two P3, accepted as they are (code review, 12 and 13).
+
+**Live** (founder's go 2027-01-02, all three steps by name): migration 242 at 10:35 IST, then revenuecat-reconcile v6 and delete-account v26; both start and refuse a caller without rights. Not proven live: a whole deletion, and a real cancel at Google Play.
