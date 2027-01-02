@@ -24,6 +24,8 @@ import {
   SWITCH_OFF_CATCH_UP_DAYS,
   switchOffCatchUpUids,
 } from "./logic.ts";
+import { billingDepsFromEnv } from "../_shared/stop_billing.ts";
+import { runBillingStopJobs } from "./billing_stop_jobs.ts";
 import { fetchAllPages } from "../_shared/paged_fetch.ts";
 
 const H = 3600 * 1000;
@@ -159,6 +161,7 @@ function realDeps(): ReconcileDeps {
     db: reconcileDb(client),
     mirror: (uid) => mirrorRevenueCatCustomer(uid, { db: mdb, secretKey: Deno.env.get(REVENUECAT_SECRET_ENV) }),
     postDefer,
+    billingStops: () => runBillingStopJobs(client, billingDepsFromEnv()),
     alert: (source, summary, context) => mdb.alert(source, "warn", summary, context),
   };
 }

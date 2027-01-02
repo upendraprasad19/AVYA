@@ -1970,5 +1970,14 @@
     "diagnose": "n/a",
     "slug": "app_version_policy",
     "note": "The oldest Android build our servers still work with (OI-668). New table public.app_version_policy, rows android and android_test, both 0: nobody is asked to update. Founder go in chat 2027-01-01 (the table by name, both rows 0). Additive. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations). Rehearsed on a local database first. Live read after: two rows of 0, RLS on, one SELECT policy, only SELECT for anon and authenticated; a PATCH with the public key is refused (42501). Rollback: UPDATE public.app_version_policy SET min_supported_build = 0; the DROP is commented at the end of the file."
+  },
+  {
+    "migration": "242",
+    "applied_at": "2027-01-02T10:35:54+05:30",
+    "hash": "sha256:b4e705f0286e4153048809e4ec7bb1fc3179967af1aa8fd24399230a0c359600",
+    "applier": "claude-via-mcp",
+    "diagnose": "9be2d6",
+    "slug": "account_delete_billing",
+    "note": "New tables billing_stop_jobs (renewals of a deleted account, retried every hour) and payment_records_kept (what tax law keeps of a payment, 8 years), trigger trg_keep_payment_record on subscriptions. Founder go in chat 2027-01-02. Additive. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations). Rehearsed on a local database first, with seven breaks. Live read after: both tables with RLS and no grant for anon or authenticated, nobody of them may call the function, trigger enabled, 15 subscriptions rows as before, both tables empty. Rollback: the DROPs are commented at the end of the file; copy the kept records first."
   }
 ]

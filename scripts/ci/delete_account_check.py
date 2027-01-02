@@ -53,7 +53,8 @@ VALUES = {
 # A table that may name a user after the account is gone, and why.
 MAY_NAME = {}
 # A column that says whose row it is and has no link to the user: the delete does not touch it. Why that is meant.
-NO_LINK = {"public.account_deletion_log.deleted_user_id": "the record that this account was deleted"}
+NO_LINK = {"public.account_deletion_log.deleted_user_id": "the record that this account was deleted",
+           "public.billing_stop_jobs.user_id": "a renewal of a deleted account that still has to be stopped; the row goes when it is"}
 
 
 class Checks:
