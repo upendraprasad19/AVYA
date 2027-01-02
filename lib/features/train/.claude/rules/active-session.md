@@ -21,7 +21,6 @@ paths:
   - "services/swap_move_hint.dart"
   - "services/unfinished_workout_codec.dart"
   - "widgets/readiness_sheet.dart"
-  - "widgets/today_workout_card.dart"
 ---
 
 # The active workout session: readiness, detraining, chat-logged sets, order, resume guard

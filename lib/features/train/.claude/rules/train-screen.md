@@ -15,7 +15,6 @@ paths:
   - "services/logged_exercise_count.dart"
   - "services/past_week_days.dart"
   - "widgets/hold_roadmap_strip.dart"
-  - "widgets/today_workout_card.dart"
   - "widgets/week_selector.dart"
   - "widgets/workout_receipt_card.dart"
 ---
