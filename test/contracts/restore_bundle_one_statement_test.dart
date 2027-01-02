@@ -98,20 +98,25 @@ void main() {
     Set<String> names(File f) => {for (final m in made.allMatches(f.readAsStringSync())) m.group(1)!};
     final structure = File('supabase/local/live_structure.sql').readAsStringSync();
     final mark = int.parse(RegExp(r'^-- includes migrations through: (\d+)$', multiLine: true).firstMatch(structure)!.group(1)!);
-    final newer = Directory('supabase/migrations').listSync().whereType<File>().where((f) {
-      final n = RegExp(r'[\\/](\d{3})[a-z]?_\w+\.sql$').firstMatch(f.path)?.group(1);
-      return n != null && int.parse(n) > mark - 10;
-    }).toList();
+    final numbered = Directory('supabase/migrations').listSync().whereType<File>()
+        .where((f) => RegExp(r'[\\/]\d{3}[a-z]?_\w+\.sql$').hasMatch(f.path)).toList();
+    // By number, then letter: a name alone would sort two files of one number by their words.
+    String order(File m) => RegExp(r'^\d{3}[a-z]?').stringMatch(m.uri.pathSegments.last)!;
+    final newer = numbered.where((f) => int.parse(order(f).substring(0, 3)) > mark - 10).toList();
     for (final draft in drafts) {
       expect(draft.readAsStringSync(), isNot(contains(RegExp(r'^\s*CREATE (FUNCTION|VIEW|TRIGGER) ', multiLine: true))),
           reason: '${draft.path}: write CREATE OR REPLACE, another branch may meet it twice');
       // A new version of something live names the migration it replaces; its own migration, once there, is a later one.
       final replaced = RegExp(r'^-- Replaces: (\d{3}[a-z]?_\w+\.sql)$', multiLine: true).firstMatch(draft.readAsStringSync())?.group(1);
+      final makers = numbered.where((m) => names(draft).intersection(names(m)).isNotEmpty).toList()
+        ..sort((a, b) => order(a).compareTo(order(b)));
       if (replaced != null) {
-        expect(File('supabase/migrations/$replaced').existsSync(), isTrue, reason: '${draft.path}: no migration $replaced');
+        expect(makers.map((m) => m.uri.pathSegments.last).lastOrNull, replaced,
+            reason: '${draft.path}: it must name the newest migration that makes the same thing, and be deleted once its own is there');
+        expect(makers.where((m) => order(m) == order(makers.last)), hasLength(1), reason: '${draft.path}: two migrations of one number');
+        continue;
       }
       for (final m in newer) {
-        if (replaced != null && m.uri.pathSegments.last.compareTo(replaced) <= 0) continue;
         expect(names(draft).intersection(names(m)), isEmpty,
             reason: '${draft.path} and ${m.path} make the same thing: delete the draft in the commit that adds the migration');
       }

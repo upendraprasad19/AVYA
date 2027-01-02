@@ -34,10 +34,10 @@ existing_code_checked: >
 proposed_fix: >
   Count from the last payment (Play: end of the paid period less one period) to the end of its financial year, plus eight years. The app says up to 9 years.
 regression_test_planned: >
-  test/sql/account_delete_billing_local.sh: four dates (1 April, 31 March, a renewed plan, a yearly plan) and four new breaks.
+  test/sql/account_delete_billing_local.sh: eight dates (1 April, 31 March, a renewed plan, a yearly plan, no expiry known, days of grace, a renewal at night, a short first period) and eight new breaks.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "PurchaseCopy.deletePaymentRecordKept." }
-  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "one function body; rehearsed in a local container with ten breaks, all noticed." }
+  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "one function body; rehearsed in a local container with fourteen breaks, all noticed." }
   - { tier: 4, name: postgres_data, status: verified, evidence: "live 2027-01-02: payment_records_kept holds 0 rows; 15 subscriptions, one Play row, SANDBOX." }
   - { tier: 5, name: migrations_applied, status: deferred, evidence: "a draft until the reviews are done; the founder's go is given." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "unchanged, and checked by the rehearsal." }
@@ -49,4 +49,4 @@ impact_analysis: >
 
 See the front matter and `docs/plans/payment-record-period.md`.
 
-**Breaks:** ten of the SQL, each applied alone in a local container: all noticed (a year short, the calendar year, renewals not seen, a yearly plan taken for a monthly one, and the six of 9be2d6 that still apply).
+**Breaks:** fourteen of the SQL, each applied alone in a local container: all noticed, eight of them new here and six of 9be2d6. Five of the draft check in `restore_bundle_one_statement_test.dart`, all noticed.

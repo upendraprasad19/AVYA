@@ -15,14 +15,15 @@ Unchanged: what is copied, for whom, the clean-up, the rights, the trigger itsel
 
 ## 3. Known limits
 - Older payments of a Play plan that ended and was bought again are not in the row; the order id finds them at Google. As before.
-- A grace period moves `store_expires_at` on, so a record may be kept a year longer at the turn of a financial year. Never shorter.
+- Days of grace move only `end_date`, never `store_expires_at` (`revenuecat_mirror.ts`), so they do not count. When no expiry is known the end of the plan is read, and a few days of grace can then keep a record a year longer at the turn of a financial year. Never shorter.
+- A record past its time is thrown away by the next deletion of a paying account (242), not on the day. Unchanged.
 - The record holds no amount: the amounts are in the monthly reports of Google and Razorpay, which the founder keeps.
 
 ## 4. Existing code checked
-Reused: the trigger, the table and the clean-up of 242; the rehearsal script (extended, not copied). No helper for a financial year exists in `supabase/` (searched `financial`, `fiscal`, `3 months`); one expression in one function needs none.
+Reused: the trigger, the table and the clean-up of 242; the rehearsal script (extended, not copied). No helper for a financial year exists in `lib/`, `supabase/` or `scripts/` (searched `financial`, `fiscal`, `3 months`); one expression in one function needs none. Read for the dates: migrations 161 and 187, `razorpay-webhook`, `verify-payment`, `revenuecat_mirror.ts`.
 
 ## 5. Steps
-Rehearse locally with breaks → PR, CI → two plan reviews, code review, Hermes → apply live, read back → move the draft to `supabase/migrations/`, ledger, tripwire → merge. Rollback: run the function of 242 again. No row exists yet, so none has to be corrected (read live 2027-01-02: 0).
+Rehearse locally with breaks → PR, CI → two plan reviews, code review, Hermes → apply live, read back → move the draft to `supabase/migrations/`, ledger, tripwire → merge. After the merge the founder changes the website's privacy page from 8 to 9 years (not in this repository; told 2027-01-02). Rollback: run the function of 242 again. No row exists yet, so none has to be corrected (read live 2027-01-02: 0).
 
 ## 6. Found by GitHub's first run
-The check for a leftover draft (`restore_bundle_one_statement_test.dart`) took a new version of a live function for a forgotten draft. A draft now names the migration it replaces (`-- Replaces:`); beside anything later it is still red. Three breaks, all noticed: its own migration there, no such line, a file that does not exist.
+The check for a leftover draft (`restore_bundle_one_statement_test.dart`) took a new version of a live function for a forgotten draft. A draft now names the migration it replaces (`-- Replaces:`); beside anything later it is still red. It must name the newest migration that makes the same thing. Breaks, all noticed: its own migration there, no such line, a file that does not exist, an older one named, two of one number.
