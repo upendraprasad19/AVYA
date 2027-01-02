@@ -105,7 +105,13 @@ void main() {
     for (final draft in drafts) {
       expect(draft.readAsStringSync(), isNot(contains(RegExp(r'^\s*CREATE (FUNCTION|VIEW|TRIGGER) ', multiLine: true))),
           reason: '${draft.path}: write CREATE OR REPLACE, another branch may meet it twice');
+      // A new version of something live names the migration it replaces; its own migration, once there, is a later one.
+      final replaced = RegExp(r'^-- Replaces: (\d{3}[a-z]?_\w+\.sql)$', multiLine: true).firstMatch(draft.readAsStringSync())?.group(1);
+      if (replaced != null) {
+        expect(File('supabase/migrations/$replaced').existsSync(), isTrue, reason: '${draft.path}: no migration $replaced');
+      }
       for (final m in newer) {
+        if (replaced != null && m.uri.pathSegments.last.compareTo(replaced) <= 0) continue;
         expect(names(draft).intersection(names(m)), isEmpty,
             reason: '${draft.path} and ${m.path} make the same thing: delete the draft in the commit that adds the migration');
       }

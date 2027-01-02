@@ -23,3 +23,6 @@ Reused: the trigger, the table and the clean-up of 242; the rehearsal script (ex
 
 ## 5. Steps
 Rehearse locally with breaks → PR, CI → two plan reviews, code review, Hermes → apply live, read back → move the draft to `supabase/migrations/`, ledger, tripwire → merge. Rollback: run the function of 242 again. No row exists yet, so none has to be corrected (read live 2027-01-02: 0).
+
+## 6. Found by GitHub's first run
+The check for a leftover draft (`restore_bundle_one_statement_test.dart`) took a new version of a live function for a forgotten draft. A draft now names the migration it replaces (`-- Replaces:`); beside anything later it is still red. Three breaks, all noticed: its own migration there, no such line, a file that does not exist.

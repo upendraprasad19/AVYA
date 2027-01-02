@@ -1,6 +1,7 @@
 -- Intent: A deleted account's payment record is kept until eight financial years after the one of the LAST payment have ended (Companies Act 2013, s.128(5)), not eight years after the first purchase of a Google Play plan that renewed.
 -- Destructive?: no   -- replaces one trigger function; no row, table, grant or policy changes
 -- Rollback strategy: inline   -- run the CREATE OR REPLACE FUNCTION of migration 242 again
+-- Replaces: 242_account_delete_billing.sql
 --
 -- start_date of a running Play plan stays the FIRST purchase (upsert_play_subscription), so the last payment is read from
 -- the end of the paid period, less one period. A web payment has one row each: its own date stands.
