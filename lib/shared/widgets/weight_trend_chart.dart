@@ -3,6 +3,7 @@ import 'package:icanbefitter/core/copy/weight_callout_copy.dart' show kGoalReach
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_axis.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_graph.dart';
@@ -113,14 +114,9 @@ List<WeightTrendDayPoint> weightTrendDays(List<WeightTrendPoint> sorted) {
   return out;
 }
 
-const _kWeightTrendMonths = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
 /// A calendar day as the graph words it: `12 Aug 2026`.
 String weightTrendDateLabel(DateTime day) =>
-    '${day.day} ${_kWeightTrendMonths[day.month - 1]} ${day.year}';
+    '${day.day} ${kMonthsShort[day.month - 1]} ${day.year}';
 
 /// The two-line tooltip of a drawn point: its real weight and its date.
 String weightTrendTooltipText(WeightTrendDayPoint p) =>

@@ -1,3 +1,5 @@
+import 'package:icanbefitter/core/utils/date_utils.dart';
+
 import '../constants/body_measurement_specs.dart';
 
 /// Pure unit helpers for the body-measurements sheet (L2b Landing B, B4).
@@ -78,21 +80,6 @@ bool suggestOtherUnit(String site, String text, {required bool metric}) {
   return isValidBodyMeasurementCm(site, other);
 }
 
-const List<String> _kMonthNames = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
 final RegExp _kIstShape = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 
 /// A stored IST date key (`2026-09-12`) as `12 Sep` in the year of [todayIst]
@@ -104,7 +91,7 @@ final RegExp _kIstShape = RegExp(r'^\d{4}-\d{2}-\d{2}$');
 /// stored string; it never goes through `DateTime.parse` and local formatting,
 /// which can move the day in a far-east zone for a timestamp.
 String formatShortIstDate(String istDate, {required String todayIst}) =>
-    _formatIstDate(istDate, todayIst, _kMonthNames);
+    _formatIstDate(istDate, todayIst, kMonthsShort);
 
 const List<String> _kLongMonthNames = [
   'January',

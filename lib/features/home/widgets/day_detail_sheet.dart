@@ -542,21 +542,7 @@ class DayDetailSheet extends StatelessWidget {
   }
 
   String _formatDateDisplay(DateTime d) {
-    const monthNames = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${monthNames[d.month - 1]} ${d.day}';
+    return '${kMonthsShort[d.month - 1]} ${d.day}';
   }
 
   String _formatExerciseDetail({

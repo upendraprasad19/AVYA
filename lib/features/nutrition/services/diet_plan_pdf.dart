@@ -9,6 +9,7 @@ import 'dart:typed_data';
 
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/constants/diet_supplement_doses.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
@@ -26,11 +27,6 @@ typedef DietPlanPdfItem = ({
 
 /// One exported meal.
 typedef DietPlanPdfMeal = ({String name, List<DietPlanPdfItem> items});
-
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
 
 /// The PDF's sub-header line. Diet plan Unit 3a: a non-Balanced strategy
 /// adds `  |  Strategy: <label>`; null (Balanced, or the flag off) adds
@@ -109,7 +105,7 @@ Future<Uint8List> buildDietPlanPdf({
   // Diet chart v3: the plan-total line under the meals; null adds nothing.
   String? planTotalLine,
 }) {
-  final dateStr = '${now.day} ${_months[now.month - 1]} ${now.year}';
+  final dateStr = '${now.day} ${kMonthsShort[now.month - 1]} ${now.year}';
 
   final pdf = pw.Document();
 

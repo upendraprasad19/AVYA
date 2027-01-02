@@ -162,8 +162,7 @@ extension _WeekRows on _TrainScreenState {
     // 3-letter day name
     String dayLabel = '';
     if (day.date != null) {
-      const dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-      dayLabel = dayNames[day.date!.weekday - 1];
+      dayLabel = kWeekdaysShort[day.date!.weekday - 1];
     } else {
       dayLabel = 'D${day.dayNumber}';
     }

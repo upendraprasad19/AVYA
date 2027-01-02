@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 
@@ -373,18 +374,13 @@ class _HoldDayRow extends StatelessWidget {
 
 // ── Shared date formatting ───────────────────────────────────────────────────
 
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
 /// `'Jul 21–27'` / `'Jul 28–Aug 3'` — matches the W-chip date-range format so a
 /// selected H chip reads identically to a selected W chip.
 String formatHoldWeekRange(DateTime weekStart) {
   final weekEnd = weekStart.add(const Duration(days: 6));
   if (weekStart.month == weekEnd.month) {
-    return '${_months[weekStart.month - 1]} ${weekStart.day}–${weekEnd.day}';
+    return '${kMonthsShort[weekStart.month - 1]} ${weekStart.day}–${weekEnd.day}';
   }
-  return '${_months[weekStart.month - 1]} ${weekStart.day}–'
-      '${_months[weekEnd.month - 1]} ${weekEnd.day}';
+  return '${kMonthsShort[weekStart.month - 1]} ${weekStart.day}–'
+      '${kMonthsShort[weekEnd.month - 1]} ${weekEnd.day}';
 }

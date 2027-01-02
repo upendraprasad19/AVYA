@@ -9,6 +9,7 @@
 /// read it through the functions below. Pure: no clock, no locale, no Hive.
 library;
 
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart' show utcDateOfIstDateStr;
 
 /// Why an offered change was not made. A closed set: the dispatcher writes
@@ -164,14 +165,6 @@ String reasonText(String code) {
   }
 }
 
-const List<String> _weekdays = <String>[
-  'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', //
-];
-const List<String> _months = <String>[
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
 /// `2026-12-01` -> `Tue 1 Dec`. Built from the three numbers alone, so it is
 /// the same on every device. A string that is not a real date is returned
 /// unchanged (the user still sees which entry it was).
@@ -179,7 +172,7 @@ String dayLabel(String istDate) {
   // The one IST-day parser (null for anything that is not a real day).
   final day = utcDateOfIstDateStr(istDate);
   if (day == null) return istDate;
-  return '${_weekdays[day.weekday - 1]} ${day.day} ${_months[day.month - 1]}';
+  return '${kWeekdaysShort[day.weekday - 1]} ${day.day} ${kMonthsShort[day.month - 1]}';
 }
 
 /// `Tue 1 Dec (already completed)`, or for a move

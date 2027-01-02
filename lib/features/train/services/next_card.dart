@@ -7,13 +7,10 @@ import 'package:icanbefitter/core/services/day_swap/day_swap_copy.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_result.dart';
 import 'package:icanbefitter/core/services/day_swap/day_swap_rules.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 
 const _weekdays = [
   'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday', //
-];
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
 /// Calendar days from [today] to [date] (a clock change never loses one).
@@ -25,7 +22,7 @@ int daysAhead(DateTime today, DateTime date) =>
 /// From a week away a bare weekday is ambiguous: the date is added.
 String _day(DateTime date, int days) {
   final weekday = _weekdays[date.weekday - 1];
-  return days >= 7 ? '$weekday ${date.day} ${_months[date.month - 1]}' : weekday;
+  return days >= 7 ? '$weekday ${date.day} ${kMonthsShort[date.month - 1]}' : weekday;
 }
 
 String nextCardEyebrow(int days) => switch (days) {
@@ -58,7 +55,7 @@ String? reminderPromise(int days, int? remindAt) =>
 
 /// `Friday 8 Jan`.
 String moveDayLabel(DateTime date) =>
-    '${_weekdays[date.weekday - 1]} ${date.day} ${_months[date.month - 1]}';
+    '${_weekdays[date.weekday - 1]} ${date.day} ${kMonthsShort[date.month - 1]}';
 
 /// The line under the Move day question: which week's rest days, and what the
 /// move costs. [currentWeekStart] is the Monday of today's week.
