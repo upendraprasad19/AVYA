@@ -7,8 +7,11 @@ set -eu
 CONTAINER=adb-pgtest
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 MIG=$(ls "$ROOT"/supabase/migrations/*_account_delete_billing.sql 2>/dev/null | head -1 || true)
-FILE="${1:-${MIG:-$ROOT/supabase/local/drafts/account_delete_billing.sql}}"
+PERIOD=$(ls "$ROOT"/supabase/migrations/*_payment_record_period.sql 2>/dev/null | head -1 || true)
 WORK=$(mktemp -d)
+# The function of the first file is replaced by the second: both are applied, in their order.
+cat "$MIG" "${PERIOD:-$ROOT/supabase/local/drafts/payment_record_period.sql}" >"$WORK/both.sql"
+FILE="${1:-$WORK/both.sql}"
 trap 'rm -rf "$WORK"' EXIT
 if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
   docker start "$CONTAINER" >/dev/null 2>&1 ||
@@ -36,7 +39,7 @@ CREATE TABLE public.users (id uuid PRIMARY KEY REFERENCES app_auth.users ON DELE
 CREATE TABLE public.subscriptions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES public.users ON DELETE CASCADE,
   plan text NOT NULL, status text, start_date timestamptz NOT NULL, end_date timestamptz NOT NULL, created_at timestamptz DEFAULT now(),
   razorpay_order_id text, razorpay_payment_id text, razorpay_subscription_id text, store text, store_product_id text,
-  store_original_transaction_id text, store_environment text);
+  store_original_transaction_id text, store_environment text, store_expires_at timestamptz);
 INSERT INTO app_auth.users SELECT ('00000000-0000-4000-8000-00000000000' || n)::uuid FROM generate_series(1, 3) n;
 INSERT INTO public.users SELECT id FROM app_auth.users;
 SQL
@@ -44,20 +47,25 @@ SQL
   is() { got=$(as "$4" adb -c "$3" 2>&1 | tail -1); [ "$got" = "$2" ] || { echo "$1: got [$got], expected [$2]"; return 1; }; }
   U=00000000-0000-4000-8000-00000000000
   as postgres adb >/dev/null <<SQL
-INSERT INTO public.subscriptions (user_id, plan, start_date, end_date, created_at, razorpay_payment_id, store, store_product_id, store_original_transaction_id, store_environment) VALUES
- ('${U}1', 'monthly', '2026-03-31 20:00+00', '2026-04-30', '2026-03-31 20:00+00', 'pay_web', NULL, NULL, NULL, NULL),
- ('${U}1', 'yearly', '2026-05-01', '2027-05-01', '2026-05-01', NULL, 'play', 'avya_pro', 'GPA.real', 'PRODUCTION'),
- ('${U}1', 'monthly', '2026-05-01', '2026-06-01', '2026-05-01', NULL, 'play', 'avya_pro', 'GPA.test', 'SANDBOX'),
- ('${U}1', 'referral_trial', '2026-05-01', '2026-05-08', '2026-05-01', NULL, NULL, NULL, NULL, NULL),
- ('${U}2', 'monthly', '2026-05-01', '2026-06-01', '2026-05-01', 'pay_other', NULL, NULL, NULL, NULL);
+INSERT INTO public.subscriptions (user_id, plan, start_date, end_date, created_at, razorpay_payment_id, store, store_product_id, store_original_transaction_id, store_environment, store_expires_at) VALUES
+ ('${U}1', 'monthly', '2026-03-31 20:00+00', '2026-04-30', '2026-03-31 20:00+00', 'pay_web', NULL, NULL, NULL, NULL, NULL),
+ ('${U}1', 'monthly', '2026-03-31 18:00+00', '2026-04-30', '2026-03-31 18:00+00', 'pay_march', NULL, NULL, NULL, NULL, NULL),
+ ('${U}1', 'monthly', '2026-05-01', '2029-05-01 03:00+00', '2026-05-01', NULL, 'play', 'avya_pro_m', 'GPA.renewed', 'PRODUCTION', '2029-05-01'),
+ ('${U}1', 'yearly', '2026-05-01', '2027-05-01', '2026-05-01', NULL, 'play', 'avya_pro', 'GPA.real', 'PRODUCTION', '2027-05-01'),
+ ('${U}1', 'monthly', '2026-05-01', '2026-06-01', '2026-05-01', NULL, 'play', 'avya_pro', 'GPA.test', 'SANDBOX', '2026-06-01'),
+ ('${U}1', 'referral_trial', '2026-05-01', '2026-05-08', '2026-05-01', NULL, NULL, NULL, NULL, NULL, NULL),
+ ('${U}2', 'monthly', '2026-05-01', '2026-06-01', '2026-05-01', 'pay_other', NULL, NULL, NULL, NULL, NULL);
 INSERT INTO public.payment_records_kept (subscription_id, plan, start_date, end_date, keep_until) VALUES
  (gen_random_uuid(), 'past its time', now(), now(), current_date - 2), (gen_random_uuid(), 'in its time', now(), now(), current_date + 2);
 SQL
   # The way the sign-in service does it: its own role, over the cascade.
   is 'the account goes' gone "DELETE FROM app_auth.users WHERE id = '${U}1'; SELECT 'gone'" supabase_auth_admin || return 1
   is 'nothing of theirs is left' 0 "SELECT count(*) FROM public.subscriptions WHERE user_id = '${U}1'" postgres || return 1
-  is 'what was paid stays, and nothing else' 'GPA.real,pay_web' "SELECT string_agg(coalesce(razorpay_payment_id, store_transaction_id), ',' ORDER BY plan DESC) FROM public.payment_records_kept WHERE plan NOT LIKE '% time'" postgres || return 1
-  is 'for eight years, by the day in India' 2034-04-01 "SELECT keep_until FROM public.payment_records_kept WHERE razorpay_payment_id = 'pay_web'" postgres || return 1
+  is 'what was paid stays, and nothing else' 'GPA.real,GPA.renewed,pay_march,pay_web' "SELECT string_agg(coalesce(razorpay_payment_id, store_transaction_id), ',' ORDER BY coalesce(razorpay_payment_id, store_transaction_id) COLLATE \"C\") FROM public.payment_records_kept WHERE plan NOT LIKE '% time'" postgres || return 1
+  is 'paid on 1 April in India: eight years after that financial year' 2035-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE razorpay_payment_id = 'pay_web'" postgres || return 1
+  is 'paid on 31 March in India: the financial year before' 2034-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE razorpay_payment_id = 'pay_march'" postgres || return 1
+  is 'a plan that renewed counts from its last payment' 2038-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.renewed'" postgres || return 1
+  is 'a yearly plan counts from its payment, not from its end' 2035-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.real'" postgres || return 1
   is 'without the person' 0 "SELECT count(*) FROM public.payment_records_kept k WHERE k::text LIKE '%${U}1%'" postgres || return 1
   is 'what is past its time goes, the rest stays' 'in its time' "SELECT string_agg(plan, ',') FROM public.payment_records_kept WHERE plan LIKE '% time'" postgres || return 1
   is 'an account without a payment goes too' gone "DELETE FROM app_auth.users WHERE id = '${U}3'; SELECT 'gone'" supabase_auth_admin || return 1
@@ -82,7 +90,10 @@ broken() {  # broken <what> <sed>
 broken 'the caller'"'"'s rights' 's/^SECURITY DEFINER$/SECURITY INVOKER/'
 broken 'testers are kept too' "s/ AND OLD.store_environment IS NOT DISTINCT FROM 'PRODUCTION'//"
 broken 'free days are kept too' 's/^    RETURN NULL;$/    NULL;/'
-broken 'seven years' "s/interval '8 years'/interval '7 years'/"
-broken 'the day in London' "s/ AT TIME ZONE 'Asia\/Kolkata') + interval/ AT TIME ZONE 'UTC') + interval/"
+broken 'a year short' "s/interval '9 years 3 months'/interval '8 years 3 months'/"
+broken 'the calendar year' "s/v_last_paid - interval '3 months'/v_last_paid/"
+broken 'renewals are not seen' "s/^  IF OLD.store IS NOT DISTINCT FROM 'play' THEN/  IF false THEN/"
+broken 'a yearly plan taken for a monthly one' "s/OLD.plan = 'yearly'/false/"
+broken 'the day in London' "s/OLD.created_at) AT TIME ZONE 'Asia\/Kolkata';/OLD.created_at) AT TIME ZONE 'UTC';/"
 broken 'nothing is ever thrown away' '/DELETE FROM public.payment_records_kept/d'
 broken 'no row security' 's/^ALTER TABLE public.payment_records_kept ENABLE.*$//'
