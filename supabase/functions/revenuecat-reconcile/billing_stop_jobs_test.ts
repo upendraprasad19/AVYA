@@ -5,22 +5,24 @@ import type { BillingDb } from "../_shared/stop_billing.ts";
 import { JOB_MIN_AGE_MS, JOBS_BUDGET_MS, needsSomebody, runBillingStopJobs } from "./billing_stop_jobs.ts";
 
 const NOW = Date.parse("2027-01-02T10:00:00Z");
+const MARK = "2027-01-02T08:00:00.123+00:00";
 const DAY = 24 * 3600 * 1000;
-type Job = { user_id: string; razorpay_subscription_ids: string[]; play: boolean; play_txn: string | null; attempts: number };
-const job = (o: Partial<Job> = {}): Job => ({ user_id: "u1", razorpay_subscription_ids: [], play: true, play_txn: null, attempts: 0, ...o });
+type Job = { user_id: string; razorpay_subscription_ids: string[]; play: boolean; play_txn: string | null; attempts: number; created_at: string };
+const job = (o: Partial<Job> = {}): Job => ({ user_id: "u1", razorpay_subscription_ids: [], play: true, play_txn: null, attempts: 0, created_at: MARK, ...o });
 
 async function run(jobs: Job[], o: { renews?: boolean; cancel?: number; customer?: number; account?: boolean; usersFail?: boolean; readFails?: boolean; step?: number; razorpay?: number[]; secret?: string; takes?: boolean } = {}) {
   const calls: string[] = [], log: string[] = [], filters: string[] = [];
   let cancelled = false, t = NOW, z = 0;
   const db: BillingDb = {
     from: (table) => {
-      let op = "select", patch: Record<string, unknown> = {}, uid = "";
+      let op = "select", patch: Record<string, unknown> = {}, uid = "", mark = "";
       const q: unknown = new Proxy({}, {
         get: (_, k) => k === "then"
           ? (ok: (v: unknown) => void) => {
             if (table === "users") return ok(o.usersFail ? { data: null, error: { code: "x" } } : { data: o.account ? { id: uid } : null, error: null });
             if (table === "alerts") return ok(op === "select" ? { data: [], error: null } : (log.push(`alert ${(patch.context_json as { how: string }).how}`), { error: null }));
             if (op === "select") return ok(o.readFails ? { data: null, error: { code: "x" } } : { data: jobs, error: null });
+            assertEquals(mark, MARK, "a row that was written again meanwhile is not touched");
             log.push(op === "delete" ? `done ${uid}` : `again ${uid} ${patch.attempts} ${patch.razorpay_subscription_ids}`);
             return ok({ error: null });
           }
@@ -28,6 +30,7 @@ async function run(jobs: Job[], o: { renews?: boolean; cancel?: number; customer
             if (k === "update" || k === "insert") { op = k; patch = a[0] as Record<string, unknown>; }
             if (k === "delete") op = "delete";
             if (k === "eq" && (a[0] === "user_id" || a[0] === "id")) uid = String(a[1]);
+            if (k === "eq" && a[0] === "created_at") mark = String(a[1]);
             if (k === "lt") filters.push(`${a[0]} ${a[1]}`);
             return q;
           },

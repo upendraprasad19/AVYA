@@ -311,34 +311,37 @@ export const BILLING_JOBS = "billing_stop_jobs";
 const trip = (op: PromiseLike<any>): Promise<any> => withDeadline(Promise.resolve(op), DB_TRIP_MS, { error: { code: "timeout" } });
 
 /**
- * What the hourly job has to finish for a user whose account goes. False: it could not be written. An id that is left out
- * is not known, and stays as an earlier request wrote it.
+ * What the hourly job has to finish for a user whose account goes. Returns the mark of the row ([dropBillingStop]), null
+ * when it could not be written. Two requests for one user can overlap, and the later one finds our tables empty already:
+ * so one with something [open] only ever adds to a row that is there, and one with nothing open leaves it as it is.
  */
 export async function queueBillingStop(
   db: BillingDb,
   uid: string,
-  job: { razorpayIds?: string[]; play: boolean; playTxn?: string | null; reason: string },
-): Promise<boolean> {
+  job: { open: boolean; razorpayIds: string[]; play: boolean; playTxn: string | null; reason: string },
+): Promise<string | null> {
+  // Anew on a second request too: the hourly job leaves a young one alone, for its deletion may be under way.
+  const mark = new Date().toISOString();
   try {
     const { error } = await trip(db.from(BILLING_JOBS).upsert({
       user_id: uid,
-      razorpay_subscription_ids: job.razorpayIds,
+      ...(job.razorpayIds.length > 0 ? { razorpay_subscription_ids: job.razorpayIds } : {}),
       play: job.play,
-      play_txn: job.playTxn,
-      // Anew on a second request too: the hourly job leaves a young one alone, for its deletion may be under way.
-      created_at: new Date().toISOString(),
+      ...(job.playTxn ? { play_txn: job.playTxn } : {}),
+      created_at: mark,
       reason: job.reason.slice(0, 400),
-    }, { onConflict: "user_id" }));
-    return !error;
+    }, { onConflict: "user_id", ignoreDuplicates: !job.open }));
+    return error ? null : mark;
   } catch (_) {
-    return false;
+    return null;
   }
 }
 
-/** Everything is done for this user. Never throws: a row that stays is found done, and removed, by the hourly job. */
-export async function dropBillingStop(db: BillingDb, uid: string): Promise<void> {
+/** Everything is done: removes the row of this [mark], never one that another request wrote or wrote again. Never throws: a
+ * row that stays is found done, and removed, by the hourly job. */
+export async function dropBillingStop(db: BillingDb, uid: string, mark: string): Promise<void> {
   try {
-    const { error } = await trip(db.from(BILLING_JOBS).delete().eq("user_id", uid));
+    const { error } = await trip(db.from(BILLING_JOBS).delete().eq("user_id", uid).eq("created_at", mark));
     if (error) console.error(`[stop_billing] job not removed code=${error.code ?? "unknown"}`);
   } catch (e) {
     console.error(`[stop_billing] job not removed name=${(e as { name?: string })?.name ?? "error"}`);

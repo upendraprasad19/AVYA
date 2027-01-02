@@ -62,4 +62,14 @@ After it: 78 deliberate breaks of the server code, all noticed; the migration re
 
 ## After the code review and the two Hermes seats (on f4f753533)
 
-Their findings and the answers stand in the code review and the Hermes report named above. 84 deliberate breaks of the server code after it, all noticed; the migration rehearsed again with its seven.
+Their findings and the answers stand in the code review and the Hermes report named above. The migration was rehearsed again with its seven breaks.
+
+A fresh seat then read only those fixes (f4f753533..6df43f505): 1 P2, 2 P3.
+
+| Point | Answer |
+|---|---|
+| 1, P2: a second request at the same time finds the tables empty, writes over the job of the first and removes it | True, and brought in by the job that every deletion now writes. A request with nothing open leaves a row that is there alone; one with something open only adds; each removes, by `created_at`, only the row it wrote or read, the hourly run too |
+| 2: after the hourly limit the question comes again although the user may have cancelled in Google Play meanwhile | Kept: without it the last way out is shut for an hour, and "delete anyway" then finds the renewal stopped |
+| 3: the operator's second run for a deleted account answers `user_not_found` | Right as it is: the hourly job does the rest, and the script looks the account up first |
+
+92 deliberate breaks of the server code after it, all noticed.

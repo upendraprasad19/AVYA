@@ -19,7 +19,7 @@ export const JOB_MIN_AGE_MS = 10 * 60 * 1000;
 /** Tries after which somebody has to look: a day, then every week. */
 export const needsSomebody = (attempts: number) => attempts === 24 || (attempts > 24 && (attempts - 24) % 168 === 0);
 
-type Job = { user_id: string; razorpay_subscription_ids: string[]; play: boolean; play_txn: string | null; attempts: number };
+type Job = { user_id: string; razorpay_subscription_ids: string[]; play: boolean; play_txn: string | null; attempts: number; created_at: string };
 export type JobsSummary = { billing_stopped: number; billing_waiting: number; billing_errors: number };
 
 export async function runBillingStopJobs(db: BillingDb, deps: BillingDeps, clock: () => number = Date.now): Promise<JobsSummary> {
@@ -28,7 +28,7 @@ export async function runBillingStopJobs(db: BillingDb, deps: BillingDeps, clock
   const timed = { ...deps, nowMs: clock, untilMs: started + JOBS_BUDGET_MS };
   let jobs: Job[];
   try {
-    const { data, error } = await db.from(BILLING_JOBS).select("user_id, razorpay_subscription_ids, play, play_txn, attempts")
+    const { data, error } = await db.from(BILLING_JOBS).select("user_id, razorpay_subscription_ids, play, play_txn, attempts, created_at")
       .lt("created_at", new Date(started - JOB_MIN_AGE_MS).toISOString())
       .order("last_tried_at", { ascending: true, nullsFirst: true }).limit(10);
     if (error) throw error;
@@ -76,7 +76,8 @@ async function runOne(db: BillingDb, deps: BillingDeps, job: Job, clock: () => n
         (play === null || await deletePlayCustomer(uid, deps));
     }
     if (done) {
-      must(await db.from(BILLING_JOBS).delete().eq("user_id", uid));
+      // Only the row that was read: a deletion may have written it again meanwhile.
+      must(await db.from(BILLING_JOBS).delete().eq("user_id", uid).eq("created_at", job.created_at));
       return true;
     }
   } catch (e) {
@@ -90,7 +91,7 @@ async function runOne(db: BillingDb, deps: BillingDeps, job: Job, clock: () => n
     attempts,
     last_tried_at: new Date(clock()).toISOString(),
     razorpay_subscription_ids: left,
-  }).eq("user_id", uid));
+  }).eq("user_id", uid).eq("created_at", job.created_at));
   if (fault) throw fault;
   return false;
 }

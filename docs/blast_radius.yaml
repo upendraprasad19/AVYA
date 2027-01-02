@@ -52,6 +52,8 @@ paths:
   - { glob: "supabase/functions/revenuecat-sync/**", tier: catastrophic }
   - { glob: "supabase/functions/revenuecat-reconcile/**", tier: catastrophic }
   - { glob: "supabase/functions/_shared/revenuecat_mirror*.ts", tier: catastrophic }
+  # Stops the renewals of a deleted account and deletes its customer at RevenueCat and its job (9be2d6).
+  - { glob: "supabase/functions/_shared/stop_billing*.ts", tier: catastrophic }
   # OI-321 (founder decision 2026-10-11): the one scheduled bulk-delete over user files. docs/operations/CRON_REGISTRY.md
   # calls it the highest-consequence endpoint behind the shared secret, and its f0b6d8 defect would have deleted a PRO
   # user's chat media on an unreadable subscription read. Until this rule it matched only the `supabase/functions/**`

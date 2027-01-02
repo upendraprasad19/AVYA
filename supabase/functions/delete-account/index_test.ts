@@ -13,7 +13,7 @@ const day = (d: number) => new Date(Date.now() + d * 24 * 3600 * 1000).toISOStri
 
 type World = {
   play?: boolean; razorpay?: boolean; playCancel?: number; razorpayCancel?: number; revenueCatReads?: number; playTakes?: boolean;
-  jobs?: number; customerDelete?: number; rows?: unknown[]; unknownToStore?: boolean; tablesFail?: boolean; account?: number;
+  jobs?: number; customerDelete?: number; rows?: unknown[]; unknownToStore?: boolean; tablesFail?: boolean; account?: number; store?: { row: Record<string, unknown> | null };
 };
 
 async function run(w: World, o: { body?: Record<string, unknown>; bearer?: string; env?: Record<string, string> } = {}) {
@@ -49,6 +49,18 @@ async function run(w: World, o: { body?: Record<string, unknown>; bearer?: strin
     if (url.pathname.startsWith("/storage/")) return json([]);
     const table = url.pathname.split("/").pop()!;
     if (url.pathname.includes("/rpc/")) return (written.limit ??= []).push(await req.json()), json(1); // the limit of five an hour: the first
+    if (table === "billing_stop_jobs") {
+      // As Postgres does it: one row a user. `ignore` leaves the one that is there, `merge` changes only what is sent.
+      if (req.method === "DELETE") {
+        if (w.store?.row && url.searchParams.get("created_at") === `eq.${w.store.row.created_at}`) w.store.row = null;
+        return new Response(null, { status: 204 });
+      }
+      if (req.method === "POST" && w.store && !w.jobs) {
+        const sent = await req.clone().json();
+        const ignore = (req.headers.get("Prefer") ?? "").includes("ignore-duplicates");
+        if (!w.store.row || !ignore) w.store.row = { ...(w.store.row ?? { razorpay_subscription_ids: [], play_txn: null }), ...sent };
+      }
+    }
     if (req.method === "PATCH") {
       (written[`${table} changed`] ??= []).push({ ...await req.json(), where: url.search });
       return new Response(null, { status: 204 });
@@ -102,7 +114,7 @@ Deno.test("no subscription: deleted, nothing cancelled, no alert, no job left", 
   // Cut off after the account, the customer at RevenueCat would stay: the job stands from before the one until after the other.
   const at = ["POST db.test/rest/v1/billing_stop_jobs", `DELETE db.test/auth/v1/admin/users/`, "DELETE api.revenuecat.com", "DELETE db.test/rest/v1/billing_stop_jobs"].map(r.at);
   assertEquals([at, at.includes(-1)], [[...at].sort((a, b) => a - b), false]);
-  assertEquals([r.written.billing_stop_jobs[0].play, r.written.billing_stop_jobs[0].razorpay_subscription_ids], [true, []]);
+  assertEquals([r.written.billing_stop_jobs[0].play, r.written.billing_stop_jobs[0].razorpay_subscription_ids], [true, undefined]);
   // A job that cannot be written is nobody's concern where nothing is open.
   assertEquals((await run({ jobs: 500 })).alerts, []);
   assertEquals(r.written.account_deletion_log[0].razorpay_cancel_status, "no_active_sub");
@@ -176,6 +188,30 @@ Deno.test("trying again does not use up the last way out; a job asked for again 
   assertEquals([await limit({}), await limit({ delete_anyway: true }), await limit({ delete_anyway: "true" })], [5, 10, 5]);
   const r = await run({ play: true, playCancel: 500 }, { body: { delete_anyway: true } });
   assert(Math.abs(Date.parse(String(r.written.billing_stop_jobs[0].created_at)) - Date.now()) < 10_000);
+});
+
+Deno.test("two requests for one user: the second, which finds our tables empty, takes nothing from the job of the first", async () => {
+  const store: World["store"] = { row: null };
+  const anyway = { body: { delete_anyway: true } };
+  await run({ play: true, unknownToStore: true, razorpay: true, playCancel: 404, razorpayCancel: 500, store }, anyway);
+  const open = () => [store.row?.razorpay_subscription_ids, store.row?.play_txn];
+  assertEquals(open(), [["sub_1"], "GPA.1"]);
+  await run({ store });
+  assertEquals(open(), [["sub_1"], "GPA.1"], "all done for the second");
+  await run({ store, revenueCatReads: 500 });
+  assertEquals(open(), [["sub_1"], "GPA.1"], "something open for the second too");
+  // The other way round: an empty row is there, and the one with something open writes into it.
+  const empty = () => ({ user_id: UID, razorpay_subscription_ids: [], play_txn: null, created_at: "earlier" });
+  const web: World["store"] = { row: empty() };
+  await run({ razorpay: true, razorpayCancel: 500, store: web }, anyway);
+  assertEquals([web.row?.razorpay_subscription_ids, web.row?.created_at === "earlier"], [["sub_1"], false]);
+  const play: World["store"] = { row: empty() };
+  await run({ play: true, playTakes: false, store: play });
+  assertEquals([play.row?.play_txn, play.row?.created_at === "earlier"], ["GPA.1", false]);
+  // Alone, it takes its own row away again.
+  const own: World["store"] = { row: null };
+  await run({ store: own });
+  assertEquals(own.row, null);
 });
 
 Deno.test("delete anyway needs the word true", async () => {

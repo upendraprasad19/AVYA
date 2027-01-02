@@ -289,13 +289,15 @@ export async function handler(req: Request): Promise<Response> {
     const playSettled = billing.play.state === "none" || billing.play.state === "stopped";
     // For everybody: also where nothing renews, RevenueCat's customer has still to go, and the function can be cut off
     // between the account and that. Removed at the end when nothing is left to do (6b).
-    // Our tables could not be read: no id to hand on, and what an earlier request wrote is not overwritten.
     const known = razorpayStatus !== "lookup_failed";
-    const queued = await queueBillingStop(admin, userId, {
-      ...(known ? { razorpayIds: billing.razorpay.left, playTxn: billing.playTxn } : {}),
+    const job = await queueBillingStop(admin, userId, {
+      open: notStopped !== null || !playSettled,
+      razorpayIds: billing.razorpay.left,
+      playTxn: billing.playTxn,
       play: !playSettled || billingDeps.revenueCatSecret !== "",
       reason: `razorpay=${razorpayStatus} play=${billing.play.status}`,
     });
+    const queued = job !== null;
     if (notStopped || (!playSettled && !queued)) {
       await alertBilling(admin, queued && known ? "deleted" : "not_queued", userId, { ...states, request_id: requestId });
     }
@@ -404,7 +406,7 @@ export async function handler(req: Request): Promise<Response> {
     const customerGone = playSettled &&
       await deletePlayCustomer(userId, { ...billingDeps, untilMs: Date.now() + BILLING_TIMEOUT_MS });
     if (customerGone && billing.razorpay.state !== "failed") {
-      await dropBillingStop(admin, userId);
+      if (job) await dropBillingStop(admin, userId, job);
     } else if (playSettled && !customerGone) {
       console.error(`[delete-account] request_id=${requestId} play_customer not deleted queued=${queued}`);
       if (!queued) await alertBilling(admin, "not_queued", userId, { ...states, customer: "not deleted", request_id: requestId });

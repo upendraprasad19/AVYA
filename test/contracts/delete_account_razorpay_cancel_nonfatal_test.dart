@@ -26,7 +26,7 @@ void main() {
       for (final s in [
         'await stopBilling(',
         r'`billing_not_stopped_${notStopped}`',
-        'const queued = await queueBillingStop(',
+        'const job = await queueBillingStop(',
         'await purgeUserStorage(',
         'admin.auth.admin.deleteUser(userId)',
       ])
