@@ -49,7 +49,11 @@ class ScopeRepo {
       ScopeRepo._(dir.path, (File('${root.path}/empty.gitconfig')..writeAsStringSync('')).path, root);
 
   /// A fresh repository on branch `main`, `refs/remotes/origin/main` not yet set.
-  static ScopeRepo create({String prefix = 'merge_scope_'}) {
+  /// Built again once when a git status was lost meanwhile ([rebuildOnLostStatus]).
+  static ScopeRepo create({String prefix = 'merge_scope_'}) =>
+      rebuildOnLostStatus(() => _build(prefix), what: 'ScopeRepo.create');
+
+  static ScopeRepo _build(String prefix) {
     final root = Directory.systemTemp.createTempSync(prefix);
     final cfg = File('${root.path}/empty.gitconfig')..writeAsStringSync('');
     final dir = Directory('${root.path}/repo')..createSync();
@@ -268,8 +272,21 @@ class SyncScenario {
     bool installGate = false,
     String? mergeRev,
     List<String> mergeExtra = const <String>[],
-  }) {
-    final repo = ScopeRepo.create();
+  }) =>
+      rebuildOnLostStatus(
+        () => _build(baseFiles, featureFiles, mainFiles, installGate, mergeRev, mergeExtra),
+        what: 'SyncScenario.build',
+      );
+
+  static SyncScenario _build(
+    Map<String, String> baseFiles,
+    Map<String, String?> featureFiles,
+    Map<String, String?> mainFiles,
+    bool installGate,
+    String? mergeRev,
+    List<String> mergeExtra,
+  ) {
+    final repo = ScopeRepo._build('merge_scope_');
     repo.write(kDocPath, 'line 1\nline 2\nline 3\n');
     repo.write('own.txt', 'own\n');
     baseFiles.forEach(repo.write);

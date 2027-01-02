@@ -866,5 +866,11 @@ Future<void> main(List<String> a) async {
         expect(File('test/scripts/$file.dart').readAsStringSync(), contains(call), reason: file);
       }
     });
+
+    test('wiring (PRESENCE): the two builds of merge_scope_repo do too', () {
+      final src = File('test/helpers/merge_scope_repo.dart').readAsStringSync();
+      expect(src, contains("rebuildOnLostStatus(() => _build(prefix), what: 'ScopeRepo.create')"));
+      expect(src, matches(RegExp(r"rebuildOnLostStatus\(\s*\(\) => _build\([^)]*\),\s*what: 'SyncScenario\.build',")));
+    });
   });
 }

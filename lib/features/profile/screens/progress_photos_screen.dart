@@ -282,9 +282,9 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
 
   Future<String?> _pickBodyArea() async {
     final options = ['Front', 'Side', 'Back'];
-    return showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppColors.card,
+    return showWardSheet<String>(
+      context,
+      tall: false,
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -468,9 +468,9 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
   }
 
   Future<void> _pickAndCapture() async {
-    final src = await showModalBottomSheet<ImageSource>(
-      context: context,
-      backgroundColor: AppColors.card,
+    final src = await showWardSheet<ImageSource>(
+      context,
+      tall: false,
       builder: (_) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,

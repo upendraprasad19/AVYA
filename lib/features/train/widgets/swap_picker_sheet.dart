@@ -38,11 +38,9 @@ class SwapPickerSheet extends ConsumerStatefulWidget {
     required String sourceDate,
     required DaySwapOrigin origin,
   }) {
-    return showModalBottomSheet<DaySwapResult?>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      useSafeArea: true,
+    return showWardSheet<DaySwapResult?>(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) =>
           SwapPickerSheet(sourceDate: sourceDate, origin: origin),
     );

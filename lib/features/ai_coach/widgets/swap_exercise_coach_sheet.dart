@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../../core/copy/wardroom_copy.dart';
 import '../../../core/services/hive_service.dart';
@@ -24,7 +25,6 @@ import '../../../core/utils/ist_date.dart';
 import '../../../shared/repositories/picker_rows.dart';
 import '../../../shared/repositories/plan_engine/training_history_analyzer.dart';
 import '../../../shared/repositories/exercise_repository.dart';
-import '../../../shared/widgets/wardroom/ward_button.dart';
 import '../models/tool_intent.dart';
 import '../providers/pending_tool_intents_provider.dart';
 
@@ -44,14 +44,9 @@ class _SwapOption {
 }
 
 Future<void> showCoachSwapSheet(BuildContext context, WidgetRef ref) {
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: AppColors.bg,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-    ),
-    useSafeArea: true,
+  return showWardSheet<void>(
+    context,
+    surface: WardSheetSurface.page,
     builder: (_) => const CoachSwapSheet(),
   );
 }

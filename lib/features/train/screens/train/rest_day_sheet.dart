@@ -7,11 +7,9 @@ extension _RestDaySheet on _TrainScreenState {
     // The sheet also opens for a coming or past rest day: a rest day's number.
     final water = ref.read(waterNumbersProvider);
     final waterL = ((water.ownMl ?? water.restMl) / 1000).toStringAsFixed(1);
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => Container(
         decoration: BoxDecoration(
           color: AppColors.card,
@@ -76,11 +74,9 @@ extension _RestDaySheet on _TrainScreenState {
                 variant: WardButtonVariant.outline,
                 onPressed: () {
                   Navigator.pop(context);
-                  showModalBottomSheet(
-                    context: context,
-                    backgroundColor: Colors.transparent,
-                    isScrollControlled: true,
-                    useSafeArea: true,
+                  showWardSheet(
+                    context,
+                    surface: WardSheetSurface.clear,
                     builder: (_) => const WeightLogSheet(),
                   );
                 },

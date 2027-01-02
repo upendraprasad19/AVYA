@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../../core/copy/set_log_copy.dart'
     show kSetKmMaxMessage, kSetMinutesMaxMessage, kSetSecondsMaxMessage;
@@ -22,8 +23,6 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import '../../../core/utils/ist_date.dart';
 import '../../../core/utils/weight_text.dart';
-import '../../../shared/widgets/wardroom/ward_button.dart';
-import '../../../shared/widgets/wardroom/ward_number_input.dart';
 import '../../train/services/log_exercise_logic.dart'
     show
         asksMetres,
@@ -226,14 +225,9 @@ class _ExerciseCapture {
 /// ConsumerState (the composer), so intents land in the SAME
 /// PendingToolIntentsNotifier the chat thread renders.
 Future<void> showLogWorkoutSheet(BuildContext context, WidgetRef ref) {
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: AppColors.bg,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-    ),
-    useSafeArea: true,
+  return showWardSheet<void>(
+    context,
+    surface: WardSheetSurface.page,
     builder: (_) => const LogWorkoutSheet(),
   );
 }

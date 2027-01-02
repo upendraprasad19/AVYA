@@ -129,14 +129,8 @@ Future<StartWorkoutGuardChoice?> showResumeOrDiscardGuard(
 /// `HealthWriteService.logReadiness` + returns the computed level. On SKIP or
 /// dismiss → null (no adjustment).
 Future<ReadinessLevel?> showReadinessSheet(BuildContext context) {
-  return showModalBottomSheet<ReadinessLevel>(
-    context: context,
-    backgroundColor: AppColors.card,
-    isScrollControlled: true,
-    useSafeArea: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-    ),
+  return showWardSheet<ReadinessLevel>(
+    context,
     builder: (_) => const _ReadinessSheet(),
   );
 }

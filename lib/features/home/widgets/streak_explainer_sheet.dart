@@ -25,12 +25,9 @@ class StreakExplainerSheet extends StatelessWidget {
 
   static void show(BuildContext context,
       {required int freezesAvailable, required bool isPro}) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
+    showWardSheet(
+      context,
+      tall: false,
       builder: (_) => ViewOnlyRoute(child: StreakExplainerSheet(
         freezesAvailable: freezesAvailable,
         isPro: isPro,

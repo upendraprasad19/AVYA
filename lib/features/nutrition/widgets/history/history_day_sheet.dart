@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/services/nutrition_read_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../repositories/nutrition_repository.dart';
 import '../../services/nutrition_history.dart';
@@ -16,14 +17,8 @@ Future<void> showHistoryDaySheet(
   BuildContext context, {
   required JudgedDay day,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: AppColors.card,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-    ),
-    useSafeArea: true,
+  return showWardSheet<void>(
+    context,
     builder: (_) => ViewOnlyRoute(child: HistoryDaySheet(
       day: day,
       meals: NutritionRepository.instance.mealsForDay(day.date),

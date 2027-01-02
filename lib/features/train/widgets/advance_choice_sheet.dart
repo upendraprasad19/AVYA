@@ -30,14 +30,8 @@ bool shouldOfferAdvanceChoice({
 /// barrier-tap / back / swipe — the caller then does nothing: no plan is built
 /// until a button is tapped.
 Future<AdvanceChoice?> showAdvanceChoiceSheet(BuildContext context) {
-  return showModalBottomSheet<AdvanceChoice>(
-    context: context,
-    backgroundColor: AppColors.card,
-    isScrollControlled: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-    ),
-    useSafeArea: true,
+  return showWardSheet<AdvanceChoice>(
+    context,
     builder: (_) => const _AdvanceChoiceSheet(),
   );
 }

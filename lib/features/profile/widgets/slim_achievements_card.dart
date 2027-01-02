@@ -166,14 +166,8 @@ class SlimAchievementsCard extends StatelessWidget {
   }
 
   void _openBadgesSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.card,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
-      useSafeArea: true,
+    showWardSheet(
+      context,
       builder: (_) => ViewOnlyRoute(child: const SafeArea(
         child: Padding(
           padding: EdgeInsets.only(bottom: 12),

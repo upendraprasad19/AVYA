@@ -8,7 +8,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/copy/proposal_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
@@ -79,13 +78,9 @@ class _ProposalCardState extends State<ProposalCard> {
 
   Future<void> _notNow() async {
     if (_decided || _running) return;
-    final kind = await showModalBottomSheet<ProposalDecisionKind>(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
+    final kind = await showWardSheet<ProposalDecisionKind>(
+      context,
+      tall: false,
       builder: (_) => const ProposalReasonSheet(),
     );
     // Closed without a reason: no decision. Gone meanwhile: nothing.

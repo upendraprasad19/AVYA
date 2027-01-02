@@ -17,6 +17,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/day_swap_provider.dart';
@@ -36,11 +37,9 @@ class SwapConfirmSheet extends ConsumerStatefulWidget {
     required DaySwapDayState dayB,
     required DaySwapOrigin origin,
   }) {
-    return showModalBottomSheet<DaySwapResult?>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
+    return showWardSheet<DaySwapResult?>(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => SwapConfirmSheet(dayA: dayA, dayB: dayB, origin: origin),
     );
   }
@@ -88,12 +87,7 @@ class _SwapConfirmSheetState extends ConsumerState<SwapConfirmSheet> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                    color: AppColors.line2, borderRadius: BorderRadius.circular(2)),
-              ),
+              const SheetHandle(top: 0),
               const SizedBox(height: 14),
               Text(DaySwapCopy.confirmEyebrow,
                   style: AppTypography.mono

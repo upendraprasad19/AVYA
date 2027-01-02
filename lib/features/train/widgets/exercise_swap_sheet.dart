@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/utils/exercise_name_identity.dart';
 import 'package:icanbefitter/core/utils/exercise_words.dart';
 import 'package:icanbefitter/shared/repositories/exercise_repository.dart';
 import 'package:icanbefitter/shared/repositories/picker_rows.dart';
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/train_provider.dart';
 import '../services/picker_narrowing.dart';
@@ -162,17 +163,8 @@ class _ExerciseSwapSheetState extends State<ExerciseSwapSheet> {
         mainAxisSize: MainAxisSize.min,
         children: [
           // Handle
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(top: 12, bottom: 10),
-              width: 36,
-              height: 3,
-              decoration: BoxDecoration(
-                color: AppColors.line2,
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
+          const SheetHandle(top: 12),
+          const SizedBox(height: 10),
 
           // Eyebrow + title
           Padding(

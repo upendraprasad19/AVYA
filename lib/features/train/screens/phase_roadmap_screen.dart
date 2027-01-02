@@ -20,8 +20,8 @@ import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/features/train/widgets/roadmap_year_band.dart';
 import 'package:icanbefitter/core/utils/hold_week_labels.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet_phase_variant.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_rank_insignia.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 // ── Pure position helpers (OI-447) ────────────────────────────────
 
@@ -726,12 +726,9 @@ class _PromotionMarker extends StatelessWidget {
                 : 'Working toward this rank')
             : 'Locked');
 
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
+    showWardSheet<void>(
+      context,
+      tall: false,
       builder: (ctx) => ViewOnlyRoute(child: SheetFrame(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(22, 0, 22, 32),

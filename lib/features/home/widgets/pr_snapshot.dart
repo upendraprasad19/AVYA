@@ -145,11 +145,9 @@ class PrSnapshot extends ConsumerWidget {
     List<ExercisePR> prs,
     Map<String, ExercisePrSeries> seriesByName,
   ) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => ViewOnlyRoute(child: DraggableScrollableSheet(
         initialChildSize: 0.65,
         maxChildSize: 0.92,

@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../repositories/progress_photo_repository.dart';
 import '../services/photo_crop.dart';
@@ -172,9 +173,9 @@ Future<bool> _forcedVerify() => SubscriptionService.instance
     .timeout(_verifyTimeout, onTimeout: () => true);
 
 Future<ImageSource?> _pickSource(BuildContext context) {
-  return showModalBottomSheet<ImageSource>(
-    context: context,
-    backgroundColor: AppColors.card,
+  return showWardSheet<ImageSource>(
+    context,
+    tall: false,
     builder: (sheetContext) => SafeArea(
       child: Column(
         mainAxisSize: MainAxisSize.min,

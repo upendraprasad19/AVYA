@@ -23,6 +23,7 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
 import 'package:icanbefitter/shared/widgets/screen_loading_skeleton.dart';
 import 'package:icanbefitter/shared/widgets/error_state.dart';
+import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 import '../providers/nutrition_provider.dart';
 import '../providers/diet_plan_provider.dart';
@@ -590,27 +591,15 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
   /// bottom sheet. Plan C-14 + C-15.
   Future<void> _showLogActionMenu(
       BuildContext context, Map<String, dynamic> meal) async {
-    final action = await showModalBottomSheet<String>(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
+    final action = await showWardSheet<String>(
+      context,
+      tall: false,
       builder: (ctx) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             const SizedBox(height: 8),
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: AppColors.line2,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
+            const SheetHandle(top: 0),
             const SizedBox(height: 6),
             ListTile(
               leading: Icon(Icons.swap_vert, color: AppColors.textPrimary),
@@ -670,12 +659,9 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
     final kcal = (meal['total_calories'] as num?)?.round() ?? 0;
     final protein = (meal['total_protein'] as num?)?.round() ?? 0;
 
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
+    final confirmed = await showWardSheet<bool>(
+      context,
+      tall: false,
       builder: (ctx) => Padding(
         padding: const EdgeInsets.all(20),
         child: Column(
@@ -766,14 +752,8 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
     // OI-493: names live in items[]; a top-level food_name is never written.
     final defaultName = NutritionReadService.shortMealDisplayName(meal);
     final controller = TextEditingController(text: defaultName);
-    final name = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
-      useSafeArea: true,
+    final name = await showWardSheet<String>(
+      context,
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(
           bottom: MediaQuery.of(ctx).viewInsets.bottom,

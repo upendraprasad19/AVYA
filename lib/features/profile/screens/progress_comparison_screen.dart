@@ -101,19 +101,16 @@ class _ProgressComparisonScreenState
     if (base == null) return;
     if (identical(base, target)) {
       // Tapped the baseline itself — show the baseline as a single row.
-      showModalBottomSheet<void>(
-        context: context,
-        backgroundColor: AppColors.card,
+      showWardSheet<void>(
+        context,
+        tall: false,
         builder: (_) => ViewOnlyRoute(child: _BaselineSheet(snapshot: base)),
       );
       return;
     }
     final diff = StatSnapshotService.instance.diff(base, target);
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.card,
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet<void>(
+      context,
       builder: (_) => ViewOnlyRoute(child: _DiffSheet(diff: diff)),
     );
   }

@@ -47,11 +47,9 @@ class EditWorkoutLogSheet extends ConsumerStatefulWidget {
 
   /// Convenience: show as a modal bottom sheet.
   static void show(BuildContext context, DateTime date) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => EditWorkoutLogSheet(date: date),
     );
   }

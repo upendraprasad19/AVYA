@@ -23,9 +23,10 @@ extension _MediaPicker on _AiCoachScreenState {
 
   /// Shows a bottom sheet with Camera and Gallery options.
   void _showMediaSourceSheet() {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
+    showWardSheet(
+      context,
+      surface: WardSheetSurface.clear,
+      tall: false,
       builder: (ctx) => Container(
         decoration: const BoxDecoration(
           color: AppColors.card,
@@ -44,15 +45,8 @@ extension _MediaPicker on _AiCoachScreenState {
             mainAxisSize: MainAxisSize.min,
             children: [
               // Drag handle
-              Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 16),
-                decoration: BoxDecoration(
-                  color: AppColors.textDisabled,
-                  borderRadius: BorderRadius.circular(AppRadius.soft),
-                ),
-              ),
+              const SheetHandle(top: 0),
+              const SizedBox(height: 16),
               Text(
                 'Send a Photo',
                 style: AppTypography.h3,

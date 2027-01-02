@@ -10,6 +10,7 @@ import 'package:icanbefitter/features/train/repositories/workout_repository.dart
 import 'package:icanbefitter/features/train/services/exercise_pr_series.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// `12 Nov` from a `yyyy-MM-dd` day; the raw string when it does not parse.
 String prDayLabel(String day) {
@@ -103,11 +104,9 @@ Future<void> showPrTrendSheet(
   required ExercisePR pr,
   required ExercisePrSeries series,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
-    useSafeArea: true,
+  return showWardSheet<void>(
+    context,
+    surface: WardSheetSurface.clear,
     builder: (_) => ViewOnlyRoute(child: PrTrendSheet(pr: pr, series: series)),
   );
 }

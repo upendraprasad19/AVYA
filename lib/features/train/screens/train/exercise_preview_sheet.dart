@@ -51,14 +51,8 @@ extension _ExercisePreviewSheet on _TrainScreenState {
       ],
     ];
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet(
+      context,
       builder: (ctx) {
         return DraggableScrollableSheet(
           expand: false,

@@ -78,11 +78,9 @@ extension _YourExercisesSection on _TrainScreenState {
   }
 
   void _openCreateCustomExerciseSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => CreateCustomExerciseSheet(
         onCreated: (exercise) {
           if (!context.mounted) return;
@@ -106,11 +104,9 @@ extension _YourExercisesSection on _TrainScreenState {
   /// is the visible confirmation.
   void _openEditCustomExerciseSheet(
       BuildContext context, Map<String, dynamic> exercise) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => CreateCustomExerciseSheet(existing: exercise),
     );
   }

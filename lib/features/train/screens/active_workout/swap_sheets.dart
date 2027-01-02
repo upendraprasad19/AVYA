@@ -23,11 +23,9 @@ Set<String> _sessionNameKeys(WidgetRef ref) => exerciseNameKeysOf(
 /// Completes when the sheet closes, with or without an added exercise.
 Future<void> _showExercisePickerSheet(BuildContext context, WidgetRef ref) {
   final messenger = ScaffoldMessenger.of(context);
-  return showModalBottomSheet<void>(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
-    useSafeArea: true,
+  return showWardSheet<void>(
+    context,
+    surface: WardSheetSurface.clear,
     builder: (ctx) => _ExercisePickerSheet(
       takenNames: _sessionNameKeys(ref),
       onSelect: (exerciseData) {
@@ -73,11 +71,9 @@ void _showSwapSheet(BuildContext context, WidgetRef ref, int exerciseIndex,
   final currentExercise = data.exercises[exerciseIndex];
   final canDelete = data.exercises.length > 1;
   final messenger = ScaffoldMessenger.of(context);
-  showModalBottomSheet(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
-    useSafeArea: true,
+  showWardSheet(
+    context,
+    surface: WardSheetSurface.clear,
     builder: (ctx) => ExerciseSwapSheet(
       currentExerciseName: currentExercise.name,
       category: currentExercise.category,
@@ -162,11 +158,9 @@ void _openCreateAndAutoSwap(
   if (exerciseIndex < 0 || exerciseIndex >= data.exercises.length) return;
   final original = data.exercises[exerciseIndex];
 
-  showModalBottomSheet(
-    context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
-    useSafeArea: true,
+  showWardSheet(
+    context,
+    surface: WardSheetSurface.clear,
     builder: (_) => CreateCustomExerciseSheet(
       onCreated: (newExercise) {
         final newName = (newExercise['name'] as String?) ?? 'Exercise';

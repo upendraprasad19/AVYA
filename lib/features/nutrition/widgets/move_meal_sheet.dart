@@ -55,14 +55,12 @@ Future<void> showMoveMealSheet(
   required MoveMealFn moveWhole,
   required bool perFoodEnabled,
 }) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
+  return showWardSheet<void>(
+    context,
+    surface: WardSheetSurface.clear,
     // A drag-dismiss would bypass the in-flight guard below (PopScope blocks a
     // back press and a barrier tap, not a drag).
     enableDrag: false,
-    backgroundColor: Colors.transparent,
-    useSafeArea: true,
     builder: (_) => MoveMealSheet(
       meal: meal,
       moveItem: moveItem,

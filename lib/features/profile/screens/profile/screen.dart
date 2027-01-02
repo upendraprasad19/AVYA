@@ -216,14 +216,8 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
       unawaited(ref.read(playManageOpenerProvider)());
       return;
     }
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
-      ),
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet<void>(
+      context,
       builder: (ctx) {
         return SheetFrame(
           child: Padding(

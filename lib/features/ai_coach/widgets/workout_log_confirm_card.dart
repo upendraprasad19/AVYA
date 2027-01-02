@@ -572,15 +572,8 @@ class _ExerciseRow extends ConsumerWidget {
     final draft = ref.read(workoutDraftProvider);
     if (draft == null || exerciseIndex >= draft.exercises.length) return;
 
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: AppColors.card,
-      shape: const RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.vertical(top: Radius.circular(AppRadius.card)),
-      ),
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet(
+      context,
       builder: (ctx) {
         return _ExerciseEditSheet(
           exercise: exercise,

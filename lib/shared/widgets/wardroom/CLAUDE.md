@@ -27,7 +27,7 @@ Search here first. A new shared piece adds its line in the same commit.
 | A yes-or-no question | `wardConfirm`; null means put away without an answer |
 | Any other dialog | `WardDialog` in `showWardDialog` |
 | The inside of a bottom sheet: handle, close button, scrolling | `SheetFrame`; only the bar `SheetTopBar`; in a sliver list `SheetBarHeader` (`lib/shared/widgets/sheet_top_bar.dart`) |
-| Only a drag handle | `SheetHandle` (`sheet_handle.dart`) |
+| Only a drag handle | `SheetHandle` (`sheet_handle.dart`); `top` is the space above it (10), below it there is none |
 | Fixed rows that can outgrow a small phone | `ScrollWhenShort` (`sheet_top_bar.dart`) |
 | A number field | `WardNumberInput` |
 | A label and a value, two texts at the ends of a line | `WardKvRow`, `WardTwoEnds` |

@@ -32,11 +32,8 @@ class MoveDaySheet extends ConsumerStatefulWidget {
     BuildContext context, {
     required String source,
     required String name,
-  }) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: AppColors.card,
-    useSafeArea: true,
+  }) => showWardSheet<void>(
+    context,
     builder: (_) => MoveDaySheet(source: source, name: name),
   );
 

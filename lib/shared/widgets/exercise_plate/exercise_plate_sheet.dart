@@ -26,6 +26,7 @@ import 'package:icanbefitter/shared/widgets/exercise_plate/exercise_monogram.dar
 import 'package:icanbefitter/shared/widgets/exercise_plate/plate_flags.dart';
 import 'package:icanbefitter/shared/widgets/exercise_plate/plate_resolver.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 class ExercisePlateSheet extends StatelessWidget {
   final String exerciseName;
@@ -36,14 +37,8 @@ class ExercisePlateSheet extends StatelessWidget {
     // Every route into the sheet goes through here — the three badge sites and
     // the FORM & CUES door — so one check covers them all.
     if (!PlateFlags.platesEnabled) return Future<void>.value();
-    return showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: AppColors.card,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-      ),
-      useSafeArea: true,
+    return showWardSheet<void>(
+      context,
       builder: (_) => ViewOnlyRoute(child: ExercisePlateSheet(exerciseName: exerciseName)),
     );
   }

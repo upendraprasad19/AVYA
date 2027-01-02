@@ -19,11 +19,9 @@ import 'package:icanbefitter/shared/widgets/sheet_handle.dart';
 /// body scrolls and pads for the keyboard / safe area instead of assuming a fixed
 /// height.
 void showHydrationSheet(BuildContext context) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    backgroundColor: Colors.transparent,
+  showWardSheet<void>(
+    context,
+    surface: WardSheetSurface.clear,
     builder: (_) => const HydrationSheet(),
   );
 }

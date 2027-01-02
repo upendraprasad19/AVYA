@@ -32,16 +32,13 @@ class BodyMeasurementsSheet extends ConsumerStatefulWidget {
   final VoidCallback? onBodyFatApplied;
 
   /// [onBodyFatApplied] runs after the user accepted a tape estimate offered on
-  /// Save (the sheet is closed by then).
+  /// Save (the sheet is closed by then). Tall: with large text the content
+  /// reaches the full height.
   static Future<void> show(BuildContext context,
       {VoidCallback? onBodyFatApplied}) {
-    return showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      // At a large text scale the content can reach the full height; without
-      // this the handle and the unit control sit under the status bar.
-      useSafeArea: true,
-      backgroundColor: Colors.transparent,
+    return showWardSheet<void>(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) =>
           BodyMeasurementsSheet(onBodyFatApplied: onBodyFatApplied),
     );

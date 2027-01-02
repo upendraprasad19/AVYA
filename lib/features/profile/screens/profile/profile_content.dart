@@ -207,15 +207,8 @@ extension _ProfileContent on _ProfileScreenState {
                   // existing _buildSubscriptionSection inside a bottom sheet
                   // so we don't have to maintain two upgrade surfaces.
                   if (isPro) {
-                    showModalBottomSheet(
-                      context: context,
-                      backgroundColor: AppColors.card,
-                      isScrollControlled: true,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.vertical(top: Radius.circular(22)),
-                      ),
-                      useSafeArea: true,
+                    showWardSheet(
+                      context,
                       builder: (_) => SafeArea(
                         child: SheetFrame(
                           child: Padding(

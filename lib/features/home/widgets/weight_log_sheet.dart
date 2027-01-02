@@ -27,11 +27,9 @@ import 'weight_photo_check_in_row.dart';
 
 /// The one way the weight sheet is opened.
 Future<void> showWeightLogSheet(BuildContext context) =>
-    showModalBottomSheet<void>(
-      context: context,
-      backgroundColor: Colors.transparent,
-      isScrollControlled: true,
-      useSafeArea: true,
+    showWardSheet<void>(
+      context,
+      surface: WardSheetSurface.clear,
       builder: (_) => const WeightLogSheet(),
     );
 
