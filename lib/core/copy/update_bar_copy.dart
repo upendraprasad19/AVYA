@@ -3,5 +3,5 @@ class UpdateBarCopy {
   UpdateBarCopy._();
 
   static const close = 'Hide until tomorrow';
-  static const notNow = 'Not now';
+  static const notNow = 'NOT NOW';
 }

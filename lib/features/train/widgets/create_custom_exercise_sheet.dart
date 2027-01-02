@@ -8,7 +8,6 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/sync_flags.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/workout_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
@@ -343,12 +342,9 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
       return;
     }
     final name = (existing['name'] as String?) ?? '';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.card)),
+    final confirmed = await showWardDialog<bool>(
+      context,
+      builder: (ctx) => WardDialog(
         title: Text(
           WardroomCopy.customExerciseDeleteTitleTemplate
               .replaceAll('{exercise}', name),

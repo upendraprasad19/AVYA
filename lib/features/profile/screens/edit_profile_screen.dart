@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
@@ -55,7 +56,6 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/shared/widgets/diet_strategy_chips.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import 'package:icanbefitter/shared/widgets/diet_strategy_notes.dart';
 import 'package:icanbefitter/shared/widgets/food_type_chips.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
@@ -2524,17 +2524,12 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         if (injuryLine != null) changes.add(injuryLine);
 
         impactShown = targetImpact != null;
-        final shouldReschedule = await showDialog<bool>(
-          context: context,
+        final shouldReschedule = await showWardDialog<bool>(
+          context,
           barrierDismissible: false,
-          builder: (ctx) => AlertDialog(
+          builder: (ctx) => WardDialog(
             // The names of a long list outgrow a small screen.
-            scrollable: true,
-            backgroundColor: AppColors.card,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.cardM),
-              side: const BorderSide(color: AppColors.border),
-            ),
+            scrolls: true,
             title: Text(
               'Reschedule Workouts?',
               style: AppTypography.body.copyWith(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.textPrimary),

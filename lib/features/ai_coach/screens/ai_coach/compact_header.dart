@@ -151,35 +151,16 @@ class CoachNameBlock extends StatelessWidget {
 /// A top-level function so a widget test can drive it with a real `ref`.
 Future<void> confirmClearCoachConversation(
     BuildContext context, WidgetRef ref) async {
-  final confirmed = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.card,
-      title: Text(
-        'Clear this chat?',
-        style: AppTypography.body.copyWith(
-          fontWeight: FontWeight.w800,
-          color: AppColors.textPrimary,
-        ),
-      ),
-      content: Text(
-        'Messages leave this screen. Your coach still remembers your '
+  final confirmed = await wardConfirm(
+    context,
+    title: 'Clear this chat?',
+    body: 'Messages leave this screen. Your coach still remembers your '
         'goals, injuries and preferences.',
-        style: AppTypography.body.copyWith(color: AppColors.textDim),
-      ),
-      actions: [
-        TextButton(
-          key: const ValueKey('coach_clear_cancel'),
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('CANCEL'),
-        ),
-        TextButton(
-          key: const ValueKey('coach_clear_confirm'),
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: const Text('CLEAR', style: TextStyle(color: AppColors.accent)),
-        ),
-      ],
-    ),
+    confirm: 'CLEAR',
+    cancel: 'CANCEL',
+    danger: true,
+    confirmKey: const ValueKey('coach_clear_confirm'),
+    cancelKey: const ValueKey('coach_clear_cancel'),
   );
   if (confirmed != true || !context.mounted) return;
   if (ref.read(sendMessageProvider)) return;

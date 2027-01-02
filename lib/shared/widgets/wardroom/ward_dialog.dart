@@ -10,13 +10,13 @@ class WardDialog extends StatelessWidget {
   const WardDialog({
     super.key,
     this.title,
-    required this.content,
+    this.content,
     this.actions,
     this.scrolls = false,
   });
 
   final Widget? title;
-  final Widget content;
+  final Widget? content;
   final List<Widget>? actions;
 
   /// For content that can outgrow a small screen or large text.
@@ -54,7 +54,7 @@ Future<bool?> wardConfirm(
   BuildContext context, {
   Key? key,
   required String title,
-  required String body,
+  String? body,
   required String confirm,
   required String cancel,
   bool danger = false,
@@ -80,10 +80,12 @@ Future<bool?> wardConfirm(
           key: key,
           scrolls: true,
           title: Text(title, style: AppTypography.h3),
-          content: Text(
-            body,
-            style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
-          ),
+          content: body == null
+              ? null
+              : Text(
+                  body,
+                  style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
+                ),
           actions: [
             answer(cancel, false, AppColors.textDim, cancelKey),
             answer(confirm, true, danger ? AppColors.bad : AppColors.accent,

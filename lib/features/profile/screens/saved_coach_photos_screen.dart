@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/spacing.dart';
@@ -52,22 +53,12 @@ class _SavedCoachPhotosScreenState
 
   /// True only when the photo is really gone (the preview screen closes on it).
   Future<bool> _delete(String path) async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        title: Text('Delete photo?',
-            style: AppTypography.body
-                .copyWith(fontWeight: FontWeight.w800, color: AppColors.textPrimary)),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: const Text('Cancel')),
-          TextButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: const Text('Delete', style: TextStyle(color: AppColors.red))),
-        ],
-      ),
+    final confirm = await wardConfirm(
+      context,
+      title: 'Delete photo?',
+      confirm: 'DELETE',
+      cancel: 'CANCEL',
+      danger: true,
     );
     if (confirm != true) return false;
     final ok = await _repo.delete(path);

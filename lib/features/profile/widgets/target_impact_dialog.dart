@@ -6,9 +6,9 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/copy/target_impact_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/profile/services/target_impact.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// The two number lines (and the saved-chart sentence when [savedPlanExists]).
 class TargetImpactLines extends StatelessWidget {
@@ -61,15 +61,10 @@ Future<void> showTargetImpactDialog(
   required TargetImpact impact,
   required bool savedPlanExists,
 }) {
-  return showDialog<void>(
-    context: context,
-    builder: (ctx) => AlertDialog(
+  return showWardDialog<void>(
+    context,
+    builder: (ctx) => WardDialog(
       key: const ValueKey('target_impact_dialog'),
-      backgroundColor: AppColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        side: const BorderSide(color: AppColors.border),
-      ),
       title: Text(
         TargetImpactCopy.title,
         style: AppTypography.body.copyWith(

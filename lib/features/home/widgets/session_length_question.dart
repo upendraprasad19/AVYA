@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
@@ -76,14 +75,9 @@ class _SessionLengthQuestionState extends ConsumerState<SessionLengthQuestion> {
       ));
 
   /// Null: put away without an answer, and nothing is stored.
-  Future<bool?> _askRebuild(int minutes) => showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          backgroundColor: AppColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.cardM),
-            side: const BorderSide(color: AppColors.border),
-          ),
+  Future<bool?> _askRebuild(int minutes) => showWardDialog<bool>(
+        context,
+        builder: (ctx) => WardDialog(
           title: Text('Rebuild your workouts?', style: AppTypography.h3),
           content: SingleChildScrollView(
             child: Text(

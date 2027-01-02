@@ -13,8 +13,8 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../services/diet_strategy_actions.dart';
 
 /// True when the user pressed Switch. Cancel, a back press or a tap outside
@@ -25,8 +25,8 @@ Future<bool> showDietStrategyConfirmDialog(
   required DietStrategyChangePreview? preview,
   String? reason,
 }) async {
-  final result = await showDialog<bool>(
-    context: context,
+  final result = await showWardDialog<bool>(
+    context,
     builder: (ctx) => DietStrategyConfirmDialog(
         next: next, preview: preview, reason: reason),
   );
@@ -67,12 +67,8 @@ class DietStrategyConfirmDialog extends StatelessWidget {
     ];
     final body = AppTypography.body.copyWith(
         fontSize: 13, color: AppColors.textSecondary);
-    return AlertDialog(
+    return WardDialog(
       key: const ValueKey('diet_strategy_confirm_dialog'),
-      backgroundColor: AppColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-      ),
       title: Text(
         'Switch to ${next.label}?',
         style: AppTypography.body.copyWith(

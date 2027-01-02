@@ -193,7 +193,7 @@ void main() {
     Future<void> deleteTile(WidgetTester tester, String label) async {
       await tester.longPress(find.text(label));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.text('DELETE'));
       await tester.pumpAndSettle();
     }
 
@@ -231,7 +231,7 @@ void main() {
       readFn = () async => [withUrl(_three[1]), withUrl(_three[2])];
       await tester.tap(previewDelete);
       await settle(tester);
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.text('DELETE'));
       await settle(tester);
 
       expect(deleted, ['a']);
@@ -249,7 +249,7 @@ void main() {
       await openPreview(tester);
       await tester.tap(previewDelete);
       await settle(tester);
-      await tester.tap(find.text('Cancel'));
+      await tester.tap(find.text('CANCEL'));
       await settle(tester);
       expect(deleted, isEmpty);
       expect(previewDelete, findsOneWidget);
@@ -265,7 +265,7 @@ void main() {
       await openPreview(tester);
       await tester.tap(previewDelete);
       await settle(tester);
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.text('DELETE'));
       await settle(tester);
       expect(previewDelete, findsOneWidget);
       expect(find.text('Couldn\'t delete that photo — try again'),
@@ -284,7 +284,7 @@ void main() {
       readFn = () async => [withUrl(_three[1]), withUrl(_three[2])];
       await tester.tap(previewDelete);
       await settle(tester);
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.text('DELETE'));
       await settle(tester);
       expect(previewDelete, findsNothing);
       expect(find.text('Couldn\'t delete that photo — try again'),
@@ -483,7 +483,7 @@ void main() {
       readFn = () => older.future;
       await tester.longPress(find.text('FRONT'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.text('DELETE'));
       await tester.pump();
       await tester.pump();
 
@@ -492,7 +492,7 @@ void main() {
       readFn = () => newer.future;
       await tester.longPress(find.text('BACK'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.text('DELETE'));
       await tester.pump();
       await tester.pump();
 
@@ -521,7 +521,7 @@ void main() {
       readFn = () => pending.future;
       await tester.longPress(find.text('FRONT'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.text('DELETE'));
       await tester.pump();
       await tester.pump();
 
@@ -567,7 +567,7 @@ void main() {
       readFn = () async => <Map<String, dynamic>>[];
       await tester.longPress(find.text('FRONT'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Delete'));
+      await tester.tap(find.text('DELETE'));
       await tester.pumpAndSettle();
       stale.complete([_three[0]]);
       await tester.pumpAndSettle();

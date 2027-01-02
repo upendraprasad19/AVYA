@@ -109,4 +109,15 @@ void main() {
     await tester.pumpAndSettle();
     expect(answers, [true]);
   });
+
+  testWidgets('a question without a body is its title and its answers',
+      (tester) async {
+    await open(tester,
+        (c) => wardConfirm(c, title: 'Delete photo?', confirm: 'DELETE', cancel: 'CANCEL', danger: true));
+    expect(tester.widget<WardDialog>(find.byType(WardDialog)).content, isNull);
+    expect(tester.widget<Text>(find.text('DELETE')).style!.color, AppColors.bad);
+    await tester.tap(find.text('DELETE'));
+    await tester.pumpAndSettle();
+    expect(answers, [true]);
+  });
 }

@@ -5,10 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/copy/sign_out_copy.dart';
 import 'package:icanbefitter/core/services/sync_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_button.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Before a sign-out the user asked for: a sign-out empties the phone, so what the
 /// cloud does not have yet is sent first (10 s at most). Did that fail, the user
@@ -29,7 +28,7 @@ Future<bool> confirmUnsentBeforeSignOut(BuildContext context,
     barrierDismissible: false,
     builder: (_) => PopScope(
       canPop: false,
-      child: _Frame(
+      child: WardDialog(
         content: Row(children: [
           const SizedBox(
               width: 18,
@@ -58,9 +57,9 @@ Future<bool> confirmUnsentBeforeSignOut(BuildContext context,
     return false;
   }
 
-  final leave = await showDialog<bool>(
-    context: context,
-    builder: (ctx) => _Frame(
+  final leave = await showWardDialog<bool>(
+    context,
+    builder: (ctx) => WardDialog(
       content: const _Words(SignOutCopy.unsentQuestion),
       actions: [
         TextButton(
@@ -87,23 +86,6 @@ Future<bool> confirmUnsentBeforeSignOut(BuildContext context,
   if (leave == true) return true;
   service.stayedSignedIn();
   return false;
-}
-
-class _Frame extends StatelessWidget {
-  const _Frame({required this.content, this.actions});
-  final Widget content;
-  final List<Widget>? actions;
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        backgroundColor: AppColors.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          side: const BorderSide(color: AppColors.line2),
-        ),
-        content: content,
-        actions: actions,
-      );
 }
 
 class _Words extends StatelessWidget {

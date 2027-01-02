@@ -109,47 +109,14 @@ extension _TemplatesSection on _TrainScreenState {
 
   Future<void> _confirmDeleteTemplate(
       BuildContext context, WidgetRef ref, String templateId, String name) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          side: const BorderSide(color: AppColors.line2),
-        ),
-        title: Text(
-          'Delete "$name"?',
-          style: AppTypography.h3,
-        ),
-        content: Text(
-          'Your originally scheduled workouts will be restored on those days. Completed workouts stay in your history.',
-          style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(
-              'CANCEL',
-              style: AppTypography.mono.copyWith(
-                fontSize: 11,
-                color: AppColors.textDim,
-                letterSpacing: 2,
-              ),
-            ),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(
-              'DELETE',
-              style: AppTypography.mono.copyWith(
-                fontSize: 11,
-                color: AppColors.bad,
-                letterSpacing: 2,
-              ),
-            ),
-          ),
-        ],
-      ),
+    final confirmed = await wardConfirm(
+      context,
+      title: 'Delete "$name"?',
+      body: 'Your originally scheduled workouts will be restored on those days. '
+          'Completed workouts stay in your history.',
+      confirm: 'DELETE',
+      cancel: 'CANCEL',
+      danger: true,
     );
 
     if (confirmed != true) return;

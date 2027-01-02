@@ -15,6 +15,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/ai_coach/providers/ai_coach_provider.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_provider.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// One line above the bottom tabs when a newer version is there
 /// (docs/plans/web-update-bar.md). It does nothing by itself, stands back while
@@ -99,22 +100,12 @@ class _UpdateBarState extends ConsumerState<UpdateBar> {
     if (!_mayShow()) return _look();
     final words = _update.words;
     if (_update.restarts && _wouldLose()) {
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (dialog) => AlertDialog(
-          title: Text(words.askTitle),
-          content: Text(words.askBody),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialog).pop(false),
-              child: const Text(UpdateBarCopy.notNow),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(dialog).pop(true),
-              child: Text(words.action),
-            ),
-          ],
-        ),
+      final go = await wardConfirm(
+        context,
+        title: words.askTitle,
+        body: words.askBody,
+        confirm: words.action.toUpperCase(),
+        cancel: UpdateBarCopy.notNow,
       );
       if (go != true || !mounted) return;
       if (!_mayShow()) return _look();

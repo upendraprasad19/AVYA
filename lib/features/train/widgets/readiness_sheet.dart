@@ -13,7 +13,6 @@ import 'package:icanbefitter/core/services/health_sync_service.dart';
 import 'package:icanbefitter/core/services/health_write_service.dart';
 import 'package:icanbefitter/core/services/write_result.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/readiness.dart';
@@ -78,14 +77,9 @@ enum StartWorkoutGuardChoice { resume, discardAndStartFresh }
 /// as RESUME by the caller — the safe default that never silently discards.
 Future<StartWorkoutGuardChoice?> showResumeOrDiscardGuard(
     BuildContext context) {
-  return showDialog<StartWorkoutGuardChoice>(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        side: const BorderSide(color: AppColors.line2),
-      ),
+  return showWardDialog<StartWorkoutGuardChoice>(
+    context,
+    builder: (ctx) => WardDialog(
       title: Text(
         'Workout Already in Progress',
         style: AppTypography.h2.copyWith(fontSize: 18),

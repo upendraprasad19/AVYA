@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 final Expando<bool> _viewOnly = Expando<bool>('viewOnlyRoute');
 
@@ -122,21 +123,12 @@ class TabTapHandler {
 
 /// True when the user chose to discard.
 Future<bool> confirmDiscardChanges(BuildContext context) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Discard changes?'),
-        content: const Text('What you changed on this screen is not saved.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(false),
-            child: const Text('Keep editing'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(true),
-            child: const Text('Discard'),
-          ),
-        ],
-      ),
+    await wardConfirm(
+      context,
+      title: 'Discard changes?',
+      body: 'What you changed on this screen is not saved.',
+      confirm: 'DISCARD',
+      cancel: 'KEEP EDITING',
+      danger: true,
     ) ??
     false;
