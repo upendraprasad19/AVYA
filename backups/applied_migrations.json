@@ -1979,5 +1979,14 @@
     "diagnose": "9be2d6",
     "slug": "account_delete_billing",
     "note": "New tables billing_stop_jobs (renewals of a deleted account, retried every hour) and payment_records_kept (what tax law keeps of a payment, 8 years), trigger trg_keep_payment_record on subscriptions. Founder go in chat 2027-01-02. Additive. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations). Rehearsed on a local database first, with seven breaks. Live read after: both tables with RLS and no grant for anon or authenticated, nobody of them may call the function, trigger enabled, 15 subscriptions rows as before, both tables empty. Rollback: the DROPs are commented at the end of the file; copy the kept records first."
+  },
+  {
+    "migration": "243",
+    "applied_at": "2027-01-02T18:23:42+05:30",
+    "hash": "sha256:a6f1a698beff58fdf631990659ee5663b82f0bd95c359e95a175126d0f558877",
+    "applier": "claude-via-mcp",
+    "diagnose": "c8d15e",
+    "slug": "payment_record_period",
+    "note": "private.keep_payment_record() keeps the payment record of a deleted account until eight financial years after the one of the LAST payment have ended (Companies Act s.128(5)); before, eight years from the first purchase. One function body and one table comment. Founder go in chat 2027-01-02. Via .claude/apply_migration_via_api.js with the whole file (HTTP 201; not registered in supabase_migrations.schema_migrations). Rehearsed on a local database with 22 breaks and run on GitHub's. Live read after: body md5 62dfa59d as in the file, SECURITY DEFINER, search_path empty, execute for postgres only, both triggers of subscriptions unchanged, 15 subscriptions rows, no kept record (so none to correct). Rollback: a new migration with the function and the table comment of 242."
   }
 ]
