@@ -21,7 +21,7 @@ They delete their account and are told that it worked. If the one try to cancel 
 
 ## 3. The change
 
-The course stands in `docs/architecture/payment.md` ("DPDP §17 erasure", step 4) and is not repeated here. The code is the mechanism: `_shared/stop_billing.ts`, `delete-account/index.ts` section 4 and 6b, `revenuecat-reconcile/billing_stop_jobs.ts`, `supabase/local/drafts/account_delete_billing.sql`.
+The course stands in `docs/architecture/payment.md` ("DPDP §17 erasure", step 4) and is not repeated here. The code is the mechanism: `_shared/stop_billing.ts`, `delete-account/index.ts` section 4 and 6b, `revenuecat-reconcile/billing_stop_jobs.ts`, `supabase/migrations/242_account_delete_billing.sql`.
 
 Decisions:
 
