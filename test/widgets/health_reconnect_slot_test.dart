@@ -18,6 +18,7 @@ import 'package:icanbefitter/features/profile/widgets/health_sync_sheet.dart';
 
 import '../helpers/fake_health_phone.dart';
 import '../helpers/hive_test_setup.dart';
+import '../helpers/pump_until.dart';
 
 const _asks = 'Get your steps back';
 
@@ -314,8 +315,9 @@ void main() {
     expect(phone.calls, isEmpty);
     expect(c.read(todayStepsProvider), 0);
     await comeBack(tester);
+    await pumpUntil(tester, () => c.read(todayStepsProvider) == 4321,
+        what: 'the read after the return');
     expect(phone.calls, contains('getTotalStepsInInterval'));
-    expect(c.read(todayStepsProvider), 4321);
 
     phone
       ..steps = 5000
@@ -325,7 +327,8 @@ void main() {
       showHealthSyncSheet(tester.element(find.byType(HealthReconnectSlot)));
       await Future<void>.delayed(const Duration(milliseconds: 40));
     });
-    await settle(tester);
+    await pumpUntil(tester, () => find.text('5,000').evaluate().isNotEmpty,
+        what: 'the read of the open sheet');
     expect(phone.calls, contains('getTotalStepsInInterval'));
     expect(find.text('5,000'), findsOneWidget);
   });
