@@ -16,6 +16,7 @@ import 'package:icanbefitter/core/utils/age_years.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/tape_body_fat.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/profile_provider.dart';
 import '../providers/profile_surface_invalidation.dart';
@@ -85,22 +86,12 @@ Future<void> offerTapeEstimate({
       source?.date == istDateStr(now)) {
     return;
   }
-  final use = await showDialog<bool>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      title: const Text(MeasurementCopy.tapeTitle),
-      content: Text(MeasurementCopy.tapeQuestion(estimate, current)),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(dialog).pop(false),
-          child: const Text(MeasurementCopy.tapeNotNow),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(dialog).pop(true),
-          child: const Text(MeasurementCopy.tapeUse),
-        ),
-      ],
-    ),
+  final use = await wardConfirm(
+    context,
+    title: MeasurementCopy.tapeTitle,
+    body: MeasurementCopy.tapeQuestion(estimate, current),
+    confirm: MeasurementCopy.tapeUse,
+    cancel: MeasurementCopy.tapeNotNow,
   );
   if (use != true) return;
   // UTC: the cloud column is a timestamptz, and the label's day is read from it.

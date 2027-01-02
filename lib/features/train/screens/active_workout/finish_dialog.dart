@@ -204,8 +204,8 @@ void _showFinishDialog(
     {bool logMode = false,
     VoidCallback? onComplete,
     void Function(Future<void> save)? onSaving}) {
-  showDialog(
-    context: context,
+  showWardDialog(
+    context,
     builder: (ctx) => _FinishDurationDialog(
       ref: ref,
       data: data,
@@ -262,16 +262,11 @@ class _FinishDurationDialogState extends State<_FinishDurationDialog> {
     final blocked = !data.isSaved && !data.hasSaveableSet;
     final duration = finishDurationSeconds(minCtrl.text, secCtrl.text);
     final disabled = blocked || duration == null;
-    return AlertDialog(
+    return WardDialog(
       // OFF stays non-scrolling (byte-identical) unless the block line or
       // the duration line is shown: at 320 dp, a large font and the keyboard
       // up it can overflow (flip R7-01; 3c-2b).
-      scrollable: logMode || blocked || duration == null,
-      backgroundColor: AppColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        side: const BorderSide(color: AppColors.line2),
-      ),
+      scrolls: logMode || blocked || duration == null,
       title: Text(
         'Complete Workout?',
         style: AppTypography.h2.copyWith(fontSize: 18),
@@ -397,14 +392,9 @@ List<Widget> _finishSummaryLines(ActiveWorkoutData data,
 }
 
 void _showCancelDialog(BuildContext context, WidgetRef ref) {
-  showDialog(
-    context: context,
-    builder: (ctx) => AlertDialog(
-      backgroundColor: AppColors.card,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        side: const BorderSide(color: AppColors.line2),
-      ),
+  showWardDialog(
+    context,
+    builder: (ctx) => WardDialog(
       title: Text(
         'Cancel Workout?',
         style: AppTypography.h2.copyWith(fontSize: 18),

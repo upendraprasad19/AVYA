@@ -140,7 +140,7 @@ void main() {
 
     testWidgets('Use it stores the figure, says it came from the tape, and moves the targets',
         (tester) async {
-      await run(tester, 'Use it');
+      await run(tester, 'USE IT');
       expect(stored()['body_fat_percent'], 17.0);
       expect(bodyFatSourceOf(stored())!.kind, BodyFatSourceKind.tape);
       expect(DateTime.parse(stored()['body_fat_assessed_at'] as String).isUtc, isTrue);
@@ -151,7 +151,7 @@ void main() {
 
     testWidgets('a failed target recompute is said, and the screens still take the stored figure',
         (tester) async {
-      await run(tester, 'Use it', recomputeThrows: true);
+      await run(tester, 'USE IT', recomputeThrows: true);
       expect(stored()['body_fat_percent'], 17.0);
       expect(applied, 1);
       expect(find.text('That did not finish. Check your body fat in Edit Profile.'),
@@ -162,7 +162,7 @@ void main() {
     });
 
     testWidgets('Not now writes nothing', (tester) async {
-      await run(tester, 'Not now');
+      await run(tester, 'NOT NOW');
       expect(stored()['body_fat_percent'], 25.0);
       expect(stored().containsKey('body_fat_source'), isFalse);
       expect(stored()['protein_grams'], 150);

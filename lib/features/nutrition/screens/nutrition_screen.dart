@@ -882,12 +882,9 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
     if (raw == null) return;
     final stashed = Map<String, dynamic>.from(raw as Map);
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.card)),
+    final confirmed = await showWardDialog<bool>(
+      context,
+      builder: (ctx) => WardDialog(
         title: Text(
           'Delete this meal?',
           style: AppTypography.h3,
@@ -951,8 +948,8 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
   // ── BMR/TDEE Info Dialog ─────────────────────────────────────
 
   void _showBmrTdeeInfo(Map<String, double> targets) {
-    showDialog(
-      context: context,
+    showWardDialog(
+      context,
       builder: (ctx) => Dialog(
         backgroundColor: AppColors.card,
         shape: RoundedRectangleBorder(

@@ -51,11 +51,11 @@ Future<T?> showWardSheet<T>(BuildContext context, {required WidgetBuilder builde
 
 // ward_dialog.dart
 class WardDialog extends StatelessWidget {   // AlertDialog: card background, 6 px corners, 1 px line2 border (the commonest of today's looks)
-  const WardDialog({super.key, this.title, required this.content, this.actions, this.scrolls = false});
+  const WardDialog({super.key, this.title, this.content, this.actions, this.scrolls = false});
   final Widget? title; final Widget content; final List<Widget>? actions; final bool scrolls;
 }
 Future<T?> showWardDialog<T>(BuildContext context, {required WidgetBuilder builder, bool barrierDismissible = true});
-Future<bool?> wardConfirm(BuildContext context, {required String title, required String body,
+Future<bool?> wardConfirm(BuildContext context, {required String title, String? body,
     required String confirm, required String cancel, bool danger = false, bool barrierDismissible = true,
     Key? key, Key? confirmKey, Key? cancelKey});
 // null = put away without an answer; false = cancel. A caller decides what null means.

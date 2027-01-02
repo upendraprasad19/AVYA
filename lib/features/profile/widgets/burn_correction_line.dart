@@ -12,7 +12,6 @@ import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/hive_user_session.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/burn_correction_rule.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
@@ -168,8 +167,8 @@ Future<void> _useFormula(
 }
 
 Future<bool?> _ask(BuildContext context, String line) =>
-    showDialog<bool>(
-      context: context,
+    showWardDialog<bool>(
+      context,
       builder: (ctx) {
         TextButton button(String label, Key key, bool answer, Color color) =>
             TextButton(
@@ -180,14 +179,9 @@ Future<bool?> _ask(BuildContext context, String line) =>
                   style: AppTypography.bodySm
                       .copyWith(fontWeight: FontWeight.w700, color: color)),
             );
-        return AlertDialog(
+        return WardDialog(
           key: const Key('burn_correction_dialog'),
-          backgroundColor: AppColors.card,
-          scrollable: true,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.cardM),
-            side: const BorderSide(color: AppColors.border),
-          ),
+          scrolls: true,
           title: Text(ProposalCopy.formulaTitle,
               style: AppTypography.titleS
                   .copyWith(color: AppColors.textPrimary)),

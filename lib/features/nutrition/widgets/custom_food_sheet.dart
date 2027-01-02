@@ -26,7 +26,7 @@ import 'package:icanbefitter/core/services/custom_food_rules.dart'
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
 import 'package:icanbefitter/core/utils/single_flight.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart';
 import '../services/custom_food_estimate.dart';
 import '../services/custom_food_estimator.dart';
@@ -860,12 +860,9 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
       _error = null;
     });
     final name = (widget.existing!['name'] ?? '').toString();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.card)),
+    final confirmed = await showWardDialog<bool>(
+      context,
+      builder: (ctx) => WardDialog(
         title: Text('Delete this food?', style: AppTypography.h3),
         content: Text(
           'Delete "$name"? It is removed from your foods and, if you shared '

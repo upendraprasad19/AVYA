@@ -528,7 +528,7 @@ void main() {
     final picker = await tapAssess(tester);
     expect(find.text('Your one free estimate'), findsOneWidget);
     expect(picker.picks, 0, reason: 'no photo before the yes');
-    await tester.tap(find.text('Not now'));
+    await tester.tap(find.text('NOT NOW'));
     await settle(tester);
     expect(picker.picks, 0);
   });
@@ -539,7 +539,7 @@ void main() {
     await serve(tester, sent, 200, () => {
           'bf_low': 18, 'bf_high': 22, 'assessed_at': DateTime.now().toUtc().toIso8601String(),
         });
-    await tester.tap(find.text('Choose a photo'));
+    await tester.tap(find.text('CHOOSE A PHOTO'));
     await settle(tester);
     await settle(tester);
     expect(picker.picks, 1);
@@ -557,7 +557,7 @@ void main() {
     addTearDown(() => PurchaseMode.debugOverrideForTests = null);
     await tapAssess(tester);
     await serve(tester, [], 403, () => {'error': 'used', 'code': 'free_used'});
-    await tester.tap(find.text('Choose a photo'));
+    await tester.tap(find.text('CHOOSE A PHOTO'));
     await settle(tester);
     await settle(tester);
     expect(find.textContaining('used your free photo estimate'), findsOneWidget);
@@ -568,11 +568,11 @@ void main() {
   testWidgets('a used-up answer is remembered: the next tap asks for no photo', (tester) async {
     final picker = await tapAssess(tester);
     await serve(tester, [], 403, () => {'error': 'used', 'code': 'free_used'});
-    await tester.tap(find.text('Choose a photo'));
+    await tester.tap(find.text('CHOOSE A PHOTO'));
     await settle(tester);
     await settle(tester);
     expect(find.text('Free estimate used'), findsOneWidget);
-    await tester.tap(find.text('Close'));
+    await tester.tap(find.text('CLOSE'));
     await settle(tester);
     await tester.tap(find.text('AI Assess'));
     await settle(tester);

@@ -355,7 +355,7 @@ void main() {
     await tester.tap(refresh);
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
-        of: find.byType(AlertDialog), matching: find.text('Refresh')));
+        of: find.byType(AlertDialog), matching: find.text('REFRESH')));
     await tester.pumpAndSettle();
     expect(reloads, 1);
   });
@@ -396,7 +396,7 @@ void main() {
     sheetOn(0);
     await tester.pumpAndSettle();
     await tester.tap(find.descendant(
-        of: find.byType(AlertDialog), matching: find.text('Refresh')));
+        of: find.byType(AlertDialog), matching: find.text('REFRESH')));
     await tester.pumpAndSettle();
     expect(reloads, 0);
   });
@@ -484,7 +484,7 @@ void main() {
       expect(find.text('Restart now?'), findsOneWidget);
       expect(play.acts, 0);
       await tester.tap(find.descendant(
-          of: find.byType(AlertDialog), matching: find.text('Restart')));
+          of: find.byType(AlertDialog), matching: find.text('RESTART')));
       await tester.pumpAndSettle();
       expect(play.acts, 1);
     });

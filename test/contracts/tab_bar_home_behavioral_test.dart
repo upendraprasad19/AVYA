@@ -152,10 +152,10 @@ void main() {
     await tap(tester, 'tab0');
     expect(find.text('form page'), findsOneWidget);
     await tap(tester, 'tab0');
-    await tap(tester, 'Keep editing');
+    await tap(tester, 'KEEP EDITING');
     expect(find.text('form page'), findsOneWidget);
     await tap(tester, 'tab0');
-    await tap(tester, 'Discard');
+    await tap(tester, 'DISCARD');
     expect(find.text('form page'), findsNothing);
     expect(location(), '/a');
   });

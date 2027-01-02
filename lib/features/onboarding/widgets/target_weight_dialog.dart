@@ -8,14 +8,15 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Dismissable popup (the ADJUST button or a tap outside closes it).
 Future<void> showTargetWeightDialog(
   BuildContext context,
   String message,
 ) async {
-  await showDialog<void>(
-    context: context,
+  await showWardDialog<void>(
+    context,
     barrierDismissible: true,
     builder: (ctx) => Dialog(
       key: const ValueKey('target_weight_dialog'),

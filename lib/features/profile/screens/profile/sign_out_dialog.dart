@@ -3,14 +3,9 @@ part of 'screen.dart';
 extension _SignOutDialog on _ProfileScreenState {
 
   void _showSignOutDialog() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          side: const BorderSide(color: AppColors.line2),
-        ),
+    showWardDialog(
+      context,
+      builder: (ctx) => WardDialog(
         title: Text(
           'CONFIRM SIGN OUT',
           style: AppTypography.mono.copyWith(

@@ -5,19 +5,14 @@ extension _PrivacyDialog on _ProfileScreenState {
   // ── Privacy Dialog ──────────────────────────────────────────────
 
   void _showPrivacyDialog() {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          side: const BorderSide(color: AppColors.line2),
-        ),
+    showWardDialog(
+      context,
+      builder: (ctx) => WardDialog(
         title: Text(
           'Privacy & Permissions',
           style: AppTypography.h3.copyWith(color: AppColors.textPrimary),
         ),
-        scrollable: true,
+        scrolls: true,
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,

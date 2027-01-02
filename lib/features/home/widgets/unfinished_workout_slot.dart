@@ -43,8 +43,8 @@ class _UnfinishedWorkoutSlotState extends ConsumerState<UnfinishedWorkoutSlot> {
   }
 
   Future<void> _discard() async {
-    final sure = await showDialog<bool>(
-      context: context,
+    final sure = await showWardDialog<bool>(
+      context,
       builder: (ctx) {
         Widget action(String label, Color color, bool value) => TextButton(
               onPressed: () => Navigator.of(ctx).pop(value),
@@ -52,12 +52,7 @@ class _UnfinishedWorkoutSlotState extends ConsumerState<UnfinishedWorkoutSlot> {
                   style: AppTypography.mono.copyWith(
                       fontSize: 11, color: color, letterSpacing: 2)),
             );
-        return AlertDialog(
-          backgroundColor: AppColors.card,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppRadius.card),
-            side: const BorderSide(color: AppColors.line2),
-          ),
+        return WardDialog(
           title: Text(WardroomCopy.unfinishedDiscardTitle,
               style: AppTypography.h2.copyWith(fontSize: 18)),
           content: Text(WardroomCopy.unfinishedDiscardBody,

@@ -86,8 +86,8 @@ class MeasurementCopy {
       '${label.toUpperCase()} · $shortDate';
 
   static const String tapeTitle = 'Tape estimate';
-  static const String tapeUse = 'Use it';
-  static const String tapeNotNow = 'Not now';
+  static const String tapeUse = 'USE IT';
+  static const String tapeNotNow = 'NOT NOW';
   static const String tapeNewerKept = 'Your newer body fat value was kept.';
   static const String tapeFailed =
       'That did not finish. Check your body fat in Edit Profile.';

@@ -854,7 +854,7 @@ void main() {
     await tester.ensureVisible(save);
     await tester.runAsync(() => tester.tap(save));
     await settle(tester);
-    await tester.runAsync(() => tester.tap(find.text('Use it')));
+    await tester.runAsync(() => tester.tap(find.text('USE IT')));
     await settle(tester);
     expect(bodyFatText(tester), '17.0');
 

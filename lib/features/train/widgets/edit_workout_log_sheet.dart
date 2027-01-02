@@ -227,8 +227,8 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
     setState(() => _deleting = row.logId);
     var gone = false;
     try {
-      final yes = await showDialog<bool>(
-        context: context,
+      final yes = await showWardDialog<bool>(
+        context,
         builder: (ctx) => _DeleteLogDialog(
             name: row.exerciseName, last: _rows.length == 1),
       );
@@ -822,12 +822,7 @@ class _DeleteLogDialog extends StatelessWidget {
   final bool last;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-        backgroundColor: AppColors.card,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.cardM),
-          side: const BorderSide(color: AppColors.border),
-        ),
+  Widget build(BuildContext context) => WardDialog(
         title: Text('Delete $name?', style: AppTypography.h3),
         content: SingleChildScrollView(
           child: Text(

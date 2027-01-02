@@ -1,45 +1,25 @@
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// True when the user wants to spend their one free photo estimate now.
 Future<bool> confirmFreeBodyFatEstimate(BuildContext context) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Your one free estimate'),
-        content: const Text(
-            'Free accounts get one AI body fat estimate. Your photo is sent to '
-            'our AI and is not saved.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(false),
-            child: const Text('Not now'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(true),
-            child: const Text('Choose a photo'),
-          ),
-        ],
-      ),
+    await wardConfirm(
+      context,
+      title: 'Your one free estimate',
+      body: 'Free accounts get one AI body fat estimate. Your photo is sent to '
+          'our AI and is not saved.',
+      confirm: 'CHOOSE A PHOTO',
+      cancel: 'NOT NOW',
     ) ??
     false;
 
 /// Says the free estimate is spent. True when the user asks to see PRO.
 Future<bool> showFreeBodyFatUsed(BuildContext context, String message) async =>
-    await showDialog<bool>(
-      context: context,
-      builder: (dialog) => AlertDialog(
-        title: const Text('Free estimate used'),
-        content: Text(message),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(false),
-            child: const Text('Close'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialog).pop(true),
-            child: const Text('About PRO'),
-          ),
-        ],
-      ),
+    await wardConfirm(
+      context,
+      title: 'Free estimate used',
+      body: message,
+      confirm: 'ABOUT PRO',
+      cancel: 'CLOSE',
     ) ??
     false;
