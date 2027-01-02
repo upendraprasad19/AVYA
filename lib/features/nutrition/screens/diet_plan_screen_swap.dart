@@ -126,7 +126,7 @@ extension _DietPlanSwapFlow on _DietPlanScreenState {
         role: alt.role,
       );
 
-  void _note(String text, {WardMessageTone tone = WardMessageTone.ok}) {
+  void _note(String text, {required WardMessageTone tone}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       wardMessage(text, tone: tone),
@@ -214,7 +214,8 @@ extension _DietPlanSwapFlow on _DietPlanScreenState {
         _requestedStrategy = planStrategyFor(next, _foodType);
       });
       committed = true;
-      _note('Plan updated for ${next.label}. Save to keep it.');
+      _note('Plan updated for ${next.label}. Save to keep it.',
+          tone: WardMessageTone.ok);
     } finally {
       // A newer generation (epoch) owns `_requestedStrategy`: leave it alone.
       if (provisional && !committed && mounted && epoch == _planEpoch) {
@@ -272,7 +273,8 @@ extension _DietPlanSwapFlow on _DietPlanScreenState {
         if (_droppedFrom == target) _droppedFrom = null;
       });
       committed = true;
-      _note('Plan is back on ${target.label}. Save to keep it.');
+      _note('Plan is back on ${target.label}. Save to keep it.',
+          tone: WardMessageTone.ok);
     } finally {
       if (provisional && !committed && mounted && epoch == _planEpoch) {
         _requestedStrategy = previousRequested;

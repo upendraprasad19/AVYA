@@ -141,9 +141,7 @@ Future<void> _useFormula(
           outcome == BurnCorrectionWrite.changedSince
               ? ProposalCopy.calorieChanged
               : ProposalCopy.calorieNotSaved,
-          tone: outcome == BurnCorrectionWrite.changedSince
-              ? WardMessageTone.plain
-              : WardMessageTone.bad);
+          tone: WardMessageTone.bad);
     }
     return;
   }

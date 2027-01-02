@@ -177,7 +177,7 @@ class _MoveMealSheetState extends ConsumerState<MoveMealSheet> {
     if (kMoveMealStaleCodes.contains(result.code)) {
       _close();
       messenger.showSnackBar(
-        wardMessage('That meal changed. Open it again.'),
+        wardMessage('That meal changed. Open it again.', tone: WardMessageTone.bad),
       );
       return;
     }

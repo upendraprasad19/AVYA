@@ -48,8 +48,8 @@ SnackBar wardMessage(
           : SnackBarAction(
               key: action.key,
               label: action.label,
-              // The theme's gold cannot be read on these two.
-              textColor: action.textColor ?? AppColors.bgDeep,
+              // Gold cannot be read on these two, whoever asks for it.
+              textColor: AppColors.bgDeep,
               onPressed: action.onPressed,
             ),
       onVisible: onVisible,

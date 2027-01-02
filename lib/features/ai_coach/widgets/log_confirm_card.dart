@@ -82,7 +82,7 @@ class LogConfirmCardState extends ConsumerState<LogConfirmCard>
     // nothing; a tap inside the hour runs to the end on createdAt's day.
     if (widget.action.isStaleFood(nowWall())) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        wardMessage('This suggestion has expired.'),
+        wardMessage('This suggestion has expired.', tone: WardMessageTone.bad),
       );
       _dismiss();
       return;

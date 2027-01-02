@@ -163,7 +163,10 @@ class CartAuditorSection extends ConsumerWidget {
         AppConstants.featureCartAuditorPro,
         onPro: () {
           ScaffoldMessenger.of(context).showSnackBar(
-            wardMessage('Daily cart auditor limit reached. Try again tomorrow.'),
+            wardMessage(
+              'Daily cart auditor limit reached. Try again tomorrow.',
+              tone: WardMessageTone.bad,
+            ),
           );
         },
         onFree: () => showPaywallSheet(context, feature: 'Cart Auditor'),

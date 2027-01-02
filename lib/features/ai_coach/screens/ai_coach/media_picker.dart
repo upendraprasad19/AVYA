@@ -174,7 +174,10 @@ extension _MediaPicker on _AiCoachScreenState {
       if (kIsWeb && source == ImageSource.camera) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            wardMessage('Camera is not available on web. Use gallery instead.'),
+            wardMessage(
+              'Camera is not available on web. Use gallery instead.',
+              tone: WardMessageTone.bad,
+            ),
           );
         }
         return;

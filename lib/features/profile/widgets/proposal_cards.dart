@@ -293,7 +293,7 @@ Future<bool> _slowDown(
     return now.patch;
   }, notSaved: ProposalCopy.n7NotSaved);
   if (changed && context.mounted) {
-    showProposalLine(context, ProposalCopy.calorieChanged);
+    showProposalLine(context, ProposalCopy.calorieChanged, tone: WardMessageTone.bad);
   }
   // Stored, though its record may not have followed: the screens and the user
   // are told all the same, and the target's history rests the card.
@@ -344,7 +344,7 @@ Future<bool> _setCalories(BuildContext context, Proposal p,
     case BurnCorrectionWrite.otherUser:
       return false;
     case BurnCorrectionWrite.changedSince:
-      say(ProposalCopy.calorieChanged);
+      say(ProposalCopy.calorieChanged, tone: WardMessageTone.bad);
       return false;
     case BurnCorrectionWrite.refused:
       say(ProposalCopy.calorieNotSaved, tone: WardMessageTone.bad);
@@ -404,7 +404,7 @@ Future<bool> _moveDays(
     case TrainingDaysMove.none:
       showProposalLine(context, ProposalCopy.movedNone, tone: WardMessageTone.bad);
     case TrainingDaysMove.busy:
-      showProposalLine(context, ProposalCopy.moveBusy);
+      showProposalLine(context, ProposalCopy.moveBusy, tone: WardMessageTone.bad);
   }
   return recorded;
 }

@@ -22,17 +22,26 @@ Iterable<String> _calls(String src, String name) sync* {
   }
 }
 
-List<String> _paleFailures(String src) => [
-      for (final call in _calls(src, 'wardMessage'))
-        if (RegExp(r'''(?:^|[?:(,])\s*("(?:[^"\\]|\\.)*|'(?:[^'\\]|\\.)*)''')
+/// Names of the texts in `lib/core/copy` that say a failure.
+final _failureName = RegExp(r'\w+Copy\.\w*(?:[fF]ailed|[nN]otSaved|[nN]otMoved)\b|\bk\w+FailedMessage\b');
+
+List<String> _paleFailures(String src, [String name = 'wardMessage']) => [
+      for (final call in _calls(src, name))
+        if ((_failureName.hasMatch(call) || RegExp(r'''(?:^|[?:(,])\s*("(?:[^"\\]|\\.)*|'(?:[^'\\]|\\.)*)''')
                 .allMatches(call)
-                .any((m) => _failure.hasMatch(m.group(1)!)) &&
+                .any((m) => _failure.hasMatch(m.group(1)!))) &&
             !call.contains('WardMessageTone.bad') &&
             !call.contains('tone: tone'))
           call,
     ];
 
 void main() {
+  test('a failure held in a constant is seen too', () {
+    expect(_paleFailures('x(wardMessage(SoreCopy.failed));'), hasLength(1));
+    expect(_paleFailures('say(ProposalCopy.calorieNotSaved, tone: WardMessageTone.ok);', 'say'), hasLength(1));
+    expect(_paleFailures('x(wardMessage(MeasurementCopy.tapeFailed, tone: WardMessageTone.bad));'), isEmpty);
+  });
+
   test('the scan finds a pale failure, and only that', () {
     expect(_paleFailures("x(wardMessage('Failed to save'));"), hasLength(1));
     expect(_paleFailures("x(wardMessage(ok ? 'Saved' : \"Couldn't save\", floating: true));"), hasLength(1));
@@ -47,7 +56,15 @@ void main() {
       if (!f.path.endsWith('.dart')) continue;
       final src = f.readAsStringSync();
       calls += _calls(src, 'wardMessage').length;
-      found.addAll(_paleFailures(src).map((c) => '${f.path}: $c'));
+      for (final name in [
+        'wardMessage',
+        // A helper that asks for the tone; one that always says a failure is red itself.
+        if (src.contains('WardMessageTone tone') || src.contains('showProposalLine(')) ...[
+          '_say', 'say', '_snack', '_note', 'showProposalLine', //
+        ],
+      ]) {
+        found.addAll(_paleFailures(src, name).map((c) => '${f.path}: $name($c'));
+      }
     }
     expect(calls, greaterThan(100), reason: 'the scan must see the messages');
     expect(found, isEmpty);

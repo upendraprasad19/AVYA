@@ -180,7 +180,7 @@ class _ScanMealSectionState extends ConsumerState<ScanMealSection> {
         AppConstants.featureScanMealPro,
         onPro: () {
           ScaffoldMessenger.of(context).showSnackBar(
-            wardMessage('Daily scan limit reached. Try again tomorrow.'),
+            wardMessage('Daily scan limit reached. Try again tomorrow.', tone: WardMessageTone.bad),
           );
         },
         onFree: () => showPaywallSheet(context, feature: 'Scan Meal'),
