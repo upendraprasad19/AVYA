@@ -11,7 +11,7 @@
 //           The app checks every key (`SyncService.validatedSnapshotTables`), CI compares the content with the reads
 //           (scripts/ci/restore_bundle_check.py).
 //   reads   there is no usable function (missing, refused, broken by a later migration, too much data, switched off), or
-//           one statement took longer than the 8 s a signed-in user gets (57014, ADR-0017): the caller runs
+//           one statement took longer than it may (57014: 20 s by its own setting, ADR-0017): the caller runs
 //           restore_reads.ts, as before. In a real overload that costs little: at most three reads run at once and the
 //           first failure ends them. A 500 here would lock a user with much data out of every reload.
 //   busy    the DATABASE is in trouble (no connection, no resources, no answer): 60 more requests would make it worse. The caller
@@ -25,8 +25,8 @@ export type BundleAnswer =
   | { kind: "reads"; reason: string }
   | { kind: "busy"; reason: string };
 
-/** Longer than the database's own limit for a signed-in user (8 s), so this only ends a connection that hangs. */
-export const BUNDLE_TIMEOUT_MS = 12_000;
+/** Longer than the API's wait for a free connection (10 s) and the function's own limit in the database (20 s) together, so this only ends a call that hangs. */
+export const BUNDLE_TIMEOUT_MS = 31_000;
 
 /** An answer shorter than this is not a bundle: the 31 keys alone are longer. */
 export const SHORTEST_BUNDLE = 400;
