@@ -28,8 +28,10 @@ Decisions:
 - **Ask RevenueCat, not our table.** Our table only decides when RevenueCat gives no answer: a user with no trace of a purchase is deleted and looked at again by the hourly job; one with a trace is held up.
 - **The second look decides.** A lost answer and a double cancel both read right.
 - **Held up, never locked in.** a2c8e6 let every failure through so that an outage cannot block a legal right. That stays true by `delete_anyway`. An app that cannot ask keeps the account, shows its general sentence with our address, and we are alerted.
-- **What counts as able to bill:** no unsubscribe, and either not expired for more than three days, or paused or held (100 days). A refunded entry may still renew, so it is cancelled; its refusal is taken as over.
-- **The hourly job** lives in `revenuecat-reconcile`: same secret, same hour, no new cron job. Before the mirror switch, with a budget of its own.
+- **What counts as able to bill:** no unsubscribe, and either not expired for more than three days, or paused or held (100 days). A refunded entry may still renew, so it is cancelled like any other.
+- **The transaction id** goes as RevenueCat gives it, and after a 400, 404 or 422 once more without its renewal number (F7).
+- **Time:** no new cancel begins 60 seconds after the first, so that files and account have the rest of the 150.
+- **The hourly job** lives in `revenuecat-reconcile`: same secret, same hour, no new cron job. Before the mirror switch, with a budget of its own. It looks for the account first: one whose deletion was refused after all keeps its plan. A fault counts as a try, so the alert after a day comes in any case.
 - **The payment record** by a trigger, so that no way of deleting an account goes past it.
 - **Flag (4.6):** `DISABLE_DELETE_BILLING_GATE`. The old cancel path is not kept: it is the defect.
 
@@ -52,4 +54,4 @@ Decisions:
 ## 5. Order of going live (each step with its own go)
 
 1. Migration. 2. `delete-account`, `revenuecat-reconcile`. 3. Web. 4. The next Android build. Steps 1 and 2 cover every app version. The wording comes with 3 and 4.
-5. Proof with a license tester: buy in the internal track, delete the account, see "cancelled" in Google Play and RevenueCat, no alert, no job.
+5. Proof with a license tester: buy in the internal track, WAIT FOR ONE RENEWAL (minutes in the sandbox; the id then ends in `..0`), delete the account, see "cancelled" in Google Play, no alert, no job, and in the function log which id was taken. It also proves the rights of our key at RevenueCat and how soon `unsubscribe_detected_at` stands.

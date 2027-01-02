@@ -2,7 +2,7 @@
 // Run: deno test --allow-read --allow-env supabase/functions/_shared/stop_billing_test.ts
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  alertBilling, type BillingDb, type BillingDeps, deletePlayCustomer, playThatCanBill, PLAY_TAIL_MS, readBillingFacts, stopBilling, stopPlay,
+  BILLING_BUDGET_MS, alertBilling, type BillingDb, type BillingDeps, deletePlayCustomer, playThatCanBill, PLAY_TAIL_MS, readBillingFacts, stopBilling, stopPlay,
   stopRazorpay,
 } from "./stop_billing.ts";
 
@@ -38,7 +38,7 @@ function stores(o: { subs?: Record<string, Entry>; cancel?: (number | "drop")[];
     if (init.method === "DELETE") return Promise.resolve(new Response("{}", { status: 200 }));
     const answer = turn(o.cancel ?? [200], c++);
     if (answer === 200 ? o.takes !== false : o.takes === true) {
-      for (const e of Object.values(subs)) if (path.includes(encodeURIComponent(String(e.store_transaction_id)))) e.unsubscribe_detected_at = iso(0);
+      for (const e of Object.values(subs)) if (path.includes(String(e.store_transaction_id).replace(/\.\.\d+$/, ""))) e.unsubscribe_detected_at = iso(0);
     }
     return answer === "drop" ? Promise.reject(new TypeError("dropped")) : Promise.resolve(new Response("{}", { status: answer }));
   }) as unknown as typeof fetch;
@@ -83,9 +83,9 @@ Deno.test("a purchase our tables do not know of is cancelled all the same", asyn
   assertEquals((await stopPlay(UID, false, s.deps)).state, "stopped");
 });
 
-Deno.test("no answer, 429 and 5xx are tried three times; a refusal once", async () => {
+Deno.test("no answer, 429 and 5xx are tried three times; a refusal once, and once more by the id without its renewal number", async () => {
   for (const [answers, posts, state] of [
-    [[503, 200], 2, "stopped"], [["drop", 429, 200], 3, "stopped"], [[500], 3, "failed"], [[403], 1, "failed"], [[404], 1, "failed"], [[410], 1, "failed"],
+    [[503, 200], 2, "stopped"], [["drop", 429, 200], 3, "stopped"], [[500], 3, "failed"], [[403], 1, "failed"], [[404], 2, "failed"], [[404, 200], 2, "stopped"], [[410], 1, "failed"],
   ] as [(number | "drop")[], number, string][]) {
     const s = stores({ subs: { avya_pro: entry() }, cancel: answers });
     assertEquals((await stopPlay(UID, true, s.deps)).state, state, `${answers}`);
@@ -114,14 +114,12 @@ Deno.test("no transaction id: nobody can cancel it", async () => {
   assertEquals((await stopPlay(UID, true, stores({ subs: { avya_pro: entry({ store_transaction_id: null }) } }).deps)).status, "cancel_failed:no_txn");
 });
 
-Deno.test("over for good: 410 on one that has run out, a refusal on a refunded one; not on one that runs", async () => {
+Deno.test("over for good: 410 on one that has run out; any other refusal is one, on a refunded one too", async () => {
   const held = entry({ expires_date: iso(-20), billing_issues_detected_at: iso(-20) });
   const refunded = entry({ refunded_at: iso(-1) });
-  for (const [e, code, state] of [[held, 410, "stopped"], [held, 404, "failed"], [refunded, 404, "stopped"], [refunded, 403, "failed"]] as [Entry, number, string][]) {
+  for (const [e, code, state] of [[held, 410, "stopped"], [held, 404, "failed"], [refunded, 404, "failed"], [refunded, 410, "failed"]] as [Entry, number, string][]) {
     assertEquals((await stopPlay(UID, true, stores({ subs: { avya_pro: e }, cancel: [code] }).deps)).state, state, `${code}`);
   }
-  // Paid back for an EARLIER period: it runs.
-  assertEquals((await stopPlay(UID, true, stores({ subs: { avya_pro: entry({ refunded_at: iso(-40) }) }, cancel: [404] }).deps)).state, "failed");
 });
 
 Deno.test("RevenueCat is down: only somebody who may have bought there is held up", async () => {
@@ -161,7 +159,24 @@ Deno.test("our tables cannot be read: asked twice, then a failure", async () => 
   const flaky = () => ++n === 1 ? Promise.reject(new Error("x")) : Promise.resolve({ razorpayIds: [], playTrace: false });
   assertEquals((await stopBilling(UID, flaky, stores({}).deps)).razorpay.state, "none");
   const dead = await stopBilling(UID, () => Promise.resolve(null), stores({}).deps);
-  assertEquals([dead.razorpay.status, dead.play.state], ["lookup_failed", "none"]);
+  assertEquals([dead.razorpay.state, dead.razorpay.status, dead.play.state], ["failed", "lookup_failed", "none"]);
+});
+
+Deno.test("the id of a renewal: as it stands first, then without its number; an id without one is sent once", async () => {
+  const s = stores({ subs: { avya_pro: entry() }, cancel: [404, 200], takes: false });
+  assertEquals((await stopPlay(UID, true, s.deps)).status, "cancel_sent:1;id_without_renewal");
+  assertEquals(s.posts(), ["POST ~/subscriptions/GPA.1-2-3-4..5/cancel", "POST ~/subscriptions/GPA.1-2-3-4/cancel"]);
+  const plain = stores({ subs: { avya_pro: entry({ store_transaction_id: "GPA.1" }) }, cancel: [404] });
+  await stopPlay(UID, true, plain.deps);
+  assertEquals(plain.posts().length, 1);
+});
+
+Deno.test("no cancel begins after the time is up; what is left counts as not stopped", async () => {
+  const s = stores({ subs: { avya_pro: entry() } });
+  let t = NOW;
+  const facts = () => { t += BILLING_BUDGET_MS; return Promise.resolve({ razorpayIds: ["sub_1"], playTrace: true }); };
+  const r = await stopBilling(UID, facts, { ...s.deps, nowMs: () => t });
+  assertEquals([r.razorpay.status, r.play.status, s.posts()], ["cancel_failed:sub_1:no_time", "cancel_failed:GPA.1-2-3-4..5:no_time", []]);
 });
 
 Deno.test("the customer: a 404 is gone too", async () => {

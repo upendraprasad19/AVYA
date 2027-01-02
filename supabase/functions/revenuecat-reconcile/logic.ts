@@ -226,8 +226,12 @@ export async function handler(req: Request, deps: ReconcileDeps): Promise<Respon
 
     // 2. Switch.
     if (!deps.mirrorEnabled()) {
-      await deps.telemetryEnd(logId, "success", { httpStatus: 200, errorSummary: "switch_off" });
-      return json(200, { skipped: "switch_off", ...st, ...stops });
+      const stuck = stops.billing_errors > 0;
+      await deps.telemetryEnd(logId, stuck ? "failed" : "success", {
+        httpStatus: stuck ? 500 : 200,
+        errorSummary: stuck ? `switch_off billing_errors=${stops.billing_errors}` : "switch_off",
+      });
+      return json(stuck ? 500 : 200, { skipped: "switch_off", ...st, ...stops });
     }
 
     // 3. Crashed claims.

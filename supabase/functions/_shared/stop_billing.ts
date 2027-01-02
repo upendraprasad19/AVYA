@@ -19,11 +19,16 @@ import {
   REVENUECAT_API_BASE,
   RevenueCatReadError,
 } from "./revenuecat_mirror.ts";
+import { withDeadline } from "./with_deadline.ts";
 
 /** For one request. The app and the gateway wait 150 seconds for a deletion, files and account included. */
 export const BILLING_TIMEOUT_MS = 6_000;
 /** Waits between the three tries of one cancel. */
 export const RETRY_WAITS_MS = [500, 1_500];
+/** No new request to a store begins after this long; what is left counts as not stopped. */
+export const BILLING_BUDGET_MS = 60_000;
+/** For one round trip to our own database. */
+const DB_TRIP_MS = 3_000;
 /**
  * How long after its expiry a Play subscription can still come back and bill: a pause lasts up to three months, a failed
  * payment is held for up to 60 days. Older than this is over.
@@ -55,6 +60,8 @@ export type BillingDeps = {
   nowMs?: () => number;
   sleepFn?: (ms: number) => Promise<void>;
   timeoutMs?: number;
+  /** The instant after which no new cancel begins (by [nowMs]). */
+  untilMs?: number;
 };
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -87,17 +94,19 @@ async function once(
 
 /** Up to three tries; again only after what can get better by itself (no answer, 429, 5xx). */
 async function tried(deps: BillingDeps, method: string, url: string, authorization: string) {
+  const late = () => (deps.nowMs ?? Date.now)() >= (deps.untilMs ?? Infinity);
+  if (late()) return { code: "no_time", body: "" };
   let last = await once(deps, method, url, authorization);
   for (const wait of RETRY_WAITS_MS) {
-    if (!/^(timeout|network|429|5\d\d)$/.test(last.code)) break;
+    if (!/^(timeout|network|429|5\d\d)$/.test(last.code) || late()) break;
     await (deps.sleepFn ?? sleep)(wait);
     last = await once(deps, method, url, authorization);
   }
   return last;
 }
 
-/** `over`: it has run out. `refunded`: its last period was paid back. Either may still be set to renew. */
-export type PlayEntry = { product: string; txn: string | null; over: boolean; refunded: boolean };
+/** `over`: it has run out, and may still come back. */
+export type PlayEntry = { product: string; txn: string | null; over: boolean };
 
 const ms = (v: unknown) => (typeof v === "string" ? Date.parse(v) : NaN);
 
@@ -116,7 +125,6 @@ export function playThatCanBill(customer: unknown, nowMs: number): PlayEntry[] {
       product,
       txn: typeof txn === "string" || typeof txn === "number" ? String(txn) : null,
       over: ends <= nowMs,
-      refunded: ms(e.refunded_at) >= ms(e.purchase_date),
     });
   }
   return out;
@@ -142,15 +150,24 @@ export async function stopPlay(uid: string, trace: boolean | null, deps: Billing
   const base = `${REVENUECAT_API_BASE}/subscribers/${encodeURIComponent(uid)}/subscriptions`;
   const refused = new Map<string, string>();
   const ended = new Set<string>();
-  for (const { product, txn, over, refunded } of found) {
+  let form = "";
+  for (const { product, txn, over } of found) {
     if (!txn) {
       refused.set(product, "no_txn");
       continue;
     }
-    const { code } = await tried(deps, "POST", `${base}/${encodeURIComponent(txn)}/cancel`, `Bearer ${deps.revenueCatSecret}`);
-    // Google answers 410 for a subscription that is over for good, and refuses one that was refunded and revoked. Only
-    // where the entry says so as well: on a running one the same answer is a fault.
-    if ((over && code === "410") || (refunded && /^(400|404|410|422)$/.test(code))) ended.add(product);
+    const cancel = async (id: string) =>
+      (await tried(deps, "POST", `${base}/${encodeURIComponent(id)}/cancel`, `Bearer ${deps.revenueCatSecret}`)).code;
+    let code = await cancel(txn);
+    // A renewal adds "..N" to Google's order id, and RevenueCat does not say which form it takes.
+    const first = txn.replace(/\.\.\d+$/, "");
+    if (/^(400|404|422)$/.test(code) && first !== txn) {
+      code = await cancel(first);
+      if (good(code)) form = ";id_without_renewal";
+    }
+    // Google answers 410 for a subscription that is over for good. Only where the entry says so as well: on a running one
+    // the same answer is a fault.
+    if (over && code === "410") ended.add(product);
     else if (!good(code)) refused.set(product, `${txn}:${code}`);
   }
 
@@ -165,8 +182,8 @@ export async function stopPlay(uid: string, trace: boolean | null, deps: Billing
     return why === undefined ? [] : [why];
   });
   if (runs.length > 0) return { state: "failed", status: `cancel_failed:${runs.join(",")}`.slice(0, 400) };
-  if (left === null || left.length > 0) return { state: "unconfirmed", status: `cancel_sent:${found.length}` };
-  return { state: "stopped", status: `cancelled:${found.length}` };
+  if (left === null || left.length > 0) return { state: "unconfirmed", status: `cancel_sent:${found.length}${form}` };
+  return { state: "stopped", status: `cancelled:${found.length}${form}` };
 }
 
 /** Razorpay's words for a subscription that no longer runs (400). Any other 400 is a fault. */
@@ -196,8 +213,9 @@ export type Billing = { razorpay: StopResult & { left: string[] }; play: StopRes
 export async function stopBilling(
   uid: string,
   readFacts: () => Promise<BillingFacts | null>,
-  deps: BillingDeps,
+  given: BillingDeps,
 ): Promise<Billing> {
+  const deps = { ...given, untilMs: given.untilMs ?? (given.nowMs ?? Date.now)() + BILLING_BUDGET_MS };
   const facts = await readFacts().catch(() => null) ?? await readFacts().catch(() => null);
   const razorpay = facts
     ? await stopRazorpay(facts.razorpayIds, deps)
@@ -249,6 +267,10 @@ export async function readBillingFacts(db: BillingDb, uid: string, nowMs = Date.
 
 export const BILLING_JOBS = "billing_stop_jobs";
 
+/** One round trip with a limit: the user waits for the answer. */
+// deno-lint-ignore no-explicit-any
+const trip = (op: PromiseLike<any>): Promise<any> => withDeadline(Promise.resolve(op), DB_TRIP_MS, { error: { code: "timeout" } });
+
 /** What the hourly job has to finish for a user whose account goes. False: it could not be written. */
 export async function queueBillingStop(
   db: BillingDb,
@@ -256,12 +278,12 @@ export async function queueBillingStop(
   job: { razorpayIds: string[]; play: boolean; reason: string },
 ): Promise<boolean> {
   try {
-    const { error } = await db.from(BILLING_JOBS).upsert({
+    const { error } = await trip(db.from(BILLING_JOBS).upsert({
       user_id: uid,
       razorpay_subscription_ids: job.razorpayIds,
       play: job.play,
       reason: job.reason.slice(0, 400),
-    }, { onConflict: "user_id" });
+    }, { onConflict: "user_id" }));
     return !error;
   } catch (_) {
     return false;
@@ -293,20 +315,35 @@ export async function alertBilling(
   context: Record<string, unknown>,
 ): Promise<void> {
   try {
-    const open = await db.from("alerts").select("id").eq("source", BILLING_ALERT_SOURCE).eq("context_json->>user_id", uid)
-      .eq("context_json->>how", how).is("resolved_at", null)
-      .gte("detected_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString()).limit(1);
+    const open = await trip(
+      db.from("alerts").select("id").eq("source", BILLING_ALERT_SOURCE).eq("context_json->>user_id", uid)
+        .eq("context_json->>how", how).is("resolved_at", null)
+        .gte("detected_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString()).limit(1),
+    );
     if (!open.error && (open.data?.length ?? 0) > 0) return;
-    const { error } = await db.from("alerts").insert({
+    const { error } = await trip(db.from("alerts").insert({
       source: BILLING_ALERT_SOURCE,
       severity: "critical",
       summary: SUMMARY[how],
       suggested_action: `${ACTION[how]} By hand: RevenueCat, Customers, the user_id of context_json, Cancel; a sub_... id in ` +
         "the Razorpay dashboard. No refund. Then set resolved_at and take user_id out of context_json.",
       context_json: { ...context, user_id: uid, how },
-    });
+    }));
     if (error) console.error(`[stop_billing] alert ${how} not written code=${error.code ?? "unknown"}`);
   } catch (e) {
     console.error(`[stop_billing] alert ${how} not written name=${(e as { name?: string })?.name ?? "error"}`);
+  }
+}
+
+/** The account is gone after all: "kept" is no longer true. Never throws. */
+export async function settleKeptAlert(db: BillingDb, uid: string): Promise<void> {
+  try {
+    const { error } = await trip(
+      db.from("alerts").update({ resolved_at: new Date().toISOString() }).eq("source", BILLING_ALERT_SOURCE)
+        .eq("context_json->>user_id", uid).eq("context_json->>how", "kept").is("resolved_at", null),
+    );
+    if (error) console.error(`[stop_billing] alert kept stays open code=${error.code ?? "unknown"}`);
+  } catch (e) {
+    console.error(`[stop_billing] alert kept stays open name=${(e as { name?: string })?.name ?? "error"}`);
   }
 }

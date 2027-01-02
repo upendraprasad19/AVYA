@@ -399,5 +399,8 @@ Deno.test("the subscriptions of deleted accounts come first, with the switch OFF
   const off = await run(f, { on: false, stops: { billing_stopped: 1, billing_errors: 0 } });
   assertEquals([f.order, f.mirrors, (await off.json()).billing_stopped], [["billing stops"], [], 1]);
   const g = new Fake();
-  assertEquals((await run(g, { stops: { billing_errors: 1 } })).status, 500);
+  for (const on of [true, false]) {
+    g.telemetry = [];
+    assertEquals([(await run(g, { on, stops: { billing_errors: 1 } })).status, g.telemetry.at(-1)], [500, "end:failed"]);
+  }
 });

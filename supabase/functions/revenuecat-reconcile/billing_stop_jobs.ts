@@ -12,7 +12,7 @@ import {
   stopRazorpay,
 } from "../_shared/stop_billing.ts";
 
-/** No new job starts after this long; one takes about a minute at the very worst. */
+/** No new job and no new cancel begins after this long: the rest of the run has a budget of its own behind it. */
 export const JOBS_BUDGET_MS = 20_000;
 /** A younger job may belong to a deletion that is still under way. */
 export const JOB_MIN_AGE_MS = 10 * 60 * 1000;
@@ -25,6 +25,7 @@ export type JobsSummary = { billing_stopped: number; billing_waiting: number; bi
 export async function runBillingStopJobs(db: BillingDb, deps: BillingDeps, clock: () => number = Date.now): Promise<JobsSummary> {
   const s: JobsSummary = { billing_stopped: 0, billing_waiting: 0, billing_errors: 0 };
   const started = clock();
+  const timed = { ...deps, nowMs: clock, untilMs: started + JOBS_BUDGET_MS };
   let jobs: Job[];
   try {
     const { data, error } = await db.from(BILLING_JOBS).select("user_id, razorpay_subscription_ids, play, attempts")
@@ -39,7 +40,7 @@ export async function runBillingStopJobs(db: BillingDb, deps: BillingDeps, clock
   for (const job of jobs) {
     if (clock() - started >= JOBS_BUDGET_MS) break;
     try {
-      if (await runOne(db, deps, job, clock)) s.billing_stopped++;
+      if (await runOne(db, timed, job, clock)) s.billing_stopped++;
       else s.billing_waiting++;
     } catch (e) {
       s.billing_errors++;
@@ -53,32 +54,42 @@ const must = ({ error }: { error: { code?: string } | null }) => {
   if (error) throw new Error(`billing_stop_jobs write failed: ${error.code ?? "unknown"}`);
 };
 
-/** True: nothing renews any more, and the job is gone. */
+/** True: the job is gone. Whatever goes wrong on the way counts as a try, or nobody would ever be told. */
 async function runOne(db: BillingDb, deps: BillingDeps, job: Job, clock: () => number): Promise<boolean> {
   const uid = job.user_id;
-  const razorpay = await stopRazorpay(job.razorpay_subscription_ids, deps);
-  // The job itself is the trace: without an answer of RevenueCat it waits.
-  const play = job.play ? await stopPlay(uid, true, { ...deps, nowMs: clock }) : null;
-  const settled = razorpay.left.length === 0 && (play === null || play.state === "none" || play.state === "stopped");
-
-  if (settled) {
+  let left = job.razorpay_subscription_ids;
+  let status: Record<string, unknown> = {};
+  let fault: unknown = null;
+  try {
     const user = await db.from("users").select("id").eq("id", uid).maybeSingle();
     if (user.error) throw new Error("users read failed");
-    // An account that is still there (its deletion was refused after all) keeps its customer.
-    if (user.data || play === null || await deletePlayCustomer(uid, deps)) {
+    // The deletion was refused after all: nobody touches the plan of an account that is there.
+    let done = !!user.data;
+    if (!done) {
+      const razorpay = await stopRazorpay(left, deps);
+      left = razorpay.left;
+      // The job itself is the trace: without an answer of RevenueCat it waits.
+      const play = job.play ? await stopPlay(uid, true, deps) : null;
+      status = { razorpay: razorpay.status, google_play: play?.status ?? "no_play_sub" };
+      done = left.length === 0 && (play === null || play.state === "none" || play.state === "stopped") &&
+        (play === null || await deletePlayCustomer(uid, deps));
+    }
+    if (done) {
       must(await db.from(BILLING_JOBS).delete().eq("user_id", uid));
       return true;
     }
+  } catch (e) {
+    fault = e;
+    status = { ...status, fault: (e as { name?: string })?.name ?? "error" };
   }
 
   const attempts = job.attempts + 1;
+  if (needsSomebody(attempts)) await alertBilling(db, "still_running", uid, { ...status, attempts });
   must(await db.from(BILLING_JOBS).update({
     attempts,
     last_tried_at: new Date(clock()).toISOString(),
-    razorpay_subscription_ids: razorpay.left,
+    razorpay_subscription_ids: left,
   }).eq("user_id", uid));
-  if (needsSomebody(attempts)) {
-    await alertBilling(db, "still_running", uid, { razorpay: razorpay.status, google_play: play?.status ?? "no_play_sub", attempts });
-  }
+  if (fault) throw fault;
   return false;
 }

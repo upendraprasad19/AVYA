@@ -9,9 +9,9 @@ const DAY = 24 * 3600 * 1000;
 type Job = { user_id: string; razorpay_subscription_ids: string[]; play: boolean; attempts: number };
 const job = (o: Partial<Job> = {}): Job => ({ user_id: "u1", razorpay_subscription_ids: [], play: true, attempts: 0, ...o });
 
-async function run(jobs: Job[], o: { renews?: boolean; cancel?: number; customer?: number; account?: boolean; usersFail?: boolean; readFails?: boolean; step?: number } = {}) {
+async function run(jobs: Job[], o: { renews?: boolean; cancel?: number; customer?: number; account?: boolean; usersFail?: boolean; readFails?: boolean; step?: number; razorpay?: number[]; secret?: string } = {}) {
   const calls: string[] = [], log: string[] = [], filters: string[] = [];
-  let cancelled = false, t = NOW;
+  let cancelled = false, t = NOW, z = 0;
   const db: BillingDb = {
     from: (table) => {
       let op = "select", patch: Record<string, unknown> = {}, uid = "";
@@ -37,6 +37,7 @@ async function run(jobs: Job[], o: { renews?: boolean; cancel?: number; customer
   };
   const fetchFn = ((url: string, init: RequestInit) => {
     calls.push(`${init.method} ${new URL(url).host}`);
+    if (url.includes("razorpay")) return Promise.resolve(new Response("{}", { status: (o.razorpay ?? [o.cancel ?? 200])[z++] ?? o.cancel ?? 200 }));
     if (init.method === "DELETE") return Promise.resolve(new Response(null, { status: o.customer ?? 200 }));
     if (init.method === "POST") { if ((o.cancel ?? 200) === 200) cancelled = true; return Promise.resolve(new Response("{}", { status: o.cancel ?? 200 })); }
     const e = { store: "play_store", store_transaction_id: "GPA.1", expires_date: new Date(NOW + DAY).toISOString(), unsubscribe_detected_at: cancelled ? "x" : null };
@@ -45,7 +46,7 @@ async function run(jobs: Job[], o: { renews?: boolean; cancel?: number; customer
   const error = console.error;
   console.error = () => {};
   try {
-    const s = await runBillingStopJobs(db, { revenueCatSecret: "sk", razorpayAuth: "a:b", fetchFn, sleepFn: () => Promise.resolve() }, () => (t += o.step ?? 0));
+    const s = await runBillingStopJobs(db, { revenueCatSecret: o.secret ?? "sk", razorpayAuth: "a:b", fetchFn, sleepFn: () => Promise.resolve() }, () => (t += o.step ?? 0));
     return { ...s, calls, log, filters };
   } finally {
     console.error = error;
@@ -63,16 +64,35 @@ Deno.test("still not: counted, the customer stays, and only what is left is kept
   assertEquals([r.billing_waiting, r.log, r.calls.some((c) => c.startsWith("DELETE"))], [1, ["again u1 4 sub_1"], false]);
 });
 
+Deno.test("Google Play stopped, one of two Razorpay plans not: the job stays with that one, the customer too", async () => {
+  const r = await run([job({ razorpay_subscription_ids: ["sub_1", "sub_2"] })], { razorpay: [200, 401] });
+  assertEquals([r.log, r.calls.some((c) => c.startsWith("DELETE"))], [["again u1 1 sub_2"], false]);
+});
+
+Deno.test("our key of RevenueCat is gone: the job waits, it does not take that for nothing to stop", async () => {
+  assertEquals((await run([job()], { secret: "" })).log, ["again u1 1 "]);
+});
+
+Deno.test("the time is up in the middle of a job: no cancel begins, it waits", async () => {
+  // Each look at the clock takes seven seconds: the job begins in time, its cancel would not.
+  const r = await run([job()], { step: 7_000 });
+  assertEquals([r.billing_waiting, r.calls.some((c) => c.startsWith("POST"))], [1, false]);
+});
+
 Deno.test("Razorpay alone: RevenueCat is not asked", async () => {
   const r = await run([job({ play: false, razorpay_subscription_ids: ["sub_1"] })]);
   assertEquals([r.log, r.calls], [["done u1"], ["POST api.razorpay.com"]]);
 });
 
-Deno.test("an account that is there after all keeps its customer; one nobody can look up waits", async () => {
-  const r = await run([job()], { account: true });
-  assertEquals([r.log, r.calls.some((c) => c.startsWith("DELETE"))], [["done u1"], false]);
+Deno.test("an account that is there after all: nobody touches its plan, the job goes", async () => {
+  const r = await run([job({ razorpay_subscription_ids: ["sub_1"] })], { account: true });
+  assertEquals([r.log, r.calls], [["done u1"], []]);
+});
+
+Deno.test("a fault counts as a try, so that somebody is told of it", async () => {
   const x = await run([job()], { usersFail: true });
-  assertEquals([x.billing_errors, x.log], [1, []]);
+  assertEquals([x.billing_errors, x.log, x.calls], [1, ["again u1 1 "], []]);
+  assertEquals((await run([job({ attempts: 23 })], { usersFail: true })).log, ["alert still_running", "again u1 24 "]);
 });
 
 Deno.test("the customer cannot be deleted: the job stays", async () => {
@@ -81,7 +101,7 @@ Deno.test("the customer cannot be deleted: the job stays", async () => {
 
 Deno.test("somebody is told after a day, then every week", async () => {
   assertEquals([1, 23, 24, 25, 191, 192, 193, 360].filter(needsSomebody), [24, 192, 360]);
-  assertEquals((await run([job({ attempts: 23 })], { cancel: 500 })).log, ["again u1 24 ", "alert still_running"]);
+  assertEquals((await run([job({ attempts: 23 })], { cancel: 500 })).log, ["alert still_running", "again u1 24 "]);
 });
 
 Deno.test("a young job is left alone; no new one starts after the budget; a failed read is an error of the run", async () => {

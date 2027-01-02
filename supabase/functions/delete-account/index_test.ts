@@ -47,6 +47,10 @@ async function run(w: World, o: { body?: Record<string, unknown>; bearer?: strin
     if (url.pathname.startsWith("/storage/")) return json([]);
     const table = url.pathname.split("/").pop()!;
     if (url.pathname.includes("/rpc/")) return json(1); // the limit of five an hour: the first
+    if (req.method === "PATCH") {
+      (written[`${table} changed`] ??= []).push({ ...await req.json(), where: url.search });
+      return new Response(null, { status: 204 });
+    }
     if (req.method === "POST") {
       (written[table] ??= []).push(await req.json());
       return table === "billing_stop_jobs" && w.jobs ? json({ code: "XX000", message: "x" }, w.jobs) : new Response(null, { status: 201 });
@@ -92,6 +96,9 @@ Deno.test("no subscription: deleted, nothing cancelled, no alert, no job", async
   const r = await run({});
   assertEquals([r.status, r.deleted, r.cancels, r.alerts, r.written.billing_stop_jobs], [200, true, [], [], undefined]);
   assertEquals(r.written.account_deletion_log[0].razorpay_cancel_status, "no_active_sub");
+  // An earlier "the account was kept" is no longer true.
+  const settled = r.written["alerts changed"][0];
+  assert(settled.resolved_at && ["account_delete_billing", UID, "eq.kept"].every((x) => String(settled.where).includes(x)));
 });
 
 Deno.test("Google Play: the renewal is stopped before anything is erased; the customer goes after the account", async () => {
@@ -133,6 +140,12 @@ Deno.test("delete anyway: it is tried again, then deleted, with a job written be
   assert(r.at("billing_stop_jobs") < r.at("/admin/users/"));
 });
 
+Deno.test("delete anyway, a plan of the web alone: the job names it and leaves Google Play out", async () => {
+  const r = await run({ razorpay: true, razorpayCancel: 500 }, { body: { delete_anyway: true } });
+  const job = r.written.billing_stop_jobs[0];
+  assertEquals([r.status, job.play, job.razorpay_subscription_ids, r.customerGone], [200, false, ["sub_1"], true]);
+});
+
 Deno.test("delete anyway needs the word true", async () => {
   assertEquals((await run({ play: true, playCancel: 500 }, { body: { delete_anyway: "true" } })).status, 409);
 });
@@ -152,6 +165,8 @@ Deno.test("taken but not seen yet, or RevenueCat down for somebody who never bou
 Deno.test("the job cannot be written: somebody is told to do it by hand", async () => {
   const r = await run({ play: true, playCancel: 500, jobs: 500 }, { body: { delete_anyway: true } });
   assertEquals([r.status, r.alerts.includes("not_queued")], [200, true]);
+  // The same where nothing had failed until then.
+  assertEquals((await run({ play: true, playTakes: false, jobs: 500 })).alerts, ["not_queued"]);
 });
 
 Deno.test("the customer cannot be deleted: the job does it", async () => {

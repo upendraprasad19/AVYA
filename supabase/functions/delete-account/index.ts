@@ -38,6 +38,7 @@ import {
   deletePlayCustomer,
   queueBillingStop,
   readBillingFacts,
+  settleKeptAlert,
   stopBilling,
 } from "../_shared/stop_billing.ts";
 import { timingSafeEqual } from "../_shared/cron_auth.ts";
@@ -380,7 +381,7 @@ export async function handler(req: Request): Promise<Response> {
       }
     }
     // Beside what follows, not before it: the log row does not wait for an alert.
-    const settled = watch.gone(razorpayStatus, purgeStats);
+    const settled = Promise.all([watch.gone(razorpayStatus, purgeStats), settleKeptAlert(admin, userId)]);
 
     console.log(
       `[delete-account] request_id=${requestId} user=${userId} auth.users deleted`,
