@@ -130,9 +130,9 @@ class _HotelWorkoutDiffState extends State<HotelWorkoutDiff> {
             name: day.workoutName,
             nameStyle: AppTypography.bodyM.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
             badge: day.willSkip
-                ? _badge('SKIP (DONE)', AppColors.textSecondary)
+                ? DiffBadge('SKIP (DONE)', AppColors.textSecondary)
                 : day.replacing
-                    ? _badge('REPLACES', AppColors.proGold)
+                    ? DiffBadge('REPLACES', AppColors.proGold)
                     : null,
           ),
           const SizedBox(height: 6),
@@ -150,20 +150,6 @@ class _HotelWorkoutDiffState extends State<HotelWorkoutDiff> {
                   ),
                 )),
         ],
-      ),
-    );
-  }
-
-  Widget _badge(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        label,
-        style: AppTypography.body.copyWith(fontSize: 10, fontWeight: FontWeight.w800, color: color, letterSpacing: 0.5),
       ),
     );
   }

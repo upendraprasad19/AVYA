@@ -13,7 +13,7 @@ import 'goal_targets_preview.dart';
 import 'phase_note.dart';
 import '../../../profile/services/goal_change_patch.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
-import 'diff_day_header.dart';
+import 'plan_day_card.dart';
 
 /// Diff preview for a `switch_goal` intent (Phase D.5).
 ///
@@ -238,7 +238,7 @@ class _SwitchGoalDiffState extends State<SwitchGoalDiff> {
           ),
         ),
 
-        ..._plan!.firstWeek.map(_buildDayCard),
+        ..._plan!.firstWeek.map((d) => PlanDayCard(d)),
 
         if (_plan!.additionalDaysCount > 0) ...[
           const SizedBox(height: 10),
@@ -259,75 +259,6 @@ class _SwitchGoalDiffState extends State<SwitchGoalDiff> {
   /// OI-189: the phase-window note — null when the block fits the phase AND
   /// nothing past plan_end will be cleared (nothing to say).
   String? _phaseNote(RegeneratePlanResult plan) => phaseNote(plan);
-
-  Widget _buildDayCard(RegeneratePlanDay day) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: day.willSkip
-            ? AppColors.input.withValues(alpha: 0.5)
-            : AppColors.input,
-        borderRadius: BorderRadius.circular(8),
-        border: day.willSkip
-            ? Border.all(color: AppColors.textSecondary.withValues(alpha: 0.3))
-            : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DiffDayHeader(
-            day: Text(
-              _dayLabel(day.date),
-              style: AppTypography.body.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.accent, letterSpacing: 0.5),
-            ),
-            name: day.workoutName,
-            nameStyle: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-            badge: day.willSkip
-                ? _badge('SKIP (DONE)', AppColors.textSecondary)
-                : day.replacing
-                    ? _badge('REPLACES', AppColors.proGold)
-                    : null,
-          ),
-          if (day.willSkip)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'Already completed — keeping the original workout.',
-                style: AppTypography.body.copyWith(fontSize: 11, color: AppColors.textSecondary, fontStyle: FontStyle.italic),
-              ),
-            )
-          else ...[
-            const SizedBox(height: 4),
-            ...day.exercises.map((ex) => Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    '\u2022 ${ex.name}  ${ex.sets} \u00d7 '
-                    '${ex.repsOrDuration}',
-                    style: AppTypography.body.copyWith(fontSize: 11, color: AppColors.textSecondary),
-                  ),
-                )),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _badge(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        label,
-        style: AppTypography.body.copyWith(fontSize: 10, fontWeight: FontWeight.w800, color: color, letterSpacing: 0.5),
-      ),
-    );
-  }
-
-  String _dayLabel(String date) => phaseDayLabel(date);
 
   String _humanGoal(String raw) {
     switch (raw) {

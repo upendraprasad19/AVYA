@@ -35,6 +35,7 @@ Search here first. A new shared piece adds its line in the same commit.
 | Nothing to show, an error with retry, loading | `EmptyState`, `ErrorState`, `LoadingSkeleton`, `ScreenLoadingSkeleton` (`lib/shared/widgets/`) |
 | A notice or a question on Home | `HomeNoticeCard`, `HomeQuestionBox` (`lib/features/home/widgets/`) |
 | The paywall | `PaywallSheet`, the only one |
+| A day, or the word for what happens to it, in a coach preview | `PlanDayCard`, `DiffDayHeader`, `DiffBadge` (`lib/features/ai_coach/widgets/diff_preview/`) |
 | The header of a sign-in screen | `AuthHeader` (`lib/features/auth/widgets/`) |
 | Flutter's date or time picker, so that it fits a web page | `builder: responsivePickerBuilder` (`lib/shared/widgets/responsive_picker_builder.dart`) |
 | A date chosen on three wheels | `ScrollDatePicker` (`lib/shared/widgets/scroll_date_picker.dart`) |

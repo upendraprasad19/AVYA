@@ -9,7 +9,7 @@ import '../../models/tool_intent.dart';
 import '../../services/regenerate_plan_planner.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'phase_note.dart';
-import 'diff_day_header.dart';
+import 'plan_day_card.dart';
 
 /// Diff preview for a `regenerate_plan_block` intent (Phase D.3).
 ///
@@ -165,7 +165,7 @@ class _RegeneratePlanDiffState extends State<RegeneratePlanDiff> {
           ),
         ),
 
-        ...plan.firstWeek.map(_buildDayCard),
+        ...plan.firstWeek.map((d) => PlanDayCard(d)),
 
         if (plan.additionalDaysCount > 0) ...[
           const SizedBox(height: 10),
@@ -200,75 +200,6 @@ class _RegeneratePlanDiffState extends State<RegeneratePlanDiff> {
   /// nothing past plan_end will be cleared (nothing to say). Delegates to
   /// the shared pure function (review B-4) so it is unit-testable.
   String? _phaseNote(RegeneratePlanResult plan) => phaseNote(plan);
-
-  Widget _buildDayCard(RegeneratePlanDay day) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: day.willSkip
-            ? AppColors.input.withValues(alpha: 0.5)
-            : AppColors.input,
-        borderRadius: BorderRadius.circular(8),
-        border: day.willSkip
-            ? Border.all(color: AppColors.textSecondary.withValues(alpha: 0.3))
-            : null,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          DiffDayHeader(
-            day: Text(
-              _dayLabel(day.date),
-              style: AppTypography.body.copyWith(fontSize: 11, fontWeight: FontWeight.w800, color: AppColors.accent, letterSpacing: 0.5),
-            ),
-            name: day.workoutName,
-            nameStyle: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-            badge: day.willSkip
-                ? _badge('SKIP (DONE)', AppColors.textSecondary)
-                : day.replacing
-                    ? _badge('REPLACES', AppColors.proGold)
-                    : null,
-          ),
-          if (day.willSkip)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'Already completed — keeping the original workout.',
-                style: AppTypography.body.copyWith(fontSize: 11, color: AppColors.textSecondary, fontStyle: FontStyle.italic),
-              ),
-            )
-          else ...[
-            const SizedBox(height: 4),
-            ...day.exercises.map((ex) => Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    '\u2022 ${ex.name}  ${ex.sets} \u00d7 '
-                    '${ex.repsOrDuration}',
-                    style: AppTypography.body.copyWith(fontSize: 11, color: AppColors.textSecondary),
-                  ),
-                )),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Widget _badge(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Text(
-        label,
-        style: AppTypography.body.copyWith(fontSize: 10, fontWeight: FontWeight.w800, color: color, letterSpacing: 0.5),
-      ),
-    );
-  }
-
-  String _dayLabel(String date) => phaseDayLabel(date);
 
   // Unit 3B (d73): one name table, FitnessGoals (Build / Cut / Maintain; a legacy token keeps its own label).
   String _humanGoal(String raw) => FitnessGoals.isKnown(raw) ? FitnessGoals.label(raw) : raw;
