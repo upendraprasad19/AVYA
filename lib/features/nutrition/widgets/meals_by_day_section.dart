@@ -149,16 +149,12 @@ class _MealsByDaySectionState extends ConsumerState<MealsByDaySection> {
             onRetry: () => ref.invalidate(dailyNutritionProvider),
           )
         else if (day.isEmpty)
-          Container(
-            alignment: Alignment.center,
+          WardCard(
             padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 14),
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              border: Border.all(color: AppColors.line2),
-              borderRadius: BorderRadius.circular(AppRadius.card),
+            child: Center(
+              child: Text('Nothing logged on this day.',
+                  style: AppTypography.body.copyWith(color: AppColors.textDim)),
             ),
-            child: Text('Nothing logged on this day.',
-                style: AppTypography.body.copyWith(color: AppColors.textDim)),
           )
         else ...[
           _dayLine(day),

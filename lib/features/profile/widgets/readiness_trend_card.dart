@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/day_key.dart';
 import 'package:icanbefitter/core/utils/readiness.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// PURE (OI-725): the check-ins of [history] dated in the [days] IST days that
 /// end with [todayKey], in the order given. A date that is not a real day, or
@@ -47,15 +48,10 @@ class ReadinessTrendCard extends StatelessWidget {
     int count(ReadinessLevel level) =>
         recent.where((c) => c.level == level).length;
     final n = recent.length;
-    return Container(
+    return WardCard(
       margin: const EdgeInsets.only(bottom: AppSpacing.sectionGap),
-      width: double.infinity,
+      constraints: const BoxConstraints(minWidth: double.infinity),
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

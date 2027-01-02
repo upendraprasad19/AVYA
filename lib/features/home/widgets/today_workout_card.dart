@@ -8,6 +8,7 @@ import 'package:icanbefitter/core/utils/text_room.dart';
 import 'package:icanbefitter/core/utils/today_steps.dart';
 import 'package:icanbefitter/shared/widgets/tap_scale.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/ward_whole_words.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Today's workout split card. Two-column 50/50 layout (founder 2026-06-06 —
 /// the prior 60/40 clipped the macro labels to "PRO…" / "STE…"; the even split
@@ -190,15 +191,9 @@ class _HeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(
-          color: AppColors.accent.withValues(alpha: 0.33),
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
+      variant: WardCardVariant.edged,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisAlignment: MainAxisAlignment.spaceBetween,

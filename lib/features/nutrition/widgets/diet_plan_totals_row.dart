@@ -7,8 +7,8 @@
 // dropped from, the "Back to <strategy>" button.
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../services/diet_plan_totals.dart';
 
 /// The row's height ceiling at text scale 1.0, the fit line and the inline
@@ -89,14 +89,9 @@ class DietPlanTotalsRow extends StatelessWidget {
             dim: dim,
           ),
         );
-    return Container(
+    return WardCard(
       key: const ValueKey('diet_plan_totals_row'),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

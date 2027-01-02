@@ -244,13 +244,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
   }
 
   Widget _targetsCard(_Targets t) {
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.line2),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -336,13 +331,8 @@ class _PlanScreenState extends ConsumerState<PlanScreen> {
         ? WardroomCopy.onboardingPledgeGreetingNoName
         : WardroomCopy.onboardingPledgeGreetingTemplate
             .replaceFirst('{name}', first);
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.line2),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,

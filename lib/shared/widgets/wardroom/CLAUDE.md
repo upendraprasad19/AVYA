@@ -17,7 +17,7 @@ Search here first. A new shared piece adds its line in the same commit.
 
 | Need | Use |
 |---|---|
-| A card | `WardCard` (standard, hero, inset), never a `BoxDecoration` with the card colours |
+| A card | `WardCard` (standard, hero, edged, inset), never a `BoxDecoration` with the card colours |
 | A box with a coloured rail (warning, expiry) | `WardRailBox` |
 | A button | `WardButton` |
 | The PRO or FREE pill of the account | `ProPillButton` (`lib/shared/widgets/`) |
@@ -125,7 +125,7 @@ Barrel: `lib/shared/widgets/wardroom/wardroom.dart` — 43 export lines (recount
 | WardRule | ward_rule.dart | Gold rule with configurable weight / dash pattern |
 | WardTabHeader | ward_tab_header.dart | Unified 56dp top-row header for all 5 tab screens — `[avatar][TAB EYEBROW][spacer][streak chip][freeze chip]`. `docs/superpowers/specs/2026-04-28-apk-test-4-hotfix-batch-design.md` U7 (that doc's own section 3, "Unified tab headers"). |
 | **Surface** | | |
-| WardCard | ward_card.dart | `WardCardVariant.standard` / `hero` (gold border) / `inset` (no border, for nested rails) |
+| WardCard | ward_card.dart | `WardCardVariant.standard` / `hero` (gold border) / `inset` (no border, for nested rails) / `edged` (card colour, gold border: a Home card that asks or offers). `constraints` for a width, `clips` to cut rows at the corners |
 | WardAvatar | ward_avatar.dart | Circular monogram or photo w/ gold ring at 40% alpha |
 | WardInsightQuote | ward_insight_quote.dart | Gradient card with gold quote watermark + `InsightSegment` list |
 | WardDashedBorder | ward_dashed_border.dart | `CustomPaint.foregroundPainter` for "empty / add new" affordances — empty meal slots, "+ Create custom exercise" rows, "Request deep analysis" CTAs. Mirrors handoff `borderStyle: 'dashed'` (1px `accent`-44 / radCard). |

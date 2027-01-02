@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 class CreditsLicensesScreen extends StatelessWidget {
   const CreditsLicensesScreen({super.key});
@@ -63,12 +64,8 @@ class CreditsLicensesScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.stackL),
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.card,
-                  border: Border.all(color: AppColors.line2),
-                  borderRadius: BorderRadius.circular(AppRadius.card),
-                ),
+              WardCard(
+                padding: EdgeInsets.zero,
                 child: InkWell(
                   borderRadius: BorderRadius.circular(AppRadius.card),
                   onTap: () => showLicensePage(

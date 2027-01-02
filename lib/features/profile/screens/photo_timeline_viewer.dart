@@ -9,6 +9,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/auth/providers/auth_invalidation_provider.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_axis.dart';
 
 import '../providers/goal_forecast_provider.dart';
@@ -588,13 +589,10 @@ class _PhotoSkeleton extends StatelessWidget {
   const _PhotoSkeleton();
 
   @override
-  Widget build(BuildContext context) => Container(
-        key: const Key('photo_viewer_loading'),
-        margin: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: AppColors.line2),
-        ),
+  Widget build(BuildContext context) => const WardCard(
+        key: Key('photo_viewer_loading'),
+        margin: EdgeInsets.symmetric(horizontal: 16),
+        padding: EdgeInsets.zero,
+        child: SizedBox.expand(),
       );
 }

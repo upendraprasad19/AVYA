@@ -45,13 +45,8 @@ class PrSnapshot extends ConsumerWidget {
     final seriesByName = ref.watch(exercisePrSeriesProvider);
 
     if (prs.isEmpty) {
-      return Container(
+      return WardCard(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          border: Border.all(color: AppColors.line2),
-          borderRadius: BorderRadius.circular(AppRadius.card),
-        ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -331,13 +326,9 @@ class _PrTile extends StatelessWidget {
     return Semantics(
       button: true,
       label: _prSemantics(pr),
-      child: Container(
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          border: Border.all(color: AppColors.line2),
-          borderRadius: BorderRadius.circular(AppRadius.card),
-        ),
-        clipBehavior: Clip.antiAlias,
+      child: WardCard(
+        padding: EdgeInsets.zero,
+        clips: true,
         child: Material(
           color: Colors.transparent,
           child: InkWell(

@@ -726,13 +726,8 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
     final totalProtein =
         meal.items.fold<int>(0, (sum, i) => sum + i.protein);
 
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

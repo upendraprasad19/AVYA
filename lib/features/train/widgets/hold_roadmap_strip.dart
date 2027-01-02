@@ -35,14 +35,9 @@ class HoldRoadmapStrip extends ConsumerWidget {
     final isPro = ref.watch(subscriptionInfoProvider).isPro;
     final readService = ref.read(workoutScheduleReadServiceProvider);
 
-    return Container(
+    return WardCard(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.line2),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

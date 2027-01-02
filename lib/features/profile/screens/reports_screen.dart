@@ -532,13 +532,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final maxCount = weekCounts.isEmpty ? 0 : weekCounts.reduce((a, b) => a > b ? a : b);
     final maxBar = maxCount > 0 ? maxCount.toDouble() : 1.0;
 
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -866,13 +861,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
         // Workout summary
         if (workoutSummary != null)
-          Container(
+          WardCard(
             padding: const EdgeInsets.all(AppSpacing.cardPadding),
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(AppRadius.cardM),
-              border: Border.all(color: AppColors.border),
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -980,13 +970,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     required Color iconColor,
     required Color bulletColor,
   }) {
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.all(AppSpacing.cardPadding),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

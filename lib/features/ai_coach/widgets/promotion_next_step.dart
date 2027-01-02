@@ -31,14 +31,9 @@ class PromotionNextStep extends ConsumerWidget {
       return const SizedBox.shrink();
     }
     final row = finishRankRow(view);
-    return Container(
+    return WardCard(
       margin: const EdgeInsets.only(top: 8),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: AppColors.line2),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

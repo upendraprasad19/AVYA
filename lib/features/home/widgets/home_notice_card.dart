@@ -5,6 +5,7 @@ import 'package:icanbefitter/core/copy/captains_log_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// A title and one line. A tap opens what it speaks of, the X puts it away. Not
 /// a modal, no push. Its keys: [keyPrefix], `-open` and `-dismiss`.
@@ -25,15 +26,12 @@ class HomeNoticeCard extends StatelessWidget {
   final VoidCallback onDismiss;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => WardCard(
         key: ValueKey(keyPrefix),
         margin: const EdgeInsets.fromLTRB(
             AppSpacing.screenPadding, 0, AppSpacing.screenPadding, 12),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(AppRadius.cardM),
-          border: Border.all(color: AppColors.accent.withValues(alpha: 0.33)),
-        ),
+        variant: WardCardVariant.edged,
+        padding: EdgeInsets.zero,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

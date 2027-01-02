@@ -93,16 +93,12 @@ class _UnfinishedWorkoutSlotState extends ConsumerState<UnfinishedWorkoutSlot> {
         onDismiss: close,
       );
     }
-    return Container(
+    return WardCard(
       key: const ValueKey('unfinished-workout'),
       margin: const EdgeInsets.fromLTRB(
           AppSpacing.screenPadding, 0, AppSpacing.screenPadding, 12),
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.33)),
-      ),
+      variant: WardCardVariant.edged,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

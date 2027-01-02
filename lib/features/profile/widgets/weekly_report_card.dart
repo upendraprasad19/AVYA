@@ -3,7 +3,6 @@ import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/nutrition/providers/nutrition_history_provider.dart'
     show WeekOnTarget, weekOnTargetProvider;
@@ -214,13 +213,8 @@ class _SparkTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasData = series.any((v) => v > 0);
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        border: Border.all(color: AppColors.line2),
-        borderRadius: BorderRadius.circular(AppRadius.card),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

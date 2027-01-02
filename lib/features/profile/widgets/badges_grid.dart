@@ -40,14 +40,9 @@ class _BadgesGridState extends State<BadgesGrid> {
     final unlocked = allBadges.where((b) => b.isUnlocked).toList();
     final locked = allBadges.where((b) => !b.isUnlocked).toList();
 
-    return Container(
+    return WardCard(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -27,6 +27,7 @@ import 'package:icanbefitter/features/auth/providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SignOutScope;
 
 import 'package:icanbefitter/core/services/deleted_account_watch.dart';
@@ -359,14 +360,8 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
           ],
 
           // ── What stays ────────────────────────────────────────────
-          Container(
+          WardCard(
             padding: const EdgeInsets.all(AppSpacing.cardPadding),
-            decoration: BoxDecoration(
-              color: AppColors.card,
-              borderRadius: BorderRadius.circular(AppRadius.card),
-              border:
-                  Border.all(color: AppColors.line2),
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

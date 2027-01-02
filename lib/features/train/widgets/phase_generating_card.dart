@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/services/pro_phase_advance.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// PRO recourse card (REG-1 fix, a4e2d9) shown on Home + Train when a PRO user's
 /// phase has expired but the silent splash auto-advance has NOT (yet) produced
@@ -98,14 +99,9 @@ class _PhaseGeneratingCardState extends ConsumerState<PhaseGeneratingCard> {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return WardCard(
       margin: const EdgeInsets.symmetric(horizontal: AppSpacing.screenPadding),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.cardM),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

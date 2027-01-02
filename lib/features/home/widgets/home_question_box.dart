@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 class HomeQuestionBox extends StatelessWidget {
   const HomeQuestionBox({
@@ -22,15 +23,11 @@ class HomeQuestionBox extends StatelessWidget {
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) => Container(
+  Widget build(BuildContext context) => WardCard(
         margin: const EdgeInsets.fromLTRB(
             AppSpacing.screenPadding, 0, AppSpacing.screenPadding, 12),
         padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(AppRadius.cardM),
-          border: Border.all(color: AppColors.accent.withValues(alpha: 0.33)),
-        ),
+        variant: WardCardVariant.edged,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

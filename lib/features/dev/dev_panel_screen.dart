@@ -21,6 +21,7 @@ import 'package:icanbefitter/features/dev/simulation_service.dart';
 import 'package:icanbefitter/features/ai_coach/services/pattern_detector.dart';
 import 'package:icanbefitter/features/profile/services/reminder_time_flag.dart';
 import 'package:icanbefitter/features/dev/plan_xls.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Debug-only developer panel — fast-forward the IST calendar, run the
 /// year-simulation harness, toggle PRO, and inspect rank state without
@@ -656,13 +657,8 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
   }
 
   Widget _card({required String title, required List<Widget> children}) {
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

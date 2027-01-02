@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/copy/wardroom_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/leaving_facts_provider.dart';
 import '../services/leaving_words.dart';
@@ -48,13 +48,8 @@ class _Farewell extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final words = leavingWords(ref.watch(leavingFactsProvider),
         bodyTalk: ref.watch(leavingBodyTalkProvider));
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(AppRadius.card),
-        border: Border.all(color: AppColors.line2),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

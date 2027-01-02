@@ -12,6 +12,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../../core/copy/set_log_copy.dart'
     show kSetKmMaxMessage, kSetMinutesMaxMessage, kSetSecondsMaxMessage;
@@ -482,13 +483,8 @@ class _LogWorkoutSheetState extends ConsumerState<LogWorkoutSheet> {
   }
 
   Widget _buildRow(_ExerciseCapture c) {
-    return Container(
+    return WardCard(
       padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: AppColors.card,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.line2),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
@@ -33,13 +34,9 @@ class ShareableCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return RepaintBoundary(
       key: repaintKey,
-      child: Container(
-        width: 360,
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppColors.border),
-        ),
+      child: WardCard(
+        constraints: const BoxConstraints.tightFor(width: 360),
+        padding: EdgeInsets.zero,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [

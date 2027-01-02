@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/copy/weight_callout_copy.dart' show kGoalReachedSentence;
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/onboarding/target_weight_check.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_axis.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_graph.dart';
 import 'package:icanbefitter/shared/widgets/weight_trend_photo_markers.dart';
@@ -456,13 +456,8 @@ class _WeightTrendChartState extends State<WeightTrendChart> {
     );
   }
 
-  Widget _card({required Widget child}) => Container(
+  Widget _card({required Widget child}) => WardCard(
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: AppColors.card,
-          borderRadius: BorderRadius.circular(AppRadius.cardM),
-          border: Border.all(color: AppColors.line2),
-        ),
         child: child,
       );
 
