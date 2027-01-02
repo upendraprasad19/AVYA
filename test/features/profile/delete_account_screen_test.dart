@@ -196,7 +196,7 @@ void main() {
           "DeletedAccountWatch.ownDeletionEnded( accountGone: code == null || code == 'cleanup');",
           "if (code == null || code == 'cleanup') { context.go('/sign-in'); } else { setState(() => _loading = false); }",
           'if (code != null && messenger.mounted) _showError(messenger, code);',
-          'Text(deleteAccountErrorText(code), style: AppTypography.body)',
+          'wardMessage( deleteAccountErrorText(code), tone: WardMessageTone.bad,',
           'Duration(seconds: deletionSettledByUser.contains(code) ? 4 : 10)',
         ])
           () {

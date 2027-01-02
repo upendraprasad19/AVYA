@@ -129,6 +129,8 @@ Split by piece into 4a messages, 4b sheets, 4c dialogs, 4d cards, each landed al
 
 One before/after page for everything that changes to the eye: 70 messages, the other sheet corners, 8 handles, 8 dialogs, near-copy cards, 24 hand-drawn gold buttons. After the founder's yes, PR 5a to 5e, one per piece. No style options are added to keep 35 looks alive.
 
+Founder's yes to all six on 2027-01-02 (page "AVYA Screen Pieces"): messages 14 px, dark text on green and red, a failure red, a thing done green, the rest and every UNDO plain; sheets 6 px; the standard handle; the app's dialog; cards 6 px; gold buttons through `WardButton`. Home's gold-edged cards keep their look as a `WardCard` variant; the two-line swap message stays. So 4a and 5a land as one PR, and the others the same way, piece by piece.
+
 ## PR 6: repeated screen parts
 
 The onboarding frame, progress line and button row (`goal`, `identity`, `stats`, `details`) in one shared file of that folder; the crest and header of `reset_password`, `confirm_email` and `sign_in` through `AuthHeader` where equal; the day rows of `regenerate_plan_diff` and `switch_goal_diff`. Split by folder; auth alone (account tier).

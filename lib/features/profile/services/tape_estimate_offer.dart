@@ -16,6 +16,7 @@ import 'package:icanbefitter/core/utils/age_years.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/tape_body_fat.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/profile_provider.dart';
 import '../providers/profile_surface_invalidation.dart';
@@ -106,13 +107,13 @@ Future<void> offerTapeEstimate({
   // UTC: the cloud column is a timestamptz, and the label's day is read from it.
   final assessedAt = now.toUtc();
   var wrote = false;
-  void say(String message, {String? spot}) {
+  void say(String message, {String? spot, WardMessageTone tone = WardMessageTone.plain}) {
     if (context.mounted && HiveUserSession.currentOwnerFullId == owner) {
       // Read now: the sheet may be gone when the action is tapped.
       final router = spot == null ? null : GoRouter.maybeOf(context);
-      ScaffoldMessenger.maybeOf(context)?.showSnackBar(SnackBar(
-        content: Text(message),
-        persist: false,
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(wardMessage(
+        message,
+        tone: tone,
         action: router == null
             ? null
             : SnackBarAction(
@@ -142,7 +143,7 @@ Future<void> offerTapeEstimate({
   } catch (e, st) {
     unawaited(ErrorTelemetry.recordNonFatal(e, st,
         reason: 'tape_estimate_apply_failed'));
-    say(MeasurementCopy.tapeFailed, spot: Spot.bodyFat);
+    say(MeasurementCopy.tapeFailed, spot: Spot.bodyFat, tone: WardMessageTone.bad);
   }
   // The figure may be stored although the recompute failed: the screens and the
   // open form must still take it.

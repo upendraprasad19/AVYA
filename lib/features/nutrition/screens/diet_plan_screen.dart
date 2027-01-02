@@ -263,13 +263,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
         ? 'Your saved plan has foods outside $now.'
         : 'Your saved plan was for ${foodTypeOf(savedPlan['food_type']).label}.';
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '$first Here is a $now plan; save to keep it.',
-          style: AppTypography.body.copyWith(fontSize: 13),
-        ),
-        backgroundColor: AppColors.card,
-      ),
+      wardMessage('$first Here is a $now plan; save to keep it.'),
     );
   }
 
@@ -291,13 +285,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
       setState(() => _foodType = next);
       _generateFreshPlan();
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Plan rebuilt for ${next.label}. Save to keep it.',
-            style: AppTypography.body.copyWith(fontSize: 13),
-          ),
-          backgroundColor: AppColors.card,
-        ),
+        wardMessage('Plan rebuilt for ${next.label}. Save to keep it.', tone: WardMessageTone.ok),
       );
     } catch (e, st) {
       unawaited(ErrorTelemetry.recordNonFatal(e, st,
@@ -311,13 +299,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
 
   void _showFoodTypeChangeFailed() {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          "Couldn't change the food type. Try again.",
-          style: AppTypography.body.copyWith(fontSize: 13),
-        ),
-        backgroundColor: AppColors.card,
-      ),
+      wardMessage("Couldn't change the food type. Try again.", tone: WardMessageTone.bad),
     );
   }
 
@@ -460,16 +442,10 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
     _changedByUser = false;
     setState(() => _saved = true);
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Diet plan saved to your device',
-          style: AppTypography.body.copyWith(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textPrimary),
-        ),
-        backgroundColor: AppColors.card,
-        behavior: SnackBarBehavior.floating,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-        duration: const Duration(seconds: 4),
-        persist: false, // OI-676
+      wardMessage(
+        'Diet plan saved to your device',
+        tone: WardMessageTone.ok,
+        floating: true,
         action: SnackBarAction(
           label: 'SHARE AS PDF',
           textColor: AppColors.accent,
@@ -590,11 +566,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
           message: clipped));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Failed to generate PDF',
-              style: AppTypography.bodySm),
-            backgroundColor: AppColors.red,
-          ),
+          wardMessage('Failed to generate PDF', tone: WardMessageTone.bad),
         );
       }
     }
@@ -647,13 +619,7 @@ class _DietPlanScreenState extends ConsumerState<DietPlanScreen> {
               _generateFreshPlan();
               _changedByUser = true;
               ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    'Plan regenerated!',
-                    style: AppTypography.body.copyWith(fontSize: 13),
-                  ),
-                  backgroundColor: AppColors.card,
-                ),
+                wardMessage('Plan regenerated!', tone: WardMessageTone.ok),
               );
             },
           ),

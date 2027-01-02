@@ -126,13 +126,10 @@ extension _DietPlanSwapFlow on _DietPlanScreenState {
         role: alt.role,
       );
 
-  void _note(String text) {
+  void _note(String text, {WardMessageTone tone = WardMessageTone.ok}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(text, style: AppTypography.body.copyWith(fontSize: 13)),
-        backgroundColor: AppColors.card,
-      ),
+      wardMessage(text, tone: tone),
     );
   }
 
@@ -202,7 +199,8 @@ extension _DietPlanSwapFlow on _DietPlanScreenState {
           // profile may already be written (the listener then followed it).
           _note(written
               ? 'Your plan was rebuilt for ${next.label}.'
-              : 'The plan changed. Pick again.');
+              : 'The plan changed. Pick again.',
+              tone: written ? WardMessageTone.ok : WardMessageTone.plain);
           return;
         }
         if (!written) return;
@@ -387,12 +385,9 @@ extension _DietPlanSwapFlow on _DietPlanScreenState {
     _generateFreshPlan();
     _changedByUser = true;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Plan regenerated for your new targets. Save to keep it.',
-          style: AppTypography.body.copyWith(fontSize: 13),
-        ),
-        backgroundColor: AppColors.card,
+      wardMessage(
+        'Plan regenerated for your new targets. Save to keep it.',
+        tone: WardMessageTone.ok,
       ),
     );
   }

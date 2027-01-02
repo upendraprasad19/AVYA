@@ -8,6 +8,7 @@ import '../../../core/theme/spacing.dart';
 import '../../../core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/weight_change.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../widgets/measurements_card_frame.dart';
 
 /// Reports row destination — Progress Comparison.
@@ -79,14 +80,16 @@ class _ProgressComparisonScreenState
     setState(() => _takingSnapshot = false);
     final messenger = ScaffoldMessenger.of(context);
     if (result.success) {
-      messenger.showSnackBar(const SnackBar(
-        content: Text('Snapshot captured'),
-        duration: Duration(seconds: 2),
+      messenger.showSnackBar(wardMessage(
+        'Snapshot captured',
+        tone: WardMessageTone.ok,
+        duration: const Duration(seconds: 2),
       ));
       await _load();
     } else {
-      messenger.showSnackBar(SnackBar(
-        content: Text('Snapshot failed: ${result.errorMessage ?? 'unknown'}'),
+      messenger.showSnackBar(wardMessage(
+        'Snapshot failed: ${result.errorMessage ?? 'unknown'}',
+        tone: WardMessageTone.bad,
         duration: const Duration(seconds: 3),
       ));
     }

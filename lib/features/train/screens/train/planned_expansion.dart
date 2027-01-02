@@ -166,13 +166,9 @@ class _CompleteTodayButtonState extends ConsumerState<_CompleteTodayButton> {
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            result.message,
-            style: AppTypography.body.copyWith(
-                color: result.isSuccess ? AppColors.ok : AppColors.bad),
-          ),
-          backgroundColor: AppColors.card,
+        wardMessage(
+          result.message,
+          tone: result.isSuccess ? WardMessageTone.ok : WardMessageTone.bad,
         ),
       );
     } finally {

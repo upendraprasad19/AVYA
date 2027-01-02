@@ -436,9 +436,9 @@ void main() {
         isTrue,
       );
       expect(home.contains('takeFreezeNotice()'), isFalse);
-      // The snackbar's Text takes the notice, nothing else.
-      expect(RegExp(r'Text\(\s*notice\s*,').hasMatch(home), isTrue,
-          reason: 'the SnackBar content must be Text(notice, ...)');
+      // The message takes the notice, nothing else.
+      expect(RegExp(r'wardMessage\(\s*notice\s*,').hasMatch(home), isTrue,
+          reason: 'the message must be wardMessage(notice, ...)');
       // The read-and-clear lives in takeFreezeNotice (behavioural test), so
       // Home must not read the keys itself.
       expect(home.contains('streak_freeze_remaining_after_use'), isFalse,

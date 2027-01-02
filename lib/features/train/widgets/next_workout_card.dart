@@ -107,14 +107,14 @@ class NextWorkoutCard extends ConsumerWidget {
     final providers = ProviderScope.containerOf(context, listen: false);
     final picked = await pickWorkoutTime(context, stored: stored);
     if (picked == null) return;
-    void say(String text) {
+    void say(String text, {WardMessageTone tone = WardMessageTone.ok}) {
       messenger
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(text)));
+        ..showSnackBar(wardMessage(text, tone: tone));
     }
 
     if (!await saveWorkoutTime(providers, picked)) {
-      say('Could not save the time.');
+      say('Could not save the time.', tone: WardMessageTone.bad);
       return;
     }
     say('Saved. ${clockWords(picked)} is your time for every workout.');

@@ -13,8 +13,8 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/weight_photo_flags.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/number_input.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../../profile/services/weigh_in_target_refresh.dart';
 import '../providers/home_provider.dart';
 import '../../profile/providers/measurement_flag_provider.dart';
@@ -186,9 +186,8 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
 
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          result.targetsMoved
+      wardMessage(
+        result.targetsMoved
               ? TargetImpactCopy.weighInSnackbar(
                   caloriesFrom: result.caloriesFrom,
                   caloriesTo: result.caloriesTo ?? 0,
@@ -196,13 +195,8 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
                   proteinTo: result.proteinTo ?? 0,
                 )
               : 'Weight logged \u2713',
-          style: AppTypography.body.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        backgroundColor: AppColors.card,
-        behavior: SnackBarBehavior.floating,
+        tone: WardMessageTone.ok,
+        floating: true,
         duration: Duration(seconds: result.targetsMoved ? 5 : 2),
       ),
     );

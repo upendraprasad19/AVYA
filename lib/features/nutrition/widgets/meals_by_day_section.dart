@@ -216,7 +216,7 @@ class _MealsByDaySectionState extends ConsumerState<MealsByDaySection> {
     if (done == null) return;
     final receipt = done.receipt;
     if (!done.result.success || receipt == null) {
-      _say(messenger, 'Could not add this meal. Please try again.');
+      _say(messenger, 'Could not add this meal. Please try again.', tone: WardMessageTone.bad);
       return;
     }
     view.today();
@@ -226,20 +226,18 @@ class _MealsByDaySectionState extends ConsumerState<MealsByDaySection> {
   }
 
   static void _say(ScaffoldMessengerState messenger, String text,
-      {VoidCallback? undo}) {
+      {VoidCallback? undo, WardMessageTone tone = WardMessageTone.plain}) {
     if (_barOnScreen[messenger] != null) messenger.hideCurrentSnackBar();
     late final ScaffoldFeatureController<SnackBar, SnackBarClosedReason> bar;
-    bar = messenger.showSnackBar(SnackBar(
-      backgroundColor: AppColors.card,
+    bar = messenger.showSnackBar(wardMessage(
+      text,
+      tone: tone,
       duration: Duration(seconds: undo == null ? 4 : 10),
-      persist: false, // OI-676: an action bar ignores its duration otherwise
-      onVisible: () => _barOnScreen[messenger] = bar,
-      content: Text(text,
-          style: AppTypography.body.copyWith(fontWeight: FontWeight.w600)),
       action: undo == null
           ? null
           : SnackBarAction(
               label: 'UNDO', textColor: AppColors.accent, onPressed: undo),
+      onVisible: () => _barOnScreen[messenger] = bar,
     ));
     unawaited(bar.closed.then((_) {
       if (identical(_barOnScreen[messenger], bar)) {

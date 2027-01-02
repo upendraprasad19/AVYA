@@ -158,7 +158,7 @@ concepts:
         semantic: display-only
         fields_read: [receiptData.exercises, totalVolumeKg, totalSets, prs, sessionLabel, workoutName, tagline]
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 468-486
+        line_range: 465-483
         method: _hasExerciseLogsForDate (OI-05 cheap probe)
         semantic: flag-check
         fields_read: [exercise_log_index_<istDate>, date]
@@ -259,7 +259,7 @@ concepts:
           writes back; field names must match the WorkoutWriteService contract
           (set_number, sets[], reps_completed, weight_kg, volume_kg).
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 958-1412
+        line_range: 940-1394
         method: EditLogExerciseRow.fromLog (aggregate reads through WorkoutReadService.aggregateSetCount / aggregateDurationSeconds) and editSheetUpdatesFor (the save guards; re-cited by anchor in number-field 3c-2c, the old inner line cites were stale)
         semantic: aggregated
         fields_read: [sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, distance_km, logging_type, exercise_name]
@@ -286,7 +286,7 @@ concepts:
           Filters to `log['id'] is String` (Hive key injected by the
           repository) and constructs per-row EditLogExerciseRow models.
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 958-1090
+        line_range: 940-1072
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [exercise_name, logging_type, sets, sets_detail, set_number, sets_completed, reps_completed, weight_kg, duration_seconds, duration_sec, distance_km]
@@ -305,7 +305,7 @@ concepts:
         semantic: pass-through
         fields_read: [routes through EditWorkoutLogSheet.show(day.date!)]
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 468-486
+        line_range: 465-483
         method: _hasExerciseLogsForDate
         semantic: flag-check
         fields_read: [date, exercise_log_index_<istDate>]
@@ -427,7 +427,7 @@ concepts:
         semantic: pass-through
         fields_read: [via WorkoutRepository.getExerciseLogsForDate(day.date!)]
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 468-486
+        line_range: 465-483
         method: _hasExerciseLogsForDate
         semantic: flag-check
         fields_read: [exercise_log_index_<istDate>]
@@ -740,7 +740,7 @@ concepts:
         fields_read: [total_calories]
         notes: Reads saved-meal preset rows (is_saved_meal=true), not pure nlog_*.
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 284-416
+        line_range: 280-412
         method: _RecentLogs (recentLoggedItems tile) + _relogFromHistory
         semantic: display-only
         fields_read: [created_at, logged_at, items[] (name, quantity_g, calories, protein, carbs, fat, fiber)]
@@ -749,7 +749,7 @@ concepts:
           lowercased name, top 8); relogs the stored item (0 g -> 100 g).
           Was a read of a top-level food_name the writer never writes.
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 663-761
+        line_range: 663-754
         method: _confirmAndDeleteLog (delete confirmation chip)
         semantic: display-only
         fields_read: [total_calories, total_protein]
@@ -956,7 +956,7 @@ concepts:
         semantic: aggregated
         fields_read: [meal_type, total_calories, total_protein, items]
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 345-378
+        line_range: 341-374
         method: recentLoggedItems
         semantic: derived
         fields_read: [items, created_at, logged_at]
@@ -1232,13 +1232,13 @@ concepts:
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: The coach door; the same extras rule as the AI tab.
       - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
-        line_range: 224-334
+        line_range: 214-324
         method: _buildItemRow
         semantic: derived
         fields_read: [unknown]
         notes: The caption and the '?' in an unknown macro's column (the item's own marker, never the server keys).
       - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
-        line_range: 336-471
+        line_range: 326-461
         method: _showEditItemSheet
         semantic: derived
         fields_read: [unknown]
@@ -1260,14 +1260,14 @@ concepts:
       directly from a widget.
     writers:
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 864-929
+        line_range: 857-917
         method: _confirmAndDeleteFoodLog
         notes: |
           Legacy 5s-undo path. Reads the Hive row before delete, stashes
           it locally, then calls FoodLogNotifier.deleteFoodLog and shows
           a 5-second SnackBar with UNDO → FoodLogNotifier.restoreFoodLog.
       - file: lib/features/nutrition/screens/nutrition_screen.dart
-        line_range: 663-761
+        line_range: 663-754
         method: _confirmAndDeleteLog
         notes: |
           Plan C-14 path. Confirm sheet → NutritionWriteService.deleteLog
@@ -1323,7 +1323,7 @@ concepts:
           acknowledge corrections like "you removed your lunch Biryani"
           without the user re-explaining.
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 279-336
+        line_range: 275-332
         method: _RecentLogs recent-foods scan (recentLoggedItems)
         semantic: historical-series
         fields_read: [created_at, logged_at, items[]]
@@ -1955,7 +1955,7 @@ concepts:
           Wrappers over MigratedKey.write/read for the
           'saved_diet_plan' key (userBox per Test #11.1 migration).
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 399-467
+        line_range: 381-448
         method: _savePlan (UI save handler)
         notes: |
           Builds planData map → calls saveDietPlan → fires
@@ -2020,7 +2020,7 @@ concepts:
           this check (ref.listenManual, idempotent on _requestedStrategy,
           never before the first plan: dietPlanNeedsRegeneration).
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 469-587
+        line_range: 448-563
         method: _loadSavedPlan + _sharePlanAsPdf (_swapItem moved to diet_plan_screen_swap.dart, diet chart v3) (Unit 3b-1b; the diet_strategy stamp becomes _planStrategy only with DietStrategyFlags on, Balanced otherwise; the swap gets it as the BUILT strategy and the PDF names it via dietPlanPdfStrategyLabel)
         semantic: transformed
         fields_read: [diet_strategy]
@@ -2226,7 +2226,7 @@ concepts:
           fires syncProfileNow); signed in: pushSnapshot, and the
           coach-extraction lock ONLY when the food type itself changed.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2113-2615
+        line_range: 2113-2609
         method: _save (writes _foodType.storageKey; lock compare on canonical keys)
       - file: lib/features/onboarding/providers/onboarding_provider.dart
         line_range: 1014-1015
@@ -2252,7 +2252,7 @@ concepts:
         semantic: filtered
         fields_read: [diet_preference, saved plan food_type]
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 211-301
+        line_range: 211-289
         method: _generatePlan + _changeFoodType (selector; mismatch notice once per session)
         semantic: pass-through
         fields_read: [diet_preference, saved plan food_type]
@@ -2359,7 +2359,7 @@ concepts:
           itself; invalidating a provider that watches userProfileProvider
           from inside it is a CircularDependencyError in debug builds).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2113-2615
+        line_range: 2113-2609
         method: _save (adds diet_strategy only with the flag on, for a chip different from the EFFECTIVE strategy, after confirmEditProfileDietStrategy; PRO re-checked at Save)
         notes: |
           PRESENCE ONLY for the screen wiring (B-pass seat C finding 3): the
@@ -2513,7 +2513,7 @@ concepts:
         line_range: 211-240
         method: _generatePlan (the saved-plan load check: savedPlanMatchesSupplements against the active state, kill switch included, so a stamped plan is not loaded with the switch off)
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 399-467
+        line_range: 381-448
         method: _savePlan (the WRITER of the plan stamp `diet_supplements: true`, only when the plan was built active)
       - file: lib/features/nutrition/services/diet_plan_supplements_state.dart
         line_range: 1-25
@@ -2573,7 +2573,7 @@ concepts:
         line_range: 1-80
         method: DietServingViewToggle (the switch at the right end of the BMR / TDEE / TARGET card)
       - file: lib/features/nutrition/screens/diet_plan_screen.dart
-        line_range: 513-742
+        line_range: 489-708
         method: build (watches the view) + meal row text + _sharePlanAsPdf (PDF rows labelled at share time)
       - file: lib/features/nutrition/widgets/diet_plan_swap_sheet.dart
         line_range: 20-100
@@ -2971,7 +2971,7 @@ concepts:
         semantic: display-only
         fields_read: [via getExerciseLogsForDate aggregator]
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 958-1090
+        line_range: 940-1072
         method: EditLogExerciseRow.fromLog
         semantic: per-set
         fields_read: [sets (canonical) OR sets_detail (legacy)]
@@ -3017,7 +3017,7 @@ concepts:
         fields_read: [weight_kg, reps, duration_sec, duration_seconds, distance_km]
         notes: Dual-name reader added Test #15.3 Bug 4c.
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 468-486
+        line_range: 465-483
         method: _hasExerciseLogsForDate
         semantic: flag-check
         fields_read: [date]
@@ -3300,7 +3300,7 @@ concepts:
         notes: |
           One entry per row: two servings are listed twice (residual).
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 345-378
+        line_range: 341-374
         method: recentLoggedItems
         semantic: aggregated
         fields_read: [items[], logged_at]
@@ -3371,7 +3371,7 @@ concepts:
         semantic: historical-series
         fields_read: [total_calories, total_protein, date, is_saved_meal]
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 279-336
+        line_range: 275-332
         method: _RecentLogs recent-foods scan (recentLoggedItems)
         semantic: historical-series
         fields_read: [created_at, logged_at, items[]]
@@ -3664,7 +3664,7 @@ concepts:
         notes: |
           The sheet never calls the service.
       - file: lib/features/nutrition/widgets/custom_food_sheet.dart
-        line_range: 850-927
+        line_range: 847-918
         method: _confirmAndDelete
         semantic: confirm dialog, one neutral copy, _deleting flag
         notes: |
@@ -3831,7 +3831,7 @@ concepts:
         method: getById + search
         semantic: hive-read (own first, shared second)
       - file: lib/features/nutrition/widgets/log_food_modes/search_mode_body.dart
-        line_range: 169-277
+        line_range: 169-273
         method: _SearchResultsList (the Yours tag)
         semantic: render
     hive:
@@ -3918,10 +3918,10 @@ concepts:
       strategy it dropped from.
     writers:
       - file: lib/features/nutrition/screens/diet_plan_screen_swap.dart
-        line_range: 142-281
+        line_range: 139-279
         method: _applyPick (the one pick door; the shift, the stamps, _droppedFrom) + _backUpStrategy
       - file: lib/features/nutrition/services/diet_strategy_actions.dart
-        line_range: 101-186
+        line_range: 97-184
         method: handleDietStrategyTap (reason / alwaysAsk / isStale / silent; returns whether the profile was written)
     readers:
       - file: lib/features/nutrition/services/diet_plan_totals.dart
@@ -3931,7 +3931,7 @@ concepts:
         line_range: 1-134
         method: strictestFit + shiftTargetFor + backUpTargetFor + dietPlanFitLine
       - file: lib/features/nutrition/screens/diet_plan_screen_swap.dart
-        line_range: 283-395
+        line_range: 281-390
         method: _planTargets + _planTotalLine + _buildTotalsRow
       - file: lib/features/nutrition/widgets/diet_plan_totals_row.dart
         line_range: 1-253
@@ -6391,7 +6391,7 @@ concepts:
         method: TemplatesNotifier.saveTemplate (one template; a coach split's
           days land via WorkoutRepository.createTemplate, entry below)
       - file: lib/features/train/screens/template_builder_screen.dart
-        line_range: 436-449
+        line_range: 427-440
         method: self-contained
       - file: lib/features/ai_coach/services/tool_dispatcher.dart
         line_range: 1-9999
@@ -6646,7 +6646,7 @@ concepts:
         fields_read: [exercise_name]
         notes: Receipt PR lines come from the device PR rule (devicePrFlagsProvider), never the stored flag (4e-i-b3-ii-a); only `beaten` rows are listed, never a first-ever log (founder 2026-12-28).
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 468-486
+        line_range: 465-483
         method: _hasExerciseLogsForDate (probe)
         semantic: flag-check
         fields_read: [date]
@@ -6740,7 +6740,7 @@ concepts:
         line_range: 433-468
         method: exerciseLogsForIstDate / exerciseLogEntriesForIstDate (the keyed day read)
       - file: lib/features/train/widgets/edit_workout_log_sheet.dart
-        line_range: 101-208
+        line_range: 101-193
         method: _save (invalidates the PR list through a container captured before the first await)
       - file: lib/features/train/providers/train_provider.dart
         line_range: 3200-3252
@@ -6769,13 +6769,13 @@ concepts:
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 803-978
+        line_range: 792-967
         method: _buildTodayRow (watches devicePrFlagsProvider into the Today receipt) and the DayDetailSheet getter
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
         notes: presence-pinned (device_pr_rule_caller_wiring_test.dart); no test pumps HomeScreen.
       - file: lib/features/home/widgets/day_detail_sheet.dart
-        line_range: 406-425
+        line_range: 406-422
         method: View Workout Card tap (calls the getter at the tap)
         semantic: derived
         fields_read: [exercise_name, date, logging_type, sets, weight_kg, reps_completed, updated_at_ms]
@@ -7348,7 +7348,7 @@ concepts:
           taken back. Then the row and the snapshot
           are pushed and lib/app.dart tells the screens (onStored, showImportedWeighIn).
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2356-2366
+        line_range: 2350-2360
         method: Edit Profile's Save (the weigh-in of a changed weight)
         delegate: true
         notes: "OI-713: a changed weight goes through HealthWriteService.logWeight as today's weigh-in."
@@ -8587,7 +8587,7 @@ concepts:
         method: completeOnboarding
         notes: writes to userBox['profile']['full_name'] + syncs to users table
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2113-2615
+        line_range: 2113-2609
         method: _save
         notes: calls syncProfileNow after updating userBox
       - file: lib/features/profile/services/profile_write_service.dart
@@ -10854,7 +10854,7 @@ concepts:
         notes: Written by _stepMayRun in production; read by the runner.
     readers:
       - file: lib/features/profile/screens/settings_screen.dart
-        line_range: 363-419
+        line_range: 363-420
         method: _SignOutButton
         semantic: pass-through
         fields_read: []
@@ -12071,7 +12071,7 @@ concepts:
           so each option keeps isCustom. Every exercise is offered. Test
           test/contracts/coach_swap_picker_equipment_behavioral_test.dart.
       - file: lib/features/train/screens/template_builder_screen.dart
-        line_range: 587-626
+        line_range: 568-607
         method: _refresh
         semantic: display
         fields_read: [name, category, equipment_needed]
@@ -14116,17 +14116,17 @@ concepts:
     contract_test_path: test/contracts/weight_trend_chart_gap_connect_test.dart
     readers:
       - file: lib/features/train/widgets/keep_training_phase1_action.dart
-        line_range: 12-27
+        line_range: 11-26
         method: runFreeTierRepeatWrite → holdWeek() (Unit 3D-b, d57: no flag, no redoWeek4) — the ONE free-tier repeat write both callers share; returns HoldWeekOutcome
         semantic: latest
         fields_read: [schedule_<date>.* (via the holdWeek copy loop)]
       - file: lib/features/train/widgets/keep_training_phase1_action.dart
-        line_range: 29-77
+        line_range: 28-69
         method: keepTrainingPhase1 → runFreeTierRepeatWrite (H5 — surfaces failure, no blind /train nav; on written it invalidates currentPlanProvider / selectedWeekProvider / todayWorkoutProvider through the container captured before the await, round 4 F1/F2); wired from graduation_screen KEEP TRAINING PHASE 1
         semantic: latest
         fields_read: [schedule_<date>.* via holdWeek]
       - file: lib/features/train/widgets/plan_expired_card.dart
-        line_range: 61-106
+        line_range: 62-99
         method: _handleHoldWeek → runFreeTierRepeatWrite; one snackbar per HoldWeekOutcome (written / "Already holding this week." / error); phase_1_cycle_repeat_started only on written
         semantic: latest
         fields_read: [schedule_<date>.* (via the holdWeek copy loop)]
@@ -17483,7 +17483,7 @@ concepts:
           same code — the previous attempt's test re-implemented it inline and
           stayed green against a cloud-wins body.
       - file: lib/features/profile/screens/notification_settings_screen.dart
-        line_range: 49-68
+        line_range: 50-69
         method: initState
         semantic: display-only
         fields_read: [enabled]
@@ -17497,7 +17497,7 @@ concepts:
         semantic: display-only
         fields_read: [enabled]
       - file: lib/features/profile/screens/profile/profile_content.dart
-        line_range: 82-387
+        line_range: 82-375
         method: build — "N/M enabled" subtitle
         semantic: aggregated
         fields_read: [enabled]
@@ -17951,11 +17951,11 @@ concepts:
         semantic: the-bounded-sequence-itself
     readers:
       - file: lib/features/auth/screens/sign_in_screen.dart
-        line_range: 191
+        line_range: 182
         method: ref.listen
         semantic: navigates-on-success-snackbars-on-error
       - file: lib/features/auth/screens/sign_in_screen.dart
-        line_range: 253
+        line_range: 233
         method: build
         semantic: isLoading-renders-the-spinner
     hive:
@@ -18074,7 +18074,7 @@ concepts:
         semantic: launches-the-redirect-then-arms-the-watch
     readers:
       - file: lib/features/auth/screens/sign_in_screen.dart
-        line_range: 191
+        line_range: 182
         method: ref.listen
         semantic: navigates-on-success
     hive:
@@ -20008,7 +20008,7 @@ concepts:
       the account is there takes it away. clearAllData clears it with the box.
     writers:
       - file: lib/features/profile/screens/delete_account_screen.dart
-        line_range: 91-151
+        line_range: 92-152
         method: _onConfirmDelete (remember before the request, forget when runAccountDeletion hears that the account is there)
       - file: lib/core/services/deleted_account_watch.dart
         line_range: 106-162
@@ -22025,7 +22025,7 @@ concepts:
           once, a much smaller harm than blocking the profile save this
           runs alongside.
       - file: lib/features/profile/screens/edit_profile_screen.dart
-        line_range: 2327-2342
+        line_range: 2321-2336
         method: "_save (via the pure computeCoachExtractionFieldsToLock helper)"
         notes: |
           Locks only fields that ACTUALLY changed this save (diet_preference /
@@ -22994,7 +22994,7 @@ concepts:
         fields_read: [deviceWeighIns]
         notes: OI-538 4e-ii-a2-ii-a. The rule's weigh-in list (one per IST day); its metric stays a 28-day mean comparison, not a change.
       - file: lib/features/profile/screens/progress_comparison_screen.dart
-        line_range: 524-530
+        line_range: 527-533
         method: weightDeltaView (the Weight _DiffLine)
         semantic: transformed
         fields_read: [UserStatSnapshot weight difference -> weightChangeText, roundChange]
@@ -23447,7 +23447,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 242-269
+        line_range: 242-258
         method: _checkStreakFreezeUsed
         semantic: display-only
         fields_read: []
@@ -24354,7 +24354,7 @@ concepts:
         method: invalidateOnRetry
         notes: Invalidates bodyMeasurementsProvider exactly once; never reads, watches or refreshes a measurements provider (that would build it with the flag OFF).
       - file: lib/features/home/screens/home_screen.dart
-        line_range: 518-518
+        line_range: 507-507
         method: MeasurementDueSlot (the mount line in _buildContent)
         notes: One const line after the repeat nudge; the slot owns its own flag and prompt checks.
       - file: lib/features/home/widgets/weight_log_sheet.dart
@@ -24365,11 +24365,11 @@ concepts:
           prompt provider. build() makes no provider call, so a flag-OFF sheet is
           today's tree verbatim.
       - file: lib/features/profile/screens/progress_comparison_screen.dart
-        line_range: 162-162
+        line_range: 165-165
         method: body (MeasurementsCardFrame(child: _buildBody()))
         notes: L2b Landing C, E3. One line; the frame owns the flag and the height cap, so a flag-OFF screen returns its own body instance.
       - file: lib/features/ai_coach/screens/ai_coach/screen.dart
-        line_range: 461-468
+        line_range: 457-464
         method: MeasurementChipSlot (the mount line in build)
         notes: L2b Landing C, E4. Between the quick prompts and the input bar, with no condition of its own; the slot owns its flag, prompt, focus and sending checks and is given no send callback; onShown scrolls a chat that was at its bottom back to its bottom (keepBottomAfterChip).
     readers:
@@ -26045,7 +26045,7 @@ concepts:
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
       - file: lib/features/train/screens/active_workout/exercise_card.dart
-        line_range: 1029-1318
+        line_range: 1029-1303
         method: _chatEntryIn / _chatKeptBack / _chatLoggedHeader / _entryRows / _buildLogRow (didUpdateWidget re-inits the controllers on the KEEP transition)
         semantic: per-row
         fields_read: [loggedInChat, reopenedExercises]
@@ -26105,7 +26105,7 @@ concepts:
     reader_manifest_complete: true
     readers:
       - file: lib/features/ai_coach/screens/ai_coach/input_bar.dart
-        line_range: 173-217
+        line_range: 173-211
         method: CoachComposer (_onSpeechEnd - commit / send / tooShort / discard)
         semantic: per-session
         fields_read: [transcript, reason, failure, empty]

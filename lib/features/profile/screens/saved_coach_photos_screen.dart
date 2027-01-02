@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/spacing.dart';
@@ -81,13 +82,7 @@ class _SavedCoachPhotosScreenState
     // silently is indistinguishable from one that succeeded but didn't
     // refresh, per this repo's own documented save-confirmation pitfall.
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Couldn\'t delete that photo — please try again.',
-          style: AppTypography.body.copyWith(color: AppColors.bad),
-        ),
-        backgroundColor: AppColors.card,
-      ),
+      wardMessage('Couldn\'t delete that photo — please try again.', tone: WardMessageTone.bad),
     );
     return false;
   }

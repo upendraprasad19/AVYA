@@ -131,10 +131,12 @@ class _WelcomeBackCardState extends ConsumerState<WelcomeBackCard> {
     if (done) _store.putAway();
     messenger
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-          content: Text(done
+      ..showSnackBar(wardMessage(
+        done
               ? MissedQuestionCopy.moved(move.workout, toToday: true)
-              : MissedQuestionCopy.notMoved)));
+              : MissedQuestionCopy.notMoved,
+        tone: done ? WardMessageTone.ok : WardMessageTone.bad,
+      ));
     if (mounted) {
       setState(() {
         _busy = false;

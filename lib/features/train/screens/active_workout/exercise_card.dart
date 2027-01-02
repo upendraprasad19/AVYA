@@ -1240,27 +1240,12 @@ class _ExerciseCardState extends ConsumerState<_ExerciseCard>
                         ScaffoldMessenger.of(context).clearSnackBars();
                         ScaffoldMessenger.of(context)
                             .showSnackBar(
-                          SnackBar(
-                            backgroundColor: AppColors.card,
-                            behavior:
-                                SnackBarBehavior.floating,
+                          wardMessage(
+                            validationError,
+                            tone: WardMessageTone.bad,
+                            floating: true,
                             duration: const Duration(
                                 milliseconds: 1500),
-                            shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(
-                                      AppRadius.sharp),
-                              side: BorderSide(
-                                  color: AppColors.bad
-                                      .withValues(alpha: 0.3)),
-                            ),
-                            content: Text(
-                              validationError,
-                              style: AppTypography.bodySm
-                                  .copyWith(
-                                color: AppColors.bad,
-                              ),
-                            ),
                           ),
                         );
                         return;

@@ -8,6 +8,7 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/purchase_mode.dart';
 import 'package:icanbefitter/core/copy/progress_photo_copy.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../../core/theme/colors.dart';
 import '../../../core/theme/spacing.dart';
@@ -162,7 +163,7 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
       });
       if (photos == null && held) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Couldn\'t refresh your photos')),
+          wardMessage('Couldn\'t refresh your photos', tone: WardMessageTone.bad),
         );
       }
     } catch (e) {
@@ -210,7 +211,7 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
       } catch (_) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Upload failed — try again')),
+          wardMessage('Upload failed — try again', tone: WardMessageTone.bad),
         );
         return;
       }
@@ -218,7 +219,7 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
       if (id == null && cancelled) return;
       if (id == null) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Upload failed — try again')),
+          wardMessage('Upload failed — try again', tone: WardMessageTone.bad),
         );
         return;
       }
@@ -241,9 +242,7 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
     if (!mounted) return;
     if (SubscriptionService.instance.isPaymentInFlight) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text(
-                'Your PRO is still activating — give it a minute and try again.')),
+        wardMessage('Your PRO is still activating — give it a minute and try again.'),
       );
       return;
     }
@@ -253,9 +252,9 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
     if (!mounted) return;
     if (stillPro) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-            content: Text(
-                'We couldn\'t confirm your PRO just now — check your subscription in Profile, or try again in a minute.')),
+        wardMessage(
+          'We couldn\'t confirm your PRO just now — check your subscription in Profile, or try again in a minute.',
+        ),
       );
       return;
     }
@@ -268,9 +267,8 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
   void _showWeeklyUsed() {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text(ProgressPhotoCopy.weeklyUsed),
-        persist: false, // OI-676
+      wardMessage(
+        ProgressPhotoCopy.weeklyUsed,
         action: showsUpgradeAffordance()
             ? SnackBarAction(
                 label: ProgressPhotoCopy.goPro,
@@ -341,7 +339,7 @@ class _ProgressPhotosScreenState extends ConsumerState<ProgressPhotosScreen> {
         return true;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Couldn\'t delete that photo — try again')),
+        wardMessage('Couldn\'t delete that photo — try again', tone: WardMessageTone.bad),
       );
       return false;
     }

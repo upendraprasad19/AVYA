@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/services/nutrition_write_service.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/ai_coach_provider.dart';
 import '../services/coach_ask.dart';
 import '../services/coach_meal_log.dart';
@@ -81,7 +82,7 @@ class LogConfirmCardState extends ConsumerState<LogConfirmCard>
     // nothing; a tap inside the hour runs to the end on createdAt's day.
     if (widget.action.isStaleFood(nowWall())) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        const SnackBar(content: Text('This suggestion has expired.')),
+        wardMessage('This suggestion has expired.'),
       );
       _dismiss();
       return;

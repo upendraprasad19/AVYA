@@ -106,7 +106,7 @@ class ProposalCards extends ConsumerWidget {
                             : const {});
                     if (done && kind == ProposalDecisionKind.stop) {
                       // The way back is on another screen than Home.
-                      showProposalLine(context, ProposalCopy.stopped);
+                      showProposalLine(context, ProposalCopy.stopped, tone: WardMessageTone.ok);
                     }
                     return done;
                   }
@@ -181,7 +181,7 @@ bool _recordAfter(
 bool _recordAndSay(
     BuildContext context, bool Function() record, String done) {
   if (!record()) return false;
-  if (context.mounted) showProposalLine(context, done);
+  if (context.mounted) showProposalLine(context, done, tone: WardMessageTone.ok);
   return true;
 }
 
@@ -191,7 +191,7 @@ bool _openNewPlan(
     BuildContext context, bool Function() record, String done) {
   if (!record()) return false;
   if (context.mounted) {
-    showProposalLine(context, done);
+    showProposalLine(context, done, tone: WardMessageTone.ok);
     context.go(newDietPlanAddress(DateTime.now()));
   }
   return true;
@@ -217,7 +217,9 @@ Future<bool> _changeProfile(
         );
   } catch (_) {
     // The write service reported it.
-    if (context.mounted) showProposalLine(context, notSaved, spot: notSavedSpot);
+    if (context.mounted) {
+      showProposalLine(context, notSaved, spot: notSavedSpot, tone: WardMessageTone.bad);
+    }
     return false;
   }
   return wrote && _recordAfter(container, p, record);
@@ -247,7 +249,8 @@ Future<bool> _setUsualTime(
               : null,
       notSaved: ProposalCopy.r1NotSaved);
   if (done && context.mounted) {
-    showProposalLine(context, ProposalCopy.r1Done(clockWords(to)));
+    showProposalLine(context, ProposalCopy.r1Done(clockWords(to)),
+        tone: WardMessageTone.ok);
   }
   return done;
 }
@@ -303,7 +306,8 @@ Future<bool> _slowDown(
   invalidateProfileDerivedSurfaces(container.invalidate, source: 'slower_pace');
   if (context.mounted) {
     showProposalLine(
-        context, ProposalCopy.n7Done(paceNameOf(set.to), set.caloriesAfter));
+        context, ProposalCopy.n7Done(paceNameOf(set.to), set.caloriesAfter),
+        tone: WardMessageTone.ok);
   }
   return done;
 }
@@ -327,11 +331,13 @@ Future<bool> _setCalories(BuildContext context, Proposal p,
     outcome = answer.outcome;
   } catch (_) {
     // The write service reported it.
-    if (context.mounted) showProposalLine(context, ProposalCopy.calorieNotSaved);
+    if (context.mounted) {
+      showProposalLine(context, ProposalCopy.calorieNotSaved, tone: WardMessageTone.bad);
+    }
     return false;
   }
-  void say(String line) {
-    if (context.mounted) showProposalLine(context, line);
+  void say(String line, {WardMessageTone tone = WardMessageTone.plain}) {
+    if (context.mounted) showProposalLine(context, line, tone: tone);
   }
 
   switch (outcome) {
@@ -341,7 +347,7 @@ Future<bool> _setCalories(BuildContext context, Proposal p,
       say(ProposalCopy.calorieChanged);
       return false;
     case BurnCorrectionWrite.refused:
-      say(ProposalCopy.calorieNotSaved);
+      say(ProposalCopy.calorieNotSaved, tone: WardMessageTone.bad);
       return false;
     case BurnCorrectionWrite.written:
       break;
@@ -361,7 +367,8 @@ Future<bool> _setCalories(BuildContext context, Proposal p,
   final now = container.read(userProfileProvider)['daily_calories'];
   if (now is num && now.isFinite) {
     say(ProposalCopy.calorieDone(now.round(),
-        onFormula: payload[kProposalValueKey] == 0));
+        onFormula: payload[kProposalValueKey] == 0),
+        tone: WardMessageTone.ok);
   }
   return _recordAfter(container, p, record);
 }
@@ -395,7 +402,7 @@ Future<bool> _moveDays(
     case TrainingDaysMove.partly:
       showProposalLine(context, ProposalCopy.movedPartly);
     case TrainingDaysMove.none:
-      showProposalLine(context, ProposalCopy.movedNone);
+      showProposalLine(context, ProposalCopy.movedNone, tone: WardMessageTone.bad);
     case TrainingDaysMove.busy:
       showProposalLine(context, ProposalCopy.moveBusy);
   }

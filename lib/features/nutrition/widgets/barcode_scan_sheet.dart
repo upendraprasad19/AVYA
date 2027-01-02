@@ -206,22 +206,18 @@ class _BarcodeBodyState extends ConsumerState<BarcodeBody> {
     if (!mounted) return;
     if (result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${food.name} logged ✓',
-              style: AppTypography.body.copyWith(fontSize: 13)),
-          backgroundColor: AppColors.card,
+        wardMessage(
+          '${food.name} logged ✓',
+          tone: WardMessageTone.ok,
           duration: const Duration(seconds: 2),
         ),
       );
       widget.onLogged();
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Could not log: ${result.errorMessage ?? "unknown error"}',
-            style: AppTypography.body.copyWith(fontSize: 13),
-          ),
-          backgroundColor: AppColors.card,
+        wardMessage(
+          'Could not log: ${result.errorMessage ?? "unknown error"}',
+          tone: WardMessageTone.bad,
           duration: const Duration(seconds: 2),
         ),
       );

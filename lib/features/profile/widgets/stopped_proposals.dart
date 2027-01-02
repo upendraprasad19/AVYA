@@ -18,19 +18,18 @@ import '../services/proposal_engine.dart';
 import '../services/proposal_name.dart';
 
 /// One line after a suggestion was turned off or on.
-void showProposalLine(BuildContext context, String line, {String? spot}) {
+void showProposalLine(BuildContext context, String line,
+    {String? spot, WardMessageTone tone = WardMessageTone.plain}) {
   if (!context.mounted) return;
   // Read now: the card may be gone when the action is tapped.
   final router = spot == null ? null : GoRouter.maybeOf(context);
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    persist: false,
+  ScaffoldMessenger.of(context).showSnackBar(wardMessage(
+    line,
+    tone: tone,
     action: router == null
         ? null
         : SnackBarAction(
             label: 'OPEN', onPressed: () => openEditProfile(router, spot)),
-    content: Text(line,
-        style: AppTypography.body.copyWith(color: AppColors.textPrimary)),
-    backgroundColor: AppColors.card,
   ));
 }
 
@@ -46,7 +45,7 @@ class StoppedProposals extends ConsumerWidget {
           .read(proposalDecisionsProvider.notifier)
           .decide(code, d.key, ProposalDecisionKind.resume);
       if (!recorded) return;
-      showProposalLine(context, ProposalCopy.backOn);
+      showProposalLine(context, ProposalCopy.backOn, tone: WardMessageTone.ok);
     }
   }
 

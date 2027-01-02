@@ -135,17 +135,22 @@ x = SnackBar(content: Text('a ${m['k']} b'), action: z);
 
   test('the real tree: every action bar says persist: false, and the scan '
       'sees the bars', () {
-    var bars = 0;
+    var files = 0;
     var actionBars = 0;
     final all = <SnackBarPersistFinding>[];
     for (final f in Directory('lib').listSync(recursive: true)) {
       if (f is! File || !f.path.endsWith('.dart')) continue;
       final src = f.readAsStringSync();
-      bars += countSnackBars(src);
+      files++;
       if (RegExp(r'SnackBarAction\s*\(').hasMatch(src)) actionBars++;
       all.addAll(findActionSnackBarsWithoutPersist(src, file: f.path));
     }
-    expect(bars, greaterThan(100), reason: 'the scan must see the tree');
+    expect(files, greaterThan(500), reason: 'the scan must see the tree');
+    // Nearly every bar is built by this one (docs/plans/ui-reuse.md).
+    final shared = File('lib/shared/widgets/wardroom/ward_message.dart').readAsStringSync();
+    expect(countSnackBars(shared), 1);
+    expect(findActionSnackBarsWithoutPersist(shared.replaceFirst('persist: false,', ''), file: 'x'), hasLength(1),
+        reason: 'it is judged like any other');
     expect(actionBars, greaterThanOrEqualTo(5),
         reason: 'five files hold an action bar today');
     expect(all, isEmpty, reason: all.join('\n'));

@@ -513,11 +513,10 @@ class _CreateCustomExerciseSheetState extends State<CreateCustomExerciseSheet> {
       // read-back missed. Never tell the user a SAVED exercise failed
       // (B-pass F3) — a retry would just hit duplicate_name.
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('Saved — find it under YOUR EXERCISES.',
-              style: AppTypography.bodySm),
-          backgroundColor: AppColors.card,
-          behavior: SnackBarBehavior.floating,
+        wardMessage(
+          'Saved — find it under YOUR EXERCISES.',
+          tone: WardMessageTone.ok,
+          floating: true,
         ),
       );
     }

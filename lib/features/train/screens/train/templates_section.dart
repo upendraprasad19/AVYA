@@ -159,13 +159,7 @@ extension _TemplatesSection on _TrainScreenState {
       await ref.read(templatesProvider.notifier).deleteTemplate(templateId);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Template deleted',
-            style: AppTypography.bodySm,
-          ),
-          backgroundColor: AppColors.card,
-        ),
+        wardMessage('Template deleted', tone: WardMessageTone.ok),
       );
     } catch (e) {
       final errStr = e.toString();
@@ -174,13 +168,7 @@ extension _TemplatesSection on _TrainScreenState {
           message: clipped));
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Failed to delete template: $e',
-            style: AppTypography.bodySm,
-          ),
-          backgroundColor: AppColors.bad,
-        ),
+        wardMessage('Failed to delete template: $e', tone: WardMessageTone.bad),
       );
     }
   }

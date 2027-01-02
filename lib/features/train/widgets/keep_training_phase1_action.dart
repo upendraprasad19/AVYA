@@ -4,9 +4,8 @@ import 'package:go_router/go_router.dart';
 
 import 'package:icanbefitter/core/services/service_providers.dart';
 import 'package:icanbefitter/core/services/workout_schedule_write_service.dart';
-import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/train_provider.dart';
 
 /// "KEEP TRAINING PHASE 1" tap action for the free-tier stay-on-phase-1 surface
@@ -51,27 +50,20 @@ Future<void> keepTrainingPhase1(BuildContext context, WidgetRef ref) async {
       // The double tap (defect A): the hold is already in place; say so and
       // go to it.
       if (!context.mounted) return;
-      _snack(context, 'Already holding this week.', AppColors.card);
+      _snack(context, 'Already holding this week.', WardMessageTone.plain);
       context.go('/train');
     case HoldWeekOutcome.inFlight:
       break; // the first tap is still writing and will navigate
     case HoldWeekOutcome.noPlan:
     case HoldWeekOutcome.failed:
       if (!context.mounted) return;
-      _snack(context, "Couldn't schedule again. Please try again.", AppColors.red);
+      _snack(context, "Couldn't schedule again. Please try again.", WardMessageTone.bad);
   }
 }
 
-void _snack(BuildContext context, String text, Color background) {
+void _snack(BuildContext context, String text, WardMessageTone tone) {
   if (!context.mounted) return;
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(
-        text,
-        style: AppTypography.body.copyWith(fontSize: 13),
-      ),
-      backgroundColor: background,
-      behavior: SnackBarBehavior.floating,
-    ),
+    wardMessage(text, tone: tone, floating: true),
   );
 }

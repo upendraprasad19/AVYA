@@ -10,6 +10,7 @@ import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/workout_schedule_write_service.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../services/template_limit_gate.dart';
 import 'keep_training_phase1_action.dart';
 
@@ -72,36 +73,28 @@ class _PlanExpiredCardState extends ConsumerState<PlanExpiredCard> {
         case HoldWeekOutcome.written:
           // A hold is NOT "week 4 again" — it materializes the phase's Peak
           // week (or a deload every 4th) dated to THIS week.
-          _snack('Line held. Another week on the board.', AppColors.card);
+          _snack('Line held. Another week on the board.', WardMessageTone.ok);
           widget.onRedoComplete?.call();
         case HoldWeekOutcome.alreadyHolding:
           // The double tap (defect A): nothing was written, nothing to refresh.
-          _snack('Already holding this week.', AppColors.card);
+          _snack('Already holding this week.', WardMessageTone.plain);
         case HoldWeekOutcome.inFlight:
           break; // the first tap is still writing; it reports its own outcome
         case HoldWeekOutcome.noPlan:
         case HoldWeekOutcome.failed:
-          _snack("Couldn't schedule again. Please try again.", AppColors.red);
+          _snack("Couldn't schedule again. Please try again.", WardMessageTone.bad);
       }
     } catch (e) {
       if (!mounted) return;
-      _snack("Couldn't schedule again. Please try again.", AppColors.red);
+      _snack("Couldn't schedule again. Please try again.", WardMessageTone.bad);
     } finally {
       if (mounted) setState(() => _redoing = false);
     }
   }
 
-  void _snack(String text, Color background) {
+  void _snack(String text, WardMessageTone tone) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          text,
-          style: AppTypography.body.copyWith(fontSize: 13),
-        ),
-        backgroundColor: background,
-        behavior: SnackBarBehavior.floating,
-        duration: const Duration(seconds: 3),
-      ),
+      wardMessage(text, tone: tone, floating: true, duration: const Duration(seconds: 3)),
     );
   }
 

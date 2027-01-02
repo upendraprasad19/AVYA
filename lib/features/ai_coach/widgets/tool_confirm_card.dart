@@ -27,6 +27,7 @@ import 'intent_terminal_pill.dart';
 import '../../train/providers/day_swap_provider.dart';
 import 'package:icanbefitter/core/utils/count_label.dart';
 import 'package:icanbefitter/core/utils/exercise_words.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// A question of the coach in the chat, for a typed tool intent: what it would
 /// do, and "Aye ..." / "Not now". Both the `trivial` and the `reviewable` class
@@ -63,7 +64,7 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
     setState(() => _executing = false);
     if (!result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.errorMessage ?? 'Failed')),
+        wardMessage(result.errorMessage ?? 'Failed', tone: WardMessageTone.bad),
       );
     }
   }
@@ -81,7 +82,7 @@ class _ToolConfirmCardState extends ConsumerState<ToolConfirmCard> {
     setState(() => _executing = false);
     if (!result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(result.errorMessage ?? 'Failed')),
+        wardMessage(result.errorMessage ?? 'Failed', tone: WardMessageTone.bad),
       );
     }
   }

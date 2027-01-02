@@ -12,6 +12,7 @@ import 'package:icanbefitter/features/profile/services/proposal_catalogue.dart';
 import 'package:icanbefitter/features/profile/services/proposal_engine.dart';
 import 'package:icanbefitter/features/profile/widgets/stopped_proposals.dart'
     show showProposalLine;
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../providers/usual_plan_foods_provider.dart';
 import '../services/diet_plan_flags.dart';
@@ -30,7 +31,7 @@ class UsualFoodsLine extends ConsumerWidget {
   void _turnOff(BuildContext context, WidgetRef ref) {
     if (ref.read(proposalDecisionsProvider.notifier).decide(
         ProposalCode.n4, kUsualFoodsKey, ProposalDecisionKind.notNow)) {
-      showProposalLine(context, ProposalCopy.usualFoodsOff);
+      showProposalLine(context, ProposalCopy.usualFoodsOff, tone: WardMessageTone.ok);
     }
   }
 
@@ -70,7 +71,7 @@ class ProteinMealLine extends ConsumerWidget {
         ProposalCode.n3,
         proteinMealKey(slot),
         stopped ? ProposalDecisionKind.stop : ProposalDecisionKind.notNow)) {
-      showProposalLine(context, ProposalCopy.proteinMealOff);
+      showProposalLine(context, ProposalCopy.proteinMealOff, tone: WardMessageTone.ok);
     }
   }
 

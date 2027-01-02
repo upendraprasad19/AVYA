@@ -478,9 +478,10 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
     }
   }
 
-  void _say(ScaffoldMessengerState messenger, String text) => messenger
+  void _say(ScaffoldMessengerState messenger, String text,
+          {WardMessageTone tone = WardMessageTone.plain}) => messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(wardMessage(text, tone: tone));
 
   Future<void> _saveTime(String time) async {
     if (_busy) return;
@@ -488,7 +489,7 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
     final providers = ProviderScope.containerOf(context, listen: false);
     setState(() => _busy = true);
     final saved = await saveWorkoutTime(providers, time);
-    if (!saved) _say(messenger, MissedQuestionCopy.timeNotSaved);
+    if (!saved) _say(messenger, MissedQuestionCopy.timeNotSaved, tone: WardMessageTone.bad);
     if (!mounted) return;
     setState(() {
       _busy = false;
@@ -523,7 +524,7 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
           dateB: target,
           origin: DaySwapOrigin.missedCard) is DaySwapDone;
       if (!moved) {
-        _say(messenger, MissedQuestionCopy.notMoved);
+        _say(messenger, MissedQuestionCopy.notMoved, tone: WardMessageTone.bad);
         if (mounted) setState(() => _busy = false);
         return;
       }
@@ -552,7 +553,7 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
         ProviderScope.containerOf(context, listen: false), part,
         from: istMidnight(DaySwapRules.utcDate(sameWeek ? q.day : today)));
     if (!done) {
-      _say(messenger, SoreCopy.failed);
+      _say(messenger, SoreCopy.failed, tone: WardMessageTone.bad);
       if (mounted) setState(() => _busy = false);
       return;
     }
@@ -589,7 +590,7 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
     if (done) {
       _store.answer(q.day, MissedAnswer.noGym, outcome: MissedOutcome.done);
     } else {
-      _say(messenger, NoGymCopy.failed);
+      _say(messenger, NoGymCopy.failed, tone: WardMessageTone.bad);
     }
     if (mounted) setState(() => _busy = false);
   }
@@ -606,7 +607,8 @@ class _MissedQuestionCardState extends ConsumerState<MissedQuestionCard> {
         messenger,
         moved
             ? MissedQuestionCopy.moved(q.workout, toToday: !q.evening)
-            : MissedQuestionCopy.notMoved);
+            : MissedQuestionCopy.notMoved,
+        tone: moved ? WardMessageTone.ok : WardMessageTone.bad);
     if (mounted) setState(() => _busy = false);
   }
 }

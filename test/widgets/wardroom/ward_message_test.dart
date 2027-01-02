@@ -37,13 +37,21 @@ void main() {
     }
   });
 
-  testWidgets('the words have the theme\'s style', (tester) async {
+  testWidgets('the words are 14 px, and can be read on every background', (tester) async {
     final messenger = await _open(tester);
-    messenger.showSnackBar(wardMessage('Saved.'));
-    await tester.pumpAndSettle();
-    final style = DefaultTextStyle.of(tester.element(find.text('Saved.'))).style;
-    expect(style.fontSize, 12);
-    expect(style.color, AppColors.textPrimary);
+    double lum(Color c) => c.computeLuminance();
+    for (final tone in WardMessageTone.values) {
+      messenger.showSnackBar(wardMessage('Saved.', tone: tone));
+      await tester.pumpAndSettle();
+      final style = tester.widget<Text>(find.text('Saved.')).style!;
+      expect(style.fontSize, 14, reason: '$tone');
+      expect(style.fontWeight ?? FontWeight.w400, FontWeight.w400);
+      final (a, b) = (lum(style.color!), lum(_paint(tester)!));
+      final contrast = ((a > b ? a : b) + 0.05) / ((a > b ? b : a) + 0.05);
+      expect(contrast, greaterThan(4.5), reason: '$tone: $contrast');
+      messenger.removeCurrentSnackBar();
+      await tester.pumpAndSettle();
+    }
   });
 
   testWidgets('it leaves after its time, with UNDO too, and UNDO runs once',
@@ -75,8 +83,8 @@ void main() {
     final messenger = await _open(tester);
     for (final (tone, color) in [
       (WardMessageTone.plain, AppColors.accent),
-      (WardMessageTone.ok, AppColors.textPrimary),
-      (WardMessageTone.bad, AppColors.textPrimary),
+      (WardMessageTone.ok, AppColors.bgDeep),
+      (WardMessageTone.bad, AppColors.bgDeep),
     ]) {
       messenger.showSnackBar(wardMessage('x',
           tone: tone,

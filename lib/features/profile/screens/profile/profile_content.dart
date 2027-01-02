@@ -150,26 +150,20 @@ extension _ProfileContent on _ProfileScreenState {
                   if (outcome.result == UploadResult.cancelled) {
                     debugPrint('[ProfileScreen] Avatar upload cancelled: ${outcome.errorMessage}');
                     if (outcome.errorMessage != null && outcome.errorMessage!.isNotEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(outcome.errorMessage!, style: AppTypography.bodyM),
-                        backgroundColor: AppColors.card,
-                        behavior: SnackBarBehavior.floating,
+                      ScaffoldMessenger.of(context).showSnackBar(wardMessage(
+                        outcome.errorMessage!,
+                        floating: true,
                         duration: const Duration(seconds: 3),
                       ));
                     }
                     return;
                   }
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(
-                      outcome.result == UploadResult.success
+                  ScaffoldMessenger.of(context).showSnackBar(wardMessage(
+                    outcome.result == UploadResult.success
                           ? 'Profile photo updated'
                           : 'Upload failed: ${outcome.errorMessage ?? "Unknown error"}',
-                      style: AppTypography.bodyM.copyWith(fontWeight: FontWeight.w500),
-                    ),
-                    backgroundColor: outcome.result == UploadResult.success
-                        ? AppColors.successTint
-                        : AppColors.errorTint,
-                    behavior: SnackBarBehavior.floating,
+                    tone: outcome.result == UploadResult.success ? WardMessageTone.ok : WardMessageTone.bad,
+                    floating: true,
                   ));
                 },
                 onReplaceBanner: () async {
@@ -179,26 +173,20 @@ extension _ProfileContent on _ProfileScreenState {
                   if (outcome.result == UploadResult.cancelled) {
                     debugPrint('[ProfileScreen] Banner upload cancelled: ${outcome.errorMessage}');
                     if (outcome.errorMessage != null && outcome.errorMessage!.isNotEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                        content: Text(outcome.errorMessage!, style: AppTypography.bodyM),
-                        backgroundColor: AppColors.card,
-                        behavior: SnackBarBehavior.floating,
+                      ScaffoldMessenger.of(context).showSnackBar(wardMessage(
+                        outcome.errorMessage!,
+                        floating: true,
                         duration: const Duration(seconds: 3),
                       ));
                     }
                     return;
                   }
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                    content: Text(
-                      outcome.result == UploadResult.success
+                  ScaffoldMessenger.of(context).showSnackBar(wardMessage(
+                    outcome.result == UploadResult.success
                           ? 'Banner updated'
                           : 'Upload failed: ${outcome.errorMessage ?? "Unknown error"}',
-                      style: AppTypography.bodyM.copyWith(fontWeight: FontWeight.w500),
-                    ),
-                    backgroundColor: outcome.result == UploadResult.success
-                        ? AppColors.successTint
-                        : AppColors.errorTint,
-                    behavior: SnackBarBehavior.floating,
+                    tone: outcome.result == UploadResult.success ? WardMessageTone.ok : WardMessageTone.bad,
+                    floating: true,
                   ));
                 },
                 // Plan D D-7: edit moved to SETTINGS first row (D-9).
@@ -517,15 +505,10 @@ extension _ProfileContent on _ProfileScreenState {
                           final ok = await ApplyReferralSheet.show(context);
                           if (ok == true && context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  '7 days of PRO unlocked!',
-                                  style: AppTypography.body.copyWith(
-                                    color: AppColors.textPrimary,
-                                  ),
-                                ),
-                                backgroundColor: AppColors.card,
-                                behavior: SnackBarBehavior.floating,
+                              wardMessage(
+                                '7 days of PRO unlocked!',
+                                tone: WardMessageTone.ok,
+                                floating: true,
                                 duration: const Duration(seconds: 3),
                               ),
                             );

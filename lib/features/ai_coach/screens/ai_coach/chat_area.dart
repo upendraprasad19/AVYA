@@ -292,13 +292,7 @@ extension _ChatArea on _AiCoachScreenState {
           );
       if (!saved) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Couldn\'t save that photo — please try again.',
-              style: AppTypography.body.copyWith(color: AppColors.bad),
-            ),
-            backgroundColor: AppColors.card,
-          ),
+          wardMessage('Couldn\'t save that photo — please try again.', tone: WardMessageTone.bad),
         );
       }
     } finally {
