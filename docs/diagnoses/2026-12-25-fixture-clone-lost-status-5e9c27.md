@@ -56,3 +56,9 @@ touched_layers_checked:
 # A test's own setup failed on GitHub because a `git clone` ran twice
 
 Now and then the test runner gets an impossible exit status from a child that ended well. The helper then runs the child once more. A `git clone` that already filled its folder cannot run again, so the test failed in its setup, on a pull request that had nothing to do with it. The build of such a fixture is now repeated as a whole, in an empty folder.
+
+## 2027-01-02: two more fixtures
+
+`SyncScenario.build` and `ScopeRepo.create` (`test/helpers/merge_scope_repo.dart`) had been left out: on pull request 783 (run 53290013641, shard 2 of 4) `git checkout -b feature` ran, its status was lost, and the second try stopped with "a branch named 'feature' already exists". Both builds now go through `rebuildOnLostStatus` too, pinned in `spawn_retry_test.dart`.
+
+Proof, with the spawn helper changed on purpose so that the first `git checkout -b` of each file runs and then reports status 354201064: the old fixtures fail in 2 tests with that message, the new ones give 52 green and one `[fixture-rebuild]` line per file. The helper was put back afterwards.
