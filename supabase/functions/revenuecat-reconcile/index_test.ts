@@ -40,6 +40,7 @@ class Fake {
   fallBacks: string[] = [];
   mirrors: string[] = [];
   telemetry: string[] = [];
+  order: string[] = [];
   uids: string[] = [];
   crashed: { id: string; token: string }[] = [];
   claimThrowsFor: string | null = null;
@@ -91,6 +92,7 @@ function deps(f: Fake, o: {
   defer?: (uid: string, call: number) => number | Error;
   authorized?: boolean;
   clock?: () => number;
+  stops?: Record<string, number>;
 } = {}): ReconcileDeps {
   let mc = 0, dc = 0;
   return {
@@ -111,6 +113,7 @@ function deps(f: Fake, o: {
     },
     alert: (source) => { f.alerts.push(source); return Promise.resolve(); },
     nowMs: o.clock ?? (() => NOW),
+    billingStops: () => { f.order.push("billing stops"); return Promise.resolve(o.stops ?? {}); },
   };
 }
 const run = (f: Fake, o: Parameters<typeof deps>[1] = {}) => handler(new Request("http://x", { method: "POST" }), deps(f, o));
@@ -389,4 +392,12 @@ Deno.test("reconcileDb: a failing switch-off catch-up read never costs the regul
   // deno-lint-ignore no-explicit-any
   const uids = await reconcileDb(client as any).reconcileUids(NOW);
   assertEquals(uids, [U1, U2]);
+});
+
+Deno.test("the subscriptions of deleted accounts come first, with the switch OFF too; an error there ends the run failed", async () => {
+  const f = new Fake();
+  const off = await run(f, { on: false, stops: { billing_stopped: 1, billing_errors: 0 } });
+  assertEquals([f.order, f.mirrors, (await off.json()).billing_stopped], [["billing stops"], [], 1]);
+  const g = new Fake();
+  assertEquals((await run(g, { stops: { billing_errors: 1 } })).status, 500);
 });

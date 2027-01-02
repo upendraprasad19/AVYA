@@ -1,0 +1,172 @@
+// The whole function against made-up services: what is asked of whom, in which order, and what the user is answered
+// (docs/plans/delete-cancels-subscription.md). Nothing leaves this process: global fetch is replaced.
+// Run: deno test --allow-read --allow-env supabase/functions/delete-account/index_test.ts
+import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+
+const ENV: Record<string, string> = {
+  SUPABASE_URL: "http://db.test", SUPABASE_SERVICE_ROLE_KEY: "service-key", RAZORPAY_KEY_ID: "id", RAZORPAY_KEY_SECRET: "secret",
+  ONESIGNAL_APP_ID: "app", ONESIGNAL_REST_API_KEY: "rest", REVENUECAT_SECRET_KEY: "sk",
+};
+const UID = "11111111-1111-4111-8111-111111111111";
+const TOKEN = `DELETE-MY-ACCOUNT-${UID.slice(0, 8)}`;
+const day = (d: number) => new Date(Date.now() + d * 24 * 3600 * 1000).toISOString();
+
+type World = {
+  play?: boolean; razorpay?: boolean; playCancel?: number; razorpayCancel?: number; revenueCatReads?: number; playTakes?: boolean;
+  jobs?: number; customerDelete?: number; rows?: unknown[];
+};
+
+async function run(w: World, o: { body?: Record<string, unknown>; bearer?: string; env?: Record<string, string> } = {}) {
+  const calls: string[] = [];
+  const written: Record<string, Record<string, unknown>[]> = {};
+  let cancelled = false;
+  const json = (body: unknown, status = 200) => Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } }));
+  const fake = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const req = input instanceof Request ? input : new Request(input, init);
+    const url = new URL(req.url);
+    const what = `${req.method} ${url.host}${url.pathname}`;
+    calls.push(what);
+    if (url.host === "api.revenuecat.com") {
+      if (req.method === "GET") {
+        return json({
+          subscriber: {
+            subscriptions: w.play
+              ? { avya_pro: { store: "play_store", store_transaction_id: "GPA.1", purchase_date: day(-5), expires_date: day(25), unsubscribe_detected_at: cancelled ? day(0) : null } }
+              : {},
+          },
+        }, w.revenueCatReads ?? 200);
+      }
+      if (req.method === "DELETE") return json({}, w.customerDelete ?? 200);
+      if ((w.playCancel ?? 200) === 200 && w.playTakes !== false) cancelled = true;
+      return json({}, w.playCancel ?? 200);
+    }
+    if (url.host === "api.razorpay.com") return json({}, w.razorpayCancel ?? 200);
+    if (url.host !== "db.test") throw new Error(`a call to ${url.host}`);
+    if (url.pathname === "/auth/v1/user") return json({ id: UID, aud: "authenticated" });
+    if (url.pathname.startsWith("/auth/v1/admin/users/")) return json({});
+    if (url.pathname.startsWith("/storage/")) return json([]);
+    const table = url.pathname.split("/").pop()!;
+    if (table === "consume_quota") return json(1);
+    if (req.method === "POST") {
+      (written[table] ??= []).push(await req.json());
+      return table === "billing_stop_jobs" && w.jobs ? json({ code: "XX000", message: "x" }, w.jobs) : new Response(null, { status: 201 });
+    }
+    if (table === "subscriptions") {
+      return json(w.rows ?? [
+        ...(w.play ? [{ store: "play", end_date: day(25), razorpay_subscription_id: null }] : []),
+        ...(w.razorpay ? [{ store: null, end_date: day(25), razorpay_subscription_id: "sub_1" }] : []),
+      ]);
+    }
+    return json([]);
+  };
+  const before = { fetch: globalThis.fetch, setTimeout: globalThis.setTimeout, error: console.error, warn: console.warn, log: console.log };
+  for (const [k, v] of Object.entries({ ...ENV, ...o.env })) Deno.env.set(k, v);
+  const { handler } = await import("./index.ts");
+  globalThis.fetch = fake as typeof fetch;
+  // The waits between two tries are not waited for; the limits of a request stay as they are.
+  globalThis.setTimeout = ((f: () => void, ms?: number) => before.setTimeout(f, ms === 500 || ms === 1500 ? 0 : ms)) as typeof setTimeout;
+  console.error = console.warn = console.log = () => {};
+  try {
+    const res = await handler(new Request("http://f/delete-account", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${o.bearer ?? "user-token"}` },
+      body: JSON.stringify({ confirmation_token: TOKEN, ...o.body }),
+    }));
+    return {
+      status: res.status, error: (await res.json()).error, calls, written,
+      deleted: calls.includes(`DELETE db.test/auth/v1/admin/users/${UID}`),
+      erased: calls.some((c) => c.includes("/storage/")),
+      customerGone: calls.includes(`DELETE api.revenuecat.com/v1/subscribers/${UID}`),
+      cancels: calls.filter((c) => c.endsWith("/cancel")).map((c) => c.split(" ")[1].split("/")[0]),
+      alerts: (written.alerts ?? []).map((a) => (a.context_json as { how: string }).how),
+      at: (s: string) => calls.findIndex((c) => c.includes(s)),
+    };
+  } finally {
+    Object.assign(globalThis, { fetch: before.fetch, setTimeout: before.setTimeout });
+    Object.assign(console, { error: before.error, warn: before.warn, log: before.log });
+    for (const k of [...Object.keys(ENV), ...Object.keys(o.env ?? {})]) Deno.env.delete(k);
+  }
+}
+
+Deno.test("no subscription: deleted, nothing cancelled, no alert, no job", async () => {
+  const r = await run({});
+  assertEquals([r.status, r.deleted, r.cancels, r.alerts, r.written.billing_stop_jobs], [200, true, [], [], undefined]);
+  assertEquals(r.written.account_deletion_log[0].razorpay_cancel_status, "no_active_sub");
+});
+
+Deno.test("Google Play: the renewal is stopped before anything is erased; the customer goes after the account", async () => {
+  const r = await run({ play: true });
+  assertEquals([r.status, r.deleted, r.cancels, r.alerts], [200, true, ["api.revenuecat.com"], []]);
+  assert(r.at("/cancel") < r.at("/storage/") && r.at("/storage/") < r.at("/admin/users/") && r.at("/admin/users/") < r.at(`DELETE api.revenuecat.com`));
+});
+
+Deno.test("Razorpay: cancelled first", async () => {
+  const r = await run({ razorpay: true });
+  assertEquals([r.status, r.deleted, r.cancels], [200, true, ["api.razorpay.com"]]);
+  assertEquals(r.written.account_deletion_log[0].razorpay_cancel_status, "cancelled");
+});
+
+Deno.test("both: both are cancelled", async () => {
+  const r = await run({ play: true, razorpay: true });
+  assertEquals([r.status, r.deleted, r.cancels.sort()], [200, true, ["api.razorpay.com", "api.revenuecat.com"]]);
+});
+
+Deno.test("a cancellation that fails: nothing is erased, the user is told which, we are alerted", async () => {
+  for (const [world, error] of [
+    [{ play: true, playCancel: 500 }, "billing_not_stopped_play"],
+    [{ play: true, revenueCatReads: 500 }, "billing_not_stopped_play"],
+    [{ razorpay: true, razorpayCancel: 500 }, "billing_not_stopped_web"],
+    [{ play: true, razorpay: true, playCancel: 403, razorpayCancel: 500 }, "billing_not_stopped_play"],
+  ] as [World, string][]) {
+    const r = await run(world);
+    assertEquals([r.status, r.error, r.deleted, r.erased, r.customerGone], [409, error, false, false, false], error);
+    assertEquals([r.alerts, r.written.billing_stop_jobs, r.written.account_deletion_log], [["kept"], undefined, undefined]);
+  }
+});
+
+Deno.test("delete anyway: it is tried again, then deleted, with a job written before the account goes; the customer stays", async () => {
+  const r = await run({ play: true, razorpay: true, playCancel: 500, razorpayCancel: 500 }, { body: { delete_anyway: true } });
+  assertEquals([r.status, r.deleted, r.customerGone], [200, true, false]);
+  assertEquals(r.alerts.includes("deleted"), true);
+  const job = r.written.billing_stop_jobs[0];
+  assertEquals([job.user_id, job.play, job.razorpay_subscription_ids], [UID, true, ["sub_1"]]);
+  assert(r.at("billing_stop_jobs") < r.at("/admin/users/"));
+});
+
+Deno.test("delete anyway needs the word true", async () => {
+  assertEquals((await run({ play: true, playCancel: 500 }, { body: { delete_anyway: "true" } })).status, 409);
+});
+
+Deno.test("the switch: a failure never holds the deletion up; only the exact word turns it", async () => {
+  assertEquals((await run({ play: true, playCancel: 500 }, { env: { DISABLE_DELETE_BILLING_GATE: "true" } })).deleted, true);
+  assertEquals((await run({ play: true, playCancel: 500 }, { env: { DISABLE_DELETE_BILLING_GATE: "1" } })).deleted, false);
+});
+
+Deno.test("taken but not seen yet, or RevenueCat down for somebody who never bought: deleted, and the job looks again", async () => {
+  for (const w of [{ play: true, playTakes: false }, { revenueCatReads: 500 }] as World[]) {
+    const r = await run(w);
+    assertEquals([r.status, r.deleted, r.customerGone, r.alerts, r.written.billing_stop_jobs[0].play], [200, true, false, [], true]);
+  }
+});
+
+Deno.test("the job cannot be written: somebody is told to do it by hand", async () => {
+  const r = await run({ play: true, playCancel: 500, jobs: 500 }, { body: { delete_anyway: true } });
+  assertEquals([r.status, r.alerts.includes("not_queued")], [200, true]);
+});
+
+Deno.test("the customer cannot be deleted: the job does it", async () => {
+  const r = await run({ customerDelete: 500 });
+  assertEquals([r.status, r.written.billing_stop_jobs[0].reason], [200, "customer_delete_failed"]);
+});
+
+Deno.test("an operator deletes for somebody else with the service key alone, by the same steps", async () => {
+  const op = (body: Record<string, unknown>, bearer = "service-key") => run({ play: true }, { bearer, body });
+  const r = await op({ on_behalf_of: UID });
+  assertEquals([r.status, r.deleted, r.cancels.length, r.calls.includes("GET db.test/auth/v1/user")], [200, true, 1, false]);
+  assertEquals((await op({})).error, "on_behalf_of_missing");
+  assertEquals((await op({ on_behalf_of: UID, confirmation_token: "x" })).error, "confirmation_token_mismatch");
+  // A user who names somebody else deletes nobody but themselves.
+  const other = "22222222-2222-4222-8222-222222222222";
+  const u = await op({ on_behalf_of: other }, "user-token");
+  assertEquals([u.deleted, u.calls.some((c) => c.includes(other))], [true, false]);
+});

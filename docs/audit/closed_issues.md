@@ -10,6 +10,15 @@ is `OPEN_INDEX.md`, a gitignored local build (`dart run scripts/build_local_inde
 
 ---
 
+## OI-630 — delete-account: a failed Razorpay cancel is recorded only in account_deletion_log.razorpay_cancel_status (no reader) and an ORPHAN_BILLING log line; nothing alerts the founder, unlike the Play leg, which writes a critical alerts row
+
+- **Status**: CLOSED 2027-01-02 (branch `delete-cancels-subscription`, diagnose `d4b7e2`): a Razorpay renewal that is not stopped keeps the account (409 `billing_not_stopped_web`) and writes the critical alert `account_delete_billing`, the same as Google Play; `delete-account/index_test.ts`.
+- **Blocked on**: none. Latent today: the web sells one-time orders, so there is no recurring Razorpay charge to orphan until auto-renew ships (OI-213); do it with or before OI-213.
+- **Verified**: 2026-12-06 · read from the code at `main` `2bba0ee`: `supabase/functions/delete-account/index.ts` section 4 records a failed Razorpay cancel as `razorpay_cancel_status = cancel_failed:...` and proceeds; section 8 prints `ORPHAN_BILLING` when the audit insert also fails; `git grep razorpay_cancel_status` over `supabase/`, `lib/`, `scripts/` and `docs/operations/` returns the writer and the column (migration 049), no reader. Section 4b (Google Play, OI-519 U4) writes a critical `alerts` row for the same failure.
+- **Identified**: 2026-12-06 · filed via mint_oi.sh from branch `review-board-filings` (the external review of `2bba0ee`, billing section; founder: "Yes, file the five entries"). The title first said "Razorpay or Play"; reading section 4b showed the Play leg already alerts, so the gap is the Razorpay leg only.
+- **What**: when a user deletes their account and the Razorpay cancel fails, the only record is a column nobody reads, or a function log line when the insert fails too. Once Razorpay auto-renew exists, that is a deleted user who keeps being charged and has no account left to complain from. The two legs of one function report the same failure in two different ways.
+- **Done when**: a failed or unconfirmed Razorpay cancel in `delete-account` raises the same critical `alerts` row the Play leg raises, naming the subscription to cancel by hand, proven by a Deno test that fails the cancel and reads the alert (mutated); the `ORPHAN_BILLING` line stays as the last resort.
+
 ## OI-01 — Reader-manifest gate is forbidden-patterns-only, not exhaustive completeness
 
 - **Status**: CLOSED · 2026-05-17 · diagnose `0a1e17` · commit `<pending>`

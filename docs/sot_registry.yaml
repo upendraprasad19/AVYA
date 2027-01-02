@@ -19996,6 +19996,41 @@ concepts:
         fields_read: [error]
     contract_test_path: supabase/functions/delete-account/refused_test.ts
 
+  - concept: account_delete_billing
+    domain: payment
+    behavioral_test_path: supabase/functions/delete-account/index_test.ts
+    additional_tests:
+      - supabase/functions/_shared/stop_billing_test.ts
+      - supabase/functions/revenuecat-reconcile/billing_stop_jobs_test.ts
+      - test/features/profile/billing_choice_test.dart
+      - test/sql/account_delete_billing_local.sh
+    description: |
+      What becomes of a subscription when its owner deletes the account
+      (founder 2027-01-02, diagnose d4b7e2). The renewal is stopped before
+      anything is erased. Not stopped: the account is kept (409
+      billing_not_stopped_play / _web) until the user says delete_anyway; then
+      a row of billing_stop_jobs is tried every hour. What was paid stays in
+      payment_records_kept, without the person.
+    writers:
+      - file: supabase/functions/delete-account/index.ts
+        line_range: 1-9999
+        method: handler (section 4 billing, 6b customer)
+      - file: supabase/functions/_shared/stop_billing.ts
+        line_range: 1-9999
+        method: stopBilling / queueBillingStop / alertBilling
+    readers:
+      - file: supabase/functions/revenuecat-reconcile/billing_stop_jobs.ts
+        line_range: 1-9999
+        method: runBillingStopJobs
+        semantic: latest
+        fields_read: [user_id, razorpay_subscription_ids, play, attempts]
+      - file: lib/features/profile/services/account_deletion.dart
+        line_range: 1-9999
+        method: deleteAccountErrorCode (billingNotStopped)
+        semantic: pass-through
+        fields_read: [error]
+    contract_test_path: supabase/functions/delete-account/index_test.ts
+
   - concept: account_deletion_asked_by
     domain: auth
     behavioral_test_path: test/contracts/deleted_account_clears_the_other_phone_behavioral_test.dart

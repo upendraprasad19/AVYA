@@ -92,6 +92,16 @@ void main() {
     expect(await run({'error': ''}), isNull, reason: 'an empty error is none');
   });
 
+  test('the renewal could not be stopped: nothing is touched, the user chooses, the server told us itself', () async {
+    for (final code in billingNotStopped) {
+      ran.clear();
+      expect(await run(answer(409, {'error': code, 'request_id': 'x'})), code);
+      expect(ran, ['who', 'still there']);
+      expect(accountStillThere(code), isTrue);
+    }
+    expect(reports, isEmpty);
+  });
+
   test('what the user can settle alone is not reported', () async {
     for (final e in [answer(401), Exception('No active session'), answer(429), answer(400, {'error': 'confirmation_token_mismatch'})]) {
       expect(deletionSettledByUser, contains(await run(e)), reason: '$e');

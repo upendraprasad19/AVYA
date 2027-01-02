@@ -43,6 +43,11 @@ String deleteAccountErrorCode(Object e) {
   // The one 500 of the function that says where the account is. Another one can
   // be the platform's own, before or after anything was done.
   if (msg.contains('auth_delete_failed')) return 'refused';
+  // Nothing is erased: the server could not stop the renewal (its own alert
+  // tells us). The user says how to go on.
+  for (final code in billingNotStopped) {
+    if (msg.contains(code)) return code;
+  }
   return 'generic';
 }
 
@@ -63,9 +68,16 @@ String deleteAccountErrorText(String code) => switch (code) {
         'The deletion stopped partway: your account is still here, but part of your data, such as photos, may already be gone. Write to upendra@icanbefitter.com and we\'ll finish it.',
     };
 
+/// The server's two words for a renewal it could not stop: of Google Play, and
+/// of a plan bought on the web. `billing_choice.dart` asks what now.
+const billingNotStopped = {
+  'billing_not_stopped_play', 'billing_not_stopped_web', //
+};
+
 /// The cases the user can settle alone, and that nobody has to hear of.
 const deletionSettledByUser = {
   'session_expired', 'rate_limited', 'confirmation_token_mismatch', //
+  ...billingNotStopped,
 };
 
 /// Whether [code], the end of a deletion, says that the account is still there.

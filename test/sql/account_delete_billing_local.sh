@@ -1,0 +1,88 @@
+#!/bin/sh
+# Local proof of the account_delete_billing migration: the payment record that stays when an account goes, and who may see
+# the two tables. LOCAL ONLY: it creates and drops one database inside ONE docker container, never the live project.
+#
+#   sh test/sql/account_delete_billing_local.sh [file]        (then it breaks the file and expects to fail)
+set -eu
+CONTAINER=adb-pgtest
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+MIG=$(ls "$ROOT"/supabase/migrations/*_account_delete_billing.sql 2>/dev/null | head -1 || true)
+FILE="${1:-${MIG:-$ROOT/supabase/local/drafts/account_delete_billing.sql}}"
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+if ! docker ps --format '{{.Names}}' | grep -qx "$CONTAINER"; then
+  docker start "$CONTAINER" >/dev/null 2>&1 ||
+    docker run -d --name "$CONTAINER" -e POSTGRES_PASSWORD=adblocal public.ecr.aws/supabase/postgres:17.6.1.084 >/dev/null
+  for _ in $(seq 1 60); do docker exec "$CONTAINER" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>&1 && break; sleep 2; done
+  sleep 5
+fi
+as() { who=$1; db=$2; shift 2; docker exec -i -e PGPASSWORD=adblocal -e PGOPTIONS=--client-min-messages=warning "$CONTAINER" psql -U "$who" -h 127.0.0.1 -q -At -v ON_ERROR_STOP=1 -d "$db" "$@"; }
+
+checks() {  # checks <file>
+  as postgres postgres -c "drop database if exists adb" -c "create database adb" >/dev/null
+  as supabase_admin adb >/dev/null <<'SQL'
+GRANT ALL ON SCHEMA public TO postgres;
+CREATE SCHEMA app_auth AUTHORIZATION supabase_auth_admin;
+CREATE TABLE app_auth.users (id uuid PRIMARY KEY);
+ALTER TABLE app_auth.users OWNER TO supabase_auth_admin;
+GRANT USAGE ON SCHEMA app_auth TO postgres; GRANT SELECT, INSERT, REFERENCES ON app_auth.users TO postgres;
+CREATE SCHEMA private AUTHORIZATION postgres;
+SQL
+  as postgres adb >/dev/null <<'SQL'
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA private GRANT EXECUTE ON FUNCTIONS TO anon, authenticated, service_role;
+GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+CREATE TABLE public.users (id uuid PRIMARY KEY REFERENCES app_auth.users ON DELETE CASCADE);
+CREATE TABLE public.subscriptions (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), user_id uuid NOT NULL REFERENCES public.users ON DELETE CASCADE,
+  plan text NOT NULL, status text, start_date timestamptz NOT NULL, end_date timestamptz NOT NULL, created_at timestamptz DEFAULT now(),
+  razorpay_order_id text, razorpay_payment_id text, razorpay_subscription_id text, store text, store_product_id text,
+  store_original_transaction_id text, store_environment text);
+INSERT INTO app_auth.users SELECT ('00000000-0000-4000-8000-00000000000' || n)::uuid FROM generate_series(1, 3) n;
+INSERT INTO public.users SELECT id FROM app_auth.users;
+SQL
+  for n in 1 2; do as postgres adb --single-transaction <"$1" >"$WORK/out" 2>&1 || { echo "apply $n: $(tail -2 "$WORK/out")"; return 1; }; done
+  is() { got=$(as "$4" adb -c "$3" 2>&1 | tail -1); [ "$got" = "$2" ] || { echo "$1: got [$got], expected [$2]"; return 1; }; }
+  U=00000000-0000-4000-8000-00000000000
+  as postgres adb >/dev/null <<SQL
+INSERT INTO public.subscriptions (user_id, plan, start_date, end_date, created_at, razorpay_payment_id, store, store_product_id, store_original_transaction_id, store_environment) VALUES
+ ('${U}1', 'monthly', '2026-03-31 20:00+00', '2026-04-30', '2026-03-31 20:00+00', 'pay_web', NULL, NULL, NULL, NULL),
+ ('${U}1', 'yearly', '2026-05-01', '2027-05-01', '2026-05-01', NULL, 'play', 'avya_pro', 'GPA.real', 'PRODUCTION'),
+ ('${U}1', 'monthly', '2026-05-01', '2026-06-01', '2026-05-01', NULL, 'play', 'avya_pro', 'GPA.test', 'SANDBOX'),
+ ('${U}1', 'referral_trial', '2026-05-01', '2026-05-08', '2026-05-01', NULL, NULL, NULL, NULL, NULL),
+ ('${U}2', 'monthly', '2026-05-01', '2026-06-01', '2026-05-01', 'pay_other', NULL, NULL, NULL, NULL);
+INSERT INTO public.payment_records_kept (subscription_id, plan, start_date, end_date, keep_until) VALUES
+ (gen_random_uuid(), 'past its time', now(), now(), current_date - 2), (gen_random_uuid(), 'in its time', now(), now(), current_date + 2);
+SQL
+  # The way the sign-in service does it: its own role, over the cascade.
+  is 'the account goes' gone "DELETE FROM app_auth.users WHERE id = '${U}1'; SELECT 'gone'" supabase_auth_admin || return 1
+  is 'nothing of theirs is left' 0 "SELECT count(*) FROM public.subscriptions WHERE user_id = '${U}1'" postgres || return 1
+  is 'what was paid stays, and nothing else' 'GPA.real,pay_web' "SELECT string_agg(coalesce(razorpay_payment_id, store_transaction_id), ',' ORDER BY plan DESC) FROM public.payment_records_kept WHERE plan NOT LIKE '% time'" postgres || return 1
+  is 'for eight years, by the day in India' 2034-04-01 "SELECT keep_until FROM public.payment_records_kept WHERE razorpay_payment_id = 'pay_web'" postgres || return 1
+  is 'without the person' 0 "SELECT count(*) FROM public.payment_records_kept k WHERE k::text LIKE '%${U}1%'" postgres || return 1
+  is 'what is past its time goes, the rest stays' 'in its time' "SELECT string_agg(plan, ',') FROM public.payment_records_kept WHERE plan LIKE '% time'" postgres || return 1
+  is 'an account without a payment goes too' gone "DELETE FROM app_auth.users WHERE id = '${U}3'; SELECT 'gone'" supabase_auth_admin || return 1
+  is 'somebody else has lost nothing' 1 "SELECT count(*) FROM public.subscriptions" postgres || return 1
+  for t in billing_stop_jobs payment_records_kept; do
+    is "$t: rows are guarded" t "SELECT relrowsecurity FROM pg_class WHERE oid = 'public.$t'::regclass" postgres || return 1
+    for r in anon authenticated; do
+      is "$t: nothing for $r" f "SELECT has_table_privilege('$r', 'public.$t', 'SELECT') OR has_table_privilege('$r', 'public.$t', 'INSERT') OR has_table_privilege('$r', 'public.$t', 'DELETE')" postgres || return 1
+    done
+  done
+  is 'nobody calls the function' f "SELECT has_function_privilege('authenticated', 'private.keep_payment_record()', 'EXECUTE')" postgres || return 1
+}
+
+checks "$FILE" && echo "ok: $(basename "$FILE")" || exit 1
+[ $# -eq 0 ] || exit 0
+broken() {  # broken <what> <sed>
+  sed "$2" "$FILE" >"$WORK/broken.sql"
+  cmp -s "$FILE" "$WORK/broken.sql" && { echo "the break did not apply: $1"; exit 1; }
+  if said=$(checks "$WORK/broken.sql"); then echo "NOT noticed: $1"; exit 1; fi
+  echo "noticed: $1 ($said)"
+}
+broken 'the caller'"'"'s rights' 's/^SECURITY DEFINER$/SECURITY INVOKER/'
+broken 'testers are kept too' "s/ AND OLD.store_environment = 'PRODUCTION'//"
+broken 'free days are kept too' 's/^    RETURN NULL;$/    NULL;/'
+broken 'seven years' "s/interval '8 years'/interval '7 years'/"
+broken 'the day in London' "s/ AT TIME ZONE 'Asia\/Kolkata') + interval/ AT TIME ZONE 'UTC') + interval/"
+broken 'nothing is ever thrown away' '/DELETE FROM public.payment_records_kept/d'
+broken 'no row security' 's/^ALTER TABLE public.payment_records_kept ENABLE.*$//'

@@ -6,13 +6,12 @@
 //   1. JWT auth via getUser (server-side verify, not just header)
 //   2. Rate limit — 5 attempts per user per hour (audit Hermes-R2 #9, 7ad009)
 //   3. Confirmation token check — body must have DELETE-MY-ACCOUNT-<uid8>
-//   4. Razorpay subscription cancel — best-effort/NON-FATAL (a2c8e6): cancel-first
-//      (protects user from post-deletion charges); a failure is RECORDED in
-//      account_deletion_log.razorpay_cancel_status and the erasure PROCEEDS so a
-//      Razorpay outage can't block a legally-required DPDP §17 deletion
-//   4b. Google Play (OI-519): cancel each non-refunded Play subscription through RevenueCat, then delete the
-//      RevenueCat customer only if every cancel succeeded; best-effort/NON-FATAL, a failure raises a critical alert
-//      (revenuecat_leg.ts)
+//   4. Billing (_shared/stop_billing.ts): the renewal of every Google Play and Razorpay subscription is stopped, and
+//      RevenueCat is asked what runs, not our own table. Not stopped: NOTHING is erased, the answer is 409
+//      billing_not_stopped_<play|web>, a critical alert. `delete_anyway: true` (the user's own choice after that), or the
+//      switch DISABLE_DELETE_BILLING_GATE, goes on all the same; what is left is a row of billing_stop_jobs, which
+//      revenuecat-reconcile tries every hour. Plan: docs/plans/delete-cancels-subscription.md
+//      An operator (the service-role key) deletes for somebody who wrote to us: `on_behalf_of: <uid>`, same steps.
 //   5. OneSignal player unsub — best-effort, non-fatal
 //   6. Storage purge (every USER_OWNED_BUCKETS bucket) — best-effort, per-bucket errors logged
 //   7. auth.users delete (service-role) — CASCADE through public.users + all FKs
@@ -33,7 +32,17 @@ import { serve } from "https://deno.land/std@0.224.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { purgeUserStorage } from "../_shared/purge_user_storage.ts";
 import { USER_OWNED_BUCKETS } from "../_shared/user_owned_buckets.ts";
-import { cancelPlayRows, deletePlayCustomer, PLAY_DELETE_ALERT_SOURCE, type PlayDeleteDeps } from "./revenuecat_leg.ts";
+import {
+  alertBilling,
+  billingDepsFromEnv,
+  deletePlayCustomer,
+  queueBillingStop,
+  readBillingFacts,
+  stopBilling,
+} from "../_shared/stop_billing.ts";
+import { timingSafeEqual } from "../_shared/cron_auth.ts";
+import { isEnvExactlyTrue } from "../_shared/subscription_stacking.ts";
+import { isUuid } from "../_shared/revenuecat_mirror.ts";
 import { codeOf, countsOf, type DeletionWatch, errorOf, watchDeletion, whereIsUser } from "./refused.ts";
 
 // ── CORS headers (inline — no cors.ts in _shared for this project) ────────────
@@ -88,6 +97,9 @@ const RATE_LIMIT_MAX = 5;
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour, FIXED bucket (not rolling)
 const RATE_LIMIT_QUOTA_KEY = "delete_account";
 
+/** Exactly "true": a subscription that could not be stopped never holds a deletion up (the rule until 2027-01). */
+const GATE_OFF_ENV = "DISABLE_DELETE_BILLING_GATE";
+
 // ── Helper: sanitized error response (no PII, no stack traces) ───────────────
 function jsonError(
   status: number,
@@ -105,7 +117,7 @@ function jsonError(
 }
 
 // ── Main handler ─────────────────────────────────────────────────────────────
-serve(async (req: Request) => {
+export async function handler(req: Request): Promise<Response> {
   // Preflight
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -139,16 +151,31 @@ serve(async (req: Request) => {
     // client + getUser(token). Proven live: /auth/v1/user + ai-proxy accept the same
     // token (200) that the old delete-account path rejected (401, req 84b8f6ad).
     const token = authHeader.replace("Bearer ", "");
-    const userClient = createClient(SUPABASE_URL as string, SERVICE_ROLE as string);
-    const { data: userRes, error: userErr } = await userClient.auth.getUser(token);
-    if (userErr || !userRes?.user) {
-      console.warn(
-        `[delete-account] request_id=${requestId} auth getUser failed:`,
-        userErr?.message,
-      );
-      return jsonError(401, "unauthenticated", requestId);
+    let body: Record<string, unknown> | null = null;
+    try {
+      body = await req.json();
+    } catch {
+      // Answered below, after the caller is known.
     }
-    const userId = userRes.user.id;
+
+    let userId: string;
+    if (await timingSafeEqual(token, SERVICE_ROLE as string)) {
+      // ── OPERATOR: a request that came by email (scripts/delete_account_on_request.js) ──
+      if (!isUuid(body?.on_behalf_of)) return jsonError(400, "on_behalf_of_missing", requestId);
+      userId = body.on_behalf_of;
+      console.log(`[delete-account] request_id=${requestId} operator request user=${userId}`);
+    } else {
+      const userClient = createClient(SUPABASE_URL as string, SERVICE_ROLE as string);
+      const { data: userRes, error: userErr } = await userClient.auth.getUser(token);
+      if (userErr || !userRes?.user) {
+        console.warn(
+          `[delete-account] request_id=${requestId} auth getUser failed:`,
+          userErr?.message,
+        );
+        return jsonError(401, "unauthenticated", requestId);
+      }
+      userId = userRes.user.id;
+    }
 
     // Admin client for all privileged operations below
     const admin = createClient(SUPABASE_URL as string, SERVICE_ROLE as string);
@@ -177,6 +204,7 @@ serve(async (req: Request) => {
     const bucketStartMs =
       Math.floor(Date.now() / RATE_LIMIT_WINDOW_MS) * RATE_LIMIT_WINDOW_MS;
     const bucketStart = new Date(bucketStartMs).toISOString();
+    // oi79-ok: consume_quota RETURNS integer (one scalar).
     const { data: usedCount, error: rateErr } = await admin.rpc(
       "consume_quota",
       {
@@ -216,12 +244,7 @@ serve(async (req: Request) => {
     // ── 3. CONFIRMATION TOKEN ────────────────────────────────────────────────
     // Prevents a stolen JWT replay from triggering deletion without also knowing
     // the user's own ID prefix. Body must contain exact token.
-    let body: Record<string, unknown>;
-    try {
-      body = await req.json();
-    } catch {
-      return jsonError(400, "invalid_request_body", requestId);
-    }
+    if (!body) return jsonError(400, "invalid_request_body", requestId);
 
     const expected = `DELETE-MY-ACCOUNT-${userId.substring(0, 8)}`;
     if (body.confirmation_token !== expected) {
@@ -235,130 +258,43 @@ serve(async (req: Request) => {
       `[delete-account] request_id=${requestId} user=${userId} confirmed — starting erasure`,
     );
     watch = watchDeletion(admin, { userId, requestId });
-    watch.at("razorpay");
+    watch.at("billing");
 
-    // ── 4. RAZORPAY CANCEL — best-effort, NON-FATAL (a2c8e6) ─────────────────
-    // DPDP §17 erasure is a legal RIGHT that must NOT be indefinitely blocked by
-    // an external dependency (a Razorpay API hiccup). Pre-fix ANY cancel failure
-    // returned 502 and ABORTED the entire erasure — an external outage could
-    // block a legally-required deletion. We still CANCEL FIRST (a healthy cancel
-    // protects the user from post-deletion charges), but a FAILURE is now
-    // RECORDED DURABLY in account_deletion_log.razorpay_cancel_status (no FK,
-    // survives the auth delete) for out-of-band follow-up — the user is NOT
-    // silently left subscribed — and the erasure PROCEEDS.
-    let razorpayStatus = "no_active_sub";
-    const cancelFailures: string[] = [];
-
-    const { data: subs, error: subsErr } = await admin
-      .from("subscriptions")
-      .select("razorpay_subscription_id")
-      .eq("user_id", userId)
-      .eq("status", "active");
-
-    if (subsErr) {
-      console.error(
-        `[delete-account] request_id=${requestId} subscription lookup failed` +
-          ` (non-fatal, proceeding with erasure):`,
-        subsErr.message,
-      );
-      razorpayStatus = "lookup_failed";
+    // ── 4. BILLING: stop every renewal before anything is erased ─────────────
+    // Nobody may be charged for an account that is gone without having been told. So a renewal that cannot be stopped
+    // ends the deletion HERE, where nothing is lost yet; the user reads what to do and may go on all the same. The right
+    // to erasure is not at the mercy of a store's outage (a2c8e6): `delete_anyway` always goes through.
+    const billingDeps = billingDepsFromEnv();
+    const billing = await stopBilling(userId, () => readBillingFacts(admin, userId), billingDeps);
+    const razorpayStatus = billing.razorpay.status;
+    const states = { subscription: razorpayStatus, google_play: billing.play.status };
+    console.log(
+      `[delete-account] request_id=${requestId} razorpay=${billing.razorpay.state} play=${billing.play.state}:${billing.play.status}`,
+    );
+    const notStopped = billing.play.state === "failed" ? "play" : billing.razorpay.state === "failed" ? "web" : null;
+    if (notStopped && body.delete_anyway !== true && !isEnvExactlyTrue(GATE_OFF_ENV)) {
+      watch.kept();
+      await alertBilling(admin, "kept", userId, { ...states, request_id: requestId });
+      return jsonError(409, `billing_not_stopped_${notStopped}`, requestId);
     }
-
-    for (const sub of subs ?? []) {
-      if (!sub.razorpay_subscription_id) continue;
-
-      try {
-        const razorRes = await fetch(
-          `https://api.razorpay.com/v1/subscriptions/${sub.razorpay_subscription_id}/cancel`,
-          {
-            method: "POST",
-            headers: {
-              Authorization:
-                "Basic " +
-                btoa(`${RAZORPAY_KEY_ID}:${RAZORPAY_KEY_SECRET}`),
-              "Content-Type": "application/json",
-            },
-          },
-        );
-
-        if (!razorRes.ok) {
-          const detail = await razorRes.text();
-          console.error(
-            `[delete-account] request_id=${requestId} razorpay cancel failed` +
-              ` (non-fatal) sub=${sub.razorpay_subscription_id} status=${razorRes.status} body=${detail}`,
-          );
-          cancelFailures.push(`${sub.razorpay_subscription_id}:${razorRes.status}`);
-          continue;
-        }
-
-        razorpayStatus = "cancelled";
-        console.log(
-          `[delete-account] request_id=${requestId} razorpay sub=${sub.razorpay_subscription_id} cancelled`,
-        );
-      } catch (e) {
-        console.error(
-          `[delete-account] request_id=${requestId} razorpay cancel exception` +
-            ` (non-fatal):`,
-          e,
-        );
-        cancelFailures.push(`${sub.razorpay_subscription_id}:exception`);
+    // Written BEFORE the account goes: a function cut off in between must not lose it.
+    const playSettled = billing.play.state === "none" || billing.play.state === "stopped";
+    if (notStopped || !playSettled) {
+      const queued = await queueBillingStop(admin, userId, {
+        razorpayIds: billing.razorpay.left,
+        play: !playSettled,
+        reason: `razorpay=${razorpayStatus} play=${billing.play.status}`,
+      });
+      if (!queued || notStopped) {
+        await alertBilling(admin, queued ? "deleted" : "not_queued", userId, { ...states, request_id: requestId });
       }
     }
-
-    // Record any failed cancellation(s) durably so the subscription can be
-    // cancelled out-of-band. The erasure still proceeds (DPDP §17).
-    if (cancelFailures.length > 0) {
-      razorpayStatus = `cancel_failed:${cancelFailures.join(",")}`.slice(0, 400);
-    }
-
-    // ── 4b. GOOGLE PLAY CANCEL (RevenueCat) — best-effort, NON-FATAL (OI-519 U4) ─
-    // Same rule as the Razorpay leg: cancel first, never block the erasure. It
-    // does not read the mirror switch. A failure is a critical `alerts` row (the
-    // durable record: account_deletion_log has no Play column) naming the user
-    // whose Google subscription must be cancelled by hand. Only the CANCELS run
-    // here; the RevenueCat customer is deleted after the auth delete (section 6b):
-    // a cancel's webhook must not re-create it while the users row still exists.
-    const playDeps: PlayDeleteDeps = {
-      secret: Deno.env.get("REVENUECAT_SECRET_KEY") ?? null,
-      readPlayTxns: async () => {
-        const { data, error } = await admin
-          .from("subscriptions")
-          .select("store_original_transaction_id, status")
-          .eq("user_id", userId)
-          .eq("store", "play")
-          .neq("status", "cancelled")
-          .limit(10);
-        if (error) return { error: String(error.code ?? "unknown") };
-        return {
-          txns: (data ?? []).map((r: { store_original_transaction_id: string | null; status: string }) => ({
-            txn: r.store_original_transaction_id ?? null,
-            expired: r.status === "expired",
-          })),
-        };
-      },
-      alert: async (summary, context) => {
-        const { error } = await admin.from("alerts").insert({
-          source: PLAY_DELETE_ALERT_SOURCE,
-          severity: "critical",
-          summary,
-          context_json: { ...context, request_id: requestId },
-        });
-        if (error) {
-          console.error(
-            `[delete-account] request_id=${requestId} play alert insert failed code=${error.code ?? "unknown"}`,
-          );
-        }
-      },
-    };
-    watch.at("google_play", { subscription: razorpayStatus });
-    const play = await cancelPlayRows(userId, playDeps);
-    console.log(`[delete-account] request_id=${requestId} play=${play.status}`);
 
     // ── 4. ONESIGNAL UNSUBSCRIBE — best-effort, non-fatal ────────────────────
     // Unsubscribe the device so it stops receiving pushes after account deletion.
     // If this fails, the device just keeps receiving pushes until OS uninstall —
     // annoying but not a data integrity risk.
-    watch.at("push", { google_play: play.status });
+    watch.at("push", states);
     try {
       const { data: progress, error: progressErr } = await admin
         .from("user_progress")
@@ -450,17 +386,14 @@ serve(async (req: Request) => {
       `[delete-account] request_id=${requestId} user=${userId} auth.users deleted`,
     );
 
-    // ── 6b. REVENUECAT CUSTOMER DELETE (OI-519) — best-effort, NON-FATAL ─────
-    // After the auth delete: the mirror now refuses this uid (no users row), so
-    // no webhook can re-create the customer this DELETE erases. Never rethrows
-    // (point of no return); a failure is a critical alert from the leg.
-    if (play.deleteCustomer) {
-      try {
-        const customer = await deletePlayCustomer(userId, playDeps);
-        console.log(`[delete-account] request_id=${requestId} play_customer=${customer.status}`);
-      } catch (_) {
-        console.error(`[delete-account] request_id=${requestId} play_customer=exception`);
-      }
+    // ── 6b. REVENUECAT CUSTOMER DELETE (OI-519) — never rethrows ─────────────
+    // After the auth delete: the mirror now refuses this uid (no users row), so no webhook can re-create the customer
+    // this DELETE erases. Only when nothing renews: RevenueCat's record is the handle of the cancel. Otherwise, and when
+    // it fails, the hourly job does it.
+    if (playSettled && !await deletePlayCustomer(userId, billingDeps)) {
+      const queued = await queueBillingStop(admin, userId, { razorpayIds: billing.razorpay.left, play: true, reason: "customer_delete_failed" });
+      console.error(`[delete-account] request_id=${requestId} play_customer not deleted queued=${queued}`);
+      if (!queued) await alertBilling(admin, "not_queued", userId, { ...states, customer: "not deleted", request_id: requestId });
     }
 
     // ── 7. AUDIT LOG ─────────────────────────────────────────────────────────
@@ -529,4 +462,6 @@ serve(async (req: Request) => {
     await watch?.report("fault", err);
     return jsonError(500, "internal_error", requestId);
   }
-});
+}
+
+if (import.meta.main) serve(handler);

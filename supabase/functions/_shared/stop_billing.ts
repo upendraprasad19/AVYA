@@ -1,0 +1,312 @@
+/**
+ * stop_billing.ts - stops the renewal of everything a user pays for, before (delete-account) or after
+ * (revenuecat-reconcile, `billing_stop_jobs`) their account is deleted. Plan: docs/plans/delete-cancels-subscription.md.
+ *
+ * It ends RENEWALS only: nothing here refunds or revokes.
+ *
+ * Google Play: RevenueCat is asked what runs, not our own table: a purchase whose webhook has not arrived stands there
+ * and not here. Every Play entry that can still bill is cancelled, then RevenueCat is asked again. An answer that got lost
+ * and a cancel that was done twice both read right in that second look.
+ *
+ * Razorpay: the web sells single payments, which never renew. The step acts on `razorpay_subscription_id`, which nothing
+ * writes until renewing web plans exist (OI-213).
+ *
+ * Log safety: no body, key or user id is logged here; a status string holds store ids and codes only.
+ */
+
+import {
+  fetchRevenueCatCustomer,
+  REVENUECAT_API_BASE,
+  RevenueCatReadError,
+} from "./revenuecat_mirror.ts";
+
+/** For one request. The app and the gateway wait 150 seconds for a deletion, files and account included. */
+export const BILLING_TIMEOUT_MS = 6_000;
+/** Waits between the three tries of one cancel. */
+export const RETRY_WAITS_MS = [500, 1_500];
+/**
+ * How long after its expiry a Play subscription can still come back and bill: a pause lasts up to three months, a failed
+ * payment is held for up to 60 days. Older than this is over.
+ */
+export const PLAY_TAIL_MS = 100 * 24 * 3600 * 1000;
+/** An entry that is neither paused nor held and expired longer ago than this did not renew: it is over. */
+export const PLAY_LATE_RENEWAL_MS = 3 * 24 * 3600 * 1000;
+
+/**
+ * `none`: nothing renews. `stopped`: it did, and no longer does. `unconfirmed`: the store took the cancel, and does not
+ * show it yet. `unread`: RevenueCat gave no answer, and nothing of ours says that this user ever bought there.
+ * `failed`: something renews, or may, and was not stopped.
+ */
+export type StopState = "none" | "stopped" | "unconfirmed" | "unread" | "failed";
+export type StopResult = { state: StopState; status: string };
+
+export type BillingFacts = {
+  razorpayIds: string[];
+  /** Whether our own tables know of a Play purchase of this user that could still bill. */
+  playTrace: boolean;
+};
+
+export type BillingDeps = {
+  /** REVENUECAT_SECRET_KEY; empty when Play is not set up. */
+  revenueCatSecret: string;
+  /** `key_id:key_secret`. */
+  razorpayAuth: string;
+  fetchFn?: typeof fetch;
+  nowMs?: () => number;
+  sleepFn?: (ms: number) => Promise<void>;
+  timeoutMs?: number;
+};
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const good = (code: string) => code === "200" || code === "201" || code === "204";
+
+/** One request: the HTTP status as text (or `timeout` / `network`), and the body of a refusal. */
+async function once(
+  deps: BillingDeps,
+  method: string,
+  url: string,
+  authorization: string,
+): Promise<{ code: string; body: string }> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), deps.timeoutMs ?? BILLING_TIMEOUT_MS);
+  try {
+    const res = await (deps.fetchFn ?? fetch)(url, {
+      method,
+      headers: { Authorization: authorization, Accept: "application/json", "Content-Type": "application/json" },
+      signal: ctrl.signal,
+    });
+    const body = res.status === 400 ? await res.text() : "";
+    if (!res.bodyUsed) await res.body?.cancel();
+    return { code: String(res.status), body };
+  } catch (e) {
+    return { code: (e as { name?: string })?.name === "AbortError" ? "timeout" : "network", body: "" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Up to three tries; again only after what can get better by itself (no answer, 429, 5xx). */
+async function tried(deps: BillingDeps, method: string, url: string, authorization: string) {
+  let last = await once(deps, method, url, authorization);
+  for (const wait of RETRY_WAITS_MS) {
+    if (!/^(timeout|network|429|5\d\d)$/.test(last.code)) break;
+    await (deps.sleepFn ?? sleep)(wait);
+    last = await once(deps, method, url, authorization);
+  }
+  return last;
+}
+
+/** `over`: it has run out. `refunded`: its last period was paid back. Either may still be set to renew. */
+export type PlayEntry = { product: string; txn: string | null; over: boolean; refunded: boolean };
+
+const ms = (v: unknown) => (typeof v === "string" ? Date.parse(v) : NaN);
+
+/** PURE. The Play subscriptions of a RevenueCat customer that can still bill. */
+export function playThatCanBill(customer: unknown, nowMs: number): PlayEntry[] {
+  const subs = (customer as { subscriber?: { subscriptions?: unknown } } | null)?.subscriber?.subscriptions;
+  const out: PlayEntry[] = [];
+  for (const [product, raw] of Object.entries((subs ?? {}) as Record<string, unknown>)) {
+    const e = raw as Record<string, unknown> | null;
+    if (!e || e.store !== "play_store" || e.unsubscribe_detected_at != null) continue;
+    const ends = ms(e.expires_date);
+    const comesBack = e.billing_issues_detected_at != null || e.auto_resume_date != null;
+    if (ends < nowMs - (comesBack ? PLAY_TAIL_MS : PLAY_LATE_RENEWAL_MS)) continue;
+    const txn = e.store_transaction_id;
+    out.push({
+      product,
+      txn: typeof txn === "string" || typeof txn === "number" ? String(txn) : null,
+      over: ends <= nowMs,
+      refunded: ms(e.refunded_at) >= ms(e.purchase_date),
+    });
+  }
+  return out;
+}
+
+/** [trace]: what our tables know (null: they could not be read). It decides only when RevenueCat gives no answer. */
+export async function stopPlay(uid: string, trace: boolean | null, deps: BillingDeps): Promise<StopResult> {
+  const now = deps.nowMs ?? Date.now;
+  const none: StopResult = { state: "none", status: "no_play_sub" };
+  if (!deps.revenueCatSecret) return trace === false ? none : { state: "failed", status: "no_secret" };
+
+  const read = () =>
+    fetchRevenueCatCustomer(uid, deps.revenueCatSecret, deps.fetchFn ?? fetch, deps.timeoutMs ?? BILLING_TIMEOUT_MS, deps.sleepFn);
+  let found: PlayEntry[];
+  try {
+    found = playThatCanBill(await read(), now());
+  } catch (e) {
+    const status = `read_failed:${e instanceof RevenueCatReadError ? e.code : "body"}`;
+    return { state: trace === false ? "unread" : "failed", status };
+  }
+  if (found.length === 0) return none;
+
+  const base = `${REVENUECAT_API_BASE}/subscribers/${encodeURIComponent(uid)}/subscriptions`;
+  const refused = new Map<string, string>();
+  const ended = new Set<string>();
+  for (const { product, txn, over, refunded } of found) {
+    if (!txn) {
+      refused.set(product, "no_txn");
+      continue;
+    }
+    const { code } = await tried(deps, "POST", `${base}/${encodeURIComponent(txn)}/cancel`, `Bearer ${deps.revenueCatSecret}`);
+    // Google answers 410 for a subscription that is over for good, and refuses one that was refunded and revoked. Only
+    // where the entry says so as well: on a running one the same answer is a fault.
+    if ((over && code === "410") || (refunded && /^(400|404|410|422)$/.test(code))) ended.add(product);
+    else if (!good(code)) refused.set(product, `${txn}:${code}`);
+  }
+
+  let left: PlayEntry[] | null = null;
+  try {
+    left = playThatCanBill(await read(), now()).filter((e) => !ended.has(e.product));
+  } catch (_) {
+    // No second look: what the cancels answered stands.
+  }
+  const runs = left === null ? [...refused.values()] : left.flatMap((e) => {
+    const why = refused.get(e.product);
+    return why === undefined ? [] : [why];
+  });
+  if (runs.length > 0) return { state: "failed", status: `cancel_failed:${runs.join(",")}`.slice(0, 400) };
+  if (left === null || left.length > 0) return { state: "unconfirmed", status: `cancel_sent:${found.length}` };
+  return { state: "stopped", status: `cancelled:${found.length}` };
+}
+
+/** Razorpay's words for a subscription that no longer runs (400). Any other 400 is a fault. */
+const RAZORPAY_OVER = /not cancellable in (cancelled|expired|completed) status/i;
+
+export async function stopRazorpay(ids: string[], deps: BillingDeps): Promise<StopResult & { left: string[] }> {
+  const left: string[] = [];
+  const why: string[] = [];
+  for (const id of ids) {
+    const { code, body } = await tried(
+      deps,
+      "POST",
+      `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(id)}/cancel`,
+      `Basic ${btoa(deps.razorpayAuth)}`,
+    );
+    if (good(code) || (code === "400" && RAZORPAY_OVER.test(body))) continue;
+    left.push(id);
+    why.push(`${id}:${code}`);
+  }
+  if (left.length > 0) return { state: "failed", status: `cancel_failed:${why.join(",")}`.slice(0, 400), left };
+  return ids.length > 0 ? { state: "stopped", status: "cancelled", left } : { state: "none", status: "no_active_sub", left };
+}
+
+export type Billing = { razorpay: StopResult & { left: string[] }; play: StopResult };
+
+/** Both stores, each whatever became of the other. [readFacts] null: our tables could not be read. Never throws. */
+export async function stopBilling(
+  uid: string,
+  readFacts: () => Promise<BillingFacts | null>,
+  deps: BillingDeps,
+): Promise<Billing> {
+  const facts = await readFacts().catch(() => null) ?? await readFacts().catch(() => null);
+  const razorpay = facts
+    ? await stopRazorpay(facts.razorpayIds, deps)
+    : { state: "failed" as const, status: "lookup_failed", left: [] };
+  return { razorpay, play: await stopPlay(uid, facts ? facts.playTrace : null, deps) };
+}
+
+/** Deletes the RevenueCat customer. True: gone, or never there. Only after the account is gone and nothing renews. */
+export async function deletePlayCustomer(uid: string, deps: BillingDeps): Promise<boolean> {
+  if (!deps.revenueCatSecret) return true;
+  const { code } = await tried(
+    deps,
+    "DELETE",
+    `${REVENUECAT_API_BASE}/subscribers/${encodeURIComponent(uid)}`,
+    `Bearer ${deps.revenueCatSecret}`,
+  );
+  return good(code) || code === "404";
+}
+
+// --------------------------------------------------------------------------------------------------------------------
+// Our side: what we know of the user's purchases, the jobs, the alert
+// --------------------------------------------------------------------------------------------------------------------
+
+// deno-lint-ignore no-explicit-any
+export type BillingDb = { from: (table: string) => any };
+
+export function billingDepsFromEnv(): BillingDeps {
+  return {
+    revenueCatSecret: Deno.env.get("REVENUECAT_SECRET_KEY") ?? "",
+    razorpayAuth: `${Deno.env.get("RAZORPAY_KEY_ID") ?? ""}:${Deno.env.get("RAZORPAY_KEY_SECRET") ?? ""}`,
+  };
+}
+
+export async function readBillingFacts(db: BillingDb, uid: string, nowMs = Date.now()): Promise<BillingFacts | null> {
+  const [rows, events] = await Promise.all([
+    db.from("subscriptions").select("store, end_date, razorpay_subscription_id").eq("user_id", uid)
+      .or(`razorpay_subscription_id.not.is.null,store.eq.play`).limit(50),
+    db.from("subscription_events").select("id").eq("user_id", uid).neq("event_type", "TEST").limit(1),
+  ]);
+  if (rows.error || events.error || !Array.isArray(rows.data) || !Array.isArray(events.data)) return null;
+  type Row = { store: string | null; end_date: string; razorpay_subscription_id: string | null };
+  const play = (rows.data as Row[]).filter((r) => r.store === "play");
+  return {
+    razorpayIds: (rows.data as Row[]).flatMap((r) => r.razorpay_subscription_id ? [r.razorpay_subscription_id] : []),
+    // An event without a row: a purchase the mirror has not written yet.
+    playTrace: play.length > 0 ? play.some((r) => !(Date.parse(r.end_date) < nowMs - PLAY_TAIL_MS)) : events.data.length > 0,
+  };
+}
+
+export const BILLING_JOBS = "billing_stop_jobs";
+
+/** What the hourly job has to finish for a user whose account goes. False: it could not be written. */
+export async function queueBillingStop(
+  db: BillingDb,
+  uid: string,
+  job: { razorpayIds: string[]; play: boolean; reason: string },
+): Promise<boolean> {
+  try {
+    const { error } = await db.from(BILLING_JOBS).upsert({
+      user_id: uid,
+      razorpay_subscription_ids: job.razorpayIds,
+      play: job.play,
+      reason: job.reason.slice(0, 400),
+    }, { onConflict: "user_id" });
+    return !error;
+  } catch (_) {
+    return false;
+  }
+}
+
+export const BILLING_ALERT_SOURCE = "account_delete_billing";
+
+const SUMMARY = {
+  kept: "A user asked us to delete their account; their subscription could not be stopped, so the account was kept",
+  deleted: "An account is deleted although its subscription could not be stopped; the server tries again every hour",
+  not_queued: "An account is deleted, its subscription may still bill, and the hourly retry could not be written",
+  still_running: "The subscription of a deleted account still cannot be stopped",
+};
+export type BillingAlert = keyof typeof SUMMARY;
+
+const ACTION: Record<BillingAlert, string> = {
+  kept: "The user was told, and can cancel in Google Play, try again or delete anyway. If they write to us: cancel by hand, then delete the account.",
+  deleted: "Nothing yet. A second alert comes if it still runs after a day.",
+  not_queued: "Cancel it by hand now.",
+  still_running: "Cancel it by hand now; the hourly job then finds it stopped and removes its own row.",
+};
+
+/** One open critical alert for a user and a case in 24 hours. Never throws. */
+export async function alertBilling(
+  db: BillingDb,
+  how: BillingAlert,
+  uid: string,
+  context: Record<string, unknown>,
+): Promise<void> {
+  try {
+    const open = await db.from("alerts").select("id").eq("source", BILLING_ALERT_SOURCE).eq("context_json->>user_id", uid)
+      .eq("context_json->>how", how).is("resolved_at", null)
+      .gte("detected_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString()).limit(1);
+    if (!open.error && (open.data?.length ?? 0) > 0) return;
+    const { error } = await db.from("alerts").insert({
+      source: BILLING_ALERT_SOURCE,
+      severity: "critical",
+      summary: SUMMARY[how],
+      suggested_action: `${ACTION[how]} By hand: RevenueCat, Customers, the user_id of context_json, Cancel; a sub_... id in ` +
+        "the Razorpay dashboard. No refund. Then set resolved_at and take user_id out of context_json.",
+      context_json: { ...context, user_id: uid, how },
+    });
+    if (error) console.error(`[stop_billing] alert ${how} not written code=${error.code ?? "unknown"}`);
+  } catch (e) {
+    console.error(`[stop_billing] alert ${how} not written name=${(e as { name?: string })?.name ?? "error"}`);
+  }
+}
