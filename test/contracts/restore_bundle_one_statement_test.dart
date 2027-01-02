@@ -94,8 +94,9 @@ void main() {
 
   test('a draft is gone once its migration is there', () {
     final drafts = Directory('supabase/local/drafts').listSync().whereType<File>().where((f) => f.path.endsWith('.sql'));
-    final made = RegExp(r'^\s*CREATE (?:OR REPLACE )?(?:FUNCTION|TABLE|VIEW)(?: IF NOT EXISTS)? ([a-z_.]+)', multiLine: true);
-    Set<String> names(File f) => {for (final m in made.allMatches(f.readAsStringSync())) m.group(1)!};
+    final made = RegExp(r'^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|TABLE|VIEW)\s+(?:IF\s+NOT\s+EXISTS\s+)?([a-z0-9_."]+)',
+        multiLine: true, caseSensitive: false);
+    Set<String> names(File f) => {for (final m in made.allMatches(f.readAsStringSync())) m.group(1)!.toLowerCase().replaceAll('"', '').replaceFirst('public.', '')};
     final structure = File('supabase/local/live_structure.sql').readAsStringSync();
     final mark = int.parse(RegExp(r'^-- includes migrations through: (\d+)$', multiLine: true).firstMatch(structure)!.group(1)!);
     final numbered = Directory('supabase/migrations').listSync().whereType<File>()
@@ -107,7 +108,7 @@ void main() {
       expect(draft.readAsStringSync(), isNot(contains(RegExp(r'^\s*CREATE (FUNCTION|VIEW|TRIGGER) ', multiLine: true))),
           reason: '${draft.path}: write CREATE OR REPLACE, another branch may meet it twice');
       // A new version of something live names the migration it replaces; its own migration, once there, is a later one.
-      final replaced = RegExp(r'^-- Replaces: (\d{3}[a-z]?_\w+\.sql)$', multiLine: true).firstMatch(draft.readAsStringSync())?.group(1);
+      final replaced = RegExp(r'^-- Replaces: (\d{3}[a-z]?_\w+\.sql)\s*$', multiLine: true).firstMatch(draft.readAsStringSync())?.group(1);
       final makers = numbered.where((m) => names(draft).intersection(names(m)).isNotEmpty).toList()
         ..sort((a, b) => order(a).compareTo(order(b)));
       if (replaced != null) {

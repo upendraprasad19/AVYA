@@ -19,7 +19,7 @@ sync_methods: []
 restore_methods: []
 cloud_table: payment_records_kept
 cloud_columns: [keep_until]
-contract_test_path: test/sql/account_delete_billing_local.sh
+contract_test_path: scripts/ci/delete_account_check.py
 related_bugs: [9be2d6]
 recurrence: >
   Brought in by 9be2d6 the same day. The class "a field read for what its name says": start_date of a Play row is the chain's first purchase on purpose (the referral job keys on it).
@@ -34,10 +34,10 @@ existing_code_checked: >
 proposed_fix: >
   Count from the last payment (Play: end of the paid period less one period) to the end of its financial year, plus eight years. The app says up to 9 years.
 regression_test_planned: >
-  test/sql/account_delete_billing_local.sh: eight dates (1 April, 31 March, a renewed plan, a yearly plan, no expiry known, days of grace, a renewal at night, a short first period) and eight new breaks.
+scripts/ci/delete_account_check.py (on GitHub, a real database): a web payment and a Play plan that renewed. test/sql/account_delete_billing_local.sh (by hand): eleven dates, the columns, the search path.
 touched_layers_checked:
   - { tier: 1, name: client_code, status: fixed_in_this_batch, evidence: "PurchaseCopy.deletePaymentRecordKept." }
-  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "one function body; rehearsed in a local container with fourteen breaks, all noticed." }
+  - { tier: 3, name: postgres_schema, status: fixed_in_this_batch, evidence: "one function body; rehearsed in a local container with 22 breaks, all noticed." }
   - { tier: 4, name: postgres_data, status: verified, evidence: "live 2027-01-02: payment_records_kept holds 0 rows; 15 subscriptions, one Play row, SANDBOX." }
   - { tier: 5, name: migrations_applied, status: deferred, evidence: "a draft until the reviews are done; the founder's go is given." }
   - { tier: 8, name: rls_policies, status: verified, evidence: "unchanged, and checked by the rehearsal." }
@@ -49,4 +49,4 @@ impact_analysis: >
 
 See the front matter and `docs/plans/payment-record-period.md`.
 
-**Breaks:** fourteen of the SQL, each applied alone in a local container: all noticed, eight of them new here and six of 9be2d6. Five of the draft check in `restore_bundle_one_statement_test.dart`, all noticed.
+**Breaks:** 22 of the SQL, each applied alone in a local container: all noticed. With the function of 242 the check on GitHub's database reads 2032-04-01 and 2031-05-01 and is red. Five of the draft check in `restore_bundle_one_statement_test.dart`, all noticed.

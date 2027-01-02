@@ -1,10 +1,13 @@
 -- Intent: A deleted account's payment record is kept until eight financial years after the one of the LAST payment have ended (Companies Act 2013, s.128(5)), not eight years after the first purchase of a Google Play plan that renewed.
 -- Destructive?: no   -- replaces one trigger function; no row, table, grant or policy changes
--- Rollback strategy: inline   -- run the CREATE OR REPLACE FUNCTION of migration 242 again
+-- Rollback strategy: inline   -- a new migration with the function and the table comment of 242; records written meanwhile only stay longer
+-- Linked diagnose-doc: c8d15e   -- docs/diagnoses/2027-01-02-payment-record-kept-too-short-c8d15e.md
 -- Replaces: 242_account_delete_billing.sql
 --
 -- start_date of a running Play plan stays the FIRST purchase (upsert_play_subscription), so the last payment is read from
 -- the end of the paid period, less one period. A web payment has one row each: its own date stands.
+-- Only monthly and yearly exist (upsert_play_subscription refuses others): a longer plan needs its own period here.
+-- Records kept before this are not corrected: the table was empty when it was applied.
 
 CREATE OR REPLACE FUNCTION private.keep_payment_record()
 RETURNS trigger
@@ -14,6 +17,7 @@ SET search_path = ''
 AS $$
 DECLARE
   v_last_paid timestamp;  -- in India
+  v_period    interval := CASE WHEN OLD.plan = 'yearly' THEN interval '1 year' ELSE interval '1 month' END;
 BEGIN
   -- Only what was paid: not free days, and not a tester's purchase at Google.
   IF OLD.razorpay_payment_id IS NULL AND NOT (OLD.store IS NOT DISTINCT FROM 'play' AND OLD.store_environment IS NOT DISTINCT FROM 'PRODUCTION') THEN
@@ -21,8 +25,9 @@ BEGIN
   END IF;
   v_last_paid := GREATEST(OLD.start_date, OLD.created_at) AT TIME ZONE 'Asia/Kolkata';
   IF OLD.store IS NOT DISTINCT FROM 'play' THEN
-    v_last_paid := GREATEST(v_last_paid, (COALESCE(OLD.store_expires_at, OLD.end_date) AT TIME ZONE 'Asia/Kolkata')
-      - CASE WHEN OLD.plan = 'yearly' THEN interval '1 year' ELSE interval '1 month' END);
+    -- Nobody has paid in the future: an absurd end date neither keeps a record for ever nor stops the deletion.
+    v_last_paid := GREATEST(v_last_paid,
+      (LEAST(COALESCE(OLD.store_expires_at, OLD.end_date), now() + v_period) AT TIME ZONE 'Asia/Kolkata') - v_period);
   END IF;
   INSERT INTO public.payment_records_kept (subscription_id, plan, start_date, end_date, paid_at, razorpay_order_id,
       razorpay_payment_id, razorpay_subscription_id, store, store_product_id, store_transaction_id, keep_until)

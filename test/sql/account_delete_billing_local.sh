@@ -48,34 +48,45 @@ SQL
   U=00000000-0000-4000-8000-00000000000
   as postgres adb >/dev/null <<SQL
 INSERT INTO public.subscriptions (user_id, plan, start_date, end_date, created_at, razorpay_payment_id, store, store_product_id, store_original_transaction_id, store_environment, store_expires_at) VALUES
- ('${U}1', 'monthly', '2026-03-31 20:00+00', '2026-04-30', '2026-03-31 20:00+00', 'pay_web', NULL, NULL, NULL, NULL, NULL),
- ('${U}1', 'monthly', '2026-03-31 18:00+00', '2026-04-30', '2026-03-31 18:00+00', 'pay_march', NULL, NULL, NULL, NULL, NULL),
- ('${U}1', 'monthly', '2026-05-01', '2029-05-01 03:00+00', '2026-05-01', NULL, 'play', 'avya_pro_m', 'GPA.renewed', 'PRODUCTION', '2029-05-01'),
- ('${U}1', 'monthly', '2026-05-01', '2030-05-01', '2026-05-01', NULL, 'play', 'avya_pro', 'GPA.no_expiry', 'PRODUCTION', NULL),
- ('${U}1', 'monthly', '2027-01-01', '2028-05-02', '2027-01-01', NULL, 'play', 'avya_pro', 'GPA.grace', 'PRODUCTION', '2028-04-15'),
- ('${U}1', 'monthly', '2027-01-01', '2028-04-30 22:00+00', '2027-01-01', NULL, 'play', 'avya_pro', 'GPA.night', 'PRODUCTION', '2028-04-30 19:00+00'),
- ('${U}1', 'monthly', '2027-04-01 10:00+00', '2027-04-20', '2027-04-01 10:00+00', NULL, 'play', 'avya_pro', 'GPA.short', 'PRODUCTION', '2027-04-20'),
- ('${U}1', 'yearly', '2026-05-01', '2027-05-01', '2026-05-01', NULL, 'play', 'avya_pro', 'GPA.real', 'PRODUCTION', '2027-05-01'),
- ('${U}1', 'monthly', '2026-05-01', '2026-06-01', '2026-05-01', NULL, 'play', 'avya_pro', 'GPA.test', 'SANDBOX', '2026-06-01'),
- ('${U}1', 'referral_trial', '2026-05-01', '2026-05-08', '2026-05-01', NULL, NULL, NULL, NULL, NULL, NULL),
- ('${U}2', 'monthly', '2026-05-01', '2026-06-01', '2026-05-01', 'pay_other', NULL, NULL, NULL, NULL, NULL);
+ ('${U}1', 'monthly', '2023-03-31 20:00+00', '2023-04-30', '2023-03-31 20:00+00', 'pay_web', NULL, NULL, NULL, NULL, NULL),
+ ('${U}1', 'monthly', '2023-03-31 18:00+00', '2023-04-30', '2023-03-31 18:00+00', 'pay_march', NULL, NULL, NULL, NULL, NULL),
+ ('${U}1', 'monthly', '2024-03-31 06:00+00', '2024-04-30', '2024-03-31 06:00+00', 'pay_leap', NULL, NULL, NULL, NULL, NULL),
+ ('${U}1', 'monthly', '2024-03-30', '2024-04-30', '2024-04-02', 'pay_late', NULL, NULL, NULL, NULL, NULL),
+ ('${U}1', 'monthly', '2023-05-01', '2026-05-01 03:00+00', '2023-05-01', NULL, 'play', 'avya_pro', 'GPA.renewed', 'PRODUCTION', '2026-05-01'),
+ ('${U}1', 'monthly', '2023-05-01', '2026-06-01', '2023-05-01', NULL, 'play', 'avya_pro', 'GPA.no_expiry', 'PRODUCTION', NULL),
+ ('${U}1', 'monthly', '2024-01-01', '2025-05-02', '2024-01-01', NULL, 'play', 'avya_pro', 'GPA.grace', 'PRODUCTION', '2025-04-15'),
+ ('${U}1', 'monthly', '2024-01-01', '2025-04-30 22:00+00', '2024-01-01', NULL, 'play', 'avya_pro', 'GPA.night', 'PRODUCTION', '2025-04-30 19:00+00'),
+ ('${U}1', 'monthly', '2024-04-01 10:00+00', '2024-04-20', '2024-04-01 10:00+00', NULL, 'play', 'avya_pro', 'GPA.short', 'PRODUCTION', '2024-04-20'),
+ ('${U}1', 'yearly', '2023-05-01', '2024-05-01', '2023-05-01', NULL, 'play', 'avya_pro', 'GPA.real', 'PRODUCTION', '2024-05-01'),
+ ('${U}1', 'yearly', '2023-05-01', '294276-01-01', '2023-05-01', NULL, 'play', 'avya_pro', 'GPA.absurd', 'PRODUCTION', NULL),
+ ('${U}1', 'monthly', '2023-05-01', '2023-06-01', '2023-05-01', NULL, 'play', 'avya_pro', 'GPA.test', 'SANDBOX', '2023-06-01'),
+ ('${U}1', 'monthly', '2023-05-01', '2023-06-01', '2023-05-01', NULL, 'play', 'avya_pro', 'GPA.unknown', NULL, '2023-06-01'),
+ ('${U}1', 'referral_trial', '2023-05-01', '2023-05-08', '2023-05-01', NULL, NULL, NULL, NULL, NULL, NULL),
+ ('${U}2', 'monthly', '2023-05-01', '2023-06-01', '2023-05-01', 'pay_other', NULL, NULL, NULL, NULL, NULL);
+UPDATE public.subscriptions SET razorpay_order_id = 'order_late', razorpay_subscription_id = 'sub_late' WHERE razorpay_payment_id = 'pay_late';
 INSERT INTO public.payment_records_kept (subscription_id, plan, start_date, end_date, keep_until) VALUES
- (gen_random_uuid(), 'past its time', now(), now(), current_date - 2), (gen_random_uuid(), 'in its time', now(), now(), current_date + 2);
+ (gen_random_uuid(), 'past its time', now(), now(), current_date - 2), (gen_random_uuid(), 'in its time', now(), now(), current_date + 2),
+ (gen_random_uuid(), 'today, in its time', now(), now(), (now() AT TIME ZONE 'Asia/Kolkata')::date);
 SQL
   # The way the sign-in service does it: its own role, over the cascade.
   is 'the account goes' gone "DELETE FROM app_auth.users WHERE id = '${U}1'; SELECT 'gone'" supabase_auth_admin || return 1
   is 'nothing of theirs is left' 0 "SELECT count(*) FROM public.subscriptions WHERE user_id = '${U}1'" postgres || return 1
-  is 'what was paid stays, and nothing else' 'GPA.grace,GPA.night,GPA.no_expiry,GPA.real,GPA.renewed,GPA.short,pay_march,pay_web' "SELECT string_agg(coalesce(razorpay_payment_id, store_transaction_id), ',' ORDER BY coalesce(razorpay_payment_id, store_transaction_id) COLLATE \"C\") FROM public.payment_records_kept WHERE plan NOT LIKE '% time'" postgres || return 1
-  is 'paid on 1 April in India: eight years after that financial year' 2035-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE razorpay_payment_id = 'pay_web'" postgres || return 1
-  is 'paid on 31 March in India: the financial year before' 2034-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE razorpay_payment_id = 'pay_march'" postgres || return 1
-  is 'a plan that renewed counts from its last payment' 2038-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.renewed'" postgres || return 1
-  is 'a yearly plan counts from its payment, not from its end' 2035-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.real'" postgres || return 1
-  is 'no expiry known: the end of the plan is read' 2039-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.no_expiry'" postgres || return 1
-  is 'days of grace are not a payment; paid in March' 2036-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.grace'" postgres || return 1
-  is 'renewed after midnight of 1 April in India' 2037-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.night'" postgres || return 1
-  is 'a first period shorter than a month counts from its purchase' 2036-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.short'" postgres || return 1
+  is 'what was paid stays, and nothing else' 'GPA.absurd,GPA.grace,GPA.night,GPA.no_expiry,GPA.real,GPA.renewed,GPA.short,pay_late,pay_leap,pay_march,pay_web' "SELECT string_agg(coalesce(razorpay_payment_id, store_transaction_id), ',' ORDER BY coalesce(razorpay_payment_id, store_transaction_id) COLLATE \"C\") FROM public.payment_records_kept WHERE plan NOT LIKE '% time'" postgres || return 1
+  is 'paid on 1 April in India: eight years after that financial year' 2032-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE razorpay_payment_id = 'pay_web'" postgres || return 1
+  is 'paid on 31 March in India: the financial year before' 2031-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE razorpay_payment_id = 'pay_march'" postgres || return 1
+  is 'the same in a leap year' 2032-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE razorpay_payment_id = 'pay_leap'" postgres || return 1
+  is 'two dates: the later one' 2033-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE razorpay_payment_id = 'pay_late'" postgres || return 1
+  is 'a plan that renewed counts from its last payment' 2035-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.renewed'" postgres || return 1
+  is 'a yearly plan counts from its payment, not from its end' 2032-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.real'" postgres || return 1
+  is 'no expiry known: the end of the plan is read' 2035-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.no_expiry'" postgres || return 1
+  is 'days of grace are not a payment; paid in March' 2033-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.grace'" postgres || return 1
+  is 'renewed after midnight of 1 April in India' 2034-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.night'" postgres || return 1
+  is 'a first period shorter than a month counts from its purchase' 2033-03-31 "SELECT keep_until FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.short'" postgres || return 1
+  is 'an absurd end is taken for a payment of today' t "SELECT keep_until <= (now() + interval '9 years')::date FROM public.payment_records_kept WHERE store_transaction_id = 'GPA.absurd'" postgres || return 1
+  is 'each column holds its own' 'order_late|sub_late|2024-03-30|2024-04-02|2024-04-30' "SELECT concat_ws('|', razorpay_order_id, razorpay_subscription_id, start_date::date, paid_at::date, end_date::date) FROM public.payment_records_kept WHERE razorpay_payment_id = 'pay_late'" postgres || return 1
+  is 'the function has no search path to play with' '{"search_path=\"\""}' "SELECT proconfig FROM pg_proc WHERE proname = 'keep_payment_record'" postgres || return 1
   is 'without the person' 0 "SELECT count(*) FROM public.payment_records_kept k WHERE k::text LIKE '%${U}1%'" postgres || return 1
-  is 'what is past its time goes, the rest stays' 'in its time' "SELECT string_agg(plan, ',') FROM public.payment_records_kept WHERE plan LIKE '% time'" postgres || return 1
+  is 'what is past its time goes, the rest stays' 'in its time;today, in its time' "SELECT string_agg(plan, ';' ORDER BY plan) FROM public.payment_records_kept WHERE plan LIKE '% time'" postgres || return 1
   is 'an account without a payment goes too' gone "DELETE FROM app_auth.users WHERE id = '${U}3'; SELECT 'gone'" supabase_auth_admin || return 1
   is 'somebody else has lost nothing' 1 "SELECT count(*) FROM public.subscriptions" postgres || return 1
   for t in billing_stop_jobs payment_records_kept; do
@@ -102,10 +113,18 @@ broken 'a year short' "s/interval '9 years 3 months'/interval '8 years 3 months'
 broken 'the calendar year' "s/v_last_paid - interval '3 months'/v_last_paid/"
 broken 'renewals are not seen' "s/^  IF OLD.store IS NOT DISTINCT FROM 'play' THEN/  IF false THEN/"
 broken 'a yearly plan taken for a monthly one' "s/OLD.plan = 'yearly'/false/"
+broken 'ninety days for three months' "s/v_last_paid - interval '3 months'/v_last_paid - interval '90 days'/"
+broken 'the earlier of two dates' 's/GREATEST(OLD.start_date, OLD.created_at) AT/LEAST(OLD.start_date, OLD.created_at) AT/'
+broken 'an absurd end' 's/LEAST(COALESCE(OLD.store_expires_at, OLD.end_date), now() + v_period)/COALESCE(OLD.store_expires_at, OLD.end_date)/'
+broken 'a day too early thrown away' 's/keep_until < (now/keep_until <= (now/'
+broken 'an environment nobody knows' "s/OLD.store_environment IS NOT DISTINCT FROM 'PRODUCTION'/OLD.store_environment IS DISTINCT FROM 'SANDBOX'/"
+broken 'the wrong id' 's/OLD.razorpay_payment_id, OLD.razorpay_subscription_id/OLD.razorpay_payment_id, OLD.razorpay_order_id/'
+broken 'the wrong date of payment' 's/OLD.end_date, OLD.created_at, OLD.razorpay/OLD.end_date, OLD.start_date, OLD.razorpay/'
+broken 'an open search path' "/^SET search_path = ''$/d"
 broken 'no expiry known' 's/COALESCE(OLD.store_expires_at, OLD.end_date)/COALESCE(OLD.store_expires_at, OLD.start_date)/'
 broken 'grace is taken for a payment' 's/COALESCE(OLD.store_expires_at, OLD.end_date)/OLD.end_date/'
-broken 'the purchase itself is not looked at' 's/v_last_paid := GREATEST(v_last_paid, \(.*\)$/v_last_paid := GREATEST(\1/'
-broken 'a renewal by the day in London' "s/OLD.end_date) AT TIME ZONE 'Asia\/Kolkata')/OLD.end_date) AT TIME ZONE 'UTC')/"
+broken 'the purchase itself is not looked at' 's/v_last_paid := GREATEST(v_last_paid,$/v_last_paid := GREATEST(/'
+broken 'a renewal by the day in London' "s/now() + v_period) AT TIME ZONE 'Asia\/Kolkata')/now() + v_period) AT TIME ZONE 'UTC')/"
 broken 'the day in London' "s/OLD.created_at) AT TIME ZONE 'Asia\/Kolkata';/OLD.created_at) AT TIME ZONE 'UTC';/"
 broken 'nothing is ever thrown away' '/DELETE FROM public.payment_records_kept/d'
 broken 'no row security' 's/^ALTER TABLE public.payment_records_kept ENABLE.*$//'

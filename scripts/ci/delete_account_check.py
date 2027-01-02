@@ -303,6 +303,18 @@ def main(auth, service, database):
     refused = sorted(c for c, took in optional.items() if not took)
     check(len(refused) <= len(optional) // 10, f"of {len(optional)} columns that may stay empty {len(optional) - len(refused)} hold a value for one of the users; empty: {', '.join(refused) or 'none'}")
 
+    # What was paid is kept without the person, until eight financial years after that of the last payment have ended
+    # (c8d15e): a payment on the web on 1 April, and a Google Play plan that renewed from 2023 to 1 April 2026.
+    paid = {}
+    for what, fields, values, until in (
+        ("a payment on the web", "start_date, end_date, created_at, razorpay_payment_id",
+         "'2024-04-01 06:00+00', '2024-05-01 06:00+00', '2024-04-01 06:00+00', 'pay_made_up'", "2033-03-31"),
+        ("a Google Play plan that renewed", "start_date, end_date, created_at, store, store_product_id, store_environment, store_expires_at, store_read_at",
+         "'2023-05-01', '2026-05-01 03:00+00', '2023-05-01', 'play', 'avya_pro', 'PRODUCTION', '2026-05-01', now()", "2035-03-31"),
+    ):
+        row = sql(f"{off}INSERT INTO public.subscriptions (user_id, plan, status, {fields}) VALUES ('{users['full']}', 'monthly', 'expired', {values}) RETURNING id")
+        paid[what] = (row, until)
+
     for name, what in (("full", "every column filled"), ("bare", "the required columns only")):
         status, text = request("DELETE", f"{auth}/admin/users/{users[name]}", admin)
         check(status == 200, f"{what}: the sign-in service deletes the account ({status}{' ' + text[:160] if status != 200 else ''})")
@@ -320,6 +332,9 @@ def main(auth, service, database):
                 if kept == goes:
                     wrong.append(f"{table}.{column} {'stayed' if kept else 'went'}")
         check(not wrong, f"{what}: each row went, or stayed without a name, as its link says {wrong or ''}")
+    for what, (row, until) in paid.items():
+        kept = sql(f"SELECT keep_until FROM public.payment_records_kept WHERE subscription_id = '{row}'")
+        check(kept == until, f"{what}: its record stays until {until} ({kept or 'no record'})")
     check(rows(users["stays"], made["stays"]) == before["stays"], "another user has lost nothing")
     # The same from the SQL editor, whose role may read users: the marker's own question answers there.
     try:
