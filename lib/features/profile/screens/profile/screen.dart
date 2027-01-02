@@ -275,25 +275,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                   ),
                 ),
                 const SizedBox(height: 16),
-                GestureDetector(
-                  onTap: () => Navigator.of(ctx).pop(),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.accent,
-                      borderRadius: BorderRadius.circular(AppRadius.sharp),
-                    ),
-                    child: Text(
-                      'GOT IT',
-                      style: AppTypography.mono.copyWith(
-                        fontSize: 11,
-                        color: AppColors.bgDeep,
-                        letterSpacing: 2,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ),
+                WardButton(
+                  label: 'GOT IT',
+                  onPressed: () => Navigator.of(ctx).pop(),
                 ),
               ],
             ),

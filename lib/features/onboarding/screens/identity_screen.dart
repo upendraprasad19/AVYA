@@ -382,46 +382,19 @@ class _IdentityScreenState extends State<IdentityScreen> {
   Widget _cta(BuildContext context) {
     return Row(
       children: [
-        GestureDetector(
-          onTap: () => context.go('/onboarding'),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.line2),
-              borderRadius: BorderRadius.circular(AppRadius.sharp),
-            ),
-            child: Text(
-              'BACK',
-              style: AppTypography.mono.copyWith(
-                fontSize: 12,
-                color: AppColors.textDim,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 2,
-              ),
-            ),
-          ),
+        WardButton(
+          label: 'BACK',
+          fullWidth: false,
+          variant: WardButtonVariant.ghost,
+          onPressed: () => context.go('/onboarding'),
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: GestureDetector(
-            onTap: _onContinue,
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                color: AppColors.accent,
-                borderRadius: BorderRadius.circular(AppRadius.sharp),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                'CONTINUE \u2192',
-                style: AppTypography.mono.copyWith(
-                  fontSize: 12,
-                  color: AppColors.bgDeep,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 2.5,
-                ),
-              ),
-            ),
+          child: WardButton(
+            label: 'CONTINUE',
+            trailing: const Icon(Icons.arrow_forward,
+                color: AppColors.bgDeep, size: 12),
+            onPressed: _onContinue,
           ),
         ),
       ],

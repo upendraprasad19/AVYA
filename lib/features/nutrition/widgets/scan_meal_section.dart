@@ -595,43 +595,17 @@ class _ScanResultEditorState extends ConsumerState<_ScanResultEditor> {
         Row(
           children: [
             Expanded(
-              child: GestureDetector(
-                onTap: _saving ? null : _save,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 11),
-                  decoration: BoxDecoration(
-                    color: AppColors.accent,
-                    borderRadius: BorderRadius.circular(AppRadius.sharp),
-                  ),
-                  alignment: Alignment.center,
-                  child: Text(
-                    'SAVE',
-                    style: AppTypography.mono.copyWith(
-                      color: AppColors.bgDeep,
-                      letterSpacing: 2,
-                    ),
-                  ),
-                ),
+              child: WardButton(
+                label: 'SAVE',
+                onPressed: _saving ? null : _save,
               ),
             ),
             const SizedBox(width: 8),
-            GestureDetector(
-              onTap: () => ref.read(scanMealProvider.notifier).clear(),
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppColors.line2),
-                  borderRadius: BorderRadius.circular(AppRadius.sharp),
-                ),
-                child: Text(
-                  'DISCARD',
-                  style: AppTypography.mono.copyWith(
-                    color: AppColors.textDim,
-                    letterSpacing: 2,
-                  ),
-                ),
-              ),
+            WardButton(
+              label: 'DISCARD',
+              fullWidth: false,
+              variant: WardButtonVariant.ghost,
+              onPressed: () => ref.read(scanMealProvider.notifier).clear(),
             ),
           ],
         ),

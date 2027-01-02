@@ -852,28 +852,10 @@ class _ExerciseEditSheetState extends State<_ExerciseEditSheet> {
                 const SizedBox(height: 12),
 
                 // Save button — sharp 2-px accent slab
-                SizedBox(
-                  width: double.infinity,
-                  child: GestureDetector(
-                    onTap: _save,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      decoration: BoxDecoration(
-                        color: AppColors.accent,
-                        borderRadius: BorderRadius.circular(AppRadius.sharp),
-                      ),
-                      child: Center(
-                        child: Text(
-                          'SAVE CHANGES',
-                          style: AppTypography.mono.copyWith(
-                            color: AppColors.bgDeep,
-                            letterSpacing: 1.8,
-                          ),
-                        ),
-                      ),
-                    ),
+                WardButton(
+                    label: 'SAVE CHANGES',
+                    onPressed: _save,
                   ),
-                ),
               ],
             ),
             ),

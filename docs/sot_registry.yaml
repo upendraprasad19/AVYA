@@ -153,7 +153,7 @@ concepts:
           to open-ended since the completion handoff orchestration lives
           across multiple companion files.
       - file: lib/features/train/widgets/workout_receipt_sheet.dart
-        line_range: 1-112
+        line_range: 1-95
         method: WorkoutReceiptSheet.show
         semantic: display-only
         fields_read: [receiptData.exercises, totalVolumeKg, totalSets, prs, sessionLabel, workoutName, tagline]
@@ -295,7 +295,7 @@ concepts:
           in Test #15.3 Bug 6 (`e1f8a2`). Per-set duration accepts both
           `duration_sec` (canonical) and `duration_seconds` (legacy/restore).
       - file: lib/features/train/widgets/workout_receipt_sheet.dart
-        line_range: 97-135
+        line_range: 81-118
         method: WorkoutReceiptSheet Edit button
         semantic: pass-through
         fields_read: [routes through EditWorkoutLogSheet.show(date)]
@@ -734,7 +734,7 @@ concepts:
           render the slot's kcal label. Earliest created_at is the
           slot time.
       - file: lib/features/nutrition/widgets/saved_meals_section.dart
-        line_range: 47-91
+        line_range: 47-79
         method: SavedMealsSection.build (chip kcal)
         semantic: display-only
         fields_read: [total_calories]
@@ -1232,13 +1232,13 @@ concepts:
         fields_read: [saved_food_id, quantity_g, unknown]
         notes: The coach door; the same extras rule as the AI tab.
       - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
-        line_range: 224-334
+        line_range: 194-304
         method: _buildItemRow
         semantic: derived
         fields_read: [unknown]
         notes: The caption and the '?' in an unknown macro's column (the item's own marker, never the server keys).
       - file: lib/features/nutrition/widgets/ai_breakdown_card.dart
-        line_range: 336-471
+        line_range: 306-423
         method: _showEditItemSheet
         semantic: derived
         fields_read: [unknown]
@@ -1662,7 +1662,7 @@ concepts:
         semantic: display-only
         fields_read: [isPro]
       - file: lib/features/nutrition/widgets/food_logger_section.dart
-        line_range: 180-263
+        line_range: 181-264
         method: FoodLoggerSection _passesUsageGate + build (gate + reactive watch)
         semantic: display-only
         fields_read: [isPro]
@@ -12174,7 +12174,7 @@ concepts:
           currentUserId param retained for signature stability; caller identity
           is derived server-side from the JWT.
       - file: lib/features/profile/screens/submissions_screen.dart
-        line_range: 341-392
+        line_range: 342-393
         method: _load
         semantic: display
         fields_read: [id, name, kind, calories_per_100g, protein_per_100g, category, logging_type]
@@ -12182,7 +12182,7 @@ concepts:
           Filters already-voted items via fetchAlreadyReviewedKeys (own votes,
           own-only RLS). Both _load catches telemeter via recordNonFatal.
       - file: lib/features/profile/screens/submissions_screen.dart
-        line_range: 477-483
+        line_range: 478-484
         method: _CommunityReviewBodyState.build (the food row subtitle)
         semantic: display
         fields_read: [calories_per_100g, protein_per_100g, weight_unit]
@@ -14258,7 +14258,7 @@ concepts:
         line_range: 1-9999
         method: "workAroundSorePart / sorePartIsFine (first month 3d, through changePlanProfile)"
       - file: lib/features/onboarding/screens/details_screen.dart
-        line_range: 53-654
+        line_range: 53-627
         method: _InjuriesSection chip + _toggleInjury + initState seed + _onContinue extras
         notes: Ship 3 (U5) - onboarding Details collects injuries via the shared InjuryVocab.chipTokens/toggleChip chip (pre-selected 'No injuries' default); initState seeds _injuries from widget.data so the plan→details ADJUST-PLAN round-trip preserves the selection; writes 'injuries' into the plan route extras
       - file: lib/features/onboarding/screens/plan_screen.dart
@@ -19410,7 +19410,7 @@ concepts:
         method: _limit — returns 999999 for PRO, the client constant for free
         semantic: client-read
       - file: lib/features/nutrition/widgets/food_logger_section.dart
-        line_range: 260-264
+        line_range: 261-265
         method: build — meter shown on the Log Food tab
         semantic: client-read
       - file: lib/features/profile/screens/profile/subscription_section.dart
@@ -26110,7 +26110,7 @@ concepts:
         semantic: per-session
         fields_read: [transcript, reason, failure, empty]
       - file: lib/features/nutrition/widgets/food_logger_section.dart
-        line_range: 61-167
+        line_range: 62-168
         method: FoodLoggerSection (_speech, _onSpeechEnd, _joinSpeech)
         semantic: per-session
         fields_read: [transcript, reason, failure, empty]
@@ -27377,7 +27377,7 @@ concepts:
         method: isCommunityVoteItemRefusal
         semantic: classifies-the-two-refusals-by-code-and-message
       - file: lib/features/profile/screens/submissions_screen.dart
-        line_range: 394-420
+        line_range: 395-421
         method: _vote
         semantic: drops-a-refused-item-and-does-not-put-it-back
     hive:

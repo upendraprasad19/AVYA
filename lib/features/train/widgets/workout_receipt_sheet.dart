@@ -4,6 +4,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/utils/card_share_service.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'edit_workout_log_sheet.dart';
 import 'workout_receipt_card.dart';
 
@@ -68,33 +69,15 @@ class _WorkoutReceiptSheetState extends State<WorkoutReceiptSheet> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-          // Share action — sharp gold slab, black Mono caps.
-          GestureDetector(
-            onTap: () async {
+          // Share action.
+          WardButton(
+            label: 'DISPATCH TO INSTAGRAM / WHATSAPP',
+            onPressed: () async {
               await CardShareService.captureAndShare(
                 _cardKey,
                 filename: 'icanbefitter_workout.png',
               );
             },
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                color: AppColors.accent,
-                borderRadius: BorderRadius.circular(AppRadius.sharp),
-              ),
-              child: Center(
-                child: Text(
-                  'DISPATCH TO INSTAGRAM / WHATSAPP',
-                  textAlign: TextAlign.center,
-                  style: AppTypography.mono.copyWith(
-                    color: Colors.black,
-                    letterSpacing: 2.4,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
           ),
           const SizedBox(height: 8),
 

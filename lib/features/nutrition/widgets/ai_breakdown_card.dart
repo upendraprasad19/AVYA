@@ -115,8 +115,10 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
               child: Row(
                 children: [
                   Expanded(
-                    child: GestureDetector(
-                      onTap: _saving
+                    child: WardButton(
+                      label: 'SAVE MEAL',
+                      haptic: false, // it answers when the meal is saved
+                      onPressed: _saving
                           ? null
                           : () async {
                               setState(() => _saving = true);
@@ -171,47 +173,15 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                                 );
                               }
                             },
-                      child: AnimatedOpacity(
-                        opacity: _saving ? 0.45 : 1.0,
-                        duration: const Duration(milliseconds: 150),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 11),
-                          decoration: BoxDecoration(
-                            color: AppColors.accent,
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.sharp),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            'SAVE MEAL',
-                            style: AppTypography.mono.copyWith(
-                              color: AppColors.bgDeep,
-                              letterSpacing: 2,
-                            ),
-                          ),
-                        ),
-                      ),
                     ),
                   ),
                   const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () =>
+                  WardButton(
+                    label: 'CANCEL',
+                    fullWidth: false,
+                    variant: WardButtonVariant.ghost,
+                    onPressed: () =>
                         ref.read(aiBreakdownProvider.notifier).clear(),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 18, vertical: 11),
-                      decoration: BoxDecoration(
-                        border: Border.all(color: AppColors.line2),
-                        borderRadius: BorderRadius.circular(AppRadius.sharp),
-                      ),
-                      child: Text(
-                        'CANCEL',
-                        style: AppTypography.mono.copyWith(
-                          color: AppColors.textDim,
-                          letterSpacing: 2,
-                        ),
-                      ),
-                    ),
                   ),
                 ],
               ),
@@ -425,10 +395,9 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    SizedBox(
-                      width: double.infinity,
-                      child: GestureDetector(
-                        onTap: () {
+                    WardButton(
+                        label: 'SAVE',
+                        onPressed: () {
                           ref.read(aiBreakdownProvider.notifier).updateItem(
                                 index,
                                 calories: wholeNumberOf(calCtrl.text) ?? item.calories,
@@ -447,24 +416,7 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                               );
                           Navigator.of(context).pop();
                         },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(vertical: 13),
-                          decoration: BoxDecoration(
-                            color: AppColors.accent,
-                            borderRadius:
-                                BorderRadius.circular(AppRadius.sharp),
-                          ),
-                          alignment: Alignment.center,
-                          child: Text(
-                            'SAVE',
-                            style: AppTypography.mono.copyWith(
-                              color: AppColors.bgDeep,
-                              letterSpacing: 2,
-                            ),
-                          ),
-                        ),
                       ),
-                    ),
                   ],
                 ),
                 ),

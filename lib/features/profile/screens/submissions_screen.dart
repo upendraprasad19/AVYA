@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/utils/exercise_words.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../../core/services/custom_food_rules.dart'
     show customFoodReviewSubtitle;
@@ -516,50 +517,19 @@ class _CommunityReviewBodyState extends State<_CommunityReviewBody> {
               Row(
                 children: [
                   Expanded(
-                    child: GestureDetector(
-                      onTap: () => _vote(item, false),
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          border: Border.all(color: AppColors.bad),
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.sharp),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'REJECT',
-                          style: AppTypography.monoXs.copyWith(
-                            color: AppColors.bad,
-                            letterSpacing: 2,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
+                    child: WardButton(
+                      label: 'REJECT',
+                      size: WardButtonSize.small,
+                      variant: WardButtonVariant.danger,
+                      onPressed: () => _vote(item, false),
                     ),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
-                    child: GestureDetector(
-                      onTap: () => _vote(item, true),
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 10),
-                        decoration: BoxDecoration(
-                          color: AppColors.accent,
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.sharp),
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          'APPROVE',
-                          style: AppTypography.monoXs.copyWith(
-                            color: AppColors.bgDeep,
-                            letterSpacing: 2,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
+                    child: WardButton(
+                      label: 'APPROVE',
+                      size: WardButtonSize.small,
+                      onPressed: () => _vote(item, true),
                     ),
                   ),
                 ],

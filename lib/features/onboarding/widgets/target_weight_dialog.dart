@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 /// Dismissable popup (the ADJUST button or a tap outside closes it).
 Future<void> showTargetWeightDialog(
@@ -47,26 +48,10 @@ Future<void> showTargetWeightDialog(
               ),
             ),
             const SizedBox(height: 18),
-            GestureDetector(
+            WardButton(
               key: const ValueKey('target_weight_dialog_close'),
-              onTap: () => Navigator.of(ctx).pop(),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(AppRadius.sharp),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  'ADJUST TARGET',
-                  style: AppTypography.mono.copyWith(
-                    fontSize: 12,
-                    color: AppColors.bgDeep,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 2,
-                  ),
-                ),
-              ),
+              label: 'ADJUST TARGET',
+              onPressed: () => Navigator.of(ctx).pop(),
             ),
           ],
         ),

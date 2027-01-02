@@ -3,7 +3,6 @@ import '../onboarding_step_telemetry.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
@@ -216,8 +215,11 @@ class _GoalScreenState extends State<GoalScreen> {
   Widget _cta(BuildContext context) {
     return Row(
       children: [
-        GestureDetector(
-          onTap: () {
+        WardButton(
+          label: 'BACK',
+          fullWidth: false,
+          variant: WardButtonVariant.ghost,
+          onPressed: () {
             // L5 — identity should always be present; absence means the
             // user deep-linked directly to /onboarding/goal or a
             // router bug dropped the extras.
@@ -232,49 +234,19 @@ class _GoalScreenState extends State<GoalScreen> {
               extra: widget.identity ?? const {},
             );
           },
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-            decoration: BoxDecoration(
-              border: Border.all(color: AppColors.line2),
-              borderRadius: BorderRadius.circular(AppRadius.sharp),
-            ),
-            child: Text(
-              'BACK',
-              style: AppTypography.mono.copyWith(
-                fontSize: 12,
-                color: AppColors.textDim,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 2,
-              ),
-            ),
-          ),
         ),
         const SizedBox(width: 8),
         Expanded(
-          child: GestureDetector(
-            onTap: () => context.go(
+          child: WardButton(
+            label: 'CONTINUE',
+            trailing: const Icon(Icons.arrow_forward,
+                color: AppColors.bgDeep, size: 12),
+            onPressed: () => context.go(
               '/onboarding/stats',
               extra: {
                 ...?widget.identity,
                 'goal': _selected,
               },
-            ),
-            child: Container(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              decoration: BoxDecoration(
-                color: AppColors.accent,
-                borderRadius: BorderRadius.circular(AppRadius.sharp),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                'CONTINUE \u2192',
-                style: AppTypography.mono.copyWith(
-                  fontSize: 12,
-                  color: AppColors.bgDeep,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 2.5,
-                ),
-              ),
             ),
           ),
         ),

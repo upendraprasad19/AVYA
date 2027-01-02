@@ -6,6 +6,7 @@ import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import 'pwa_install_interop_stub.dart'
     if (dart.library.js_interop) 'pwa_install_interop_web.dart' as pwa;
@@ -109,22 +110,11 @@ class _PwaInstallBannerState extends State<PwaInstallBanner> {
           ),
           if (!isHint) ...[
             const SizedBox(width: 8),
-            GestureDetector(
-              onTap: _install,
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: AppColors.accent,
-                  borderRadius: BorderRadius.circular(AppRadius.sharp),
-                ),
-                child: Text('INSTALL',
-                    style: AppTypography.monoXs.copyWith(
-                        color: AppColors.bgDeep,
-                        letterSpacing: 2,
-                        fontWeight: FontWeight.w700)),
-              ),
+            WardButton(
+              label: 'INSTALL',
+              fullWidth: false,
+              size: WardButtonSize.small,
+              onPressed: _install,
             ),
           ],
           const SizedBox(width: 4),

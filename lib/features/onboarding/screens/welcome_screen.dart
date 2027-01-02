@@ -7,7 +7,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'package:icanbefitter/core/copy/referral_copy.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/utils/referral_code_input.dart';
@@ -24,7 +23,7 @@ import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 /// * Hero: "PROSPECTUS" mono eyebrow + Fraunces 44 three-line headline
 ///   with italic-gold emphasis on "serious" + DM Sans 14 dim body +
 ///   three numbered feature ticks (mono 11 gold number + DM Sans 13).
-/// * CTA: full-width gold "BEGIN ENLISTMENT →" slab + "Already a
+/// * CTA: full-width gold "BEGIN ENLISTMENT" button + "Already a
 ///   member? SIGN IN" mono caption + optional referral code field +
 ///   privacy footer.
 class WelcomeScreen extends ConsumerStatefulWidget {
@@ -212,26 +211,11 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
   Widget _cta(BuildContext context) {
     return Column(
       children: [
-        GestureDetector(
-          onTap: () => context.go('/onboarding/mission-brief'),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            decoration: BoxDecoration(
-              color: AppColors.accent,
-              borderRadius: BorderRadius.circular(AppRadius.sharp),
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              'BEGIN ENLISTMENT \u2192',
-              style: AppTypography.mono.copyWith(
-                fontSize: 13,
-                color: AppColors.bgDeep,
-                fontWeight: FontWeight.w700,
-                letterSpacing: 3,
-              ),
-            ),
-          ),
+        WardButton(
+          label: 'BEGIN ENLISTMENT',
+          trailing: const Icon(Icons.arrow_forward,
+              color: AppColors.bgDeep, size: 12),
+          onPressed: () => context.go('/onboarding/mission-brief'),
         ),
         const SizedBox(height: 14),
         GestureDetector(
