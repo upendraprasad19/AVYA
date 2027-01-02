@@ -7,6 +7,10 @@ review_rounds: 3
 ground_truth_verified: true
 existing_code_checked: true
 verdict: converged
+bpass: accepted
+bpass_review: docs/reviews/537425440-review.md
+hermes: accepted
+hermes_report: docs/audit/2027-01-02-hermes-delete-cancels-subscription.md
 ---
 
 # Plan-review record: deleting an account stops its subscription
@@ -72,4 +76,4 @@ A fresh seat then read only those fixes (f4f753533..6df43f505): 1 P2, 2 P3.
 | 2: after the hourly limit the question comes again although the user may have cancelled in Google Play meanwhile | Kept: without it the last way out is shut for an hour, and "delete anyway" then finds the renewal stopped |
 | 3: the operator's second run for a deleted account answers `user_not_found` | Right as it is: the hourly job does the rest, and the script looks the account up first |
 
-92 deliberate breaks of the server code after it, all noticed.
+92 deliberate breaks of the server code after it, all noticed. The same seat read that fix (6df43f505..537425440): closed; two P3, accepted as they are (code review, 12 and 13).
