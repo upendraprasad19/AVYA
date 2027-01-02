@@ -1,7 +1,7 @@
 -- Intent: Two tables for the deletion of an account that pays: billing_stop_jobs (renewals of a deleted account that could not be stopped yet, tried every hour) and payment_records_kept (what tax law makes us keep of a payment, without name or user id), filled by a trigger when a subscriptions row is deleted.
 -- Destructive?: no   -- two new tables, one new function, one AFTER DELETE trigger; no existing row, grant or policy changes
 -- Rollback strategy: inline   -- the block at the end
--- Linked diagnose-doc: d4b7e2   -- docs/diagnoses/2027-01-02-delete-leaves-billing-running-d4b7e2.md
+-- Linked diagnose-doc: 9be2d6   -- docs/diagnoses/2027-01-02-delete-leaves-billing-running-9be2d6.md
 
 -- ---------------------------------------------------------------------
 -- Plan docs/plans/delete-cancels-subscription.md.

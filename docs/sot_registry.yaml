@@ -20006,7 +20006,7 @@ concepts:
       - test/sql/account_delete_billing_local.sh
     description: |
       What becomes of a subscription when its owner deletes the account
-      (founder 2027-01-02, diagnose d4b7e2). The renewal is stopped before
+      (founder 2027-01-02, diagnose 9be2d6). The renewal is stopped before
       anything is erased. Not stopped: the account is kept (409
       billing_not_stopped_play / _web) until the user says delete_anyway; then
       a row of billing_stop_jobs is tried every hour. What was paid stays in

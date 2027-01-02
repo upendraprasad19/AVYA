@@ -1,5 +1,5 @@
 ---
-bug_id: d4b7e2
+bug_id: 9be2d6
 date: 2027-01-02
 batch: delete-cancels-subscription
 tier: l_fix

@@ -1,6 +1,6 @@
 # Deleting an account stops its subscription
 
-Branch `delete-cancels-subscription` · tier L (Edge Function `delete-account`, catastrophic) · execution mode: inline · diagnose `d4b7e2` · founder go 2027-01-02 ("Ok" to the version with "Delete anyway")
+Branch `delete-cancels-subscription` · tier L (Edge Function `delete-account`, catastrophic) · execution mode: inline · diagnose `9be2d6` · founder go 2027-01-02 ("Ok" to the version with "Delete anyway")
 
 ## 1. What is wrong, for a person
 
