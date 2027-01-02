@@ -9,6 +9,7 @@ paths:
   - "widgets/diff_preview/diff_day_header.dart"
   - "widgets/diff_preview/goal_targets_preview.dart"
   - "widgets/diff_preview/phase_note.dart"
+  - "widgets/diff_preview/plan_day_card.dart"
   - "widgets/diff_preview/regenerate_plan_diff.dart"
   - "widgets/diff_preview/switch_goal_diff.dart"
   - "widgets/log_workout_sheet.dart"
