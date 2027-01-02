@@ -1,0 +1,18 @@
+{
+  "about": "Stored day rows and what the app sends for them (public.user_day_cards.days). test/contracts/user_day_cards_writer_to_reader_test.dart runs the app's own code on it; the early message's Deno test reads the same entries.",
+  "rows": {
+    "2031-03-10": {
+      "date": "2031-03-10", "type": "workout", "status": "planned", "workout_name": "Push Day",
+      "exercises": [
+        {"exercise_id": "none-1", "exercise_name": "Bench Press", "logging_type": "weight_reps", "sets": 3, "reps": "8-10", "rest_seconds": 90},
+        {"exercise_id": "none-2", "exercise_name": "Dips", "logging_type": "weight_reps", "sets": 3, "reps": "8-10", "rest_seconds": 90}
+      ]
+    },
+    "2031-03-11": {"date": "2031-03-11", "type": "rest", "status": "rest", "workout_name": "Rest"},
+    "2031-03-12": {"date": "2031-03-12", "type": "custom_template", "status": "planned", "workout_name": "My own day", "exercises": []}
+  },
+  "days": {
+    "2031-03-10": {"w": "Push Day", "m": 15, "x": "Bench Press"},
+    "2031-03-12": {"w": "My own day", "m": 45}
+  }
+}

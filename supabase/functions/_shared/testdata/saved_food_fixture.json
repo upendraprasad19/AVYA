@@ -1,0 +1,65 @@
+{
+  "_note": "Programme step 7 (docs/plans/saved-food-values.md). Read by _shared/saved_foods_test.ts and by test/contracts/saved_food_parity_test.dart (the app's own functions). name_key: the app's stored key rule (trim + lower-case). match_key: the SERVER's match key (adds NFC, apostrophes, whitespace). rows: app_unknown is what unknownOfCustomFoodRow returns, server_unknown what the resolver marks; a row with divergence true is a stated difference (an own: row in coach-one-rule.md) and is excluded from the equality check.",
+  "name_key": [
+    { "input": "  Amul Protein Shake ", "app_key": "amul protein shake" },
+    { "input": "DAL", "app_key": "dal" },
+    { "input": "Mom's Dal", "app_key": "mom's dal" }
+  ],
+  "match_key": [
+    { "input": "Mom’s   Dal", "key": "mom's dal" },
+    { "input": "  CAFÉ ", "key": "café" },
+    { "input": "Café", "key": "café" },
+    { "input": "Amul\tProtein\nShake", "key": "amul protein shake" }
+  ],
+  "rows": [
+    {
+      "case": "all per-100 values present",
+      "row": { "calories_per_100g": 200, "protein_per_100g": 10, "carbs_per_100g": 20, "fat_per_100g": 5, "fiber_per_100g": 2, "standard_serving_g": 50 },
+      "app_unknown": [],
+      "server_unknown": []
+    },
+    {
+      "case": "protein has no value",
+      "row": { "calories_per_100g": 200, "protein_per_100g": null, "carbs_per_100g": 20, "fat_per_100g": 5, "standard_serving_g": 50 },
+      "app_unknown": ["protein"],
+      "server_unknown": ["protein"]
+    },
+    {
+      "case": "protein, carbs and fat have no value",
+      "row": { "calories_per_100g": 200, "protein_per_100g": null, "carbs_per_100g": null, "fat_per_100g": null, "standard_serving_g": 50 },
+      "app_unknown": ["protein", "carbs", "fat"],
+      "server_unknown": ["protein", "carbs", "fat"]
+    },
+    {
+      "case": "serving value only, with serving grams: known in both",
+      "row": { "calories_per_100g": 200, "protein_per_100g": null, "protein_std": 10, "carbs_per_100g": 20, "fat_per_100g": 5, "standard_serving_g": 50 },
+      "app_unknown": [],
+      "server_unknown": []
+    },
+    {
+      "case": "serving value only, no serving grams: the app says known, the server cannot compute it",
+      "row": { "calories_per_100g": 200, "protein_per_100g": null, "protein_std": 10, "carbs_per_100g": 20, "fat_per_100g": 5, "standard_serving_g": null },
+      "app_unknown": [],
+      "server_unknown": ["protein"],
+      "divergence": true
+    },
+    {
+      "case": "a numeric string is not a number",
+      "row": { "calories_per_100g": 200, "protein_per_100g": "12", "carbs_per_100g": 20, "fat_per_100g": 5, "standard_serving_g": 50 },
+      "app_unknown": ["protein"],
+      "server_unknown": ["protein"]
+    },
+    {
+      "case": "a missing key is unknown",
+      "row": { "calories_per_100g": 200, "protein_per_100g": 10, "carbs_per_100g": 20, "standard_serving_g": 50 },
+      "app_unknown": ["fat"],
+      "server_unknown": ["fat"]
+    },
+    {
+      "case": "fibre never counts",
+      "row": { "calories_per_100g": 200, "protein_per_100g": 10, "carbs_per_100g": 20, "fat_per_100g": 5, "fiber_per_100g": null, "standard_serving_g": 50 },
+      "app_unknown": [],
+      "server_unknown": []
+    }
+  ]
+}

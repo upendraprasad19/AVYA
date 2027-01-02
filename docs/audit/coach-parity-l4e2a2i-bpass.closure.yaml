@@ -1,0 +1,54 @@
+# Closure ledger - coach/app one rule, Landing 4e-ii-a2-i (weight change) B-pass (three context-blind Sonnet seats), PR 418.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head 499802b04 (CI-green); review file
+# docs/reviews/l4e2a2-weight-change-bpass.md; fold mutants in diagnose 4e2a6c, section "B-pass fold".
+
+batch: coach-parity-l4e2a2i-bpass
+plan_review_record: docs/plan-reviews/l4e2a2-weight-change.md
+total_findings: 9
+closed_count: 9
+
+findings:
+  - id: A-F1-NON-LIST-READ-EMPTY-WEEK
+    title: "readWeekWeights turned a read with no error and no list into an empty week"
+    terminal_state: closed_in_commit
+    commit: "446f447ab"
+    verification: "anything but a list is a failed read; Deno test 'a read answering no error and no list is unavailable'; mutant F1 red"
+  - id: A-F2-CUT-READ-COUNT
+    title: "a cut window read keeps weight_logs_count (days read) while the change is null"
+    terminal_state: verified_clean
+    evidence: "the count is the days actually read (a lower bound, not wrong); a cut needs more than 5000 weigh-in days in one period while weight_logs is unique per user and day and the period is at most 365 days"
+  - id: B-F1-UNDECLARED-DEVICE-STATEMENTS
+    title: "bodyweightTrendSignal and stat_snapshot_service weightDeltaKg were not named in the a2-ii scope"
+    terminal_state: closed_in_commit
+    commit: "446f447ab"
+    notes: "plan a2-ii scope line and the diagnose Stated list name both; a2-ii moves each or states it as a different quantity"
+  - id: B-F2-FIXTURE-CLAUSE-GAPS
+    title: "no fixture case pinned the weighIns sort, a day-key weigh-in on from / to, or a row after to"
+    terminal_state: closed_in_commit
+    commit: "446f447ab"
+    verification: "three fixture cases run by both languages; mutants F2 (sort removed, 1 red), F3 (<= to as <, 7 red), F4 (>= from as >, 3 red)"
+  - id: B-F3-KEY-LENGTH-ASSUMPTION
+    title: "weightChangeOver assumes keys of at least keyLength chars"
+    terminal_state: closed_in_commit
+    commit: "446f447ab"
+    notes: "doc comment: ins must come from weighIns (every key ten characters); both callers pass weighIns output"
+  - id: C-F1-PROSE-CITES-WEEKLY-REPORT
+    title: "two registry prose cites of weekly-report/index.ts not re-mapped"
+    terminal_state: closed_in_commit
+    commit: "446f447ab"
+    verification: "316 -> 313 (weeklyNutritionReadsOf), 378-388 / 381-387 -> 368-378 / 371-377 (plateau thunk), read at head by grep"
+  - id: C-F2-LIVE-PLACEHOLDER
+    title: "diagnose 4e2a6c tier 6 named a Live section the doc lacked"
+    terminal_state: closed_in_commit
+    commit: "446f447ab"
+    notes: "## Live (after the merge) placeholder added; filled after the deploys"
+  - id: C-F3-A1-ARCHIVE-NAME
+    title: "the a1 Live section did not name the archived payload file"
+    terminal_state: closed_in_commit
+    commit: "446f447ab"
+    notes: "names v4_f0f4c3c.json in the primary checkout (uncommitted), named by the deploying checkout's HEAD"
+  - id: C-F4-A9C3E2-WORDING
+    title: "related_bugs described a9c3e2 as the weight_trend read"
+    terminal_state: closed_in_commit
+    commit: "446f447ab"
+    notes: "reworded as the snapshot size bound that covers weight_trend"

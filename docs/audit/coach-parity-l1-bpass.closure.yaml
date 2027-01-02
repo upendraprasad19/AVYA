@@ -1,0 +1,90 @@
+# Closure ledger - coach/app one rule, Landing 1 B-pass (four context-blind Sonnet seats), PR 370. Gate 40.
+# One terminal_state per finding; no `deferred:` key. Reviewed head 7a0ad911 (CI-green); review file
+# docs/reviews/coach-parity-l1-bpass.md.
+
+batch: coach-parity-l1-bpass
+plan_review_record: docs/plan-reviews/coach-partial-success.md
+total_findings: 16
+closed_count: 16
+
+findings:
+  - id: A1-SCHEDULE-SERVICE-COMMENT
+    title: "workout_schedule_service.dart shim doc still named pause, copy and travel"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    notes: "reworded to mark / skip / hold week and exercise swap / shorten / day swap"
+  - id: A2-SWAP-SERVICE-COMMENT
+    title: "swap_service.dart class doc said travel-mode portion"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    notes: "reworded"
+  - id: A3-WRITE-RESULT-COMMENT
+    title: "write_result.dart listed travel among the schedSwap writers"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    notes: "reworded"
+  - id: A4-CONFIG-MIGRATOR-KEYS
+    title: "user_config_migrator.dart comment said travel suspension; travel_start / travel_end stay in the key list"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    notes: "the keys stay on purpose so an old value still moves with the user's config; the comment now says they have no reader or writer"
+  - id: A5-WEEKLY-CALENDAR-DOC
+    title: "weekly_calendar.dart state list still named a travel state (found by the coordinator)"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    notes: "line removed; the file's registry entries are sentinel ranges"
+  - id: B1-WINDOW-CLOSING-FILTER-UNTESTED
+    title: "workout-window-closing's due-today status filter, edited by this change, had no test naming any status"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    verification: "supabase/functions/workout-window-closing/index_test.ts 'only days still due are nudged'; four mutants of the filter (pause word restored, rest dropped, completed dropped, skipped dropped), each 1 red"
+  - id: B2-RECORD-PATH-COUNT
+    title: "plan-review record said 82 changed paths; the head has 84"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    notes: "reworded: 82 at the time of measuring, the records came after"
+  - id: B3-REGISTRY-PROSE-CITE
+    title: "sot_registry prose cite allTools (confirmed :83) was stale before and after"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    notes: "line number dropped from the prose method"
+  - id: B4-ADR-0012-POINTER
+    title: "ADR-0012 lists pausePlan as kept with no pointer to ADR-0023"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    notes: "amendment note in ADR-0012; ADR-0023 says it amends ADR-0012"
+  - id: C1-LAPSE-FACTS-UNTESTED
+    title: "lapseFacts status rules unpinned: deleting the completed skip reddened nothing"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    verification: "test/contracts/lapse_facts_status_rules_test.dart (14 tests); seven mutants, seven red"
+  - id: C2-RESCUE-LOCK-LEFTOVER
+    title: "DaySwapRules.rescueLockOf lost its pause arm; no test pinned a leftover row in the rescue path"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    verification: "test/services/day_swap/day_swap_rules_test.dart group rescueLockOf; mutants (pause arm restored; isMissed accepts any non-completed status) 1 and 2 red"
+  - id: C3-CONSUMING-WALK-MOVED
+    title: "the freeze-consuming walk over a moved / dropped day lost its direct assertion with the deleted test"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    verification: "test/contracts/streak_terminal_rows_invisible_test.dart 'the consuming walk spends no freeze on a moved or a dropped day'"
+  - id: D1-RESCHEDULE-DEST-COMPLETED
+    title: "reschedule destination guard: the completed half had no test"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    verification: "test/contracts/reschedule_week_terminal_row_test.dart 'move onto a COMPLETED destination is refused'; guard neutered, 1 red"
+  - id: D2-TEMPLATE-COMPLETED-BEHAVIOURAL
+    title: "assignTemplateToDate's completed-day refusal had source pins only"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    verification: "test/contracts/template_scheduling_behavioral_test.dart (completed day byte-identical, no displaced backup; missing template); guard neutered, 1 red"
+  - id: D3-HOME-STRIP-WORDING
+    title: "the decision said blank on the Home week strip; the strip widget shows a past leftover row as missed"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    notes: "ADR-0023 and the plan now state both readers exactly; no code change: a past due day not done is shown as missed, as the streak counts it; zero such rows exist"
+  - id: D4-SWITCH-GOAL-COMPLETED-GUARD
+    title: "switch-goal apply loop's completed guard could be neutered with every test green (code not edited by this change)"
+    terminal_state: closed_in_commit
+    commit: "coach-partial-success@l1-bpass-folds"
+    verification: "test/contracts/oi189_plan_end_bound_behavioral_test.dart 'a day completed after the preview survives the switch-goal commit'; guard neutered, 1 red"

@@ -1,0 +1,69 @@
+# Closure ledger - remove the Telegram coach channel (OI-683). Gate 40. One terminal_state per entry.
+
+batch: remove-telegram-coach
+plan_review_record: docs/plan-reviews/remove-telegram-coach.md
+bpass_review: docs/reviews/83e1fe725a2b-review.md
+total_findings: 11
+closed_count: 11
+
+findings:
+  - id: CODE
+    title: "telegram-bot/ deleted, morning-alert Telegram fallback removed, coach-channel code, seed data, tests and docs removed (OI-476)"
+    terminal_state: closed_in_commit
+    commit: "c4935c8d"
+    verification: "test/contracts/telegram_surface_removed_test.dart green; morning-alert deno tests 67 passed"
+
+  - id: KEYS
+    title: "Legacy telegram_connected / coach_channel keys are no longer written; an old install's keys are still handled"
+    terminal_state: closed_in_commit
+    commit: "c4935c8d"
+    verification: "test/contracts/legacy_telegram_keys_test.dart green; mutations reddened it"
+
+  - id: OI-278
+    title: "Telegram chat cap parity has no surface once the channel is gone"
+    terminal_state: closed_in_commit
+    commit: "c4935c8d"
+    notes: "moved to docs/audit/closed_issues.md"
+
+  - id: OI-196
+    title: "morning-alert Telegram sender logged the raw fetch error (bot token in the message)"
+    terminal_state: closed_in_commit
+    commit: "c4935c8d"
+    notes: "sender removed in source; the deployed function keeps it until DEPLOY"
+
+  - id: REVIEW-BOARD
+    title: "B-pass finding 1: open board entries stated false things"
+    terminal_state: closed_in_commit
+    commit: "c4935c8d"
+    notes: "board entries corrected"
+
+  - id: REVIEW-PIN
+    title: "B-pass findings 2, 3 and 5: pin test gaps and the OI-683 done condition"
+    terminal_state: closed_in_commit
+    commit: "c4935c8d"
+    verification: "test/contracts/telegram_surface_removed_test.dart green; a mutant in founder-digest reddened 1 test"
+
+  - id: REVIEW-RECORD
+    title: "B-pass finding 4: plan-review record not staged"
+    terminal_state: verified_clean
+    notes: "by design it lands in its own later commit (code-review skill, dispatch step 3)"
+
+  - id: ADMIN-BOT
+    title: "telegram-admin-bot and what it reads are unchanged"
+    terminal_state: verified_clean
+    evidence: "git diff of the batch touches nothing under supabase/functions/telegram-admin-bot or _shared/telegram.ts; it reads no telegram_connections or users.telegram_* column"
+
+  - id: DEPLOY
+    title: "Deploy morning-alert, dry run shows no telegram_sent, founder digest arrives next morning"
+    terminal_state: blocked_on_user
+    reason: "a live Edge Function deploy needs the founder's separate go"
+
+  - id: SCHEMA
+    title: "Drop telegram_connections and users.telegram_* (draft in test/sql/; rehearsal not run, docker not installed)"
+    terminal_state: blocked_on_user
+    reason: "a live apply needs the founder's separate go, plus a rehearsal or a waiver"
+
+  - id: A17
+    title: "A17 device check on the next build"
+    terminal_state: blocked_on_user
+    reason: "only the founder can build and walk the phone app"

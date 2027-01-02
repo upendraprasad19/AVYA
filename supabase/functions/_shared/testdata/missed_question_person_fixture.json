@@ -1,0 +1,20 @@
+{
+  "about": "Who is asked about a missed workout the same evening (everybody else: the next morning), from the stored usual time and the newest answer to 'When do you train?'. Read by test/contracts/missed_workout_questions_writer_to_reader_test.dart (the app's isMorningPerson) and by test/sql/missed_workout_questions_local.sh (public.missed_question_due).",
+  "cases": [
+    {"usual": "06:30", "said": null, "evening": true},
+    {"usual": "11:59:59", "said": "evening", "evening": true},
+    {"usual": "12:00", "said": "morning", "evening": false},
+    {"usual": "19:15", "said": null, "evening": false},
+    {"usual": null, "said": "morning", "evening": true},
+    {"usual": null, "said": "evening", "evening": false},
+    {"usual": null, "said": null, "evening": false},
+    {"usual": "soon", "said": "morning", "evening": true},
+    {"usual": "", "said": null, "evening": false},
+    {"usual": " 06:30 ", "said": null, "evening": true},
+    {"usual": " 19:15 ", "said": "morning", "evening": false},
+    {"usual": "6:30", "said": null, "evening": false},
+    {"usual": "24:00", "said": "morning", "evening": true},
+    {"usual": "00:00", "said": "evening", "evening": true},
+    {"usual": "06:30\n", "said": null, "evening": false}
+  ]
+}

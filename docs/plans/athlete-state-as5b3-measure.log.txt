@@ -1,0 +1,96 @@
+MEASURE time for all, skips 10%: 0 of 360 = 0%
+MEASURE time for all, skips 25%: 0 of 360 = 0%
+MEASURE time for all, skips 35%: 0 of 360 = 0%
+MEASURE time for all, always skips the last lift: 53 of 360 = 15%
+MEASURE time for all, skips the last lift half the time: 6 of 360 = 2%
+MEASURE time for all, skips each lift 1 in 5: 10 of 360 = 3%
+MEASURE time for all, 45, always skips the last lift: 0 of 360 = 0%
+MEASURE 60 has 60: 0 of 360 = 0%
+MEASURE 60 has 55: 14 of 360 = 4%
+MEASURE 60 has 50: 150 of 360 = 42%
+MEASURE 60 has 50 TWO STEPS: 0 of 150 = 0%
+MEASURE 60 has 50 AGAIN after the change: 0 of 150 = 0%
+MEASURE 60 has 45: 316 of 360 = 88%
+MEASURE 60 has 45 TWO STEPS: 0 of 316 = 0%
+MEASURE 60 has 45 AGAIN after the change: 0 of 316 = 0%
+MEASURE 60 has 40: 345 of 360 = 96%
+MEASURE 60 has 40 TWO STEPS: 40 of 345 = 12%
+MEASURE 60 has 40 AGAIN after the change: 82 of 345 = 24%
+MEASURE 60 has 30: 360 of 360 = 100%
+MEASURE 60 has 30 TWO STEPS: 339 of 360 = 94%
+MEASURE 60 has 30 AGAIN after the change: 20 of 360 = 6%
+MEASURE 60, short on two days of three (40), 75 on the third: 334 of 360 = 93%
+MEASURE 60, short on two days of three (40), 75 on the third TWO STEPS: 1 of 334 = 0%
+MEASURE 60, short on two days of three (40), 75 on the third AGAIN after the change: 11 of 334 = 3%
+MEASURE 60 has 45, skips 10%: 318 of 360 = 88%
+MEASURE 60 has 45, skips 10% TWO STEPS: 0 of 318 = 0%
+MEASURE 60 has 45, skips 10% AGAIN after the change: 0 of 318 = 0%
+MEASURE 60 has 60, 1.25 slower: 238 of 360 = 66%
+MEASURE 60 has 60, 1.25 slower TWO STEPS: 0 of 238 = 0%
+MEASURE 60 has 60, 1.25 slower AGAIN after the change: 0 of 238 = 0%
+MEASURE 60 has 60, 1.5 slower: 338 of 360 = 94%
+MEASURE 60 has 60, 1.5 slower TWO STEPS: 38 of 338 = 11%
+MEASURE 60 has 60, 1.5 slower AGAIN after the change: 75 of 338 = 22%
+MEASURE 45 has 45: 0 of 360 = 0%
+MEASURE 45 has 35: 338 of 360 = 94%
+MEASURE 45 has 35 TWO STEPS: 0 of 338 = 0%
+MEASURE 45 has 35 AGAIN after the change: 0 of 338 = 0%
+MEASURE 45 has 30: 357 of 360 = 99%
+MEASURE 45 has 30 TWO STEPS: 0 of 357 = 0%
+MEASURE 45 has 30 AGAIN after the change: 0 of 357 = 0%
+MEASURE 60 has 55 TWO STEPS: 0 of 14 = 0%
+MEASURE 60 has 55 AGAIN after the change: 0 of 14 = 0%
+MEASURE time for all, always skips the last lift TWO STEPS: 0 of 53 = 0%
+MEASURE time for all, always skips the last lift AGAIN after the change: 0 of 53 = 0%
+MEASURE time for all, skips the last lift half the time TWO STEPS: 0 of 6 = 0%
+MEASURE time for all, skips the last lift half the time AGAIN after the change: 0 of 6 = 0%
+MEASURE time for all, skips each lift 1 in 5 TWO STEPS: 0 of 10 = 0%
+MEASURE time for all, skips each lift 1 in 5 AGAIN after the change: 0 of 10 = 0%
+MEASURE 90 has 90: 0 of 120 = 0%
+MEASURE 90 has 75: 7 of 120 = 6%
+MEASURE 90 has 75 TWO STEPS: 0 of 7 = 0%
+MEASURE 90 has 75 AGAIN after the change: 0 of 7 = 0%
+MEASURE 90 has 60: 74 of 120 = 62%
+MEASURE 90 has 60 TWO STEPS: 2 of 74 = 3%
+MEASURE 90 has 60 AGAIN after the change: 0 of 74 = 0%
+MEASURE 90 has 45: 119 of 120 = 99%
+MEASURE 90 has 45 TWO STEPS: 83 of 119 = 70%
+MEASURE 90 has 45 AGAIN after the change: 33 of 119 = 28%
+MEASURE plan sets, 45 or 60 or 30: 30: 168.6 to 0.0 (n 360)
+MEASURE plan sets, 45 or 60 or 30: 45: 248.2 to 0.0 (n 360)
+MEASURE plan sets, 45 or 60 or 30: 60: 282.5 to 0.0 (n 360)
+MEASURE 60 has 50 | left: 19.9 to 5.8 (n 150)
+MEASURE 60 has 50 | done: 231.4 to 230.1 (n 150)
+MEASURE 60 has 45 | left: 25.8 to 11.4 (n 316)
+MEASURE 60 has 45 | done: 212.6 to 219.7 (n 316)
+MEASURE 60 has 40 | left: 36.3 to 19.0 (n 345)
+MEASURE 60 has 40 | done: 181.7 to 192.2 (n 345)
+MEASURE 60 has 30 | left: 59.5 to 17.9 (n 360)
+MEASURE 60 has 30 | done: 113.8 to 140.0 (n 360)
+MEASURE 60, short on two days of three (40), 75 on the third | left: 27.1 to 16.3 (n 334)
+MEASURE 60, short on two days of three (40), 75 on the third | done: 207.8 to 207.5 (n 334)
+MEASURE 60 has 45, skips 10% | left: 26.6 to 15.3 (n 318)
+MEASURE 60 has 45, skips 10% | done: 209.9 to 210.1 (n 318)
+MEASURE 60 has 60, 1.25 slower | left: 21.6 to 7.4 (n 238)
+MEASURE 60 has 60, 1.25 slower | done: 222.8 to 224.7 (n 238)
+MEASURE 60 has 60, 1.5 slower | left: 36.6 to 19.2 (n 338)
+MEASURE 60 has 60, 1.5 slower | done: 181.2 to 192.4 (n 338)
+MEASURE 45 has 35 | left: 34.9 to 6.6 (n 338)
+MEASURE 45 has 35 | done: 162.3 to 156.1 (n 338)
+MEASURE 45 has 30 | left: 48.2 to 16.8 (n 357)
+MEASURE 45 has 30 | done: 128.7 to 139.9 (n 357)
+MEASURE 60 has 55 | left: 15.5 to 3.5 (n 14)
+MEASURE 60 has 55 | done: 240.5 to 228.4 (n 14)
+MEASURE time for all, always skips the last lift | left: 21.1 to 20.3 (n 53)
+MEASURE time for all, always skips the last lift | done: 206.0 to 198.2 (n 53)
+MEASURE time for all, skips the last lift half the time | left: 17.2 to 12.8 (n 6)
+MEASURE time for all, skips the last lift half the time | done: 210.8 to 202.7 (n 6)
+MEASURE time for all, skips each lift 1 in 5 | left: 22.3 to 21.6 (n 10)
+MEASURE time for all, skips each lift 1 in 5 | done: 191.0 to 179.6 (n 10)
+MEASURE plan sets, advanced, 90 against 60: 360.7 to 297.5 (n 120)
+MEASURE 90 has 75 | left: 21.7 to 3.7 (n 7)
+MEASURE 90 has 75 | done: 249.7 to 224.0 (n 7)
+MEASURE 90 has 60 | left: 31.4 to 5.1 (n 74)
+MEASURE 90 has 60 | done: 250.2 to 263.9 (n 74)
+MEASURE 90 has 45 | left: 48.8 to 15.1 (n 119)
+MEASURE 90 has 45 | done: 185.8 to 223.0 (n 119)

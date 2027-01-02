@@ -1,0 +1,12 @@
+{
+  "_about": "OI-700: the live cloud public.food_database read as fingerprints, so a test can tell when the app asset assets/data/food_database.json and the cloud table stop holding the same foods. Read only through the live query below (never computed from the asset). Re-record it in the SAME commit as any new migration that names food_database (add the file to migrations_naming_food_database), from a live read AFTER the apply. Test: test/contracts/food_database_asset_cloud_parity_test.dart.",
+  "read_at": "2026-12-18T20:08:24+05:30",
+  "after_migration": "214",
+  "migrations_naming_food_database": ["003_create_nutrition_tables.sql", "006_create_monetisation_tables.sql", "008_enable_rls_all_tables.sql", "030_seed_food_database.sql", "041_food_database_seed_v2.sql", "074_seed_exercise_library.sql", "142_restore_nutrition_log_items_food_id_index.sql", "202_food_database_weight_unit.sql", "205_food_database_calories_macros_repair.sql", "210_food_database_weight_unit_fats_oils.sql", "212_coach_vegan_tags.sql", "213_food_database_13_missing_foods.sql", "214_doubtful_vegan_tags.sql"],
+  "query": "select count(*) as n, count(*) filter (where is_vegan) as vegan, count(*) filter (where is_veg) as veg, encode(sha256(convert_to(string_agg(id::text, E'\\n' order by id::text), 'UTF8')),'hex') as ids_sha256, encode(sha256(convert_to(string_agg(id::text || '|' || is_veg::text || '|' || is_vegan::text, E'\\n' order by id::text), 'UTF8')),'hex') as tags_sha256 from public.food_database;",
+  "n": 1444,
+  "vegan": 630,
+  "veg": 1248,
+  "ids_sha256": "7c6bc88d454c894466c89f02d8be66bb672833885f76cc8c6f2f6378e848921e",
+  "tags_sha256": "15bbf46c2441bab9a78e0721b72496ff07c7bd1b63e7e95f22cab13006ac343e"
+}

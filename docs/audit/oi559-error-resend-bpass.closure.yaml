@@ -1,0 +1,80 @@
+# Closure ledger - OI-559 B-pass (two context-blind Sonnet seats + one delta seat), PR 387.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head b340b958 (CI-green), folds 1a670c6f and
+# 3a77b4c3, delta seat on 1a670c6f; review file docs/reviews/oi559-error-resend-bpass.md; mutants in diagnose 8c53f1.
+
+batch: oi559-error-resend-bpass
+plan_review_record: docs/plan-reviews/oi559-error-resend.md
+total_findings: 15
+closed_count: 15
+
+findings:
+  - id: A1-REFUSED-REPORTS-DELAY-GOOD-ONES
+    title: "4 or more refused reports older than good ones delay the good ones by about one launch per 3"
+    terminal_state: verified_clean
+    evidence: "seat A traced it: each refused entry moves to index 0, so every pass makes progress; the recorded decision is that nothing is dropped for failing; stated in plan section 5 and the diagnose"
+  - id: A2-WIPE-RACE
+    title: "a failure report during a sign-out wipe can come back after a restart"
+    terminal_state: verified_clean
+    evidence: "Hive Box.clear() writes the file before clearing the keystore; the pre-fix enqueue had the same race (seat A); recorded in plan section 5 and the diagnose"
+  - id: A3-TOSTRING-THROWS
+    title: "enqueue dropped a report whose error.toString() throws"
+    terminal_state: closed_in_commit
+    commit: "1a670c6f"
+    verification: "test 'an error whose text cannot be built is still queued'; mutant 'toString throw drops report' red"
+  - id: A4-PRE-REFRESH-OWNER-CHECK-UNPINNED
+    title: "the owner check before the token refresh could be deleted with no test noticing"
+    terminal_state: closed_in_commit
+    commit: "1a670c6f"
+    verification: "prepared == 1 in the other-account test; mutant 'no owner check before refresh' red"
+  - id: B1-NEVER-THROWS-AND-REASONS-UNTESTED
+    title: "the guards that keep enqueue and drain from throwing, and both report reasons, had no test"
+    terminal_state: closed_in_commit
+    commit: "1a670c6f"
+    verification: "group 'a queue that cannot be read or written'; mutants 'enqueue rethrows', 'pass rethrows', 'pass reason changed', 'entry reason changed', 'non-list not tolerated' red"
+  - id: B2-SERVICES-DETAIL-STALE-ROW
+    title: "services-detail.md still named the deleted _logRefreshFailure"
+    terminal_state: closed_in_commit
+    commit: "1a670c6f"
+    verification: "git grep _logRefreshFailure on the live rows of the docs gives no hit"
+  - id: B3-DIAGNOSE-WORDING
+    title: "the diagnose misdescribed 9d12af and said a refused report stays until the cap"
+    terminal_state: closed_in_commit
+    commit: "1a670c6f"
+    verification: "recurrence and impact_analysis reworded; the closed board entry says 'until a wipe in practice'"
+  - id: B4-PLAN-REVIEW-RECORD-AND-PROGRAMME-FILE
+    title: "the plan-review record was not in the diff; the programme plan file rode along"
+    terminal_state: closed_in_commit
+    commit: "the OI-559 records commit (the commit that adds docs/plan-reviews/oi559-error-resend.md)"
+    verification: "record added; the programme plan is committed with step 1 by the founder-approved programme (docs/plans/2026-12-01-signout-foodlog-followups.md)"
+  - id: B5A-SECOND-REFRESH-AFTER-RECHECK
+    title: "_sendQueuedReport refreshes the token again after the pass's own re-check"
+    terminal_state: verified_clean
+    evidence: "the refresh just ran in prepare(), so the second call returns on the fast path in one microtask; scripts/check_authed_invoke_fresh_token.dart requires ensureFreshToken within 15 lines above the raw invoke"
+  - id: B5B-PREPARE-HAS-NO-LIMIT
+    title: "prepare() had no time limit; a hung refresh would hold the single flight"
+    terminal_state: closed_in_commit
+    commit: "1a670c6f"
+    verification: "prepare().timeout(sendLimit); test 'a token refresh that never answers ends at the time limit'; mutant 'no prepare limit' red"
+  - id: B5C-JOINED-PASS-DELAY
+    title: "a pass joined after the first account signed out leaves the new account's reports to the next launch"
+    terminal_state: verified_clean
+    evidence: "delay only, nothing lost (the pass re-reads the live user each iteration); recorded in plan section 5 and the diagnose"
+  - id: B6-LOW-VALUE-MUTANTS
+    title: "empty-owner check, retry-count bounds and read && live == null survived"
+    terminal_state: closed_in_commit
+    commit: "1a670c6f"
+    verification: "tests for 1000 / 1001 / -1, an empty owner, an unreadable session; mutants 'negative retry count kept', '1000 refused', 'empty owner counts', 'unreadable session is signed out' red"
+  - id: D1-PREPARE-LIMIT-COVERS-REAL-IO
+    title: "the 80 ms limit on prepare also covered Hive's real file write inside a wipe test"
+    terminal_state: closed_in_commit
+    commit: "3a77b4c3"
+    verification: "_Rig.sendLimit; both wipe tests use 10 s; mutants 'wipe not re-checked after refresh' and 'no prepare limit' still red"
+  - id: D2-RETRY-TEST-NAME
+    title: "the '0 is kept' half of the retry-count test is an equivalent mutant"
+    terminal_state: closed_in_commit
+    commit: "3a77b4c3"
+    verification: "test renamed to say what it pins"
+  - id: D3-TIMED-OUT-PREPARE-SILENT
+    title: "a timed-out prepare ends the pass with no breadcrumb"
+    terminal_state: verified_clean
+    evidence: "a debugPrint-only catch is banned in lib/core/services (test/contracts/no_silent_debugprint_in_services_test.dart); the bound never fires in production because ensureFreshToken is bounded at 20 s"

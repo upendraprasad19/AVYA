@@ -1,0 +1,77 @@
+# Closure ledger - the founder's web check of 2026-12-30, observations O1 to O14.
+batch: web-check-2026-12-30
+plan: [docs/plans/web-check-screens.md, docs/plans/web-check-coach-food-home.md]
+total_findings: 14
+closed_count: 14
+
+findings:
+  - id: O1
+    title: 'Burn line named inputs it did not use'
+    terminal_state: closed_in_commit
+    commit: fef352710b2e5f8a4caf2ee81d1f0c356e8604b0
+    verification: 'diagnose b81c2a'
+  - id: O2
+    title: 'Burn card shows no target; the bar has no heading'
+    terminal_state: closed_in_commit
+    commit: fef352710b2e5f8a4caf2ee81d1f0c356e8604b0
+    verification: 'docs/plans/web-check-screens.md, its tests; heading on every card with a bar'
+  - id: O3
+    title: 'Half-logged food days count in the burn'
+    terminal_state: closed_in_commit
+    commit: b9312a26a391cad2989c0bae42b66bbc90ca118e
+    verification: 'diagnose a3e17f; test/contracts/low_food_days_writer_to_reader_test.dart, 6 breaks red'
+  - id: O4
+    title: 'Weekly report: the RPE box is always empty'
+    terminal_state: closed_in_commit
+    commit: fef352710b2e5f8a4caf2ee81d1f0c356e8604b0
+    verification: 'diagnose c38a0f; the written report no longer gets the N/A line either (b61f0c, fe0f61d49, live since the weekly-report v71 deploy of 2026-12-31)'
+  - id: O6
+    title: 'Coach logs on a finished day without a word'
+    terminal_state: closed_in_commit
+    commit: fe0f61d49a5a19a0d8b41f533d83d916b5d4685b
+    verification: 'test/contracts/coach_everyday_names_behavioral_test.dart, group "a day that is done"'
+  - id: O7
+    title: 'A logged exercise cannot be deleted'
+    terminal_state: closed_in_commit
+    commit: 9080a17e144d9110fd4580251e7c6e2bed89cba4
+    verification: 'test/contracts/delete_logged_exercise_behavioral_test.dart, 3 breaks red; the coach text in fe0f61d49'
+  - id: O8
+    title: 'Coach does not know everyday names'
+    terminal_state: closed_in_commit
+    commit: fe0f61d49a5a19a0d8b41f533d83d916b5d4685b
+    verification: 'diagnose 4d7ae1; 9 breaks red'
+  - id: O9
+    title: 'Template names from the coach'
+    terminal_state: closed_in_commit
+    commit: fe0f61d49a5a19a0d8b41f533d83d916b5d4685b
+    verification: 'createCustomTemplate_test.ts; live since the ai-proxy v171 deploy of 2026-12-31'
+  - id: O10
+    title: 'Setup plan screen reads as all free'
+    terminal_state: closed_in_commit
+    commit: fef352710b2e5f8a4caf2ee81d1f0c356e8604b0
+    verification: 'diagnose e1b74d'
+  - id: O11
+    title: 'Receipt buttons over the screen behind'
+    terminal_state: closed_in_commit
+    commit: fef352710b2e5f8a4caf2ee81d1f0c356e8604b0
+    verification: 'diagnose 9a52d7'
+  - id: O12
+    title: 'Bodyweight set reads "x 15 reps"'
+    terminal_state: closed_in_commit
+    commit: fef352710b2e5f8a4caf2ee81d1f0c356e8604b0
+    verification: 'diagnose 5be0c3'
+  - id: O13
+    title: 'Days before joining read as rest'
+    terminal_state: closed_in_commit
+    commit: fef352710b2e5f8a4caf2ee81d1f0c356e8604b0
+    verification: 'diagnose d40f6e'
+  - id: O14
+    title: 'Home card: tap and x do nothing'
+    terminal_state: closed_in_commit
+    commit: 907de6ec308bed6b79aca37c39e2447c4b39ffe8
+    verification: 'diagnoses c71d4e, e92b06, 5af83c; the dead tap itself was not reproduced in a real browser, three faults around it were'
+  - id: O5
+    title: 'Progress Review is too short'
+    terminal_state: closed_in_commit
+    commit: 797b13be9e521fcda47fab3b70bd3b468bff1b99
+    verification: 'OI-793: six sections, tried in a browser with five kinds of user; the server is progress-review v6'

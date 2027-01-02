@@ -1,0 +1,50 @@
+{
+ "_doc": "OI-605: a stored user_progress.total_workouts_done value and the workout count the rank rule states for it. `absent: true` = no key at all. Read by _shared/stored_total_workouts_test.ts and test/contracts/server_stored_total_workouts_parity_test.dart.",
+ "cases": [
+  {
+   "name": "zero",
+   "stored": 0,
+   "expected": 0
+  },
+  {
+   "name": "a count",
+   "stored": 12,
+   "expected": 12
+  },
+  {
+   "name": "a fraction is truncated",
+   "stored": 12.9,
+   "expected": 12
+  },
+  {
+   "name": "a negative fraction truncates toward zero",
+   "stored": -1.5,
+   "expected": -1
+  },
+  {
+   "name": "minus a half is zero, never minus zero",
+   "stored": -0.5,
+   "expected": 0
+  },
+  {
+   "name": "a string is not a count",
+   "stored": "12",
+   "expected": 0
+  },
+  {
+   "name": "null",
+   "stored": null,
+   "expected": 0
+  },
+  {
+   "name": "a boolean is not a count",
+   "stored": true,
+   "expected": 0
+  },
+  {
+   "name": "no key",
+   "absent": true,
+   "expected": 0
+  }
+ ]
+}

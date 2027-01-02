@@ -1,0 +1,131 @@
+# Closure ledger - coach/app one rule, Landing 2a B-pass (four context-blind Sonnet seats + one delta seat), PR 373.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head d33fa266 (CI-green); review file
+# docs/reviews/coach-parity-l2a-bpass.md.
+
+batch: coach-parity-l2a-bpass
+plan_review_record: docs/plan-reviews/coach-parity-l2.md
+total_findings: 25
+closed_count: 25
+
+findings:
+  - id: A1-RESCHEDULE-THROW-AFTER-ROWS
+    title: "A throw after a move's (or drop's) rows were written was listed as a gap; with every move hit the action failed although rows changed"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "three tests in coach_apply_write_result_behavioral_test.dart (throw after a move, after a drop, before any write); mutants n01, n02, n03 red"
+  - id: A2-REST-ONLY-SWEEP
+    title: "Regenerate: swept.removed and swept.workouts could be swapped with every test green"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "rest-only sweep test; mutants n04, n05 red"
+  - id: A3-THROWN-ERROR-GAPS
+    title: "No behavioural test for a thrown error in any of the six loops"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "one test per handler through debugBeforeApplyDayForTests; mutants n06 to n11 red"
+  - id: A4-DEAD-GUARD
+    title: "_executeScheduleTemplate guard scheduled.isEmpty && notApplied.isEmpty is unreachable"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    notes: "deleted; the assignments list is non-empty there and every iteration adds a scheduled entry or a gap"
+  - id: A5-SETTLE-EVENTS-SOURCE-ONLY
+    title: "_settle's failed and partial events were pinned by source text only"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "logged events asserted through ErrorTelemetry.debugOnLogEventForTests in five tests; mutants n12, n13, n14 red"
+  - id: B1-DROPPED-HALF-UNPINNED
+    title: "swap / shorten terminal check: only moved was tested"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "moved and dropped cases for both methods; mutant n15 red"
+  - id: B2-SHORTEN-DATE-UNPINNED
+    title: "shortenDay's IST-safe instant was not asserted"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "swap_shorten_write_result_test.dart; mutant n16 red"
+  - id: B3-UTC-DATE-HELPER
+    title: "utcDateOfIstDateStr had no test of its own and rolled an impossible day over to another day"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "test/core/utc_date_of_ist_date_str_test.dart; mutants n18, n19, n20, n31 red"
+  - id: B4-TRAIN-SCREENS-STRING-PINS
+    title: "Train SCHEDULE and Template Builder decisions were guarded by string-presence pins only"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "TemplateAssignCopy.scheduleMessages / builderLine (pure) tested in template_assign_write_result_test.dart; mutants n21 to n25 red (n25, the screen's own call site, by a presence pin, stated)"
+  - id: B5-UNSCHEDULE-COMPLETED-TRUE
+    title: "unscheduleTemplateFromDate's true for a completed day was untested"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "test added; mutant n26 red"
+  - id: B6-DROPPED-WORDING
+    title: "A dropped row was answered 'That workout was moved to another day.'"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "'That workout is no longer on that day.' asserted for a moved and a dropped day; mutant n17 red"
+  - id: B7-CLEAN-SYNC-IGNORES-FALSE
+    title: "cleanSyncTemplateSchedule ignores the false of a failed restore"
+    terminal_state: verified_clean
+    evidence: "the failing call logs template_unschedule_restore_failed itself and keeps the backup (template_service.dart unscheduleTemplateFromDate); the pre-fix code deleted the backup; the caller has no further decision to make"
+  - id: C1-FILTER-KEY-UNPINNED
+    title: "The 30-minute rule's key (outcomeNote) was not pinned"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "note-only / label-only test; mutant n27 red"
+  - id: C2-TEMPLATE-PREVIEW-WILLSKIP
+    title: "The template preview test never asserted willSkip for a moved / dropped day"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "three assertions added; mutant n28 red"
+  - id: C3-PRUNE-CUTS-PILL
+    title: "PendingToolIntentsNotifier.prune() would drop a partly applied intent at 5 minutes"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "a noted intent is kept; test in test/features/ai_coach/pending_tool_intents_provider_test.dart; mutant n29 red"
+  - id: C4-DAYLABEL-REDUNDANT-CLAUSE
+    title: "dayLabel's day.day != d clause was redundant"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    notes: "dayLabel now reads through utcDateOfIstDateStr (three lines); tool_outcome_test.dart unchanged and green"
+  - id: D1-STALE-REASON-TEXT
+    title: "Stale reason string in goal_target_weight_two_doors_behavioral_test.dart"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    notes: "reworded"
+  - id: D2-TELEMETRY-COMMENT
+    title: "Test 5 of tool_dispatcher_telemetry_gaps_test.dart cites behaviour no test executed"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    notes: "true since finding A5's assertions"
+  - id: D3-REGEN-FAILURE-TEXT-NOT-EXACT
+    title: "The all-completed regenerate failure is checked by startsWith + contains"
+    terminal_state: verified_clean
+    evidence: "the sentence shape is pinned literally by the hotel all-fail test and tool_outcome_test.dart (failureText); this test pins the lead and the reason; its day list depends on the planner's layout for the run date"
+  - id: D4-DEVELOPER-STRINGS-UNASSERTED
+    title: "The developer strings of a refused destination were no longer asserted"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "read from the logged tool_dispatch_reschedule_week_failed event in reschedule_week_terminal_row_test.dart; mutants n14, n30 red"
+  - id: E1-INJURY-THROW-TEST-MISSING
+    title: "Delta seat: no test makes the injury loop throw"
+    terminal_state: verified_clean
+    evidence: "false alarm: the test 'injury: a day that THROWS is listed as an error' is in test/contracts/swap_shorten_write_result_test.dart; mutant n06 is red against it"
+  - id: E2-SWAP-MAPPER-SENTENCE-UNPINNED
+    title: "Delta seat: the swap mapper's workout_moved sentence was unpinned"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "one constant for both mappers; ToolDispatcher.swapExerciseErrorMessage pinned directly; two tests on what the handler's own guard answers for a moved and a dropped day; mutants n17, n38, n39 red"
+  - id: E3-PRUNE-KEEPS-FOREVER
+    title: "Delta seat: prune() kept a noted intent for ever"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "bounded by kToolIntentTtl + kPartialPillVisibleFor; inside / past window cases in pending_tool_intents_provider_test.dart; mutants n29, n36, n37 red"
+  - id: E4-IMPOSSIBLE-DATE-FALLS-BACK-TO-TODAY
+    title: "Delta seat: callers of the date helper fell back to now, so an impossible date wrote under today's key"
+    terminal_state: closed_in_commit
+    commit: "coach-parity-l2@l2a-bpass-folds"
+    verification: "reschedule lists an invalid_date gap before any write (move and drop); log set refuses; five tests in coach_apply_write_result_behavioral_test.dart; mutants n32, n33, n34, n35 red"
+  - id: E5-WROTEROWS-SAME-DAY-MOVE
+    title: "Delta seat: wroteRows when fromDate equals toDate"
+    terminal_state: verified_clean
+    evidence: "equivalent: results is non-empty whenever that path proceeds, so _settle returns a success either way; no input separates the flags (tool_dispatcher.dart _executeRescheduleWeek)"

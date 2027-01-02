@@ -1,0 +1,99 @@
+# Closure ledger - coach/app one rule, Landing 4e-i-b3-ii (a + b) B-pass (three context-blind Sonnet seats), PR 415.
+# Gate 40. One terminal_state per finding; no `deferred:` key. Reviewed head e72bbc50d (CI-green); review file
+# docs/reviews/l4e1b3ii-stored-flag-readers-bpass.md; fold mutants in diagnose b3b2c9, section "B-pass fold".
+
+batch: coach-parity-l4e1b3ii-bpass
+plan_review_record: docs/plan-reviews/l4e1b3ii-stored-flag-readers.md
+total_findings: 18
+closed_count: 18
+
+findings:
+  - id: 30-F1-FRESHNESS-GE
+    title: "ruleFlagOf's >= freshness cut leaves a row stamped in the build's millisecond undecided"
+    terminal_state: verified_clean
+    evidence: "kept by design: > would show a stale rule answer for a row EDITED in that millisecond after the box read; every UI writer invalidates the PR list right after its write (review file, seat 30 item 1)"
+  - id: 30-F2-STALE-COMMENTS
+    title: "comments still described the stored-flag fallback"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: "expanded_exercises, home_screen, day_detail_sheet, receipt card, two test comments"
+  - id: 31-F1-BAN-STRIPPER-BLIND
+    title: "a /* inside a // comment blinded both literal bans for the rest of the file"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    verification: "both bans use stripDartComments; scanner cases for /* in a comment and a string; mutants G1, G2 red"
+  - id: 31-F2-ALLOWLIST-COUNT
+    title: "an allowed line was matched by text, not count"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    verification: "exact count per allowed line; mutants G3, G4 red"
+  - id: 31-F3-VACUOUS-OR-PIN
+    title: "the personal_records reader pin was an OR of three substrings"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    verification: "pins the real wiring in ai_snapshot_builder.dart; mutant G6 red"
+  - id: 31-F4-DANGLING-TEST-CITE
+    title: "drift-fix closure ledger cited the deleted pr_snapshot_uses_pr_set_reps_test"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: "test_path repointed to device_pr_rule_coach_readers_behavioral_test.dart with a dated note"
+  - id: 31-F5-DELETELOG-CASE
+    title: "no deleteLog no-is_pr assertion"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    verification: "deleteLog case in edit_log_pr_rescan_test.dart; mutant G5 (fromCharCodes write) red"
+  - id: 32-F1-INLINE-CITE-2433
+    title: "sync_workout inline cite line 2433 stale since b3-ii-a"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: "now 2423, the week_number line"
+  - id: 32-F2-RESCAN-DOCS
+    title: "sync.md, functionality-flow.md (TRAIN-14, COACH-06), ai.md described the rescan as live"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: "reworded to the app's PR rule"
+  - id: 32-F3-REMOVED-SWITCH-TEXT
+    title: "registry text named the removed switch (off / ON path)"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: "device_pr_rule_readers and exlog_push_pr_flag text"
+  - id: 32-F4-MUTATION-COUNT
+    title: "b3b2c9 said 11 mutants against a 9-row table"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: "9 mutants in 11 runs; fold section added"
+  - id: 32-F5-PROSE-CITES
+    title: "workout_write_service.dart:281 and _runExlogFollowUp 3176-3210"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: ":280 and 3164-3198"
+  - id: 32-F6-RECEIPT-RANGE
+    title: "receipt entry range began inside another method's doc"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: "the method's range, as the sibling entry"
+  - id: 32-F7-FIELDS-READ
+    title: "device readers listed fields_read is_pr"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: "the rule's inputs; server entries keep the cloud is_pr"
+  - id: 32-F8-RESCAN-REASON
+    title: "reader_allow_files reason said 'during rescan'"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: "reworded"
+  - id: 32-F9-RECORD-BPASS
+    title: "plan-review record bpass pending, review file absent"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: "bpass: accepted, review file added"
+  - id: 32-F10-DIAGNOSE-SUPERSEDED
+    title: "b3a2f7 reads as of its own commit"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: "superseded-at-head note"
+  - id: 32-F11-WRITER-LINE-HINT
+    title: "snapshot_contract writer_line for pr_timeline_summary"
+    terminal_state: closed_in_commit
+    commit: "82381c9e7"
+    notes: "310"

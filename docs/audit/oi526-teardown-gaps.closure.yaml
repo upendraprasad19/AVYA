@@ -1,0 +1,73 @@
+# Closure ledger - the sign-out teardown programme step 9 (OI-526 gaps 1/2/3, OI-540, OI-208), pieces A, B, C1, C2.
+# Gate 40. One terminal_state per item; no `deferred:` key. `oi208-signout-outcome@branch` is the in-branch commit
+# form for C2's own landing (its merge sha is unknown while this file is written; the label stays, as for the other
+# ledgers that name their branch). The device checks are the founder's, bunched at the programme's end: they are a
+# row of their own, not a reason an item is open.
+
+batch: oi526-teardown-gaps
+plan_review_record: docs/plan-reviews/oi208-signout-outcome.md
+diagnose_docs:
+  - docs/diagnoses/2026-12-02-signout-wipe-owner-first-c4e7a9.md
+  - docs/diagnoses/2026-12-02-signed-out-rollover-d5f1c8.md
+  - docs/diagnoses/2026-12-02-signout-late-teardown-gate-a8d3f5.md
+  - docs/diagnoses/2026-12-03-signout-outcome-and-recovery-d9c4f1.md
+total_findings: 10
+closed_count: 10
+
+findings:
+  - id: GAP-1
+    title: "OI-526 gap 1: the wipe closed the boxes while the Hive owner was still set (provider rebuild read a closed box)"
+    terminal_state: closed_in_commit
+    commit: "f6b75f7df17d3f30f980c648addd9822b504f5ba"
+    verification: "PR #393 (owner cleared before the first close, isSessionWipeRunning for the loop); test/contracts/session_wipe_owner_first_behavioral_test.dart; main CI green"
+
+  - id: GAP-3
+    title: "OI-526 gap 3: a same-owner open or repair did not reopen a closed box, and a throwing close left the owner set"
+    terminal_state: closed_in_commit
+    commit: "f6b75f7df17d3f30f980c648addd9822b504f5ba"
+    verification: "PR #393; test/contracts/hive_session_same_owner_repair_behavioral_test.dart; main CI green"
+
+  - id: GAP-2
+    title: "OI-526 gap 2: a late sign-out teardown (abandoned at its 20 s ceiling, not cancelled) wipes, signs out or unbinds a NEW sign-in"
+    terminal_state: closed_in_commit
+    commit: "7ebb1c3d603851b9a96912ce6d5f99de9f739e02"
+    verification: "PR #399 (piece C1, diagnose a8d3f5): the late-teardown gate; test/contracts/signout_late_teardown_gate_behavioral_test.dart, auth_session_epoch_test.dart; 53 mutants; main CI green"
+
+  - id: INFLIGHT-LOAD
+    title: "Question: can an in-flight data load write into a session after the wipe started?"
+    terminal_state: verified_clean
+    evidence: "Answered in diagnose c4e7a9 (docs/diagnoses/2026-12-02-signout-wipe-owner-first-c4e7a9.md, section Answer to the programme question): yes, a restore running at sign-out hits closed storage; each op catches and reports its own error (client_errors noise), nothing is persisted for the signed-out user and nothing reaches another account, so there is no lasting harm and no code change; client_errors volume is watched at the device check"
+
+  - id: SHAPE-28NOV
+    title: "The 28 Nov iPhone run (success plus about 30 Box not found rows): which trigger produced it"
+    terminal_state: upstream_blocked
+    blocker: "Not established. Diagnose c4e7a9 names two candidates: a restore whose last check lands inside the wipe window (answered under INFLIGHT-LOAD, NOT ruled out) and a same-account sign-in while an earlier wipe was unfinished (the late teardown, closed as a possibility by GAP-2); nothing observed proves either was the cause"
+    reopen_when: "a device log or a client_errors timeline shows the shape again after the bunched device checks"
+
+  - id: OI540-ROLLOVER
+    title: "OI-540 part 1: day rollover and streak reckon ran with no session (HiveUserSession not opened)"
+    terminal_state: closed_in_commit
+    commit: "3d5b4e0e83b039d285f934a9f95339306383d4a2"
+    verification: "PR #396 (piece A, diagnose d5f1c8); test/contracts/day_rollover_no_session_behavioral_test.dart; main CI green"
+
+  - id: OI540-CRASHLYTICS
+    title: "OI-540 part 2: the Crashlytics identity clear threw a TypeError on web"
+    terminal_state: closed_in_commit
+    commit: "3d5b4e0e83b039d285f934a9f95339306383d4a2"
+    verification: "PR #396; crashlyticsAvailable guard; test/contracts/crashlytics_guard_test.dart (derived sweep over every use); main CI green"
+
+  - id: OI208
+    title: "OI-208: a sign-out whose teardown timed out returned normally to every caller (no outcome, no recovery, no notice)"
+    terminal_state: closed_in_commit
+    commit: "oi208-signout-outcome@branch"
+    verification: "diagnose d9c4f1; test/contracts/sign_out_runner_test.dart, signout_outcome_behavioral_test.dart, signout_callers_use_outcome_test.dart, test/auth/confirm_email_screen_test.dart; mutation proof recorded in the diagnose; code closed here and the board entry stays OPEN for DEVICE-CHECKS"
+
+  - id: DEVICE-CHECKS
+    title: "The founder's bunched device checks of step 9 (two tabs and an iPhone sign-out with a restore running; a clean web console; a slow sign-out; the notice copy read on a phone)"
+    terminal_state: blocked_on_user
+    reason: "Only the founder can run them on devices. They are the reason OI-526, OI-208 and OI-540 stay OPEN on the board (CLAUDE.md section 5: runtime verified on a device before a board entry closes)"
+
+  - id: OI566
+    title: "OI-566: remove the kill switch disable_signout_teardown_hardening and its old branches (B, C1 and C2 additions listed on the board entry)"
+    terminal_state: blocked_on_user
+    reason: "The removal waits for DEVICE-CHECKS: CLAUDE.md 4.6 step 4 deletes the old path in the batch that rolls the gate, after the founder's verification"
