@@ -49,6 +49,8 @@ export type BillingFacts = {
   razorpayIds: string[];
   /** Whether our own tables know of a Play purchase of this user that could still bill. */
   playTrace: boolean;
+  /** The transaction id of our own Play row, when it says that the plan renews. */
+  playTxn: string | null;
 };
 
 export type BillingDeps = {
@@ -110,6 +112,12 @@ export type PlayEntry = { product: string; txn: string | null; over: boolean };
 
 const ms = (v: unknown) => (typeof v === "string" ? Date.parse(v) : NaN);
 
+/** PURE. Whether a RevenueCat customer holds any Play subscription, running or not. */
+function knowsPlay(customer: unknown): boolean {
+  const subs = (customer as { subscriber?: { subscriptions?: unknown } } | null)?.subscriber?.subscriptions;
+  return Object.values((subs ?? {}) as Record<string, { store?: unknown } | null>).some((e) => e?.store === "play_store");
+}
+
 /** PURE. The Play subscriptions of a RevenueCat customer that can still bill. */
 export function playThatCanBill(customer: unknown, nowMs: number): PlayEntry[] {
   const subs = (customer as { subscriber?: { subscriptions?: unknown } } | null)?.subscriber?.subscriptions;
@@ -130,8 +138,19 @@ export function playThatCanBill(customer: unknown, nowMs: number): PlayEntry[] {
   return out;
 }
 
-/** [trace]: what our tables know (null: they could not be read). It decides only when RevenueCat gives no answer. */
-export async function stopPlay(uid: string, trace: boolean | null, deps: BillingDeps): Promise<StopResult> {
+/** The name of an entry that stands in our own table alone. */
+const OURS = "our_row";
+
+/**
+ * [trace]: what our tables know (null: they could not be read). It decides only when RevenueCat gives no answer. [ownTxn]:
+ * the plan that renews by our own row; it is cancelled when RevenueCat answers and knows no Play purchase at all.
+ */
+export async function stopPlay(
+  uid: string,
+  trace: boolean | null,
+  deps: BillingDeps,
+  ownTxn: string | null = null,
+): Promise<StopResult> {
   const now = deps.nowMs ?? Date.now;
   const none: StopResult = { state: "none", status: "no_play_sub" };
   if (!deps.revenueCatSecret) return trace === false ? none : { state: "failed", status: "no_secret" };
@@ -140,7 +159,9 @@ export async function stopPlay(uid: string, trace: boolean | null, deps: Billing
     fetchRevenueCatCustomer(uid, deps.revenueCatSecret, deps.fetchFn ?? fetch, deps.timeoutMs ?? BILLING_TIMEOUT_MS, deps.sleepFn);
   let found: PlayEntry[];
   try {
-    found = playThatCanBill(await read(), now());
+    const customer = await read();
+    found = playThatCanBill(customer, now());
+    if (ownTxn && !knowsPlay(customer)) found = [{ product: OURS, txn: ownTxn, over: false }];
   } catch (e) {
     const status = `read_failed:${e instanceof RevenueCatReadError ? e.code : "body"}`;
     return { state: trace === false ? "unread" : "failed", status };
@@ -162,8 +183,9 @@ export async function stopPlay(uid: string, trace: boolean | null, deps: Billing
     // A renewal adds "..N" to Google's order id, and RevenueCat does not say which form it takes.
     const first = txn.replace(/\.\.\d+$/, "");
     if (/^(400|404|422)$/.test(code) && first !== txn) {
-      code = await cancel(first);
-      if (good(code)) form = ";id_without_renewal";
+      const again = await cancel(first);
+      if (good(again)) form = ";id_without_renewal";
+      code = good(again) || again === "410" ? again : `${code}/${again}`;
     }
     // Google answers 410 for a subscription that is over for good. Only where the entry says so as well: on a running one
     // the same answer is a fault.
@@ -180,7 +202,7 @@ export async function stopPlay(uid: string, trace: boolean | null, deps: Billing
   const runs = left === null ? [...refused.values()] : left.flatMap((e) => {
     const why = refused.get(e.product);
     return why === undefined ? [] : [why];
-  });
+  }).concat(refused.get(OURS) ?? []); // the second look cannot speak for a plan RevenueCat does not know
   if (runs.length > 0) return { state: "failed", status: `cancel_failed:${runs.join(",")}`.slice(0, 400) };
   if (left === null || left.length > 0) return { state: "unconfirmed", status: `cancel_sent:${found.length}${form}` };
   return { state: "stopped", status: `cancelled:${found.length}${form}` };
@@ -207,7 +229,7 @@ export async function stopRazorpay(ids: string[], deps: BillingDeps): Promise<St
   return ids.length > 0 ? { state: "stopped", status: "cancelled", left } : { state: "none", status: "no_active_sub", left };
 }
 
-export type Billing = { razorpay: StopResult & { left: string[] }; play: StopResult };
+export type Billing = { razorpay: StopResult & { left: string[] }; play: StopResult; playTxn: string | null };
 
 /** Both stores, each whatever became of the other. [readFacts] null: our tables could not be read. Never throws. */
 export async function stopBilling(
@@ -220,7 +242,7 @@ export async function stopBilling(
   const razorpay = facts
     ? await stopRazorpay(facts.razorpayIds, deps)
     : { state: "failed" as const, status: "lookup_failed", left: [] };
-  return { razorpay, play: await stopPlay(uid, facts ? facts.playTrace : null, deps) };
+  return { razorpay, play: await stopPlay(uid, facts ? facts.playTrace : null, deps, facts?.playTxn), playTxn: facts?.playTxn ?? null };
 }
 
 /** Deletes the RevenueCat customer. True: gone, or never there. Only after the account is gone and nothing renews. */
@@ -251,14 +273,24 @@ export function billingDepsFromEnv(): BillingDeps {
 
 export async function readBillingFacts(db: BillingDb, uid: string, nowMs = Date.now()): Promise<BillingFacts | null> {
   const [rows, events] = await Promise.all([
-    db.from("subscriptions").select("store, end_date, razorpay_subscription_id").eq("user_id", uid)
-      .or(`razorpay_subscription_id.not.is.null,store.eq.play`).limit(50),
-    db.from("subscription_events").select("id").eq("user_id", uid).neq("event_type", "TEST").limit(1),
+    trip(
+      db.from("subscriptions").select("store, end_date, auto_renew, store_original_transaction_id, razorpay_subscription_id")
+        .eq("user_id", uid).or(`razorpay_subscription_id.not.is.null,store.eq.play`).limit(50),
+    ),
+    trip(db.from("subscription_events").select("id").eq("user_id", uid).neq("event_type", "TEST").limit(1)),
   ]);
   if (rows.error || events.error || !Array.isArray(rows.data) || !Array.isArray(events.data)) return null;
-  type Row = { store: string | null; end_date: string; razorpay_subscription_id: string | null };
+  type Row = {
+    store: string | null;
+    end_date: string;
+    auto_renew: boolean | null;
+    store_original_transaction_id: string | null;
+    razorpay_subscription_id: string | null;
+  };
   const play = (rows.data as Row[]).filter((r) => r.store === "play");
+  const renews = play.find((r) => r.auto_renew === true && Date.parse(r.end_date) >= nowMs - PLAY_LATE_RENEWAL_MS);
   return {
+    playTxn: renews?.store_original_transaction_id ?? null,
     razorpayIds: (rows.data as Row[]).flatMap((r) => r.razorpay_subscription_id ? [r.razorpay_subscription_id] : []),
     // An event without a row: a purchase the mirror has not written yet.
     playTrace: play.length > 0 ? play.some((r) => !(Date.parse(r.end_date) < nowMs - PLAY_TAIL_MS)) : events.data.length > 0,
@@ -275,13 +307,16 @@ const trip = (op: PromiseLike<any>): Promise<any> => withDeadline(Promise.resolv
 export async function queueBillingStop(
   db: BillingDb,
   uid: string,
-  job: { razorpayIds: string[]; play: boolean; reason: string },
+  job: { razorpayIds: string[]; play: boolean; playTxn: string | null; reason: string },
 ): Promise<boolean> {
   try {
     const { error } = await trip(db.from(BILLING_JOBS).upsert({
       user_id: uid,
       razorpay_subscription_ids: job.razorpayIds,
       play: job.play,
+      play_txn: job.playTxn,
+      // Anew on a second request too: the hourly job leaves a young one alone, for its deletion may be under way.
+      created_at: new Date().toISOString(),
       reason: job.reason.slice(0, 400),
     }, { onConflict: "user_id" }));
     return !error;
@@ -303,7 +338,7 @@ export type BillingAlert = keyof typeof SUMMARY;
 const ACTION: Record<BillingAlert, string> = {
   kept: "The user was told, and can cancel in Google Play, try again or delete anyway. If they write to us: cancel by hand, then delete the account.",
   deleted: "Nothing yet. A second alert comes if it still runs after a day.",
-  not_queued: "Cancel it by hand now.",
+  not_queued: "Look whether billing_stop_jobs holds a row of this user after all (a slow write can still land). If not, cancel it by hand now.",
   still_running: "Cancel it by hand now; the hourly job then finds it stopped and removes its own row.",
 };
 

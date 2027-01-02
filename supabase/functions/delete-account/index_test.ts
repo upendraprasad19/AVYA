@@ -13,7 +13,7 @@ const day = (d: number) => new Date(Date.now() + d * 24 * 3600 * 1000).toISOStri
 
 type World = {
   play?: boolean; razorpay?: boolean; playCancel?: number; razorpayCancel?: number; revenueCatReads?: number; playTakes?: boolean;
-  jobs?: number; customerDelete?: number; rows?: unknown[];
+  jobs?: number; customerDelete?: number; rows?: unknown[]; unknownToStore?: boolean;
 };
 
 async function run(w: World, o: { body?: Record<string, unknown>; bearer?: string; env?: Record<string, string> } = {}) {
@@ -30,7 +30,7 @@ async function run(w: World, o: { body?: Record<string, unknown>; bearer?: strin
       if (req.method === "GET") {
         return json({
           subscriber: {
-            subscriptions: w.play
+            subscriptions: w.play && !w.unknownToStore
               ? { avya_pro: { store: "play_store", store_transaction_id: "GPA.1", purchase_date: day(-5), expires_date: day(25), unsubscribe_detected_at: cancelled ? day(0) : null } }
               : {},
           },
@@ -46,7 +46,7 @@ async function run(w: World, o: { body?: Record<string, unknown>; bearer?: strin
     if (url.pathname.startsWith("/auth/v1/admin/users/")) return json({});
     if (url.pathname.startsWith("/storage/")) return json([]);
     const table = url.pathname.split("/").pop()!;
-    if (url.pathname.includes("/rpc/")) return json(1); // the limit of five an hour: the first
+    if (url.pathname.includes("/rpc/")) return (written.limit ??= []).push(await req.json()), json(1); // the limit of five an hour: the first
     if (req.method === "PATCH") {
       (written[`${table} changed`] ??= []).push({ ...await req.json(), where: url.search });
       return new Response(null, { status: 204 });
@@ -57,7 +57,7 @@ async function run(w: World, o: { body?: Record<string, unknown>; bearer?: strin
     }
     if (table === "subscriptions") {
       return json(w.rows ?? [
-        ...(w.play ? [{ store: "play", end_date: day(25), razorpay_subscription_id: null }] : []),
+        ...(w.play ? [{ store: "play", end_date: day(25), auto_renew: true, store_original_transaction_id: "GPA.1", razorpay_subscription_id: null }] : []),
         ...(w.razorpay ? [{ store: null, end_date: day(25), razorpay_subscription_id: "sub_1" }] : []),
       ]);
     }
@@ -144,6 +144,21 @@ Deno.test("delete anyway, a plan of the web alone: the job names it and leaves G
   const r = await run({ razorpay: true, razorpayCancel: 500 }, { body: { delete_anyway: true } });
   const job = r.written.billing_stop_jobs[0];
   assertEquals([r.status, job.play, job.razorpay_subscription_ids, r.customerGone], [200, false, ["sub_1"], true]);
+});
+
+Deno.test("RevenueCat does not know a plan that renews by our own table: it is cancelled, and a refusal keeps the account", async () => {
+  const r = await run({ play: true, unknownToStore: true });
+  assertEquals([r.status, r.deleted, r.cancels.length], [200, true, 1]);
+  assertEquals((await run({ play: true, unknownToStore: true, playCancel: 404 })).status, 409);
+  const anyway = await run({ play: true, unknownToStore: true, playCancel: 404 }, { body: { delete_anyway: true } });
+  assertEquals(anyway.written.billing_stop_jobs[0].play_txn, "GPA.1");
+});
+
+Deno.test("trying again does not use up the last way out; a job asked for again is young again", async () => {
+  const limit = async (body: Record<string, unknown>) => (await run({}, { body })).written.limit[0].p_limit;
+  assertEquals([await limit({}), await limit({ delete_anyway: true }), await limit({ delete_anyway: "true" })], [5, 10, 5]);
+  const r = await run({ play: true, playCancel: 500 }, { body: { delete_anyway: true } });
+  assert(Math.abs(Date.parse(String(r.written.billing_stop_jobs[0].created_at)) - Date.now()) < 10_000);
 });
 
 Deno.test("delete anyway needs the word true", async () => {

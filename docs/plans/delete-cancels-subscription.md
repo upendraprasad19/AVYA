@@ -26,16 +26,18 @@ The course stands in `docs/architecture/payment.md` ("DPDP §17 erasure", step 4
 Decisions:
 
 - **Ask RevenueCat, not our table.** Our table only decides when RevenueCat gives no answer: a user with no trace of a purchase is deleted and looked at again by the hourly job; one with a trace is held up.
+- **Our own row still counts** when RevenueCat answers and knows no Play purchase at all, but the row says that the plan renews: it is cancelled by the id of the row, and the store's answer stands.
 - **The second look decides.** A lost answer and a double cancel both read right.
 - **Held up, never locked in.** a2c8e6 let every failure through so that an outage cannot block a legal right. That stays true by `delete_anyway`. An app that cannot ask keeps the account, shows its general sentence with our address, and we are alerted.
 - **What counts as able to bill:** no unsubscribe, and either not expired for more than three days, or paused or held (100 days). A refunded entry may still renew, so it is cancelled like any other.
 - **The transaction id** goes as RevenueCat gives it, and after a 400, 404 or 422 once more without its renewal number (F7).
-- **Time:** no new cancel begins 60 seconds after the first, so that files and account have the rest of the 150.
+- **Time, at the very worst:** no request to cancel begins later than 60 seconds after billing began; the last one (6 s) and the second look (14 s) end by 80, the customer takes 13 more. Files and account have the rest of the 140. In the hourly job the 20 seconds end by about 55 in the same way, before the 60 of the older steps.
+- **Taken but never shown:** after a day of cancels that the store took each time, the job counts it as done (RevenueCat sees a cancellation "within a few hours"). One that was refused never counts.
 - **The hourly job** lives in `revenuecat-reconcile`: same secret, same hour, no new cron job. Before the mirror switch, with a budget of its own. It looks for the account first: one whose deletion was refused after all keeps its plan. A fault counts as a try, so the alert after a day comes in any case.
 - **The payment record** by a trigger, so that no way of deleting an account goes past it.
 - **Flag (4.6):** `DISABLE_DELETE_BILLING_GATE`. The old cancel path is not kept: it is the defect.
 
-**What this does not do.** Apple (no iPhone app yet). Renewing web plans (OI-213); their cancel, retry and alert are ready. A function killed for memory between the cancel and the deletion leaves an account whose renewal is off, as before. The user's id in alerts: OI-763. Somebody who tries five times in an hour meets the limit of five before "delete anyway".
+**What this does not do.** Apple (no iPhone app yet). Renewing web plans (OI-213); their cancel, retry and alert are ready. A function killed for memory between the cancel and the deletion leaves an account whose renewal is off, as before. The user's id in alerts: OI-763. An account that is kept after one of two renewals was stopped, or whose deletion the sign-in service refuses, keeps PRO until its date and does not renew; the user is not told of that part. "Delete anyway" has five tries of its own beyond the five an hour.
 
 ## 4. Existing code checked
 

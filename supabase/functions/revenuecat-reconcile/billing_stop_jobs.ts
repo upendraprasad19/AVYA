@@ -19,7 +19,13 @@ export const JOB_MIN_AGE_MS = 10 * 60 * 1000;
 /** Tries after which somebody has to look: a day, then every week. */
 export const needsSomebody = (attempts: number) => attempts === 24 || (attempts > 24 && (attempts - 24) % 168 === 0);
 
-type Job = { user_id: string; razorpay_subscription_ids: string[]; play: boolean; attempts: number };
+/**
+ * After this many tries a cancel the store takes each time counts as done, although RevenueCat still does not show it: it
+ * says that it sees a cancellation "within a few hours".
+ */
+export const TAKEN_FOR_DONE = 23;
+
+type Job = { user_id: string; razorpay_subscription_ids: string[]; play: boolean; play_txn: string | null; attempts: number };
 export type JobsSummary = { billing_stopped: number; billing_waiting: number; billing_errors: number };
 
 export async function runBillingStopJobs(db: BillingDb, deps: BillingDeps, clock: () => number = Date.now): Promise<JobsSummary> {
@@ -28,7 +34,7 @@ export async function runBillingStopJobs(db: BillingDb, deps: BillingDeps, clock
   const timed = { ...deps, nowMs: clock, untilMs: started + JOBS_BUDGET_MS };
   let jobs: Job[];
   try {
-    const { data, error } = await db.from(BILLING_JOBS).select("user_id, razorpay_subscription_ids, play, attempts")
+    const { data, error } = await db.from(BILLING_JOBS).select("user_id, razorpay_subscription_ids, play, play_txn, attempts")
       .lt("created_at", new Date(started - JOB_MIN_AGE_MS).toISOString())
       .order("last_tried_at", { ascending: true, nullsFirst: true }).limit(10);
     if (error) throw error;
@@ -69,9 +75,11 @@ async function runOne(db: BillingDb, deps: BillingDeps, job: Job, clock: () => n
       const razorpay = await stopRazorpay(left, deps);
       left = razorpay.left;
       // The job itself is the trace: without an answer of RevenueCat it waits.
-      const play = job.play ? await stopPlay(uid, true, deps) : null;
+      const play = job.play ? await stopPlay(uid, true, deps, job.play_txn) : null;
       status = { razorpay: razorpay.status, google_play: play?.status ?? "no_play_sub" };
-      done = left.length === 0 && (play === null || play.state === "none" || play.state === "stopped") &&
+      const quiet = play === null || play.state === "none" || play.state === "stopped" ||
+        (play.state === "unconfirmed" && job.attempts >= TAKEN_FOR_DONE);
+      done = left.length === 0 && quiet &&
         (play === null || await deletePlayCustomer(uid, deps));
     }
     if (done) {

@@ -34,6 +34,7 @@ import { purgeUserStorage } from "../_shared/purge_user_storage.ts";
 import { USER_OWNED_BUCKETS } from "../_shared/user_owned_buckets.ts";
 import {
   alertBilling,
+  BILLING_TIMEOUT_MS,
   billingDepsFromEnv,
   deletePlayCustomer,
   queueBillingStop,
@@ -95,6 +96,8 @@ if (
 // handler that only logged a warning. `attemptCount` was structurally always
 // 0 and this limit has never fired in production. See f2c8d5.
 const RATE_LIMIT_MAX = 5;
+/** "Delete anyway" is the last way out: trying again before it must not use it up. */
+const RATE_LIMIT_ANYWAY_EXTRA = 5;
 const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hour, FIXED bucket (not rolling)
 const RATE_LIMIT_QUOTA_KEY = "delete_account";
 
@@ -212,7 +215,7 @@ export async function handler(req: Request): Promise<Response> {
         p_user_id: userId,
         p_quota_key: RATE_LIMIT_QUOTA_KEY,
         p_window_start: bucketStart,
-        p_limit: RATE_LIMIT_MAX,
+        p_limit: RATE_LIMIT_MAX + (body?.delete_anyway === true ? RATE_LIMIT_ANYWAY_EXTRA : 0),
       },
     );
 
@@ -284,6 +287,7 @@ export async function handler(req: Request): Promise<Response> {
       const queued = await queueBillingStop(admin, userId, {
         razorpayIds: billing.razorpay.left,
         play: !playSettled,
+        playTxn: billing.playTxn,
         reason: `razorpay=${razorpayStatus} play=${billing.play.status}`,
       });
       if (!queued || notStopped) {
@@ -318,6 +322,7 @@ export async function handler(req: Request): Promise<Response> {
               headers: {
                 Authorization: `Basic ${ONESIGNAL_REST_API_KEY}`,
               },
+              signal: AbortSignal.timeout(BILLING_TIMEOUT_MS),
             },
           ).catch((e) =>
             console.warn(
@@ -391,8 +396,8 @@ export async function handler(req: Request): Promise<Response> {
     // After the auth delete: the mirror now refuses this uid (no users row), so no webhook can re-create the customer
     // this DELETE erases. Only when nothing renews: RevenueCat's record is the handle of the cancel. Otherwise, and when
     // it fails, the hourly job does it.
-    if (playSettled && !await deletePlayCustomer(userId, billingDeps)) {
-      const queued = await queueBillingStop(admin, userId, { razorpayIds: billing.razorpay.left, play: true, reason: "customer_delete_failed" });
+    if (playSettled && !await deletePlayCustomer(userId, { ...billingDeps, untilMs: Date.now() + BILLING_TIMEOUT_MS })) {
+      const queued = await queueBillingStop(admin, userId, { razorpayIds: billing.razorpay.left, play: true, playTxn: null, reason: "customer_delete_failed" });
       console.error(`[delete-account] request_id=${requestId} play_customer not deleted queued=${queued}`);
       if (!queued) await alertBilling(admin, "not_queued", userId, { ...states, customer: "not deleted", request_id: requestId });
     }

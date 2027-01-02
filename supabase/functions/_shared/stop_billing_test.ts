@@ -146,7 +146,7 @@ Deno.test("Razorpay: none, cancelled, over already, refused", async () => {
 });
 
 Deno.test("both stores: each is stopped whatever became of the other", async () => {
-  const facts = () => Promise.resolve({ razorpayIds: ["sub_1"], playTrace: true });
+  const facts = () => Promise.resolve({ razorpayIds: ["sub_1"], playTrace: true, playTxn: null });
   const both = await stopBilling(UID, facts, stores({ subs: { avya_pro: entry() } }).deps);
   assertEquals([both.razorpay.state, both.play.state], ["stopped", "stopped"]);
   const s = stores({ subs: { avya_pro: entry() }, razorpay: [[500]] });
@@ -156,10 +156,26 @@ Deno.test("both stores: each is stopped whatever became of the other", async () 
 
 Deno.test("our tables cannot be read: asked twice, then a failure", async () => {
   let n = 0;
-  const flaky = () => ++n === 1 ? Promise.reject(new Error("x")) : Promise.resolve({ razorpayIds: [], playTrace: false });
+  const flaky = () => ++n === 1 ? Promise.reject(new Error("x")) : Promise.resolve({ razorpayIds: [], playTrace: false, playTxn: null });
   assertEquals((await stopBilling(UID, flaky, stores({}).deps)).razorpay.state, "none");
   const dead = await stopBilling(UID, () => Promise.resolve(null), stores({}).deps);
   assertEquals([dead.razorpay.state, dead.razorpay.status, dead.play.state], ["failed", "lookup_failed", "none"]);
+});
+
+Deno.test("RevenueCat knows no Play purchase, our row says it renews: cancelled by our row; what it answers stands", async () => {
+  const other = { web: entry({ store: "rc_billing" }) };
+  for (const [subs, cancel, state] of [[{}, 200, "stopped"], [other, 200, "stopped"], [{}, 404, "failed"], [{}, 500, "failed"]] as [Record<string, Entry>, number, string][]) {
+    const s = stores({ subs, cancel: [cancel] });
+    assertEquals((await stopPlay(UID, true, s.deps, "GPA.9")).state, state, `${cancel}`);
+    assertEquals(s.posts()[0], "POST ~/subscriptions/GPA.9/cancel");
+  }
+  // RevenueCat knows it, and that it was cancelled: our row is only late.
+  const late = stores({ subs: { avya_pro: entry({ unsubscribe_detected_at: iso(-1) }) } });
+  assertEquals([(await stopPlay(UID, true, late.deps, "GPA.1-2-3-4..5")).state, late.posts()], ["none", []]);
+});
+
+Deno.test("both answers stand when both forms of the id are refused", async () => {
+  assertEquals((await stopPlay(UID, true, stores({ subs: { avya_pro: entry() }, cancel: [400, 404] }).deps)).status, "cancel_failed:GPA.1-2-3-4..5:400/404");
 });
 
 Deno.test("the id of a renewal: as it stands first, then without its number; an id without one is sent once", async () => {
@@ -174,7 +190,7 @@ Deno.test("the id of a renewal: as it stands first, then without its number; an 
 Deno.test("no cancel begins after the time is up; what is left counts as not stopped", async () => {
   const s = stores({ subs: { avya_pro: entry() } });
   let t = NOW;
-  const facts = () => { t += BILLING_BUDGET_MS; return Promise.resolve({ razorpayIds: ["sub_1"], playTrace: true }); };
+  const facts = () => { t += BILLING_BUDGET_MS; return Promise.resolve({ razorpayIds: ["sub_1"], playTrace: true, playTxn: null }); };
   const r = await stopBilling(UID, facts, { ...s.deps, nowMs: () => t });
   assertEquals([r.razorpay.status, r.play.status, s.posts()], ["cancel_failed:sub_1:no_time", "cancel_failed:GPA.1-2-3-4..5:no_time", []]);
 });
@@ -204,9 +220,13 @@ function tables(answers: Record<string, unknown>, written: [string, unknown][] =
 Deno.test("what our tables know: rows with an id, a Play row that can bill, an event without a row", async () => {
   const read = (rows: unknown[], events: unknown[] = []) =>
     readBillingFacts(tables({ subscriptions: { data: rows, error: null }, subscription_events: { data: events, error: null } }), UID, NOW);
-  const row = (o: Entry) => ({ store: null, end_date: iso(5), razorpay_subscription_id: null, ...o });
-  assertEquals(await read([]), { razorpayIds: [], playTrace: false });
-  assertEquals(await read([row({ razorpay_subscription_id: "sub_1" })]), { razorpayIds: ["sub_1"], playTrace: false });
+  const row = (o: Entry) => ({ store: null, auto_renew: null, store_original_transaction_id: null, end_date: iso(5), razorpay_subscription_id: null, ...o });
+  assertEquals(await read([]), { razorpayIds: [], playTrace: false, playTxn: null });
+  assertEquals(await read([row({ razorpay_subscription_id: "sub_1" })]), { razorpayIds: ["sub_1"], playTrace: false, playTxn: null });
+  const mine = (o: Entry) => row({ store: "play", auto_renew: true, store_original_transaction_id: "GPA.9", ...o });
+  assertEquals((await read([mine({})]))?.playTxn, "GPA.9");
+  assertEquals((await read([mine({ auto_renew: false })]))?.playTxn, null, "it does not renew");
+  assertEquals((await read([mine({ end_date: iso(-4) })]))?.playTxn, null, "it did not renew");
   assertEquals((await read([row({ store: "play" })]))?.playTrace, true);
   assertEquals((await read([row({ store: "play", end_date: iso(-101) })], [{ id: 1 }]))?.playTrace, false, "long over");
   assertEquals((await read([], [{ id: 1 }]))?.playTrace, true, "the mirror has not written it yet");

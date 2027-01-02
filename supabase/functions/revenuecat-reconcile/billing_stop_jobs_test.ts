@@ -6,10 +6,10 @@ import { JOB_MIN_AGE_MS, JOBS_BUDGET_MS, needsSomebody, runBillingStopJobs } fro
 
 const NOW = Date.parse("2027-01-02T10:00:00Z");
 const DAY = 24 * 3600 * 1000;
-type Job = { user_id: string; razorpay_subscription_ids: string[]; play: boolean; attempts: number };
-const job = (o: Partial<Job> = {}): Job => ({ user_id: "u1", razorpay_subscription_ids: [], play: true, attempts: 0, ...o });
+type Job = { user_id: string; razorpay_subscription_ids: string[]; play: boolean; play_txn: string | null; attempts: number };
+const job = (o: Partial<Job> = {}): Job => ({ user_id: "u1", razorpay_subscription_ids: [], play: true, play_txn: null, attempts: 0, ...o });
 
-async function run(jobs: Job[], o: { renews?: boolean; cancel?: number; customer?: number; account?: boolean; usersFail?: boolean; readFails?: boolean; step?: number; razorpay?: number[]; secret?: string } = {}) {
+async function run(jobs: Job[], o: { renews?: boolean; cancel?: number; customer?: number; account?: boolean; usersFail?: boolean; readFails?: boolean; step?: number; razorpay?: number[]; secret?: string; takes?: boolean } = {}) {
   const calls: string[] = [], log: string[] = [], filters: string[] = [];
   let cancelled = false, t = NOW, z = 0;
   const db: BillingDb = {
@@ -39,7 +39,7 @@ async function run(jobs: Job[], o: { renews?: boolean; cancel?: number; customer
     calls.push(`${init.method} ${new URL(url).host}`);
     if (url.includes("razorpay")) return Promise.resolve(new Response("{}", { status: (o.razorpay ?? [o.cancel ?? 200])[z++] ?? o.cancel ?? 200 }));
     if (init.method === "DELETE") return Promise.resolve(new Response(null, { status: o.customer ?? 200 }));
-    if (init.method === "POST") { if ((o.cancel ?? 200) === 200) cancelled = true; return Promise.resolve(new Response("{}", { status: o.cancel ?? 200 })); }
+    if (init.method === "POST") { if ((o.cancel ?? 200) === 200 && o.takes !== false) cancelled = true; return Promise.resolve(new Response("{}", { status: o.cancel ?? 200 })); }
     const e = { store: "play_store", store_transaction_id: "GPA.1", expires_date: new Date(NOW + DAY).toISOString(), unsubscribe_detected_at: cancelled ? "x" : null };
     return Promise.resolve(new Response(JSON.stringify({ subscriber: { subscriptions: o.renews === false ? {} : { avya_pro: e } } }), { status: 200 }));
   }) as unknown as typeof fetch;
@@ -62,6 +62,18 @@ Deno.test("stopped: the customer is deleted, then the job", async () => {
 Deno.test("still not: counted, the customer stays, and only what is left is kept", async () => {
   const r = await run([job({ razorpay_subscription_ids: ["sub_1"], attempts: 3 })], { cancel: 500 });
   assertEquals([r.billing_waiting, r.log, r.calls.some((c) => c.startsWith("DELETE"))], [1, ["again u1 4 sub_1"], false]);
+});
+
+Deno.test("taken each time and never shown: done after a day, without a false alarm; a refused one never is", async () => {
+  assertEquals((await run([job({ attempts: 22 })], { takes: false })).log, ["again u1 23 "]);
+  assertEquals((await run([job({ attempts: 23 })], { takes: false })).log, ["done u1"]);
+  assertEquals((await run([job({ attempts: 90 })], { cancel: 403 })).log, ["again u1 91 "]);
+});
+
+Deno.test("a plan RevenueCat does not know: the job goes on by the id of our old row", async () => {
+  assertEquals((await run([job({ play_txn: "GPA.9" })], { renews: false, cancel: 404 })).log, ["again u1 1 "]);
+  const r = await run([job({ play_txn: "GPA.9" })], { renews: false });
+  assertEquals([r.log, r.calls.filter((c) => c.startsWith("POST")).length], [["done u1"], 1]);
 });
 
 Deno.test("Google Play stopped, one of two Razorpay plans not: the job stays with that one, the customer too", async () => {

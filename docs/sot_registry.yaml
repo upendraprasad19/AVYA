@@ -20023,7 +20023,7 @@ concepts:
         line_range: 1-9999
         method: runBillingStopJobs
         semantic: latest
-        fields_read: [user_id, razorpay_subscription_ids, play, attempts]
+        fields_read: [user_id, razorpay_subscription_ids, play, play_txn, attempts]
       - file: lib/features/profile/services/account_deletion.dart
         line_range: 1-9999
         method: deleteAccountErrorCode (billingNotStopped)

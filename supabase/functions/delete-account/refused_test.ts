@@ -244,7 +244,7 @@ Deno.test("index.ts: from the confirmation until the account is gone, and not a 
     at('if (user !== "gone") { const refused = user === "there"; await watch.report(refused ? "refused" : "fault", delErr); ' +
       'return jsonError(500, refused ? "auth_delete_failed" : "internal_error", requestId); } }'),
     at("const settled = Promise.all([watch.gone(razorpayStatus, purgeStats), settleKeptAlert(admin, userId)]);"),
-    at("!await deletePlayCustomer(userId, billingDeps)"),
+    at("!await deletePlayCustomer(userId, {"),
     at('.from("account_deletion_log")'),
     at("await settled; return new Response("),
     at('await watch?.report("fault", err); return jsonError(500, "internal_error", requestId);'),

@@ -18,7 +18,7 @@ hive_key_formula: "not_applicable"
 sync_methods: []
 restore_methods: []
 cloud_table: billing_stop_jobs
-cloud_columns: [user_id, razorpay_subscription_ids, play, reason, attempts, created_at, last_tried_at]
+cloud_columns: [user_id, razorpay_subscription_ids, play, play_txn, reason, attempts, created_at, last_tried_at]
 contract_test_path: supabase/functions/delete-account/index_test.ts
 related_bugs: [a2c8e6, c753b1, c752d4, b4e2a9]
 recurrence: >
@@ -56,4 +56,4 @@ impact_analysis: >
 
 See the front matter and `docs/plans/delete-cancels-subscription.md`.
 
-**Breaks:** 61 of the server code, each applied alone in a copy (what bills, the tries, the second look, the time, the gate and its two ways round it, the job, the alert, the operator's key, the hourly run): all caught, seven of them only after a test was added. Seven of the migration in a local container, all noticed.
+**Breaks:** 78 of the server code, each applied alone in a copy (what bills, the tries, the second look, the time, the gate and its two ways round it, the job, the alert, the operator's key, the hourly run): all caught, seven of them only after a test was added. Seven of the migration in a local container, all noticed.
