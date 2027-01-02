@@ -590,7 +590,6 @@ class _ActiveWorkoutScreenState extends ConsumerState<ActiveWorkoutScreen>
   @override
   Widget build(BuildContext context) {
     final data = ref.watch(activeWorkoutProvider);
-    ref.watch(restTimerProvider);
 
     // Obs 1 — completion doesn't unmount this screen (build() just switches
     // to _buildCompleteScreen below), so dispose() never fires here. Dismiss

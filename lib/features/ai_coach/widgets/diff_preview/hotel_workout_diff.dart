@@ -6,6 +6,7 @@ import '../../../../core/theme/colors.dart';
 import '../../models/tool_intent.dart';
 import '../../services/hotel_workout_planner.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'diff_day_header.dart';
 
 /// Diff preview for a `generate_hotel_workout` intent.
@@ -170,7 +171,6 @@ class _HotelWorkoutDiffState extends State<HotelWorkoutDiff> {
 
   String _dayLabel(String date) {
     final d = DateTime.parse(date);
-    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return '${names[d.weekday - 1]} ${d.month}/${d.day}';
+    return '${kWeekdaysShort[d.weekday - 1]} ${d.month}/${d.day}';
   }
 }

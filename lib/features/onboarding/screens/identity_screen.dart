@@ -7,6 +7,7 @@ import 'package:icanbefitter/core/theme/bare_input_decoration.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/age_floor.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/name_format.dart' show signUpNameProblem;
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:icanbefitter/shared/widgets/responsive_picker_builder.dart';
@@ -484,10 +485,6 @@ class _IdentityScreenState extends State<IdentityScreen> {
   }
 
   static String _formatDob(DateTime d) {
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    return '${d.day} ${months[d.month - 1]} ${d.year}';
+    return '${d.day} ${kMonthsShort[d.month - 1]} ${d.year}';
   }
 }

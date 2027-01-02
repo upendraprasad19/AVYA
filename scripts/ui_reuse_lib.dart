@@ -14,7 +14,7 @@ enum ReuseKind {
   goldButton('copy of the gold button decoration', 'WardButton'),
   monthList('own list of month names', 'lib/core/utils/date_utils.dart'),
   weekdayList('own list of weekday names', 'lib/core/utils/date_utils.dart'),
-  unusedFile('file the app cannot reach', 'use it, or delete it');
+  unusedFile('file the app cannot reach', 'it, or delete it');
 
   const ReuseKind(this.what, this.instead);
   final String what;
@@ -215,3 +215,16 @@ enum Base { firstParent, pushStart, mergeHead, mergeBase }
 Base chooseBase({required bool ci, required bool push, required int parents, required bool mergingMain}) => ci
     ? (parents > 1 && !push ? Base.firstParent : Base.pushStart)
     : (mergingMain ? Base.mergeHead : Base.mergeBase);
+
+/// A rise the founder said yes to: [count] more of [kind], for the reason [why].
+typedef Approval = ({ReuseKind kind, int count, String why});
+
+/// Every `reuse-gate-approved: <kind> +<count>: <why>` line of [text] (commit messages).
+/// A line that lacks one of the three approves nothing.
+List<Approval> approvalsIn(String text) => [
+      for (final m in RegExp(r'^[ \t]*reuse-gate-approved:[ \t]*(\w+)[ \t]+\+(\d+)[ \t]*:[ \t]*(\S.*)$', multiLine: true, caseSensitive: false)
+          .allMatches(text))
+        for (final k in ReuseKind.values)
+          if (k.name.toLowerCase() == m.group(1)!.toLowerCase())
+            (kind: k, count: int.parse(m.group(2)!), why: m.group(3)!.trim()),
+    ];

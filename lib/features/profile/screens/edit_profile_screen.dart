@@ -69,6 +69,7 @@ import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import '../providers/profile_provider.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
 import 'package:icanbefitter/features/ai_coach/services/free_ai_gate.dart';
@@ -1959,11 +1960,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (parsed == null) return iso;
     // The server sends UTC instants; the day shown is the IST one.
     final dt = istDateOf(parsed);
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+    return '${dt.day} ${kMonthsShort[dt.month - 1]} ${dt.year}';
   }
 
   void _assessBodyFat() {

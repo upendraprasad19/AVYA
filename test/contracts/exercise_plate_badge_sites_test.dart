@@ -8,7 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _sites = [
   'lib/features/train/screens/active_workout/exercise_card.dart',
-  'lib/features/train/widgets/expandable_day_card.dart',
   'lib/features/home/widgets/day_detail_sheet.dart',
 ];
 
@@ -17,7 +16,7 @@ String _strip(String s) => s
     .replaceAll(RegExp(r'//.*'), '');
 
 void main() {
-  test('all three badge sites render the thumb and open the sheet', () {
+  test('both badge sites render the thumb and open the sheet', () {
     for (final p in _sites) {
       final src = _strip(File(p).readAsStringSync());
       expect(src.contains('ExercisePlateThumb'), isTrue, reason: '$p: no thumb');

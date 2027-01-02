@@ -6,27 +6,22 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../../services/nutrition_history.dart';
 
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-const _weekdays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
 /// `12 Nov` from a day key; the raw text when it does not parse.
 String historyDayLabel(String dayKey) {
   final d = parseDayKey(dayKey);
-  return d == null ? dayKey : '${d.day} ${_months[d.month - 1]}';
+  return d == null ? dayKey : '${d.day} ${kMonthsShort[d.month - 1]}';
 }
 
 /// `Wed 12 Nov 2026`.
 String historyLongDayLabel(String dayKey) {
   final d = parseDayKey(dayKey);
   if (d == null) return dayKey;
-  return '${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]} ${d.year}';
+  return '${kWeekdaysShort[d.weekday - 1]} ${d.day} ${kMonthsShort[d.month - 1]} ${d.year}';
 }
 
 String metricLabel(NutritionMetric m) {

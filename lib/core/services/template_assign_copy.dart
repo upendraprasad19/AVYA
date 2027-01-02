@@ -1,3 +1,5 @@
+import 'package:icanbefitter/core/utils/date_utils.dart';
+
 import 'template_service.dart'
     show
         AssignTemplateRejected,
@@ -65,11 +67,6 @@ abstract final class TemplateAssignCopy {
     return '$head ${lines.join(' ')}';
   }
 
-  static const _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-
   /// Train SCHEDULE's two messages for one run. [results] holds one entry per
   /// day tried, in order, with the service's own answer for it, so the screen
   /// keeps no tally of its own (B-pass B4: a screen-side list of skipped days
@@ -96,7 +93,7 @@ abstract final class TemplateAssignCopy {
       scheduled = null;
     } else if (written.length == 1) {
       final d = written.single;
-      scheduled = 'Scheduled "$name" for ${_months[d.month - 1]} ${d.day}';
+      scheduled = 'Scheduled "$name" for ${kMonthsShort[d.month - 1]} ${d.day}';
     } else {
       scheduled = 'Scheduled "$name" for ${written.length} days';
     }

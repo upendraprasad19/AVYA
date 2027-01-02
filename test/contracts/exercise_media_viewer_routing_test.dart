@@ -15,7 +15,6 @@ const _card = 'lib/features/train/screens/active_workout/exercise_card.dart';
 const _viewer =
     'lib/features/train/screens/active_workout/exercise_media_viewer.dart';
 const _calendarSheet = 'lib/features/home/widgets/day_detail_sheet.dart';
-const _planCard = 'lib/features/train/widgets/expandable_day_card.dart';
 
 String _src(String path) => stripDartComments(File(path).readAsStringSync());
 
@@ -36,13 +35,11 @@ void main() {
         reason: 'a row with no animation still opens the plate sheet');
   });
 
-  test('only the active-workout card opens the viewer: the calendar sheet and '
-      'the plan-list card keep the plate sheet', () {
-    for (final p in [_calendarSheet, _planCard]) {
-      final src = _src(p);
-      expect(src.contains('ExerciseMediaViewer'), isFalse, reason: p);
-      expect(src.contains('ExercisePlateSheet.show('), isTrue, reason: p);
-    }
+  test('only the active-workout card opens the viewer: the calendar sheet '
+      'keeps the plate sheet', () {
+    final src = _src(_calendarSheet);
+    expect(src.contains('ExerciseMediaViewer'), isFalse);
+    expect(src.contains('ExercisePlateSheet.show('), isTrue);
   });
 
   test('the handle\'s buildLogRow hands the HOST context to the card as '

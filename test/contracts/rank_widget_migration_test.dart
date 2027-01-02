@@ -43,10 +43,8 @@ void main() {
     });
 
     test('previously-known callsites have migrated to WardRankInsignia', () {
-      // The 5 callsites identified in audit Agent 1 F1-N2:
+      // Of the 5 callsites of audit Agent 1 F1-N2, the files that are left:
       const paths = [
-        'lib/features/profile/widgets/rank_chip_full_width.dart',
-        'lib/features/profile/widgets/service_record_section.dart',
         'lib/features/train/screens/phase_roadmap_screen.dart',
       ];
       for (final p in paths) {

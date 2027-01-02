@@ -4,9 +4,7 @@ paths:
   - "repositories/rank_promotion_repository.dart"
   - "screens/promotion_celebration_screen.dart"
   - "screens/rank_ladder_screen.dart"
-  - "widgets/rank_chip_full_width.dart"
   - "widgets/rank_service_record_sheet.dart"
-  - "widgets/service_record_section.dart"
 ---
 
 # Rank ladder, promotion, service record

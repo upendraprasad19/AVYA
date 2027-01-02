@@ -1,6 +1,7 @@
 import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 
 import '../../../core/services/stat_snapshot_service.dart';
 import '../../../core/theme/colors.dart';
@@ -335,11 +336,7 @@ class _SnapshotTile extends StatelessWidget {
   }
 
   String _fmtDate(DateTime dt) {
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+    return '${dt.day} ${kMonthsShort[dt.month - 1]} ${dt.year}';
   }
 }
 
