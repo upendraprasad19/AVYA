@@ -1,4 +1,4 @@
--- Intent: Two tables for the deletion of an account that pays: billing_stop_jobs (renewals of a deleted account that could not be stopped yet, tried every hour) and payment_records_kept (what tax law makes us keep of a payment, without the person), filled by a trigger when a subscriptions row is deleted.
+-- Intent: Two tables for the deletion of an account that pays: billing_stop_jobs (renewals of a deleted account that could not be stopped yet, tried every hour) and payment_records_kept (what tax law makes us keep of a payment, without name or user id), filled by a trigger when a subscriptions row is deleted.
 -- Destructive?: no   -- two new tables, one new function, one AFTER DELETE trigger; no existing row, grant or policy changes
 -- Rollback strategy: inline   -- the block at the end
 -- Linked diagnose-doc: d4b7e2   -- docs/diagnoses/2027-01-02-delete-leaves-billing-running-d4b7e2.md
@@ -11,8 +11,6 @@
 -- which may not write here: without it every account with a payment would be undeletable (OI-752, migration 225).
 -- It is not caught on purpose: a payment record that cannot be kept stops the deletion, and that is heard of (OI-753).
 -- ---------------------------------------------------------------------
-
-SET LOCAL lock_timeout = '5s';
 
 CREATE TABLE IF NOT EXISTS public.billing_stop_jobs (
   user_id                   uuid PRIMARY KEY,
@@ -45,7 +43,7 @@ CREATE TABLE IF NOT EXISTS public.payment_records_kept (
   keep_until              date NOT NULL
 );
 COMMENT ON TABLE public.payment_records_kept IS
-  'Payments of deleted accounts, kept for 8 years for tax law. No user id, name or email: the payment id finds the payment at Razorpay or Google.';
+  'Payments of deleted accounts, kept for 8 years for tax law. No user id, name or email, but not anonymous: the payment id leads to the person at Razorpay or Google.';
 ALTER TABLE public.payment_records_kept ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.payment_records_kept FROM PUBLIC, anon, authenticated;
 
@@ -57,7 +55,7 @@ SET search_path = ''
 AS $$
 BEGIN
   -- Only what was paid: not free days, and not a tester's purchase at Google.
-  IF OLD.razorpay_payment_id IS NULL AND NOT (OLD.store IS NOT DISTINCT FROM 'play' AND OLD.store_environment = 'PRODUCTION') THEN
+  IF OLD.razorpay_payment_id IS NULL AND NOT (OLD.store IS NOT DISTINCT FROM 'play' AND OLD.store_environment IS NOT DISTINCT FROM 'PRODUCTION') THEN
     RETURN NULL;
   END IF;
   INSERT INTO public.payment_records_kept (subscription_id, plan, start_date, end_date, paid_at, razorpay_order_id,
@@ -73,9 +71,15 @@ END;
 $$;
 REVOKE ALL ON FUNCTION private.keep_payment_record() FROM PUBLIC, anon, authenticated;
 
-CREATE OR REPLACE TRIGGER trg_keep_payment_record
-  AFTER DELETE ON public.subscriptions
-  FOR EACH ROW EXECUTE FUNCTION private.keep_payment_record();
+-- The one statement that waits for a lock of a live table. In a DO block the limit holds however this file is applied.
+DO $mig$
+BEGIN
+  SET LOCAL lock_timeout = '5s';
+  CREATE OR REPLACE TRIGGER trg_keep_payment_record
+    AFTER DELETE ON public.subscriptions
+    FOR EACH ROW EXECUTE FUNCTION private.keep_payment_record();
+END;
+$mig$;
 
 DO $$
 BEGIN

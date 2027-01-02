@@ -59,3 +59,7 @@ After it: 78 deliberate breaks of the server code, all noticed; the migration re
 | 6: the plan's sentence | Rewritten with point 1 |
 
 **Converged.** No round found a P0 or P1; the P2 went 2, 3, 1, and the last one fell away with the rule that caused it. The code after round 3 is read next by the code review and the Hermes seats. 79 deliberate breaks of the server code, all noticed.
+
+## After the code review and the two Hermes seats (on f4f753533)
+
+Their findings and the answers stand in the code review and the Hermes report named above. 84 deliberate breaks of the server code after it, all noticed; the migration rehearsed again with its seven.

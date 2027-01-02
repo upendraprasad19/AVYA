@@ -31,7 +31,7 @@ const Map<String, int> kExpected = {
   'lib/core/copy/progress_photo_copy.dart': 1,
   // delete-cancels-subscription: + what becomes of a renewal when the account
   // goes; it sells nothing (section 5.2).
-  'lib/core/copy/purchase_copy.dart': 22,
+  'lib/core/copy/purchase_copy.dart': 23,
   'lib/core/copy/referral_copy.dart': 4,
   'lib/core/copy/wardroom_copy.dart': 5,
   // push-lands: the name of a place a push opens, never drawn (section 5.2).

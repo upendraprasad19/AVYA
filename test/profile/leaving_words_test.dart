@@ -102,8 +102,8 @@ void main() {
       expect(
           said(pro('yearly', store: 'play', date: until))!.body,
           'It would run until 14 Sep 2027. We stop the Google Play renewal '
-          "before we delete your account, so you won't be charged again. If we "
-          "can't stop it, we ask you first. This does not refund past payments.");
+          "before we delete your account. If we can't stop it, we ask you first. "
+          "This does not refund past payments.");
     });
 
     test('free referral days: no word of a payment', () {

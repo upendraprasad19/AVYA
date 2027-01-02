@@ -180,3 +180,13 @@ Future<String?> runAccountDeletion({
   }
   return cleared ? null : 'cleanup';
 }
+
+/// Which renewal the user is asked about after the answer [code]; null: none.
+/// [told]: what an earlier answer said. Out of tries, the last way out has tries
+/// of its own, and only that question leads there.
+String? billingToAsk(String? code, {required String? told, required bool anyway}) =>
+    billingNotStopped.contains(code)
+        ? code
+        : code == 'rate_limited' && !anyway
+            ? told
+            : null;

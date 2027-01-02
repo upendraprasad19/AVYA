@@ -8,9 +8,10 @@ import 'package:icanbefitter/shared/widgets/wardroom/ward_dialog.dart';
 /// What the user wants after the renewal could not be stopped.
 enum BillingChoice { openStore, tryAgain, deleteAnyway }
 
-/// Asks it. Null: put away, and the account stays.
+/// Asks it. Null: put away, and the account stays. [hasPlay]: their PRO is from
+/// Google Play; where that was not what failed, its renewal is off by now.
 Future<BillingChoice?> askBillingChoice(BuildContext context,
-    {required bool play}) {
+    {required bool play, bool hasPlay = false}) {
   return showWardDialog<BillingChoice>(
     context,
     builder: (dialog) {
@@ -31,7 +32,10 @@ Future<BillingChoice?> askBillingChoice(BuildContext context,
         content: Text(
           play
               ? PurchaseCopy.billingNotStoppedPlay
-              : PurchaseCopy.billingNotStoppedWeb,
+              : [
+                  PurchaseCopy.billingNotStoppedWeb,
+                  if (hasPlay) PurchaseCopy.billingPlayMayBeStopped,
+                ].join('\n\n'),
           style: AppTypography.bodySm.copyWith(color: AppColors.textDim),
         ),
         actions: [

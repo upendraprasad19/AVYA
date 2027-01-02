@@ -13,7 +13,7 @@ const day = (d: number) => new Date(Date.now() + d * 24 * 3600 * 1000).toISOStri
 
 type World = {
   play?: boolean; razorpay?: boolean; playCancel?: number; razorpayCancel?: number; revenueCatReads?: number; playTakes?: boolean;
-  jobs?: number; customerDelete?: number; rows?: unknown[]; unknownToStore?: boolean; tablesFail?: boolean;
+  jobs?: number; customerDelete?: number; rows?: unknown[]; unknownToStore?: boolean; tablesFail?: boolean; account?: number;
 };
 
 async function run(w: World, o: { body?: Record<string, unknown>; bearer?: string; env?: Record<string, string> } = {}) {
@@ -43,7 +43,9 @@ async function run(w: World, o: { body?: Record<string, unknown>; bearer?: strin
     if (url.host === "api.razorpay.com") return json({}, w.razorpayCancel ?? 200);
     if (url.host !== "db.test") throw new Error(`a call to ${url.host}`);
     if (url.pathname === "/auth/v1/user") return json({ id: UID, aud: "authenticated" });
-    if (url.pathname.startsWith("/auth/v1/admin/users/")) return json({});
+    if (url.pathname.startsWith("/auth/v1/admin/users/")) {
+      return req.method === "GET" && w.account ? json({ code: "user_not_found", msg: "x" }, w.account) : json({});
+    }
     if (url.pathname.startsWith("/storage/")) return json([]);
     const table = url.pathname.split("/").pop()!;
     if (url.pathname.includes("/rpc/")) return (written.limit ??= []).push(await req.json()), json(1); // the limit of five an hour: the first
@@ -84,6 +86,7 @@ async function run(w: World, o: { body?: Record<string, unknown>; bearer?: strin
       customerGone: calls.includes(`DELETE api.revenuecat.com/v1/subscribers/${UID}`),
       cancels: calls.filter((c) => c.endsWith("/cancel")).map((c) => c.split(" ")[1].split("/")[0]),
       alerts: (written.alerts ?? []).map((a) => (a.context_json as { how: string }).how),
+      jobLeft: calls.includes("POST db.test/rest/v1/billing_stop_jobs") && !calls.includes("DELETE db.test/rest/v1/billing_stop_jobs"),
       at: (s: string) => calls.findIndex((c) => c.includes(s)),
     };
   } finally {
@@ -93,9 +96,15 @@ async function run(w: World, o: { body?: Record<string, unknown>; bearer?: strin
   }
 }
 
-Deno.test("no subscription: deleted, nothing cancelled, no alert, no job", async () => {
+Deno.test("no subscription: deleted, nothing cancelled, no alert, no job left", async () => {
   const r = await run({});
-  assertEquals([r.status, r.deleted, r.cancels, r.alerts, r.written.billing_stop_jobs], [200, true, [], [], undefined]);
+  assertEquals([r.status, r.deleted, r.cancels, r.alerts, r.jobLeft], [200, true, [], [], false]);
+  // Cut off after the account, the customer at RevenueCat would stay: the job stands from before the one until after the other.
+  const at = ["POST db.test/rest/v1/billing_stop_jobs", `DELETE db.test/auth/v1/admin/users/`, "DELETE api.revenuecat.com", "DELETE db.test/rest/v1/billing_stop_jobs"].map(r.at);
+  assertEquals([at, at.includes(-1)], [[...at].sort((a, b) => a - b), false]);
+  assertEquals([r.written.billing_stop_jobs[0].play, r.written.billing_stop_jobs[0].razorpay_subscription_ids], [true, []]);
+  // A job that cannot be written is nobody's concern where nothing is open.
+  assertEquals((await run({ jobs: 500 })).alerts, []);
   assertEquals(r.written.account_deletion_log[0].razorpay_cancel_status, "no_active_sub");
   // An earlier "the account was kept" is no longer true.
   const settled = r.written["alerts changed"][0];
@@ -141,10 +150,10 @@ Deno.test("delete anyway: it is tried again, then deleted, with a job written be
   assert(r.at("billing_stop_jobs") < r.at("/admin/users/"));
 });
 
-Deno.test("delete anyway, a plan of the web alone: the job names it and leaves Google Play out", async () => {
+Deno.test("delete anyway, a plan of the web alone: the job names it and stays", async () => {
   const r = await run({ razorpay: true, razorpayCancel: 500 }, { body: { delete_anyway: true } });
   const job = r.written.billing_stop_jobs[0];
-  assertEquals([r.status, job.play, job.razorpay_subscription_ids, r.customerGone], [200, false, ["sub_1"], true]);
+  assertEquals([r.status, r.jobLeft, job.razorpay_subscription_ids, r.customerGone], [200, true, ["sub_1"], true]);
 });
 
 Deno.test("RevenueCat does not know a plan that renews by our own table: it is cancelled, and a refusal keeps the account", async () => {
@@ -194,7 +203,8 @@ Deno.test("the job cannot be written: somebody is told to do it by hand", async 
 
 Deno.test("the customer cannot be deleted: the job does it", async () => {
   const r = await run({ customerDelete: 500 });
-  assertEquals([r.status, r.written.billing_stop_jobs[0].reason], [200, "customer_delete_failed"]);
+  assertEquals([r.status, r.jobLeft, r.written.billing_stop_jobs[0].play, r.alerts], [200, true, true, []]);
+  assertEquals((await run({ customerDelete: 500, jobs: 500 })).alerts, ["not_queued"]);
 });
 
 Deno.test("an operator deletes for somebody else with the service key alone, by the same steps", async () => {
@@ -203,6 +213,11 @@ Deno.test("an operator deletes for somebody else with the service key alone, by 
   assertEquals([r.status, r.deleted, r.cancels.length, r.calls.includes("GET db.test/auth/v1/user")], [200, true, 1, false]);
   assertEquals((await op({})).error, "on_behalf_of_missing");
   assertEquals((await op({ on_behalf_of: UID, confirmation_token: "x" })).error, "confirmation_token_mismatch");
+  // An id nobody has reaches no store; one that cannot be looked up does not either.
+  for (const [account, status] of [[404, 404], [500, 500]]) {
+    const gone = await run({ play: true, account }, { bearer: "service-key", body: { on_behalf_of: UID } });
+    assertEquals([gone.status, gone.deleted, gone.calls.some((c) => c.includes("revenuecat"))], [status, false, false]);
+  }
   // A user who names somebody else deletes nobody but themselves.
   const other = "22222222-2222-4222-8222-222222222222";
   const u = await op({ on_behalf_of: other }, "user-token");

@@ -209,7 +209,10 @@ export async function stopPlay(
   return { state: "stopped", status: `cancelled:${found.length}${form}` };
 }
 
-/** Razorpay's words for a subscription that no longer runs (400). Any other 400 is a fault. */
+/**
+ * Razorpay's words for a subscription that no longer runs (400). Any other 400 is a fault, an id it does not know as well:
+ * with the keys of the other mode every id is unknown, and a plan that bills would pass for a finished one.
+ */
 const RAZORPAY_OVER = /not cancellable in (cancelled|expired|completed) status/i;
 
 export async function stopRazorpay(ids: string[], deps: BillingDeps): Promise<StopResult & { left: string[] }> {
@@ -240,10 +243,12 @@ export async function stopBilling(
 ): Promise<Billing> {
   const deps = { ...given, untilMs: given.untilMs ?? (given.nowMs ?? Date.now)() + BILLING_BUDGET_MS };
   const facts = await readFacts().catch(() => null) ?? await readFacts().catch(() => null);
-  const razorpay = facts
-    ? await stopRazorpay(facts.razorpayIds, deps)
-    : { state: "failed" as const, status: "lookup_failed", left: [] };
-  return { razorpay, play: await stopPlay(uid, facts ? facts.playTrace : null, deps, facts?.playTxn), playTxn: facts?.playTxn ?? null };
+  // Side by side: a store that hangs does not use up the time of the other.
+  const [razorpay, play] = await Promise.all([
+    facts ? stopRazorpay(facts.razorpayIds, deps) : { state: "failed" as const, status: "lookup_failed", left: [] as string[] },
+    stopPlay(uid, facts ? facts.playTrace : null, deps, facts?.playTxn),
+  ]);
+  return { razorpay, play, playTxn: facts?.playTxn ?? null };
 }
 
 /** Deletes the RevenueCat customer. True: gone, or never there. Only after the account is gone and nothing renews. */
@@ -330,6 +335,16 @@ export async function queueBillingStop(
   }
 }
 
+/** Everything is done for this user. Never throws: a row that stays is found done, and removed, by the hourly job. */
+export async function dropBillingStop(db: BillingDb, uid: string): Promise<void> {
+  try {
+    const { error } = await trip(db.from(BILLING_JOBS).delete().eq("user_id", uid));
+    if (error) console.error(`[stop_billing] job not removed code=${error.code ?? "unknown"}`);
+  } catch (e) {
+    console.error(`[stop_billing] job not removed name=${(e as { name?: string })?.name ?? "error"}`);
+  }
+}
+
 export const BILLING_ALERT_SOURCE = "account_delete_billing";
 
 const SUMMARY = {
@@ -341,10 +356,10 @@ const SUMMARY = {
 export type BillingAlert = keyof typeof SUMMARY;
 
 const ACTION: Record<BillingAlert, string> = {
-  kept: "The user was told, and can cancel in Google Play, try again or delete anyway. If they write to us: cancel by hand, then delete the account.",
-  deleted: "Nothing yet. A second alert comes if it still runs after a day.",
+  kept: "The user can cancel in Google Play, try again or delete anyway; an app older than this only says: try again or write to us. If they write to us, or we delete for them: cancel by hand, then delete the account.",
+  deleted: "Nothing yet. A second alert comes if it still runs after a day. If the account is still there after all, the retries end and its owner decides again.",
   not_queued: "Look whether billing_stop_jobs holds a row of this user after all (a slow write can still land). If not, cancel it by hand now.",
-  still_running: "Look whether it still renews and cancel it if so; the hourly job then finds it stopped and removes its own row. If it does not renew and this alert comes again, delete the customer at RevenueCat and the row of billing_stop_jobs by hand.",
+  still_running: "Look whether it still renews and cancel it if so; the hourly job then finds it stopped and removes its own row. If it does not renew and this alert comes again, delete the customer at RevenueCat and the row of billing_stop_jobs by hand. A sub_... id that Razorpay does not know (400): check that the keys are the live ones first.",
 };
 
 /** One open critical alert for a user and a case in 24 hours. Never throws. */

@@ -235,6 +235,7 @@ Deno.test("index.ts: from the confirmation until the account is gone, and not a 
     at('watch = watchDeletion(admin, { userId, requestId }); watch.at("billing");'),
     at("await stopBilling(userId, () => readBillingFacts(admin, userId), billingDeps);"),
     at('watch.kept(); await alertBilling(admin, "kept",'),
+    at("const queued = await queueBillingStop(admin, userId, {"),
     at('watch.at("push", states);'),
     at('watch.at("files");'),
     at("await purgeUserStorage("),
@@ -244,7 +245,8 @@ Deno.test("index.ts: from the confirmation until the account is gone, and not a 
     at('if (user !== "gone") { const refused = user === "there"; await watch.report(refused ? "refused" : "fault", delErr); ' +
       'return jsonError(500, refused ? "auth_delete_failed" : "internal_error", requestId); } }'),
     at("const settled = Promise.all([watch.gone(razorpayStatus, purgeStats), settleKeptAlert(admin, userId)]);"),
-    at("!await deletePlayCustomer(userId, {"),
+    at("const customerGone = playSettled && await deletePlayCustomer(userId, {"),
+    at("await dropBillingStop(admin, userId);"),
     at('.from("account_deletion_log")'),
     at("await settled; return new Response("),
     at('await watch?.report("fault", err); return jsonError(500, "internal_error", requestId);'),

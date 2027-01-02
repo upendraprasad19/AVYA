@@ -193,4 +193,18 @@ void main() {
     // A code of the server that this app version does not know: it answered, so the account is there.
     expect(deleteAccountErrorText('something_new'), deleteAccountErrorText('refused'));
   });
+
+  test('out of tries after the renewal could not be stopped: asked again, or the last way out is shut', () {
+    const play = 'billing_not_stopped_play';
+    String? ask(String? code, {String? told, bool anyway = false}) =>
+        billingToAsk(code, told: told, anyway: anyway);
+    expect(ask(play), play);
+    expect(ask(play, anyway: true), play);
+    expect(ask('billing_not_stopped_web', told: play), 'billing_not_stopped_web');
+    expect(ask('rate_limited', told: play), play);
+    expect(ask('rate_limited'), isNull);
+    expect(ask('rate_limited', told: play, anyway: true), isNull);
+    expect(ask('generic', told: play), isNull);
+    expect(ask(null, told: play), isNull);
+  });
 }

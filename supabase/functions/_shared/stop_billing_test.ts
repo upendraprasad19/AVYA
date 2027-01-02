@@ -154,6 +154,21 @@ Deno.test("both stores: each is stopped whatever became of the other", async () 
   assertEquals([one.razorpay.state, one.play.state], ["failed", "stopped"]);
 });
 
+Deno.test("a store that hangs does not use up the time of the other", async () => {
+  let now = NOW;
+  const s = stores({ subs: { avya_pro: entry() } });
+  const fetchFn = ((url: string, init: RequestInit) => {
+    if (!url.includes("razorpay")) return s.deps.fetchFn!(url, init);
+    now += BILLING_BUDGET_MS; // the first id alone takes all of it
+    return Promise.reject(new TypeError("dropped"));
+  }) as unknown as typeof fetch;
+  const facts = () => Promise.resolve({ razorpayIds: ["sub_1", "sub_2"], playTrace: true, playTxn: null });
+  // Play is asked in the same breath; one after the other it would find no time left.
+  const slow = ((url: string, init: RequestInit) => url.includes("razorpay") ? new Promise((ok) => setTimeout(ok, 5)).then(() => fetchFn(url, init)) : fetchFn(url, init)) as unknown as typeof fetch;
+  const r = await stopBilling(UID, facts, { ...s.deps, fetchFn: slow, nowMs: () => now });
+  assertEquals([r.razorpay.state, r.play.state], ["failed", "stopped"]);
+});
+
 Deno.test("our tables cannot be read: asked twice, then a failure", async () => {
   let n = 0;
   const flaky = () => ++n === 1 ? Promise.reject(new Error("x")) : Promise.resolve({ razorpayIds: [], playTrace: false, playTxn: null });

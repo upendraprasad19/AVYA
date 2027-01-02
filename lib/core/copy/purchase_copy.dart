@@ -207,9 +207,8 @@ class PurchaseCopy {
       'It does not renew, and deleting does not refund it. '
       'To ask for a refund, write to support first.';
   static const String deleteStopsPlay =
-      'We stop the Google Play renewal before we delete your account, so you '
-      "won't be charged again. If we can't stop it, we ask you first. This "
-      'does not refund past payments.';
+      'We stop the Google Play renewal before we delete your account. If we '
+      "can't stop it, we ask you first. This does not refund past payments.";
   static const String deletePaymentRecordKept =
       'If you ever paid: a record of your payments, without your name, for up '
       'to 8 years. Indian tax law requires it.';
@@ -225,8 +224,10 @@ class PurchaseCopy {
       "We couldn't confirm that no subscription is running. Nothing was "
       'erased.\n\n'
       'Try again, or delete anyway. If you delete anyway, you may be charged '
-      'until the subscription is cancelled. We will keep trying to cancel it. '
-      'Questions: upendra@icanbefitter.com';
+      'until the subscription is cancelled. If that happens, write to '
+      'upendra@icanbefitter.com';
+  static const String billingPlayMayBeStopped =
+      'Your Google Play renewal may already be stopped.';
   static const String billingTryAgain = 'TRY AGAIN';
   static const String billingDeleteAnyway = 'DELETE ANYWAY';
 

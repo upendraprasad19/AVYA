@@ -92,6 +92,9 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     return response.data as Map<String, dynamic>? ?? {};
   }
 
+  /// What the server said of the renewal, since this page was opened.
+  String? _billingCode;
+
   Future<void> _onConfirmDelete({bool anyway = false}) async {
     if (!_confirmValid || _loading) return;
     setState(() => _loading = true);
@@ -151,15 +154,19 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         setState(() => _loading = false);
       }
     }
-    if (billingNotStopped.contains(code)) return _askAboutBilling(code!);
-    if (code != null && messenger.mounted) _showError(messenger, code);
+    final ask = billingToAsk(code, told: _billingCode, anyway: anyway);
+    if (code != null && code != ask && messenger.mounted) {
+      _showError(messenger, code);
+    }
+    if (ask != null) await _askAboutBilling(_billingCode = ask);
   }
 
   /// The server could not stop the renewal and erased nothing.
   Future<void> _askAboutBilling(String code) async {
     if (!mounted) return;
     final choice = await askBillingChoice(context,
-        play: code == 'billing_not_stopped_play');
+        play: code == 'billing_not_stopped_play',
+        hasPlay: ref.read(subscriptionInfoProvider).isPlayStore);
     if (!mounted) return;
     switch (choice) {
       case BillingChoice.openStore:

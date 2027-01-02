@@ -38,6 +38,7 @@ import {
   billingDepsFromEnv,
   deletePlayCustomer,
   queueBillingStop,
+  dropBillingStop,
   readBillingFacts,
   settleKeptAlert,
   stopBilling,
@@ -167,6 +168,9 @@ export async function handler(req: Request): Promise<Response> {
       // ── OPERATOR: a request that came by email (scripts/delete_account_on_request.js) ──
       if (!isUuid(body?.on_behalf_of)) return jsonError(400, "on_behalf_of_missing", requestId);
       userId = body.on_behalf_of;
+      // A wrong id would reach the stores, and asking RevenueCat for a customer makes one.
+      const { error: noUser } = await createClient(SUPABASE_URL as string, SERVICE_ROLE as string).auth.admin.getUserById(userId);
+      if (noUser) return jsonError(noUser.status === 404 ? 404 : 500, noUser.status === 404 ? "user_not_found" : "internal_error", requestId);
       console.log(`[delete-account] request_id=${requestId} operator request user=${userId}`);
     } else {
       const userClient = createClient(SUPABASE_URL as string, SERVICE_ROLE as string);
@@ -283,17 +287,17 @@ export async function handler(req: Request): Promise<Response> {
     }
     // Written BEFORE the account goes: a function cut off in between must not lose it.
     const playSettled = billing.play.state === "none" || billing.play.state === "stopped";
-    if (notStopped || !playSettled) {
-      // Our tables could not be read: no id to hand on, and what an earlier request wrote is not overwritten.
-      const known = razorpayStatus !== "lookup_failed";
-      const queued = await queueBillingStop(admin, userId, {
-        ...(known ? { razorpayIds: billing.razorpay.left, playTxn: billing.playTxn } : {}),
-        play: !playSettled,
-        reason: `razorpay=${razorpayStatus} play=${billing.play.status}`,
-      });
-      if (!queued || notStopped) {
-        await alertBilling(admin, queued && known ? "deleted" : "not_queued", userId, { ...states, request_id: requestId });
-      }
+    // For everybody: also where nothing renews, RevenueCat's customer has still to go, and the function can be cut off
+    // between the account and that. Removed at the end when nothing is left to do (6b).
+    // Our tables could not be read: no id to hand on, and what an earlier request wrote is not overwritten.
+    const known = razorpayStatus !== "lookup_failed";
+    const queued = await queueBillingStop(admin, userId, {
+      ...(known ? { razorpayIds: billing.razorpay.left, playTxn: billing.playTxn } : {}),
+      play: !playSettled || billingDeps.revenueCatSecret !== "",
+      reason: `razorpay=${razorpayStatus} play=${billing.play.status}`,
+    });
+    if (notStopped || (!playSettled && !queued)) {
+      await alertBilling(admin, queued && known ? "deleted" : "not_queued", userId, { ...states, request_id: requestId });
     }
 
     // ── 4. ONESIGNAL UNSUBSCRIBE — best-effort, non-fatal ────────────────────
@@ -397,8 +401,11 @@ export async function handler(req: Request): Promise<Response> {
     // After the auth delete: the mirror now refuses this uid (no users row), so no webhook can re-create the customer
     // this DELETE erases. Only when nothing renews: RevenueCat's record is the handle of the cancel. Otherwise, and when
     // it fails, the hourly job does it.
-    if (playSettled && !await deletePlayCustomer(userId, { ...billingDeps, untilMs: Date.now() + BILLING_TIMEOUT_MS })) {
-      const queued = await queueBillingStop(admin, userId, { razorpayIds: billing.razorpay.left, play: true, reason: "customer_delete_failed" });
+    const customerGone = playSettled &&
+      await deletePlayCustomer(userId, { ...billingDeps, untilMs: Date.now() + BILLING_TIMEOUT_MS });
+    if (customerGone && billing.razorpay.state !== "failed") {
+      await dropBillingStop(admin, userId);
+    } else if (playSettled && !customerGone) {
       console.error(`[delete-account] request_id=${requestId} play_customer not deleted queued=${queued}`);
       if (!queued) await alertBilling(admin, "not_queued", userId, { ...states, customer: "not deleted", request_id: requestId });
     }

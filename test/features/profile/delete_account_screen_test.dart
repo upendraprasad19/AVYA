@@ -195,9 +195,10 @@ void main() {
           'ErrorTelemetry.recordNonFatal(e, st, reason: reason)',
           "DeletedAccountWatch.ownDeletionEnded( accountGone: code == null || code == 'cleanup');",
           "if (code == null || code == 'cleanup') { context.go('/sign-in'); } else { setState(() => _loading = false); }",
-          'if (billingNotStopped.contains(code)) return _askAboutBilling(code!);',
-          'if (code != null && messenger.mounted) _showError(messenger, code);',
-          "play: code == 'billing_not_stopped_play');",
+          'final ask = billingToAsk(code, told: _billingCode, anyway: anyway);',
+          'if (code != null && code != ask && messenger.mounted) { _showError(messenger, code); }',
+          'if (ask != null) await _askAboutBilling(_billingCode = ask);',
+          "play: code == 'billing_not_stopped_play', hasPlay: ref.read(subscriptionInfoProvider).isPlayStore);",
           'case BillingChoice.openStore: await ref.read(playManageOpenerProvider)(); '
               'case BillingChoice.tryAgain: await _onConfirmDelete(); '
               'case BillingChoice.deleteAnyway: await _onConfirmDelete(anyway: true); case null: break;',

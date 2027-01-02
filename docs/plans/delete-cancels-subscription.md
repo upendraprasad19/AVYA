@@ -37,7 +37,7 @@ Decisions:
 - **The payment record** by a trigger, so that no way of deleting an account goes past it.
 - **Flag (4.6):** `DISABLE_DELETE_BILLING_GATE`. The old cancel path is not kept: it is the defect.
 
-**What this does not do.** Apple (no iPhone app yet). Renewing web plans (OI-213); their cancel, retry and alert are ready. A function killed for memory between the cancel and the deletion leaves an account whose renewal is off, as before. The user's id in alerts: OI-763. An account that is kept after one of two renewals was stopped, or whose deletion the sign-in service refuses, keeps PRO until its date and does not renew; the user is not told of that part. "Delete anyway" has five tries of its own beyond the five an hour.
+**What this does not do.** Apple (no iPhone app yet). Renewing web plans (OI-213); their cancel, retry and alert are ready. A function killed for memory between the cancel and the deletion leaves an account whose renewal is off, as before. The user's id in alerts: OI-763. An account that is kept after one of two renewals was stopped, or whose deletion the sign-in service refuses, keeps PRO until its date and does not renew; only the dialog of the web part tells somebody with a Google Play plan that its renewal may be off. "Delete anyway" has five tries of its own beyond the five an hour.
 
 ## 4. Existing code checked
 

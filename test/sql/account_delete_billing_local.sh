@@ -68,7 +68,7 @@ SQL
       is "$t: nothing for $r" f "SELECT has_table_privilege('$r', 'public.$t', 'SELECT') OR has_table_privilege('$r', 'public.$t', 'INSERT') OR has_table_privilege('$r', 'public.$t', 'DELETE')" postgres || return 1
     done
   done
-  is 'nobody calls the function' f "SELECT has_function_privilege('authenticated', 'private.keep_payment_record()', 'EXECUTE')" postgres || return 1
+  is 'nobody calls the function' f "SELECT has_function_privilege('authenticated', 'private.keep_payment_record()', 'EXECUTE') OR has_function_privilege('anon', 'private.keep_payment_record()', 'EXECUTE')" postgres || return 1
 }
 
 checks "$FILE" && echo "ok: $(basename "$FILE")" || exit 1
@@ -80,7 +80,7 @@ broken() {  # broken <what> <sed>
   echo "noticed: $1 ($said)"
 }
 broken 'the caller'"'"'s rights' 's/^SECURITY DEFINER$/SECURITY INVOKER/'
-broken 'testers are kept too' "s/ AND OLD.store_environment = 'PRODUCTION'//"
+broken 'testers are kept too' "s/ AND OLD.store_environment IS NOT DISTINCT FROM 'PRODUCTION'//"
 broken 'free days are kept too' 's/^    RETURN NULL;$/    NULL;/'
 broken 'seven years' "s/interval '8 years'/interval '7 years'/"
 broken 'the day in London' "s/ AT TIME ZONE 'Asia\/Kolkata') + interval/ AT TIME ZONE 'UTC') + interval/"

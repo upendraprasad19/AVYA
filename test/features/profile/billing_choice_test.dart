@@ -6,14 +6,14 @@ import 'package:icanbefitter/core/copy/purchase_copy.dart';
 import 'package:icanbefitter/features/profile/widgets/billing_choice.dart';
 
 void main() {
-  Future<List<BillingChoice?>> open(WidgetTester tester, {required bool play, double text = 1}) async {
+  Future<List<BillingChoice?>> open(WidgetTester tester, {required bool play, bool hasPlay = false, double text = 1}) async {
     final said = <BillingChoice?>[];
     await tester.pumpWidget(MaterialApp(
       builder: (context, child) => MediaQuery(
           data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(text)), child: child!),
       home: Builder(
           builder: (context) => TextButton(
-              onPressed: () async => said.add(await askBillingChoice(context, play: play)),
+              onPressed: () async => said.add(await askBillingChoice(context, play: play, hasPlay: hasPlay)),
               child: const Text('open'))),
     ));
     await tester.tap(find.text('open'));
@@ -39,6 +39,12 @@ void main() {
     await open(tester, play: false);
     expect(find.text(PurchaseCopy.billingNotStoppedWeb), findsOneWidget);
     expect(find.textContaining('GOOGLE PLAY'), findsNothing);
+  });
+
+  testWidgets('their PRO is from Google Play and something else failed: they read that it may be off', (tester) async {
+    await open(tester, play: false, hasPlay: true);
+    expect(find.textContaining(PurchaseCopy.billingPlayMayBeStopped), findsOneWidget);
+    expect(find.textContaining(PurchaseCopy.billingNotStoppedWeb), findsOneWidget);
   });
 
   testWidgets('a tap beside it deletes nothing', (tester) async {
