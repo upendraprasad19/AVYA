@@ -4,18 +4,19 @@
 library;
 
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import '../helpers/spawn.dart';
+
 void main() {
   Object? ask(String expression) {
-    final r = Process.runSync('node', [
+    final r = runSpawn('node', [
       '-e',
       "const s = require('./scripts/delete_account_on_request.js');"
           'let a; try { a = $expression } catch (e) { a = { thrown: e.message } }'
           'console.log(JSON.stringify(a))'
-    ]);
+    ], why: 'the pure parts of delete_account_on_request.js');
     expect(r.exitCode, 0, reason: '${r.stderr}');
     return jsonDecode(r.stdout as String);
   }

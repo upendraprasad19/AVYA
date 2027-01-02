@@ -46,7 +46,7 @@ async function run(w: World, o: { body?: Record<string, unknown>; bearer?: strin
     if (url.pathname.startsWith("/auth/v1/admin/users/")) return json({});
     if (url.pathname.startsWith("/storage/")) return json([]);
     const table = url.pathname.split("/").pop()!;
-    if (table === "consume_quota") return json(1);
+    if (url.pathname.includes("/rpc/")) return json(1); // the limit of five an hour: the first
     if (req.method === "POST") {
       (written[table] ??= []).push(await req.json());
       return table === "billing_stop_jobs" && w.jobs ? json({ code: "XX000", message: "x" }, w.jobs) : new Response(null, { status: 201 });

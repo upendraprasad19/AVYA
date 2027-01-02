@@ -6,6 +6,7 @@ paths:
   - "screens/submissions_screen.dart"
   - "services/account_deletion.dart"
   - "services/leaving_words.dart"
+  - "widgets/billing_choice.dart"
   - "widgets/leaving_section.dart"
 ---
 

@@ -4,8 +4,8 @@ paths:
   - "_shared/user_owned_buckets.ts"
   - "delete-account/**"
   - "log-client-error/**"
-  - "_shared/stop_billing*.ts"
-  - "revenuecat-reconcile/billing_stop_jobs*.ts"
+  - "_shared/stop_billing.ts"
+  - "revenuecat-reconcile/billing_stop_jobs.ts"
 ---
 
 # Account deletion and the client error log
