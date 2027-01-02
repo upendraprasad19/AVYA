@@ -6,6 +6,7 @@ paths:
   - "screens/submissions_screen.dart"
   - "services/account_deletion.dart"
   - "services/leaving_words.dart"
+  - "widgets/billing_choice.dart"
   - "widgets/leaving_section.dart"
 ---
 
@@ -14,7 +15,7 @@ paths:
 ## What lives here
 
 - `delete_account_screen.dart` — DPDP §17 hard-delete.
-- `widgets/leaving_section.dart` + `services/leaving_words.dart` + `providers/leaving_facts_provider.dart` (founder 2026-12-31, plan `docs/plans/leaving-the-service.md`): the end of Profile, "Leaving the service?". "Delete account" shows while it is closed too. A rank or a count that is not known (the record is not back, a read failed) is left out, never said as the first rank or as zero, so these read the stored values and not the getters with a default. Nobody with a safety flag of the Progress Review, or while the flags are unknown, is asked about their physique (`leavingBodyTalkProvider`). `proLossWords` says what ends of PRO and never that it was paid. The coach names this place (`_shared/forget_rule.ts`). Tests `test/profile/leaving_words_test.dart`, `test/profile/leaving_section_test.dart`.
+- `widgets/leaving_section.dart` + `services/leaving_words.dart` + `providers/leaving_facts_provider.dart` (founder 2026-12-31, plan `docs/plans/leaving-the-service.md`): the end of Profile, "Leaving the service?". "Delete account" shows while it is closed too. A rank or a count that is not known (the record is not back, a read failed) is left out, never said as the first rank or as zero, so these read the stored values and not the getters with a default. Nobody with a safety flag of the Progress Review, or while the flags are unknown, is asked about their physique (`leavingBodyTalkProvider`). `proLossWords` says what ends of PRO, that a Google Play renewal is stopped and that a web plan does not renew; a granted plan hears nothing of a payment. A renewal the server could not stop: `widgets/billing_choice.dart` asks what now (`docs/architecture/payment.md`). The coach names this place (`_shared/forget_rule.ts`). Tests `test/profile/leaving_words_test.dart`, `test/profile/leaving_section_test.dart`.
 - `services/account_deletion.dart` — the course of it, from the server's answer to a cleared device, and the sentence for each case (OI-753, `c753b1`). An answer that says nothing about the account (a dropped line, the time limit, a 401) is no failure yet: the sign-in service is asked, and `user_not_found` means it went through (OI-431). Only `auth_delete_failed` says that the account is still there; every other 500 says nothing. Once the account is gone every step on the device runs whatever became of the one before, the push, shop and crash-report identities first. The screen only hands in the steps. Test `test/features/profile/account_deletion_test.dart`.
 - `submissions_screen.dart` — user-contributed exercise / food submissions. The line of an exercise under review is `customExerciseReviewSubtitle` (plain words, `lib/core/utils/exercise_words.dart`, O19).
 

@@ -46,6 +46,7 @@ import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/features/profile/services/account_deletion.dart';
 import 'package:icanbefitter/features/profile/providers/leaving_facts_provider.dart';
 import 'package:icanbefitter/features/profile/services/leaving_words.dart';
+import 'package:icanbefitter/features/profile/widgets/billing_choice.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 class DeleteAccountScreen extends ConsumerStatefulWidget {
@@ -74,13 +75,16 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
   // ── Placeholder for tests — overridable ──────────────────────────
   @visibleForTesting
   Future<Map<String, dynamic>> invokeDeleteFunction(
-      String confirmationToken) async {
+      String confirmationToken, {bool anyway = false}) async {
     // §2.31 / Obs#9: callFunction refreshes the JWT before the authed invoke.
     // The raw invoke sent whatever (possibly stale, backgrounded-web) token
     // supabase-js held → delete-account 401'd → "Couldn't delete account".
     final response = await SupabaseService.instance.callFunction(
       'delete-account',
-      body: {'confirmation_token': confirmationToken},
+      body: {
+        'confirmation_token': confirmationToken,
+        if (anyway) 'delete_anyway': true,
+      },
       // OI-649: an account cascade can run to the server's own 150 s cut-off; a
       // client limit under it would report a failure for a deletion that
       // succeeded, so it is the server's limit, not the 120 s default.
@@ -89,7 +93,10 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
     return response.data as Map<String, dynamic>? ?? {};
   }
 
-  Future<void> _onConfirmDelete() async {
+  /// What the server said of the renewal, since this page was opened.
+  String? _billingCode;
+
+  Future<void> _onConfirmDelete({bool anyway = false}) async {
     if (!_confirmValid || _loading) return;
     setState(() => _loading = true);
 
@@ -108,7 +115,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         // the request says nothing about a deletion (OI-763).
         asked = await SupabaseService.instance.ensureFreshToken();
         if (asked != null) await DeletionAsked.remember(userId);
-        return invokeDeleteFunction(token);
+        return invokeDeleteFunction(token, anyway: anyway);
       },
       // A session that was dropped meanwhile leaves its last token.
       askWhoIAm: () {
@@ -148,7 +155,31 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
         setState(() => _loading = false);
       }
     }
-    if (code != null && messenger.mounted) _showError(messenger, code);
+    final ask = billingToAsk(code, told: _billingCode, anyway: anyway);
+    if (code != null && code != ask && messenger.mounted) {
+      _showError(messenger, code);
+    }
+    if (ask != null) await _askAboutBilling(_billingCode = ask);
+  }
+
+  /// The server could not stop the renewal and erased nothing.
+  Future<void> _askAboutBilling(String code) async {
+    if (!mounted) return;
+    final choice = await askBillingChoice(context,
+        play: code == 'billing_not_stopped_play',
+        hasPlay: ref.read(subscriptionInfoProvider).isPlayStore);
+    if (!mounted) return;
+    switch (choice) {
+      case BillingChoice.openStore:
+        // They come back to this page and press the button again.
+        await ref.read(playManageOpenerProvider)();
+      case BillingChoice.tryAgain:
+        await _onConfirmDelete();
+      case BillingChoice.deleteAnyway:
+        await _onConfirmDelete(anyway: true);
+      case null:
+        break;
+    }
   }
 
   void _showError(ScaffoldMessengerState messenger, String code) {
@@ -212,8 +243,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
   Widget _buildStep1() {
     final facts = ref.watch(leavingFactsProvider);
-    final proLoss =
-        proLossWords(ref.watch(subscriptionInfoProvider), PurchaseMode.current);
+    final proLoss = proLossWords(ref.watch(subscriptionInfoProvider));
     return SingleChildScrollView(
       key: const ValueKey('step1'),
       padding: const EdgeInsets.fromLTRB(
@@ -289,46 +319,6 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
 
           const SizedBox(height: 16),
 
-          // OI-519: Google bills a Play subscription until it is cancelled in
-          // Google Play. The server tries to cancel it on delete, best effort;
-          // the user is told to cancel it first, with the link.
-          if (PurchaseMode.current.showsPlayBilling &&
-              ref.watch(subscriptionInfoProvider).isPlayStore) ...[
-            Container(
-              key: const ValueKey('delete-account-play-cancel'),
-              padding: const EdgeInsets.all(AppSpacing.cardPadding),
-              decoration: BoxDecoration(
-                color: AppColors.card,
-                borderRadius: BorderRadius.circular(AppRadius.card),
-                border: Border.all(color: AppColors.accent.withValues(alpha: 0.4)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    PurchaseCopy.playDeleteCancelFirst,
-                    style: AppTypography.body.copyWith(
-                      color: AppColors.textPrimary,
-                      height: 1.4,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  TextButton(
-                    onPressed: () => ref.read(playManageOpenerProvider)(),
-                    child: Text(
-                      PurchaseCopy.playManageButton,
-                      style: AppTypography.mono.copyWith(
-                        color: AppColors.accent,
-                        letterSpacing: 1.4,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 16),
-          ],
-
           if (proLoss != null) ...[
             Container(
               key: const ValueKey('delete-account-pro-loss'),
@@ -377,6 +367,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
                   PurchaseMode.current.showsPlayBilling
                       ? PurchaseCopy.playReceiptsKept
                       : 'Your Razorpay payment receipts (Razorpay retains these per Indian tax law).',
+                  PurchaseCopy.deletePaymentRecordKept,
                   'Anonymous community contributions you\'ve made (custom exercises/foods you submitted to the public library — your name is removed but the entry remains).',
                   'Backups will purge within 30 days.',
                 ], color: AppColors.textDim),
