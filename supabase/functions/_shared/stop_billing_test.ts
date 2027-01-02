@@ -169,6 +169,7 @@ Deno.test("RevenueCat knows no Play purchase, our row says it renews: cancelled 
     assertEquals((await stopPlay(UID, true, s.deps, "GPA.9")).state, state, `${cancel}`);
     assertEquals(s.posts()[0], "POST ~/subscriptions/GPA.9/cancel");
   }
+  assertEquals((await stopPlay(UID, true, stores({}).deps, "GPA.9")).status, "cancelled:1;by_our_row");
   // RevenueCat knows it, and that it was cancelled: our row is only late.
   const late = stores({ subs: { avya_pro: entry({ unsubscribe_detected_at: iso(-1) }) } });
   assertEquals([(await stopPlay(UID, true, late.deps, "GPA.1-2-3-4..5")).state, late.posts()], ["none", []]);

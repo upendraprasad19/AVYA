@@ -184,11 +184,12 @@ export async function stopPlay(
     const first = txn.replace(/\.\.\d+$/, "");
     if (/^(400|404|422)$/.test(code) && first !== txn) {
       const again = await cancel(first);
-      if (good(again)) form = ";id_without_renewal";
+      if (good(again)) form += ";id_without_renewal";
       code = good(again) || again === "410" ? again : `${code}/${again}`;
     }
     // Google answers 410 for a subscription that is over for good. Only where the entry says so as well: on a running one
     // the same answer is a fault.
+    if (good(code) && product === OURS) form += ";by_our_row"; // nothing can confirm it: the log and the alert say so
     if (over && code === "410") ended.add(product);
     else if (!good(code)) refused.set(product, `${txn}:${code}`);
   }
@@ -288,6 +289,7 @@ export async function readBillingFacts(db: BillingDb, uid: string, nowMs = Date.
     razorpay_subscription_id: string | null;
   };
   const play = (rows.data as Row[]).filter((r) => r.store === "play");
+  // At most one: Google has one product of ours (subscriptions_play_product_uq).
   const renews = play.find((r) => r.auto_renew === true && Date.parse(r.end_date) >= nowMs - PLAY_LATE_RENEWAL_MS);
   return {
     playTxn: renews?.store_original_transaction_id ?? null,
@@ -303,11 +305,14 @@ export const BILLING_JOBS = "billing_stop_jobs";
 // deno-lint-ignore no-explicit-any
 const trip = (op: PromiseLike<any>): Promise<any> => withDeadline(Promise.resolve(op), DB_TRIP_MS, { error: { code: "timeout" } });
 
-/** What the hourly job has to finish for a user whose account goes. False: it could not be written. */
+/**
+ * What the hourly job has to finish for a user whose account goes. False: it could not be written. An id that is left out
+ * is not known, and stays as an earlier request wrote it.
+ */
 export async function queueBillingStop(
   db: BillingDb,
   uid: string,
-  job: { razorpayIds: string[]; play: boolean; playTxn: string | null; reason: string },
+  job: { razorpayIds?: string[]; play: boolean; playTxn?: string | null; reason: string },
 ): Promise<boolean> {
   try {
     const { error } = await trip(db.from(BILLING_JOBS).upsert({
@@ -330,8 +335,8 @@ export const BILLING_ALERT_SOURCE = "account_delete_billing";
 const SUMMARY = {
   kept: "A user asked us to delete their account; their subscription could not be stopped, so the account was kept",
   deleted: "An account is deleted although its subscription could not be stopped; the server tries again every hour",
-  not_queued: "An account is deleted, its subscription may still bill, and the hourly retry could not be written",
-  still_running: "The subscription of a deleted account still cannot be stopped",
+  not_queued: "An account is deleted, its subscription may still bill, and the hourly retry cannot stop it",
+  still_running: "The subscription of a deleted account is not seen to be stopped",
 };
 export type BillingAlert = keyof typeof SUMMARY;
 
@@ -339,7 +344,7 @@ const ACTION: Record<BillingAlert, string> = {
   kept: "The user was told, and can cancel in Google Play, try again or delete anyway. If they write to us: cancel by hand, then delete the account.",
   deleted: "Nothing yet. A second alert comes if it still runs after a day.",
   not_queued: "Look whether billing_stop_jobs holds a row of this user after all (a slow write can still land). If not, cancel it by hand now.",
-  still_running: "Cancel it by hand now; the hourly job then finds it stopped and removes its own row.",
+  still_running: "Look whether it still renews and cancel it if so; the hourly job then finds it stopped and removes its own row. If it does not renew and this alert comes again, delete the customer at RevenueCat and the row of billing_stop_jobs by hand.",
 };
 
 /** One open critical alert for a user and a case in 24 hours. Never throws. */

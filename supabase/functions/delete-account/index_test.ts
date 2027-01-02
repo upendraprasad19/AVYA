@@ -13,7 +13,7 @@ const day = (d: number) => new Date(Date.now() + d * 24 * 3600 * 1000).toISOStri
 
 type World = {
   play?: boolean; razorpay?: boolean; playCancel?: number; razorpayCancel?: number; revenueCatReads?: number; playTakes?: boolean;
-  jobs?: number; customerDelete?: number; rows?: unknown[]; unknownToStore?: boolean;
+  jobs?: number; customerDelete?: number; rows?: unknown[]; unknownToStore?: boolean; tablesFail?: boolean;
 };
 
 async function run(w: World, o: { body?: Record<string, unknown>; bearer?: string; env?: Record<string, string> } = {}) {
@@ -56,6 +56,7 @@ async function run(w: World, o: { body?: Record<string, unknown>; bearer?: strin
       return table === "billing_stop_jobs" && w.jobs ? json({ code: "XX000", message: "x" }, w.jobs) : new Response(null, { status: 201 });
     }
     if (table === "subscriptions") {
+      if (w.tablesFail) return json({ code: "XX000", message: "x" }, 500);
       return json(w.rows ?? [
         ...(w.play ? [{ store: "play", end_date: day(25), auto_renew: true, store_original_transaction_id: "GPA.1", razorpay_subscription_id: null }] : []),
         ...(w.razorpay ? [{ store: null, end_date: day(25), razorpay_subscription_id: "sub_1" }] : []),
@@ -152,6 +153,13 @@ Deno.test("RevenueCat does not know a plan that renews by our own table: it is c
   assertEquals((await run({ play: true, unknownToStore: true, playCancel: 404 })).status, 409);
   const anyway = await run({ play: true, unknownToStore: true, playCancel: 404 }, { body: { delete_anyway: true } });
   assertEquals(anyway.written.billing_stop_jobs[0].play_txn, "GPA.1");
+});
+
+Deno.test("our tables cannot be read: kept; after delete anyway the job overwrites no id, and somebody has to look", async () => {
+  assertEquals([(await run({ tablesFail: true })).error], ["billing_not_stopped_web"]);
+  const r = await run({ tablesFail: true }, { body: { delete_anyway: true } });
+  const job = r.written.billing_stop_jobs[0];
+  assertEquals(["razorpay_subscription_ids" in job, "play_txn" in job, r.alerts.includes("not_queued")], [false, false, true]);
 });
 
 Deno.test("trying again does not use up the last way out; a job asked for again is young again", async () => {

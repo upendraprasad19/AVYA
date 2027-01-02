@@ -56,4 +56,4 @@ impact_analysis: >
 
 See the front matter and `docs/plans/delete-cancels-subscription.md`.
 
-**Breaks:** 78 of the server code, each applied alone in a copy (what bills, the tries, the second look, the time, the gate and its two ways round it, the job, the alert, the operator's key, the hourly run): all caught, seven of them only after a test was added. Seven of the migration in a local container, all noticed.
+**Breaks:** 79 of the server code, each applied alone in a copy (what bills, the tries, the second look, the time, the gate and its two ways round it, the job, the alert, the operator's key, the hourly run): all caught, seven of them only after a test was added. Seven of the migration in a local container, all noticed.

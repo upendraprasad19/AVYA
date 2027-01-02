@@ -32,7 +32,7 @@ Decisions:
 - **What counts as able to bill:** no unsubscribe, and either not expired for more than three days, or paused or held (100 days). A refunded entry may still renew, so it is cancelled like any other.
 - **The transaction id** goes as RevenueCat gives it, and after a 400, 404 or 422 once more without its renewal number (F7).
 - **Time, at the very worst:** no request to cancel begins later than 60 seconds after billing began; the last one (6 s) and the second look (14 s) end by 80, the customer takes 13 more. Files and account have the rest of the 140. In the hourly job the 20 seconds end by about 55 in the same way, before the 60 of the older steps.
-- **Taken but never shown:** after a day of cancels that the store took each time, the job counts it as done (RevenueCat sees a cancellation "within a few hours"). One that was refused never counts.
+- **A job never ends by itself** while something may renew: a cancel that is taken but not shown, or refused for ever, is tried every hour; the alert after a day, then every week, says how to look and how to end it by hand. A rule that took a day of taken cancels for done was tried and removed: it would have dropped a running plan in silence.
 - **The hourly job** lives in `revenuecat-reconcile`: same secret, same hour, no new cron job. Before the mirror switch, with a budget of its own. It looks for the account first: one whose deletion was refused after all keeps its plan. A fault counts as a try, so the alert after a day comes in any case.
 - **The payment record** by a trigger, so that no way of deleting an account goes past it.
 - **Flag (4.6):** `DISABLE_DELETE_BILLING_GATE`. The old cancel path is not kept: it is the defect.

@@ -64,10 +64,9 @@ Deno.test("still not: counted, the customer stays, and only what is left is kept
   assertEquals([r.billing_waiting, r.log, r.calls.some((c) => c.startsWith("DELETE"))], [1, ["again u1 4 sub_1"], false]);
 });
 
-Deno.test("taken each time and never shown: done after a day, without a false alarm; a refused one never is", async () => {
-  assertEquals((await run([job({ attempts: 22 })], { takes: false })).log, ["again u1 23 "]);
-  assertEquals((await run([job({ attempts: 23 })], { takes: false })).log, ["done u1"]);
-  assertEquals((await run([job({ attempts: 90 })], { cancel: 403 })).log, ["again u1 91 "]);
+Deno.test("taken each time and never shown: never dropped in silence; somebody is asked to look, and the customer stays", async () => {
+  const r = await run([job({ attempts: 23 })], { takes: false });
+  assertEquals([r.log, r.calls.some((c) => c.startsWith("DELETE"))], [["alert still_running", "again u1 24 "], false]);
 });
 
 Deno.test("a plan RevenueCat does not know: the job goes on by the id of our old row", async () => {

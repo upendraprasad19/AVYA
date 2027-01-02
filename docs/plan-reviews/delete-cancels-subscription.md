@@ -3,10 +3,10 @@ branch: delete-cancels-subscription
 date: 2027-01-02
 plan: docs/plans/delete-cancels-subscription.md
 blast_radius: catastrophic
-review_rounds: 2
+review_rounds: 3
 ground_truth_verified: true
 existing_code_checked: true
-verdict: pending
+verdict: converged
 ---
 
 # Plan-review record: deleting an account stops its subscription
@@ -46,3 +46,16 @@ After it: 61 deliberate breaks of the server code in a copy, 54 noticed; seven t
 | 9: a slow write can still land, so "cancel it by hand now" may be false | The alert says to look for the row first |
 
 After it: 78 deliberate breaks of the server code, all noticed; the migration rehearsed again with its seven.
+
+## Round 3 (a third seat, on the changes since round 2, 29df5ccdf, CI green): needs changes, 0 P0, 0 P1, 1 P2, 5 P3
+
+| Point | Answer |
+|---|---|
+| 1, P2: "taken for a day counts as done" drops a plan in the very run that would have alerted | True. The rule is gone, not patched: a job never ends by itself while something may renew |
+| 2: a stale row of ours can fail for ever | It costs one request an hour and an alert a week; the alert says how to end it. No rule of its own |
+| 3: nothing confirms a cancel by our own row | The status says `by_our_row` |
+| 4: a second request that could not read our tables overwrites the ids of the first | True. Unknown ids are left out of the write; and the alert no longer says that the server goes on trying when it has no id |
+| 5: only the first renewing Play row is read | There is at most one (`subscriptions_play_product_uq`); said in the code |
+| 6: the plan's sentence | Rewritten with point 1 |
+
+**Converged.** No round found a P0 or P1; the P2 went 2, 3, 1, and the last one fell away with the rule that caused it. The code after round 3 is read next by the code review and the Hermes seats. 79 deliberate breaks of the server code, all noticed.

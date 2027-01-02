@@ -284,14 +284,15 @@ export async function handler(req: Request): Promise<Response> {
     // Written BEFORE the account goes: a function cut off in between must not lose it.
     const playSettled = billing.play.state === "none" || billing.play.state === "stopped";
     if (notStopped || !playSettled) {
+      // Our tables could not be read: no id to hand on, and what an earlier request wrote is not overwritten.
+      const known = razorpayStatus !== "lookup_failed";
       const queued = await queueBillingStop(admin, userId, {
-        razorpayIds: billing.razorpay.left,
+        ...(known ? { razorpayIds: billing.razorpay.left, playTxn: billing.playTxn } : {}),
         play: !playSettled,
-        playTxn: billing.playTxn,
         reason: `razorpay=${razorpayStatus} play=${billing.play.status}`,
       });
       if (!queued || notStopped) {
-        await alertBilling(admin, queued ? "deleted" : "not_queued", userId, { ...states, request_id: requestId });
+        await alertBilling(admin, queued && known ? "deleted" : "not_queued", userId, { ...states, request_id: requestId });
       }
     }
 
@@ -397,7 +398,7 @@ export async function handler(req: Request): Promise<Response> {
     // this DELETE erases. Only when nothing renews: RevenueCat's record is the handle of the cancel. Otherwise, and when
     // it fails, the hourly job does it.
     if (playSettled && !await deletePlayCustomer(userId, { ...billingDeps, untilMs: Date.now() + BILLING_TIMEOUT_MS })) {
-      const queued = await queueBillingStop(admin, userId, { razorpayIds: billing.razorpay.left, play: true, playTxn: null, reason: "customer_delete_failed" });
+      const queued = await queueBillingStop(admin, userId, { razorpayIds: billing.razorpay.left, play: true, reason: "customer_delete_failed" });
       console.error(`[delete-account] request_id=${requestId} play_customer not deleted queued=${queued}`);
       if (!queued) await alertBilling(admin, "not_queued", userId, { ...states, customer: "not deleted", request_id: requestId });
     }
