@@ -128,12 +128,9 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                               if (result.success) {
                                 unawaited(HapticFeedback.lightImpact());
                                 messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Meal saved ✓',
-                                      style: AppTypography.body,
-                                    ),
-                                    backgroundColor: AppColors.ok,
+                                  wardMessage(
+                                    'Meal saved ✓',
+                                    tone: WardMessageTone.ok,
                                     duration: const Duration(seconds: 2),
                                   ),
                                 );
@@ -146,26 +143,19 @@ class _AiBreakdownCardState extends ConsumerState<AiBreakdownCard> {
                                 // fail) and not an error.
                                 setState(() => _saving = false);
                                 messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      'Saving meal…',
-                                      style: AppTypography.body,
-                                    ),
-                                    backgroundColor: AppColors.card,
+                                  wardMessage(
+                                    'Saving meal…',
                                     duration: const Duration(seconds: 2),
                                   ),
                                 );
                               } else {
                                 setState(() => _saving = false);
                                 messenger.showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      result.isNoState
+                                  wardMessage(
+                                    result.isNoState
                                           ? 'Already saved.'
                                           : 'Could not save — try again.',
-                                      style: AppTypography.body,
-                                    ),
-                                    backgroundColor: AppColors.bad,
+                                    tone: result.isNoState ? WardMessageTone.plain : WardMessageTone.bad,
                                     duration: const Duration(seconds: 3),
                                   ),
                                 );

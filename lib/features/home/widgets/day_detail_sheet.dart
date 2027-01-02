@@ -414,12 +414,9 @@ class DayDetailSheet extends StatelessWidget {
                     // builder still returned null (cloud-restore race
                     // or read-after-write inconsistency). Snackbar
                     // copy points at the likely cause.
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                      content: const Text(
-                        'Workout data still syncing — try again in a moment.',
-                      ),
-                      behavior: SnackBarBehavior.floating,
-                      duration: const Duration(seconds: 4),
+                    ScaffoldMessenger.of(context).showSnackBar(wardMessage(
+                      'Workout data still syncing — try again in a moment.',
+                      floating: true,
                     ));
                   }
                 },
@@ -540,21 +537,7 @@ class DayDetailSheet extends StatelessWidget {
   }
 
   String _formatDateDisplay(DateTime d) {
-    const monthNames = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    return '${monthNames[d.month - 1]} ${d.day}';
+    return '${kMonthsShort[d.month - 1]} ${d.day}';
   }
 
   String _formatExerciseDetail({

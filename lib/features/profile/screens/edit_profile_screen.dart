@@ -55,7 +55,6 @@ import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/core/utils/clock_text.dart';
 import 'package:icanbefitter/core/router/push_tap.dart';
 import 'package:icanbefitter/shared/widgets/diet_strategy_chips.dart';
-import 'package:icanbefitter/shared/widgets/wardroom/ward_number_input.dart';
 import 'package:icanbefitter/shared/widgets/diet_strategy_notes.dart';
 import 'package:icanbefitter/shared/widgets/food_type_chips.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
@@ -70,9 +69,11 @@ import 'package:icanbefitter/features/train/providers/train_provider.dart';
 import 'package:icanbefitter/core/services/workout_schedule_service.dart';
 import '../providers/profile_provider.dart';
 import 'package:icanbefitter/core/constants/equipment_defaults.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/shared/repositories/plan_engine/session_budget.dart';
 import 'package:icanbefitter/features/train/services/chosen_training_days.dart';
 import 'package:icanbefitter/features/ai_coach/services/free_ai_gate.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import 'package:intl/intl.dart' show DateFormat;
 
 /// Unit 3B (d4 / d69 / d71 / d72): Edit Profile's goal and physique-focus seed. The form opens on the HEALED values
@@ -1959,11 +1960,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
     if (parsed == null) return iso;
     // The server sends UTC instants; the day shown is the IST one.
     final dt = istDateOf(parsed);
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-    ];
-    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+    return '${dt.day} ${kMonthsShort[dt.month - 1]} ${dt.year}';
   }
 
   void _assessBodyFat() {
@@ -2140,12 +2137,9 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
         _seededBfText = bfMid.toStringAsFixed(1);
         _seededBfAssessedAt = assessedAt;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Body fat estimated: ${bfLow.round()}–${bfHigh.round()}%  (using ${bfMid.toStringAsFixed(1)}%)',
-              style: AppTypography.body.copyWith(color: Colors.white),
-            ),
-            backgroundColor: AppColors.green,
+          wardMessage(
+            'Body fat estimated: ${bfLow.round()}–${bfHigh.round()}%  (using ${bfMid.toStringAsFixed(1)}%)',
+            tone: WardMessageTone.ok,
           ),
         );
       } else if (!saved &&
@@ -2178,10 +2172,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
   void _showError(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message, style: AppTypography.bodySm.copyWith(color: Colors.white)),
-        backgroundColor: AppColors.bad,
-      ),
+      wardMessage(message, tone: WardMessageTone.bad),
     );
   }
 
@@ -2642,16 +2633,13 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              editProfileSavedMessage(
+          wardMessage(
+            editProfileSavedMessage(
                 rescheduled:
                     planChanged && WorkoutScheduleService.instance.hasPlan(),
                 strategyNotSaved: strategyNotSaved,
               ),
-              style: AppTypography.bodySm.copyWith(color: Colors.white),
-            ),
-            backgroundColor: AppColors.ok,
+            tone: WardMessageTone.ok,
           ),
         );
         _leave();
@@ -2663,13 +2651,7 @@ class _EditProfileScreenState extends ConsumerState<EditProfileScreen> {
           message: clipped));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Failed to save: $e',
-              style: AppTypography.bodySm.copyWith(color: Colors.white),
-            ),
-            backgroundColor: AppColors.bad,
-          ),
+          wardMessage('Failed to save: $e', tone: WardMessageTone.bad),
         );
       }
     } finally {

@@ -195,7 +195,7 @@ class _InviteFriendsSheetState extends ConsumerState<InviteFriendsSheet> {
     final ok = await launch(uri);
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Could not open WhatsApp.')),
+        wardMessage('Could not open WhatsApp.', tone: WardMessageTone.bad),
       );
     }
   }

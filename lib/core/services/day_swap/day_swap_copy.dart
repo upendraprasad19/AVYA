@@ -6,6 +6,7 @@
 // (plan deviation D15). Pure Dart: no Flutter imports.
 
 import 'package:icanbefitter/core/copy/streak_freeze_copy.dart' show kStreakFreezeBack;
+import 'package:icanbefitter/core/utils/date_utils.dart';
 
 import 'day_swap_result.dart';
 import 'day_swap_rules.dart';
@@ -22,27 +23,12 @@ class DaySwapCopy {
     'Saturday',
     'Sunday',
   ];
-  static const _short = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  static const _months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
 
   static int _weekdayIndex(String date) =>
       DaySwapRules.utcDate(date).weekday - 1;
 
   static String weekdayLong(String date) => _long[_weekdayIndex(date)];
-  static String weekdayShort(String date) => _short[_weekdayIndex(date)];
+  static String weekdayShort(String date) => kWeekdaysShort[_weekdayIndex(date)];
 
   /// "Fri 25"
   static String dayShort(String date) =>
@@ -66,7 +52,7 @@ class DaySwapCopy {
   static String weekRange(String weekStart) {
     final s = DaySwapRules.utcDate(weekStart);
     final e = s.add(const Duration(days: 6));
-    return '${_months[s.month - 1]} ${s.day} – ${_months[e.month - 1]} ${e.day}';
+    return '${kMonthsShort[s.month - 1]} ${s.day} – ${kMonthsShort[e.month - 1]} ${e.day}';
   }
 
   /// "this week" or "for Sep 28 – Oct 4".

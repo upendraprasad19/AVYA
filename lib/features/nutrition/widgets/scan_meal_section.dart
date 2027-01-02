@@ -181,13 +181,7 @@ class _ScanMealSectionState extends ConsumerState<ScanMealSection> {
         AppConstants.featureScanMealPro,
         onPro: () {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Daily scan limit reached. Try again tomorrow.',
-                style: AppTypography.body,
-              ),
-              backgroundColor: AppColors.card,
-            ),
+            wardMessage('Daily scan limit reached. Try again tomorrow.', tone: WardMessageTone.bad),
           );
         },
         onFree: () => showPaywallSheet(context, feature: 'Scan Meal'),
@@ -412,11 +406,9 @@ class _ScanResultEditorState extends ConsumerState<_ScanResultEditor> {
     final liveItems = _items.where((i) => i.hasContent).toList();
     if (liveItems.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            'Add at least one item with a name before saving.',
-            style: AppTypography.body,
-          ),
+        wardMessage(
+          'Add at least one item with a name before saving.',
+          tone: WardMessageTone.bad,
           duration: const Duration(seconds: 2),
         ),
       );
@@ -477,19 +469,18 @@ class _ScanResultEditorState extends ConsumerState<_ScanResultEditor> {
     final messenger = ScaffoldMessenger.of(context);
     if (result.success) {
       messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Meal saved ✓'),
-          duration: Duration(seconds: 1),
+        wardMessage(
+          'Meal saved ✓',
+          tone: WardMessageTone.ok,
+          duration: const Duration(seconds: 1),
         ),
       );
     } else {
       setState(() => _saving = false);
       messenger.showSnackBar(
-        SnackBar(
-          content: Text(
-            'Save failed: ${result.errorMessage ?? "unknown error"}',
-            style: AppTypography.body,
-          ),
+        wardMessage(
+          'Save failed: ${result.errorMessage ?? "unknown error"}',
+          tone: WardMessageTone.bad,
           duration: const Duration(seconds: 2),
         ),
       );

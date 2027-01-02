@@ -22,7 +22,7 @@ Search here first. A new shared piece adds its line in the same commit.
 | A button | `WardButton` |
 | The PRO or FREE pill of the account | `ProPillButton` (`lib/shared/widgets/`) |
 | A chip, a toggle, a choice row | `WardChip`, `WardToggle`, `WardUnitToggle`, `WardRadioRow` |
-| A short message at the bottom | `messenger.showSnackBar(wardMessage('Saved.'))`; `tone: bad` when it failed |
+| A short message at the bottom | `messenger.showSnackBar(wardMessage('Saved.', tone: WardMessageTone.ok))`; `bad` when it failed or was refused, plain for the rest and for one with UNDO |
 | To open a bottom sheet | `showWardSheet` (`tall: false` for a short list of choices), its inside normally a `SheetFrame` |
 | A yes-or-no question | `wardConfirm`; null means put away without an answer |
 | Any other dialog | `WardDialog` in `showWardDialog` |
@@ -38,10 +38,11 @@ Search here first. A new shared piece adds its line in the same commit.
 | The header of a sign-in screen | `AuthHeader` (`lib/features/auth/widgets/`) |
 | Flutter's date or time picker, so that it fits a web page | `builder: responsivePickerBuilder` (`lib/shared/widgets/responsive_picker_builder.dart`) |
 | A date chosen on three wheels | `ScrollDatePicker` (`lib/shared/widgets/scroll_date_picker.dart`) |
+| A short month or weekday name | `kMonthsShort`, `kWeekdaysShort` (`lib/core/utils/date_utils.dart`) |
 
 Everything else: the primitives table below.
 
-`scripts/check_ui_reuse.dart` (a warning until PR 1c of `docs/plans/ui-reuse.md`, then a stop) finds a commit that adds a raw `SnackBar(`, `showModalBottomSheet(`, `showDialog(`, a hand-drawn handle, a copy of the card or gold-button decoration, or an own list of month or weekday names: a total may not be higher than on `main`. When the shared piece cannot do what a screen needs, extend the shared piece in the same PR; its own file is not counted.
+`scripts/check_ui_reuse.dart` stops a commit that adds a raw `SnackBar(`, `showModalBottomSheet(`, `showDialog(`, a hand-drawn handle, a copy of the card or gold-button decoration, or an own list of month or weekday names: a total may not be higher than on `main`. When the shared piece cannot do what a screen needs, extend the shared piece in the same PR; its own file is not counted.
 
 ## Colors — Wardroom palette (post-PR R reconciliation)
 

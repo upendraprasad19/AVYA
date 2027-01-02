@@ -12,6 +12,7 @@ import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/home/providers/missed_question_provider.dart';
 import 'package:icanbefitter/features/home/services/move_missed_workout.dart';
 import 'package:icanbefitter/features/train/services/start_today_workout.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../models/tool_intent.dart';
 import '../providers/coach_opening_provider.dart';
@@ -68,8 +69,8 @@ class _CoachOpeningBubbleState extends ConsumerState<CoachOpeningBubble> {
   /// change that then fails; then the card the coach itself would make.
   Future<void> _shorten() async {
     final messenger = ScaffoldMessenger.of(context);
-    void say(String words) =>
-        messenger.showSnackBar(SnackBar(content: Text(words)));
+    void say(String words, {WardMessageTone tone = WardMessageTone.plain}) =>
+        messenger.showSnackBar(wardMessage(words, tone: tone));
     final cards = ref.read(pendingToolIntentsProvider.notifier);
     final today = istTodayStr();
     try {
@@ -95,6 +96,7 @@ class _CoachOpeningBubbleState extends ConsumerState<CoachOpeningBubble> {
         least == null
             ? 'Could not make it shorter. Please try again.'
             : 'The main lifts alone need about $least minutes.',
+        tone: least == null ? WardMessageTone.bad : WardMessageTone.plain,
       );
       return;
     }
@@ -117,12 +119,11 @@ class _CoachOpeningBubbleState extends ConsumerState<CoachOpeningBubble> {
     final messenger = ScaffoldMessenger.of(context);
     final moved = await moveMissedWorkout(ref, day: q.day, target: target);
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          moved
+      wardMessage(
+        moved
               ? MissedQuestionCopy.moved(q.workout, toToday: true)
               : MissedQuestionCopy.notMoved,
-        ),
+        tone: moved ? WardMessageTone.ok : WardMessageTone.bad,
       ),
     );
   }

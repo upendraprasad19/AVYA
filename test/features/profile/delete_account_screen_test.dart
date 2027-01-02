@@ -112,7 +112,7 @@ void main() {
       expect(src, contains('proLossWords('));
       expect(
         PurchaseCopy.deleteNoRefund,
-        contains('We cancel it when we delete your account, without a refund.'),
+        contains('It does not renew, and deleting does not refund it.'),
         reason: 'Step 1 must disclose subscription cancellation',
       );
     });
@@ -184,7 +184,7 @@ void main() {
         for (final s in [
           'final messenger = ScaffoldMessenger.of(context);',
           'DeletedAccountWatch.ownDeletionStarted();',
-          'asked = await SupabaseService.instance.ensureFreshToken(); if (asked != null) await DeletionAsked.remember(userId); return invokeDeleteFunction(token);',
+          'asked = await SupabaseService.instance.ensureFreshToken(); if (asked != null) await DeletionAsked.remember(userId); return invokeDeleteFunction(token, anyway: anyway);',
           'return auth.getUser(auth.currentSession?.accessToken ?? asked);',
           'stillThere: DeletionAsked.forget,',
           'release: [ () async => SyncService.instance.cancelDelayedPushes(),',
@@ -195,8 +195,14 @@ void main() {
           'ErrorTelemetry.recordNonFatal(e, st, reason: reason)',
           "DeletedAccountWatch.ownDeletionEnded( accountGone: code == null || code == 'cleanup');",
           "if (code == null || code == 'cleanup') { context.go('/sign-in'); } else { setState(() => _loading = false); }",
-          'if (code != null && messenger.mounted) _showError(messenger, code);',
-          'Text(deleteAccountErrorText(code), style: AppTypography.body)',
+          'final ask = billingToAsk(code, told: _billingCode, anyway: anyway);',
+          'if (code != null && code != ask && messenger.mounted) { _showError(messenger, code); }',
+          'if (ask != null) await _askAboutBilling(_billingCode = ask);',
+          "play: code == 'billing_not_stopped_play', hasPlay: ref.read(subscriptionInfoProvider).isPlayStore);",
+          'case BillingChoice.openStore: await ref.read(playManageOpenerProvider)(); '
+              'case BillingChoice.tryAgain: await _onConfirmDelete(); '
+              'case BillingChoice.deleteAnyway: await _onConfirmDelete(anyway: true); case null: break;',
+          'wardMessage( deleteAccountErrorText(code), tone: WardMessageTone.bad,',
           'Duration(seconds: deletionSettledByUser.contains(code) ? 4 : 10)',
         ])
           () {

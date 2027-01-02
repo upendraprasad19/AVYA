@@ -820,12 +820,9 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
 
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          _isEdit ? 'Saved "$name"' : 'Added "$name" to your foods',
-          style: AppTypography.body.copyWith(fontSize: 13),
-        ),
-        backgroundColor: AppColors.card,
+      wardMessage(
+        _isEdit ? 'Saved "$name"' : 'Added "$name" to your foods',
+        tone: WardMessageTone.ok,
       ),
     );
   }
@@ -905,13 +902,7 @@ class _CustomFoodSheetState extends ConsumerState<_CustomFoodSheet> {
     }
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Deleted "$name"',
-          style: AppTypography.body.copyWith(fontSize: 13),
-        ),
-        backgroundColor: AppColors.card,
-      ),
+      wardMessage('Deleted "$name"', tone: WardMessageTone.ok),
     );
   }
 

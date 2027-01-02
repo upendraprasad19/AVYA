@@ -77,9 +77,9 @@ class _WaterQuickSheetState extends ConsumerState<WaterQuickSheet> {
     }
     if (!mounted) return;
     ref.invalidate(waterNumbersProvider);
-    messenger.showSnackBar(SnackBar(
-      content: Text('Target updated ✓', style: AppTypography.body),
-      backgroundColor: AppColors.ok,
+    messenger.showSnackBar(wardMessage(
+      'Target updated ✓',
+      tone: WardMessageTone.ok,
       duration: const Duration(seconds: 1),
     ));
     unawaited(HapticFeedback.lightImpact());

@@ -18,12 +18,11 @@ import 'package:icanbefitter/core/constants/app_constants.dart';
 import 'package:icanbefitter/core/constants/diet_strategies.dart';
 import 'package:icanbefitter/core/services/error_telemetry.dart';
 import 'package:icanbefitter/core/services/subscription_service.dart';
-import 'package:icanbefitter/core/theme/colors.dart';
-import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/utils/effective_macro_targets.dart';
 import 'package:icanbefitter/features/profile/providers/profile_provider.dart';
 import 'package:icanbefitter/shared/repositories/user_repository.dart';
 import 'package:icanbefitter/shared/widgets/paywall_sheet.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 import '../providers/nutrition_provider.dart';
 import '../widgets/diet_strategy_confirm_dialog.dart';
 
@@ -89,12 +88,9 @@ String dietStrategyResultMessage(
   return 'Targets updated for ${next.label}';
 }
 
-void _snack(BuildContext context, String text) {
+void _snack(BuildContext context, String text, {required WardMessageTone tone}) {
   ScaffoldMessenger.of(context).showSnackBar(
-    SnackBar(
-      content: Text(text, style: AppTypography.body.copyWith(fontSize: 13)),
-      backgroundColor: AppColors.card,
-    ),
+    wardMessage(text, tone: tone),
   );
 }
 
@@ -178,10 +174,12 @@ Future<bool> handleDietStrategyTap(
   // A written profile is reported as written even when the screen is gone.
   if (!context.mounted) return applied;
   if (!applied) {
-    _snack(context, kDietStrategyChangeFailedMessage);
+    _snack(context, kDietStrategyChangeFailedMessage, tone: WardMessageTone.bad);
     return false;
   }
-  if (!silent) _snack(context, dietStrategyResultMessage(next, preview));
+  if (!silent) {
+    _snack(context, dietStrategyResultMessage(next, preview), tone: WardMessageTone.ok);
+  }
   return true;
 }
 

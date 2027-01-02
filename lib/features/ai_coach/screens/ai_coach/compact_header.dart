@@ -194,13 +194,7 @@ Future<void> confirmClearCoachConversation(
         reason: 'coach_chat_clear_failed'));
     if (context.mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(
-          content: Text(
-            "Couldn't clear this chat. Try again.",
-            style: AppTypography.body.copyWith(color: AppColors.bad),
-          ),
-          backgroundColor: AppColors.card,
-        ),
+        wardMessage("Couldn't clear this chat. Try again.", tone: WardMessageTone.bad),
       );
     }
     return;

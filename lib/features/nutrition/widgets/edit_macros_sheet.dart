@@ -201,7 +201,7 @@ class _EditMacrosSheetState extends ConsumerState<EditMacrosSheet> {
       );
       Navigator.of(context).pop();
       messenger?.showSnackBar(
-        const SnackBar(content: Text('That meal changed. Open it again.')),
+        wardMessage('That meal changed. Open it again.', tone: WardMessageTone.bad),
       );
       return;
     }

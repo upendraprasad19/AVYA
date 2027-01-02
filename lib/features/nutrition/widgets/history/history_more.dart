@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/features/home/providers/home_provider.dart'
     show WeightEntryData;
 
@@ -125,13 +126,13 @@ class HistoryWeekdayProtein extends StatelessWidget {
           'shows once it has $kWeekdayMinDays full days.',
       child: Semantics(
         label:
-            'Protein hit rate by weekday: ${[for (var i = 0; i < 7; i++) '${kWeekdayNames[i]} ${pct(rates[i])}'].join(', ')}',
+            'Protein hit rate by weekday: ${[for (var i = 0; i < 7; i++) '${kWeekdaysShort[i]} ${pct(rates[i])}'].join(', ')}',
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             for (var i = 0; i < 7; i++)
               _barRow(
-                kWeekdayNames[i],
+                kWeekdaysShort[i],
                 pct(rates[i]),
                 rates[i].counted >= kWeekdayMinDays
                     ? rates[i].hits / rates[i].counted

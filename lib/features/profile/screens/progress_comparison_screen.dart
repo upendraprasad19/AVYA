@@ -1,6 +1,7 @@
 import 'package:icanbefitter/core/router/tab_reset.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 
 import '../../../core/services/stat_snapshot_service.dart';
 import '../../../core/theme/colors.dart';
@@ -80,14 +81,16 @@ class _ProgressComparisonScreenState
     setState(() => _takingSnapshot = false);
     final messenger = ScaffoldMessenger.of(context);
     if (result.success) {
-      messenger.showSnackBar(const SnackBar(
-        content: Text('Snapshot captured'),
-        duration: Duration(seconds: 2),
+      messenger.showSnackBar(wardMessage(
+        'Snapshot captured',
+        tone: WardMessageTone.ok,
+        duration: const Duration(seconds: 2),
       ));
       await _load();
     } else {
-      messenger.showSnackBar(SnackBar(
-        content: Text('Snapshot failed: ${result.errorMessage ?? 'unknown'}'),
+      messenger.showSnackBar(wardMessage(
+        'Snapshot failed: ${result.errorMessage ?? 'unknown'}',
+        tone: WardMessageTone.bad,
         duration: const Duration(seconds: 3),
       ));
     }
@@ -330,11 +333,7 @@ class _SnapshotTile extends StatelessWidget {
   }
 
   String _fmtDate(DateTime dt) {
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
+    return '${dt.day} ${kMonthsShort[dt.month - 1]} ${dt.year}';
   }
 }
 

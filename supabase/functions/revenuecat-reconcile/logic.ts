@@ -1,6 +1,7 @@
 // revenuecat-reconcile/logic.ts — OI-519 (+51), plan section 4 entry point 3 and item 4 (the referral defer drain).
 //
 // Hourly cron (cron_auth + cron_telemetry). Order of a run:
+//   0. Subscriptions of deleted accounts that could not be stopped (billing_stop_jobs.ts), even with the switch OFF.
 //   1. Stall alert FIRST, even with the switch OFF: deferral rows pending > 24 h, in flight > 2 h, or needs_check.
 //   2. Switch OFF -> stop (nothing read from RevenueCat, nothing written).
 //   3. Crashed claims: an in_flight row older than 1 h -> needs_check (never re-sent).
@@ -102,6 +103,8 @@ export type ReconcileDeps = {
   postDefer: (uid: string, days: number) => Promise<number>;
   alert: (source: string, summary: string, context: Record<string, unknown>) => Promise<void>;
   nowMs?: () => number;
+  /** Subscriptions of deleted accounts that still renew (billing_stop_jobs.ts). Never throws. */
+  billingStops: () => Promise<Record<string, number>>;
 };
 
 export type Decision = "claim" | "fall_back" | "wait" | "skip";
@@ -209,9 +212,11 @@ const json = (status: number, body: Record<string, unknown>) =>
 export async function handler(req: Request, deps: ReconcileDeps): Promise<Response> {
   if (!(await deps.authorized(req))) return json(401, { error: "Unauthorized" });
   const clock = deps.nowMs ?? Date.now;
+  const logId = await deps.telemetryStart();
+  // 0. Before the switch and outside the budget below, which starts after it.
+  const stops = await deps.billingStops();
   const now = clock();
   const deadline = now + RUN_BUDGET_MS;
-  const logId = await deps.telemetryStart();
   try {
     // 1. Stall alert first: an early return below must never hide a stuck reward (migrations CLAUDE.md, stall rows).
     const st = await deps.db.stallCounts(now);
@@ -221,8 +226,12 @@ export async function handler(req: Request, deps: ReconcileDeps): Promise<Respon
 
     // 2. Switch.
     if (!deps.mirrorEnabled()) {
-      await deps.telemetryEnd(logId, "success", { httpStatus: 200, errorSummary: "switch_off" });
-      return json(200, { skipped: "switch_off", ...st });
+      const stuck = stops.billing_errors > 0;
+      await deps.telemetryEnd(logId, stuck ? "failed" : "success", {
+        httpStatus: stuck ? 500 : 200,
+        errorSummary: stuck ? `switch_off billing_errors=${stops.billing_errors}` : "switch_off",
+      });
+      return json(stuck ? 500 : 200, { skipped: "switch_off", ...st, ...stops });
     }
 
     // 3. Crashed claims.
@@ -254,6 +263,7 @@ export async function handler(req: Request, deps: ReconcileDeps): Promise<Respon
     }
 
     const summary = {
+      ...stops,
       mirrored, mirror_other: other, mirror_failed: failed, reconcile_not_reached: notReached, crashed,
       ...Object.fromEntries(Object.entries(drain).map(([k, v]) => [k === "errors" ? "drain_errors" : k === "not_reached" ? "drain_not_reached" : k, v])),
     };
@@ -262,7 +272,7 @@ export async function handler(req: Request, deps: ReconcileDeps): Promise<Respon
     // unset) or a drain row errored is a FAILED run, so the cron-failure alert sees it. `other` (refused uid, unknown user)
     // returns before any RevenueCat call, so it proves nothing about RevenueCat (B-pass round 2, F2). More failed reads than
     // good ones is failed too: one lucky read in 200 must not record an outage as a success (hermes seat 2, 2026-11-24).
-    const bad = (failed > 0 && failed > mirrored) || drain.errors > 0;
+    const bad = (failed > 0 && failed > mirrored) || drain.errors > 0 || stops.billing_errors > 0;
     if (notReached > 0 && mirrored + other + failed === 0) {
       await deps.alert(RECONCILE_STARVED_ALERT_SOURCE, "The referral drain used the whole run budget; no Play re-read ran this hour", {
         reconcile_not_reached: notReached,
@@ -271,6 +281,7 @@ export async function handler(req: Request, deps: ReconcileDeps): Promise<Respon
     const parts = [
       failed > 0 ? `mirror_failed=${failed} codes=${Object.entries(codes).map(([k, v]) => `${k}:${v}`).join(",")}` : "",
       drain.errors > 0 ? `drain_errors=${drain.errors}` : "",
+      stops.billing_errors > 0 ? `billing_errors=${stops.billing_errors}` : "",
       notReached + drain.not_reached > 0 ? `budget_cut=${notReached + drain.not_reached}` : "",
     ].filter((x) => x);
     await deps.telemetryEnd(logId, bad ? "failed" : "success", {

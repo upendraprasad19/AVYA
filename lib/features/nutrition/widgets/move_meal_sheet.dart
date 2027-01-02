@@ -164,8 +164,9 @@ class _MoveMealSheetState extends ConsumerState<MoveMealSheet> {
     if (result.success) {
       _close();
       messenger.showSnackBar(
-        SnackBar(
-          content: Text('Moved to ${mealSlotLabel(slot)}'),
+        wardMessage(
+          'Moved to ${mealSlotLabel(slot)}',
+          tone: WardMessageTone.ok,
           duration: const Duration(seconds: 3),
         ),
       );
@@ -174,7 +175,7 @@ class _MoveMealSheetState extends ConsumerState<MoveMealSheet> {
     if (kMoveMealStaleCodes.contains(result.code)) {
       _close();
       messenger.showSnackBar(
-        const SnackBar(content: Text('That meal changed. Open it again.')),
+        wardMessage('That meal changed. Open it again.', tone: WardMessageTone.bad),
       );
       return;
     }

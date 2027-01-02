@@ -6,6 +6,7 @@ import '../../../../core/theme/colors.dart';
 import '../../models/tool_intent.dart';
 import '../../services/schedule_template_planner.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 
 /// Diff preview for a `schedule_template` intent (Phase D.7).
 ///
@@ -240,7 +241,6 @@ class _ScheduleTemplateDiffState extends State<ScheduleTemplateDiff> {
     // the fallback only keeps a future caller from crashing the preview.
     final d = DateTime.tryParse(date);
     if (d == null) return date;
-    const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return '${names[d.weekday - 1]} ${d.day}';
+    return '${kWeekdaysShort[d.weekday - 1]} ${d.day}';
   }
 }

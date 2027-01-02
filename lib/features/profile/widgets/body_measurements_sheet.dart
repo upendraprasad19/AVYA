@@ -170,16 +170,10 @@ class _BodyMeasurementsSheetState extends ConsumerState<BodyMeasurementsSheet> {
     final onApplied = widget.onBodyFatApplied;
     navigator.pop();
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          _savedLine(sites, before, known),
-          style: AppTypography.body.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        backgroundColor: AppColors.card,
-        behavior: SnackBarBehavior.floating,
+      wardMessage(
+        _savedLine(sites, before, known),
+        tone: WardMessageTone.ok,
+        floating: true,
         duration: const Duration(seconds: 2),
       ),
     );

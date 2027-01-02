@@ -105,7 +105,7 @@ Future<void> _useFormula(
     unawaited(ErrorTelemetry.recordNonFatal(e, st, reason: 'use_the_formula'));
   }
   if (change == null) {
-    showProposalLine(context, ProposalCopy.calorieNotSaved);
+    showProposalLine(context, ProposalCopy.calorieNotSaved, tone: WardMessageTone.bad);
     return;
   }
   final sure = await _ask(
@@ -129,7 +129,7 @@ Future<void> _useFormula(
   } catch (_) {
     // The write service reported it.
     if (context.mounted) {
-      showProposalLine(context, ProposalCopy.calorieNotSaved);
+      showProposalLine(context, ProposalCopy.calorieNotSaved, tone: WardMessageTone.bad);
     }
     return;
   }
@@ -140,7 +140,8 @@ Future<void> _useFormula(
           context,
           outcome == BurnCorrectionWrite.changedSince
               ? ProposalCopy.calorieChanged
-              : ProposalCopy.calorieNotSaved);
+              : ProposalCopy.calorieNotSaved,
+          tone: WardMessageTone.bad);
     }
     return;
   }
@@ -163,7 +164,8 @@ Future<void> _useFormula(
         kWasBasisKey: stored.basis,
       });
   if (context.mounted) {
-    showProposalLine(context, ProposalCopy.calorieSet(change.caloriesAfter));
+    showProposalLine(context, ProposalCopy.calorieSet(change.caloriesAfter),
+        tone: WardMessageTone.ok);
   }
 }
 

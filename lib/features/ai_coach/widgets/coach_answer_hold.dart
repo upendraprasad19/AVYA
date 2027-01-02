@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../repositories/coach_interaction_repository.dart';
 import 'chat_bubble.dart' show coachPlainText;
@@ -147,9 +148,10 @@ class _CoachAnswerHoldState extends State<CoachAnswerHold> {
     if (choice == _Choice.copy) {
       await Clipboard.setData(ClipboardData(text: coachPlainText(held.text)));
       held.messenger.showSnackBar(
-        const SnackBar(
-          content: Text('Copied.'),
-          duration: Duration(milliseconds: 1500),
+        wardMessage(
+          'Copied.',
+          tone: WardMessageTone.ok,
+          duration: const Duration(milliseconds: 1500),
         ),
       );
       return;

@@ -1133,15 +1133,8 @@ WorkoutDayData workoutDayDataFromScheduleRow(
   if (dateStr != null) {
     parsedDate = DateTime.tryParse(dateStr);
     if (parsedDate != null) {
-      const dayNames = [
-        'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'
-      ];
-      const monthNames = [
-        'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-        'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-      ];
       dateLabel =
-          '${dayNames[parsedDate.weekday - 1]}, ${monthNames[parsedDate.month - 1]} ${parsedDate.day}';
+          '${kWeekdaysShort[parsedDate.weekday - 1]}, ${kMonthsShort[parsedDate.month - 1]} ${parsedDate.day}';
     }
   }
 
@@ -3573,93 +3566,6 @@ class ActiveWorkoutNotifier extends Notifier<ActiveWorkoutData> {
 final activeWorkoutProvider =
     NotifierProvider<ActiveWorkoutNotifier, ActiveWorkoutData>(
         ActiveWorkoutNotifier.new);
-
-// ── Rest Timer State ─────────────────────────────────────────────
-
-class RestTimerData {
-  final bool isActive;
-  final int secondsRemaining;
-  final int totalSeconds;
-  final String nextExerciseName;
-
-  const RestTimerData({
-    this.isActive = false,
-    this.secondsRemaining = 0,
-    this.totalSeconds = 90,
-    this.nextExerciseName = '',
-  });
-
-  RestTimerData copyWith({
-    bool? isActive,
-    int? secondsRemaining,
-    int? totalSeconds,
-    String? nextExerciseName,
-  }) {
-    return RestTimerData(
-      isActive: isActive ?? this.isActive,
-      secondsRemaining: secondsRemaining ?? this.secondsRemaining,
-      totalSeconds: totalSeconds ?? this.totalSeconds,
-      nextExerciseName: nextExerciseName ?? this.nextExerciseName,
-    );
-  }
-
-  double get progress =>
-      totalSeconds > 0 ? secondsRemaining / totalSeconds : 0.0;
-
-  Color get timerColor {
-    // AH.C1 — token-aligned timer colours. > 30s shows the Wardroom
-    // accent (Campaign Gold), the 10–30s window stays amber (warn),
-    // under 10s turns red (bad).
-    if (secondsRemaining > 30) return AppColors.accent;
-    if (secondsRemaining > 10) return AppColors.warn;
-    return AppColors.bad;
-  }
-}
-
-class RestTimerNotifier extends Notifier<RestTimerData> {
-  Timer? _timer;
-
-  @override
-  RestTimerData build() {
-    ref.onDispose(() => _timer?.cancel());
-    return const RestTimerData();
-  }
-
-  void start(int seconds, String nextExercise) {
-    _timer?.cancel();
-    state = RestTimerData(
-      isActive: true,
-      secondsRemaining: seconds,
-      totalSeconds: seconds,
-      nextExerciseName: nextExercise,
-    );
-
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (state.secondsRemaining <= 1) {
-        skip();
-      } else {
-        state =
-            state.copyWith(secondsRemaining: state.secondsRemaining - 1);
-      }
-    });
-  }
-
-  void skip() {
-    _timer?.cancel();
-    _timer = null;
-    state = const RestTimerData();
-  }
-
-  void addTime(int seconds) {
-    state = state.copyWith(
-      secondsRemaining: state.secondsRemaining + seconds,
-      totalSeconds: state.totalSeconds + seconds,
-    );
-  }
-}
-
-final restTimerProvider =
-    NotifierProvider<RestTimerNotifier, RestTimerData>(RestTimerNotifier.new);
 
 // ── Templates ────────────────────────────────────────────────────
 

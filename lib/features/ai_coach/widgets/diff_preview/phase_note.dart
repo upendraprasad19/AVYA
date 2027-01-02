@@ -1,3 +1,5 @@
+import 'package:icanbefitter/core/utils/date_utils.dart';
+
 import '../../services/regenerate_plan_planner.dart';
 
 /// OI-189 review B-4: `RegeneratePlanDiff` and `SwitchGoalDiff` each carried
@@ -13,8 +15,7 @@ import '../../services/regenerate_plan_planner.dart';
 /// Short weekday + M/D label for an ISO date string, e.g. "Mon 9/14".
 String phaseDayLabel(String date) {
   final d = DateTime.parse(date);
-  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-  return '${names[d.weekday - 1]} ${d.month}/${d.day}';
+  return '${kWeekdaysShort[d.weekday - 1]} ${d.month}/${d.day}';
 }
 
 /// The phase-window note — null when the block fits the phase AND nothing

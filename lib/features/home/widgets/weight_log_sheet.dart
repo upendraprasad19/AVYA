@@ -11,6 +11,7 @@ import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
 import 'package:icanbefitter/core/services/hive_service.dart';
 import 'package:icanbefitter/core/services/weight_photo_flags.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/core/utils/number_input.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
@@ -184,9 +185,8 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
 
     Navigator.of(context).pop();
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          result.targetsMoved
+      wardMessage(
+        result.targetsMoved
               ? TargetImpactCopy.weighInSnackbar(
                   caloriesFrom: result.caloriesFrom,
                   caloriesTo: result.caloriesTo ?? 0,
@@ -194,13 +194,8 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
                   proteinTo: result.proteinTo ?? 0,
                 )
               : 'Weight logged \u2713',
-          style: AppTypography.body.copyWith(
-            color: AppColors.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        backgroundColor: AppColors.card,
-        behavior: SnackBarBehavior.floating,
+        tone: WardMessageTone.ok,
+        floating: true,
         duration: Duration(seconds: result.targetsMoved ? 5 : 2),
       ),
     );
@@ -399,23 +394,9 @@ class _WeightLogSheetState extends ConsumerState<WeightLogSheet> {
   String _formatDate(String dateStr) {
     final parts = dateStr.split('-');
     if (parts.length != 3) return dateStr;
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
     final month = int.tryParse(parts[1]) ?? 1;
     final day = int.tryParse(parts[2]) ?? 1;
-    return '${months[month - 1]} $day';
+    return '${kMonthsShort[month - 1]} $day';
   }
 }
 

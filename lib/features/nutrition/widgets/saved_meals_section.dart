@@ -225,12 +225,9 @@ class SavedMealsSection extends ConsumerWidget {
                     }
                     if (!context.mounted) return;
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Logged ${meal['name']} as ${entry.$2}',
-                          style: AppTypography.body,
-                        ),
-                        backgroundColor: AppColors.card,
+                      wardMessage(
+                        'Logged ${meal['name']} as ${entry.$2}',
+                        tone: WardMessageTone.ok,
                       ),
                     );
                   },

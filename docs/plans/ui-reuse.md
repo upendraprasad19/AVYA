@@ -84,7 +84,7 @@ List<Raise> raised(Counts now, Counts base);       // kinds whose TOTAL rose, wi
 - A kind fails when its total is higher than in the base. A move, a split and a deletion pass without any command; branches that land one after the other cannot add up to a rise (unusedFile can: one PR uses a file while another deletes its last other user; the next PR check shows it); there is no file to edit by hand, to conflict or to go stale. When a file rose but the total did not (one removed, one added), the gate passes and prints the file, for the reviewer.
 - Base not readable: a printed SKIP and exit 0 locally, exit 1 in CI (`GITHUB_ACTIONS=true`), where the history is always there. No sources or no `lib/main*.dart`: exit 1.
 - The way out, printed with a failure and in the catalogue: when the shared piece cannot express what a screen needs, extend the shared piece in the same PR (its file is not counted), so the next screen has it too. The reviewer judges whether it was needed.
-- The flip is a commit, not a clock. PR 1b carries `const warnOnly = true` (a rise prints `::warning::` on stdout, exit 0). PR 1c, at least 24 hours after 1b landed, sets it to false and changes nothing else. No moving PR starts before 1c is in, so it cannot be forgotten.
+- The flip is a commit, not a clock. PR 1b carries `const warnOnly = true` (a rise prints `::warning::` on stdout, exit 0). PR 1c, at least 24 hours after 1b landed, takes the warning mode out. (2027-01-02: the founder shortened this to about 12 hours.) Its reviews added: locally the gate reads what is staged, a revert has a way through (`reuse-gate-approved: message +23: <why>` in a commit message, with the founder's yes), clearer messages. No moving PR starts before 1c is in, so it cannot be forgotten.
 - It always prints the totals: that is the end report.
 - Detectors, by argument and not by line, strings and comments blanked:
   - message `\bSnackBar(` and `SnackBar.new(`; sheet `showModalBottomSheet(`, `showBottomSheet(`, `ModalBottomSheetRoute(`, `showCupertinoModalPopup(`; dialog `showDialog(`, `showGeneralDialog(`, `showAdaptiveDialog(`, `showCupertinoDialog(`, `DialogRoute(`, `RawDialogRoute(`; each with a word boundary in front and any generics, records included;
@@ -113,7 +113,7 @@ The list is checked again with `git grep` including dot folders before the delet
 
 ## PR 3: month and weekday names
 
-35 and 13 files read two shared lists from `date_utils.dart`, which holds one of each already (8 and 1 of them write the list over several lines). Only identical lists; every screen keeps its own format. Before and after outputs of each touched formatter are compared in tests.
+35 and 13 files read two shared lists from `date_utils.dart`, which holds one of each already (8 and 1 of them write the list over several lines). Only identical lists; every screen keeps its own format. 46 of the 48 moved: the paywall's waits for PR 7 and one file went with PR 2. Each list and each index was compared by script before and after; the tests hold the two lists and four formatters that use them.
 
 ## PR 4: moves without a visible change
 
@@ -128,6 +128,8 @@ Split by piece into 4a messages, 4b sheets, 4c dialogs, 4d cards, each landed al
 ## The picture page, then PR 5
 
 One before/after page for everything that changes to the eye: 70 messages, the other sheet corners, 8 handles, 8 dialogs, near-copy cards, 24 hand-drawn gold buttons. After the founder's yes, PR 5a to 5e, one per piece. No style options are added to keep 35 looks alive.
+
+Founder's yes to all six on 2027-01-02 (page "AVYA Screen Pieces"): messages 14 px, dark text on green and red, a failure red, a thing done green, the rest and every UNDO plain; sheets 6 px; the standard handle; the app's dialog; cards 6 px; gold buttons through `WardButton`. Home's gold-edged cards keep their look as a `WardCard` variant; the two-line swap message stays. So 4a and 5a land as one PR, and the others the same way, piece by piece.
 
 ## PR 6: repeated screen parts
 

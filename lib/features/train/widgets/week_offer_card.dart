@@ -136,8 +136,10 @@ class _WeekOfferCardState extends ConsumerState<WeekOfferCard> {
         break; // the write already running reports its own outcome
       case HoldWeekOutcome.noPlan:
       case HoldWeekOutcome.failed:
-        messenger.showSnackBar(const SnackBar(
-            content: Text("Couldn't schedule again. Please try again.")));
+        messenger.showSnackBar(wardMessage(
+          "Couldn't schedule again. Please try again.",
+          tone: WardMessageTone.bad,
+        ));
     }
   }
 }

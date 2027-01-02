@@ -168,14 +168,9 @@ extension _MediaPicker on _AiCoachScreenState {
       if (kIsWeb && source == ImageSource.camera) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(
-                'Camera is not available on web. Use gallery instead.',
-                style: AppTypography.body.copyWith(
-                  color: AppColors.textPrimary,
-                ),
-              ),
-              backgroundColor: AppColors.card,
+            wardMessage(
+              'Camera is not available on web. Use gallery instead.',
+              tone: WardMessageTone.bad,
             ),
           );
         }
@@ -284,12 +279,9 @@ extension _MediaPicker on _AiCoachScreenState {
       if (!mounted || turn == CoachTurn.gone) return;
       if (turn == CoachTurn.tooLong) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Photo not sent. The coach is still answering. Please send it again.',
-              style: AppTypography.body.copyWith(color: AppColors.bad),
-            ),
-            backgroundColor: AppColors.card,
+          wardMessage(
+            'Photo not sent. The coach is still answering. Please send it again.',
+            tone: WardMessageTone.bad,
           ),
         );
         return;
@@ -314,12 +306,9 @@ extension _MediaPicker on _AiCoachScreenState {
           message: clipped));
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Failed to upload photo: ${errStr.length > 80 ? errStr.substring(0, 80) : errStr}',
-              style: AppTypography.body.copyWith(color: AppColors.bad),
-            ),
-            backgroundColor: AppColors.card,
+          wardMessage(
+            'Failed to upload photo: ${errStr.length > 80 ? errStr.substring(0, 80) : errStr}',
+            tone: WardMessageTone.bad,
           ),
         );
       }

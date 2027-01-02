@@ -78,7 +78,7 @@ class _ToolConfirmSheetState extends ConsumerState<ToolConfirmSheet> {
     Navigator.of(context).pop();
     if (!result.success) {
       messenger.showSnackBar(
-        SnackBar(content: Text(result.errorMessage ?? 'Failed')),
+        wardMessage(result.errorMessage ?? 'Failed', tone: WardMessageTone.bad),
       );
     } else if (announcesResult(widget.intent, result)) {
       // Unit 3C (d77, B-pass seat B F1): a destructive intent is confirmed here, not on the chat card, so the
@@ -94,8 +94,9 @@ class _ToolConfirmSheetState extends ConsumerState<ToolConfirmSheet> {
           toolOutcomeOf(widget.intent.type, result.data));
       final line = executedMessageFor(widget.intent, result.data);
       messenger.showSnackBar(
-        SnackBar(
-          content: Text(note == null ? line : '$line\n$note'),
+        wardMessage(
+          note == null ? line : '$line\n$note',
+          tone: note == null ? WardMessageTone.ok : WardMessageTone.plain,
           duration: note == null
               ? const Duration(seconds: 4)
               : kPartialResultSnackBarDuration,

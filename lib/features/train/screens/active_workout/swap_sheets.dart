@@ -9,15 +9,10 @@ void _showExerciseNameTaken(ScaffoldMessengerState messenger, String name) {
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(
-      SnackBar(
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.card,
-        duration: const Duration(seconds: 4),
-        content: Text(
-          WardroomCopy.activeAlreadyInWorkoutTemplate
+      wardMessage(
+        WardroomCopy.activeAlreadyInWorkoutTemplate
               .replaceAll('{exercise}', name),
-          style: AppTypography.bodySm,
-        ),
+        floating: true,
       ),
     );
 }
@@ -198,15 +193,10 @@ void _openCreateAndAutoSwap(
         messenger
           ..hideCurrentSnackBar()
           ..showSnackBar(
-            SnackBar(
-              behavior: SnackBarBehavior.floating,
-              backgroundColor: AppColors.card,
+            wardMessage(
+              'Swapped "${original.name}" → "$newName"',
+              floating: true,
               duration: const Duration(seconds: 5),
-              persist: false, // OI-676
-              content: Text(
-                'Swapped "${original.name}" → "$newName"',
-                style: AppTypography.bodySm,
-              ),
               action: SnackBarAction(
                 label: 'UNDO',
                 textColor: AppColors.accent,

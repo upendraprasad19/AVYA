@@ -718,24 +718,17 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
     if (!mounted) return;
     if (!result.success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Could not delete: ${result.errorMessage ?? "unknown"}'),
-          backgroundColor: AppColors.card,
+        wardMessage(
+          'Could not delete: ${result.errorMessage ?? "unknown"}',
+          tone: WardMessageTone.bad,
         ),
       );
       return;
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Meal deleted',
-          style: AppTypography.body.copyWith(fontWeight: FontWeight.w600),
-        ),
-        backgroundColor: AppColors.card,
+      wardMessage(
+        'Meal deleted',
         duration: const Duration(seconds: 10),
-        // OI-676: an action makes Flutter persist the bar and ignore the
-        // duration; a late tap on an old UNDO restored an old delete.
-        persist: false,
         action: SnackBarAction(
           label: 'UNDO',
           textColor: AppColors.accent,
@@ -841,14 +834,11 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
     );
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          result.success
+      wardMessage(
+        result.success
               ? 'Saved "$name" — find it in SAVED MEALS next time'
               : 'Save failed: ${result.errorMessage ?? "unknown"}',
-          style: AppTypography.body,
-        ),
-        backgroundColor: AppColors.card,
+        tone: result.success ? WardMessageTone.ok : WardMessageTone.bad,
       ),
     );
   }
@@ -903,16 +893,9 @@ class _NutritionScreenState extends ConsumerState<NutritionScreen>
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          'Meal deleted',
-          style: AppTypography.body.copyWith(
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        backgroundColor: AppColors.card,
+      wardMessage(
+        'Meal deleted',
         duration: const Duration(seconds: 5),
-        persist: false, // OI-676 (see the 10 s bar above)
         action: SnackBarAction(
           label: 'UNDO',
           textColor: AppColors.accent,

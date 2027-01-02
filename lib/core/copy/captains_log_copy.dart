@@ -2,6 +2,9 @@
 // docs/plans/athlete-state-as2b-captains-log-screen.md, D9 (psychology pass
 // there). Plain values in, text out; nothing from lib/features. Every line
 // states what the rule behind it counts, with its window.
+
+import 'package:icanbefitter/core/utils/date_utils.dart';
+
 class CaptainsLogCopy {
   CaptainsLogCopy._();
 
@@ -88,14 +91,10 @@ class CaptainsLogCopy {
   static const String trainingNeedsMore =
       'Shows from 6 training days spread over three weeks.';
 
-  static const List<String> _days = [
-    'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun', //
-  ];
-
   /// ISO weekdays, ascending: `Mon, Wed and Fri`; all seven: `Every day`.
   static String trainingDays(List<int> weekdays) {
     if (weekdays.length == 7) return 'Every day';
-    return _and([for (final w in weekdays) _days[w - 1]]);
+    return _and([for (final w in weekdays) kWeekdaysShort[w - 1]]);
   }
 
   /// `a`; `a and b`; `a, b and c`.
@@ -258,15 +257,10 @@ class CaptainsLogCopy {
       'The usual causes are food or drinks that were not logged, or a meal '
       'logged twice.';
 
-  static const List<String> _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-  ];
-
   /// `2026-12-21` as `21 Dec`.
   static String dayMonth(String dayKey) =>
       '${int.parse(dayKey.substring(8, 10))} '
-      '${_months[int.parse(dayKey.substring(5, 7)) - 1]}';
+      '${kMonthsShort[int.parse(dayKey.substring(5, 7)) - 1]}';
 
   /// `2026-12-21` as `21 Dec 2026`.
   static String dayMonthYear(String dayKey) =>

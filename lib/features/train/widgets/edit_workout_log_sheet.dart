@@ -177,14 +177,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
               weightTooHighMessage: kWeightTooHighMessage,
               setsTooManyMessage: kSetsTooManyMessage);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            text,
-            style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w700),
-          ),
-          behavior: SnackBarBehavior.floating,
-          backgroundColor: AppColors.card,
-        ),
+        wardMessage(text, tone: WardMessageTone.bad, floating: true),
       );
       return;
     }
@@ -193,15 +186,7 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop(true);
     messenger.showSnackBar(
-      SnackBar(
-        content: Text(
-          'Workout log updated',
-          style: AppTypography.bodySm
-              .copyWith(fontWeight: FontWeight.w700),
-        ),
-        behavior: SnackBarBehavior.floating,
-        backgroundColor: AppColors.card,
-      ),
+      wardMessage('Workout log updated', tone: WardMessageTone.ok, floating: true),
     );
   }
 
@@ -247,13 +232,10 @@ class _EditWorkoutLogSheetState extends ConsumerState<EditWorkoutLogSheet> {
       }
       if (!gone && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Could not delete ${row.exerciseName}. Please try again.',
-              style: AppTypography.bodySm.copyWith(fontWeight: FontWeight.w700),
-            ),
-            behavior: SnackBarBehavior.floating,
-            backgroundColor: AppColors.card,
+          wardMessage(
+            'Could not delete ${row.exerciseName}. Please try again.',
+            tone: WardMessageTone.bad,
+            floating: true,
           ),
         );
       }

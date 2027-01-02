@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/theme/colors.dart';
 import 'package:icanbefitter/core/theme/spacing.dart';
 import 'package:icanbefitter/core/theme/typography.dart';
+import 'package:icanbefitter/core/utils/date_utils.dart';
 import 'package:icanbefitter/core/utils/ist_date.dart';
 import 'package:icanbefitter/features/train/repositories/workout_repository.dart';
 import 'package:icanbefitter/features/train/services/exercise_pr_series.dart';
@@ -11,15 +12,10 @@ import 'package:icanbefitter/shared/widgets/weight_trend_chart.dart';
 import 'package:icanbefitter/shared/widgets/sheet_top_bar.dart';
 import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
-const _months = [
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
 /// `12 Nov` from a `yyyy-MM-dd` day; the raw string when it does not parse.
 String prDayLabel(String day) {
   final d = DateTime.tryParse(day);
-  return d == null ? day : '${d.day} ${_months[d.month - 1]}';
+  return d == null ? day : '${d.day} ${kMonthsShort[d.month - 1]}';
 }
 
 /// [value] in [pr]'s unit, through the PR's own formatter (one formatter for
@@ -384,7 +380,7 @@ class _PrTrendSheetState extends State<PrTrendSheet> {
               getTitlesWidget: (v, meta) {
                 final d = first.add(Duration(days: v.round()));
                 return Text(
-                  '${d.day} ${_months[d.month - 1]}',
+                  '${d.day} ${kMonthsShort[d.month - 1]}',
                   style: AppTypography.monoXs
                       .copyWith(fontSize: 8, color: AppColors.textDim),
                 );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:icanbefitter/core/copy/sign_out_copy.dart';
+import 'package:icanbefitter/shared/widgets/wardroom/wardroom.dart';
 
 import '../models/sign_out_outcome.dart';
 
@@ -29,5 +30,5 @@ void showSignOutNotice(BuildContext context, SignOutOutcome outcome) {
   if (messenger == null) return;
   messenger
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(text)));
+    ..showSnackBar(wardMessage(text, tone: WardMessageTone.bad));
 }
